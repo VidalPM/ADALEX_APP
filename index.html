@@ -848,6 +848,20 @@ dialog.dz-dialog .adalex-panel{max-width:1100px;width:100%}
 .dz-photo{display:flex;align-items:center;justify-content:center;background:rgba(253,230,138,.5);border-color:#d97706;font-size:12px}
 .dz-txt{display:block;pointer-events:none;white-space:normal;word-break:break-word}
 .dz-h{position:absolute;right:0;bottom:0;width:18px;height:18px;background:#2563eb;cursor:nwse-resize;clip-path:polygon(100% 0,100% 100%,0 100%)}
+
+@media(max-width:640px){
+  .ch-table thead{display:none}
+  .ch-table,.ch-table tbody{display:block}
+  .ch-table tr.ch-row{display:grid;grid-template-columns:118px 1fr auto;gap:.3rem;padding:.5rem .2rem;border-bottom:1px solid #e7e5e4}
+  .ch-table tr.ch-row td{padding:0;display:block}
+  .ch-table tr.ch-row td:nth-child(1){grid-column:1/4}
+  .ch-table tr.ch-row td:nth-child(3){grid-column:2/4}
+  .ch-table tr.ch-row td:nth-child(4){grid-column:1/3}
+  .ch-table .ch-in{min-width:0;width:100%}
+}
+.ch-table td{padding:.25rem .3rem;vertical-align:middle}
+.ch-table .ch-in{min-width:140px;padding:.45rem .55rem}
+.ch-table th{font-size:.75rem;white-space:nowrap}
 /* ===== Celular: aplicativo ===== */
 .m-tabs{display:none}
 @media(max-width:760px){
@@ -1343,6 +1357,7 @@ function merge(a,b){
   });
   return out;
 }
+function churchSeed(){return [["AD TEMPLO SEDE", "Pastor", "Marcio do Rosario do Carmo"], ["AD ALEXANDRA", "Pastor", "Josias Delfino Alves"], ["AD BEIRA RIO", "Evangelista", "Luciano Ferreira"], ["AD BELA VISTA", "Pastor", "Robson Ribeiro Bezerra"], ["AD CAIC", "Pastor", "Marcos Gustavo Anderson"], ["AD CAMPO NOVO", "Evangelista", "Leriano Bilobran da Silva"], ["AD COSTEIRA", "Pastor", "Ezequias do Nascimento Martins"], ["AD CRUZEIRO", "Evangelista", "Jaderson Cornelio Bilek"], ["AD ESTRADA VELHA", "Pastor", "Alessandro Soriano do Carmo"], ["AD FLORESTA", "Evangelista", "Josiel Silva de Lima"], ["AD ILHA DO MEL - BRASILIA", "Presbítero", "Thiago dos Santos Assunção"], ["AD ILHA DO MEL - ENCANTADAS", "Presbítero", "Orlando Henrique de Souza Bueno"], ["AD ILHA DO AMPARO", "Presbítero", "Andre Santos"], ["AD ILHA EUROPINHA", "Presbítero", "Eziquiel de Moraes"], ["AD ILHA EUFRASINA", "Presbítero", "Marcel de Oliveira Alves"], ["AD ILHA PIAÇAGUERA", "Evangelista", "Dinancor da Silva Junior"], ["AD ILHA SÃO MIGUEL", "Presbítero", "Jullian Matheus Domingues Pires"], ["AD ILHA TEIXEIRA", "Presbítero", "Oziel Vaz Correia"], ["AD IMBOCUI", "Evangelista", "Antonio dos Santos da Silva"], ["AD ITAPERUÇU", "Evangelista", "Wilson José Alves do Rosário"], ["AD JARDIM EMBOGUAÇU", "Pastor", "Jacir Machado"], ["AD JARDIM ESPERANÇA", "Pastor", "Ricardo Oliveira da Silva"], ["AD JARDIM FIGUEIRA", "Evangelista", "Admilson Gonçalves do Rosário"], ["AD JARDIM GUARAITUBA", "Pastor", "Alex Agostinho Domingues"], ["AD JARDIM IGUAÇU", "Pastor", "Clodoaldo Machado"], ["AD JARDIM OURO FINO", "Evangelista", "Adriano Brites Pimenta"], ["AD JARDIM VALE DO SOL", "Pastor", "Urias Mendes Cordeiro Junior"], ["AD KM 19", "Evangelista", "Joelson Correa Mendes"], ["AD LABRA", "Pastor", "Josemar Correa Mendes"], ["AD LITERARIO", "Evangelista", "Elio Ivan Pereira"], ["AD MUNDO NOVO", "Presbítero", "Thiago Gomes Pereira"], ["AD PARQUE AGARI", "Pastor", "Helio de Castro"], ["AD PONTA DO CAJU", "Evangelista", "Cleverson Rodrigues de Souza"], ["AD PORTO SEGURO", "Pastor", "Adilson Maia Passos"], ["AD POSTO FISCAL", "Pastor", "Aguinaldo dos Santos Martins"], ["AD PRAINHA", "Evangelista", "Jonathan Rocha de Castro"], ["AD RIBEIRÃO", "Presbítero", "Marcelo Alves Amorim"], ["AD COL. RIO DAS PEDRAS", "Presbítero", "Elias de Aquino"], ["AD SANTA CECILIA", "Pastor", "Anderson Alves"], ["AD COL. SANTA CRUZ", "Presbítero", "Diomar Pereira Bozi"], ["AD SANTOS DUMONT", "Presbítero", "Gean Lucas dos Santos de Santana"], ["AD SETE SETEMBRO", "Presbítero", "Diego de Oliveira Maristany"], ["AD VILA ALBOIT", "Evangelista", "Cleverson Luiz Rocha Gonçalves"], ["AD VILA BELA", "Pastor", "Alessandro Rodrigues da Silva"], ["AD VILA DO POVO", "Pastor", "Jeferson Granza da Silva"], ["AD VILA DOS COMERCIARIOS", "Evangelista", "Alessandro Rocha dos Santos"], ["AD VILA GARCIA", "Evangelista", "Tiago Beserra Rodrigues"], ["AD VILA ITIBERE", "Evangelista", "Hebert Padovani"], ["AD VILA MARINHO", "Evangelista", "Ângelo Agostinho Domingues"], ["AD VILA NOVA", "Evangelista", "Jeferson Cleiton Vicente"], ["AD VILA PARANAGUA", "Pastor", "Eliseu Nogueira"], ["AD VILA RUTE", "Pastor", "Ananias Batista dos Santos Filho"], ["AD VILA SÃO JORGE", "Evangelista", "Paulo Cezar Ferreira"], ["AD SANTA RITA", "Pastor", "Jonas Cordeiro"], ["AD VILA GUARANI", "Pastor", "Adriano André da Silva"]];}
 function migrate(s){
   if(!Array.isArray(s.roles)||!s.roles.length) s.roles=JSON.parse(JSON.stringify(DEFAULT_ROLES));
   DEFAULT_ROLES.forEach(function(dr){
@@ -1413,6 +1428,13 @@ function migrate(s){
   try{fixDriveUrls(s.church);fixDriveUrls(s.departments);fixDriveUrls(s.directorate);fixDriveUrls(s.customPages);fixDriveUrls(s.layout);}catch(e){}
   if(!s.church.pageLogos||typeof s.church.pageLogos!=="object"||Array.isArray(s.church.pageLogos)) s.church.pageLogos={};
   if(!s.church.p4PaletteV2){if(!s.church.p4Palette||s.church.p4Palette==="verde") s.church.p4Palette="auto";s.church.p4PaletteV2=true;}
+  /* lista inicial de igrejas e dirigentes (campo "Por onde passar") — só acrescenta as que faltam, uma vez */
+  if(!s.churchesSeededV1){
+    s.churchesDir=s.churchesDir||[];
+    var haveCh={};s.churchesDir.forEach(function(c){haveCh[String(c.name||"").trim().toLowerCase()]=1;});
+    churchSeed().forEach(function(r,i){if(!haveCh[r[0].toLowerCase()]) s.churchesDir.push({id:"chs"+i,name:r[0],leaderRole:r[1],leader:r[2],city:"",address:"",phone:"",notes:""});});
+    s.churchesSeededV1=true;
+  }
   /* Pedido de Carta de Recomendação vira "Pedido de Documentação" com formulário */
   (s.adminButtons||[]).forEach(function(b){
     if(b.formMigrated||b.type==="form") return;
@@ -3246,7 +3268,8 @@ function docGenerateDialog(t,rec){
    IGREJAS & DIRIGENTES (cadastro para cartas e documentos)
    Cadastro individual, edição de cada uma e colagem em lote.
    ====================================================================== */
-var CH_SEP=/\t|;|\|/;
+var CH_SEP=/\t|;|\||\s{3,}/;
+var CH_ROLES=/^(pastor|pastora|pr\.?|evangelista|ev\.?|presb[ií]tero|presb[ií]tera|pb\.?|di[aá]cono|di[aá]conisa|mission[aá]rio|mission[aá]ria|cooperador|cooperadora|bispo|ap[oó]stolo)$/i;
 function churchList(){return state.churchesDir||(state.churchesDir=[]);}
 function churchKey(c){return (String(c.name||"").trim()+"|"+String(c.city||"").trim()).toLowerCase();}
 function churchByName(n){n=String(n||"").trim().toLowerCase();if(!n) return null;return churchList().filter(function(c){return String(c.name||"").trim().toLowerCase()===n;})[0]||null;}
@@ -3267,30 +3290,47 @@ function tabChurches(){
   var shown=list.filter(function(c){return !q||[c.name,c.leader,c.city].join(" ").toLowerCase().indexOf(q)>=0;});
   var rows=shown.map(function(c){
     if(ui.chEdit===c.id){
-      return '<div class="card" id="ch_card_'+c.id+'" style="display:grid;gap:.6rem;margin-bottom:.6rem;border:2px solid var(--p4-primary,#4a5d78)"><b>Editar igreja</b>'+churchFormFields(c,"che_")+
-        '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-main btn-sm" data-act="chSave" data-id="'+c.id+'">Salvar</button><button class="btn-soft btn-sm" data-act="chCancel">Cancelar</button></div></div>';
+      return '<tr><td colspan="5"><div class="card" id="ch_card_'+c.id+'" style="display:grid;gap:.6rem;border:2px solid var(--p4-primary,#4a5d78)"><b>Editar igreja (todos os dados)</b>'+churchFormFields(c,"che_")+
+        '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-main btn-sm" data-act="chSave" data-id="'+c.id+'">Salvar</button><button class="btn-soft btn-sm" data-act="chCancel">Cancelar</button></div></div></td></tr>';
     }
-    return '<div class="card ch-row" id="ch_card_'+c.id+'" style="display:flex;gap:.6rem;align-items:center;margin-bottom:.5rem"><div style="font-size:1.4rem">⛪</div><div style="flex:1;min-width:0"><div style="font-weight:800">'+esc(c.name)+'</div><div class="help" style="margin:0">'+esc([[c.leaderRole,c.leader].filter(Boolean).join(" "),c.city,c.phone].filter(Boolean).join(" • ")||"—")+'</div></div>'+
-      '<button class="btn-soft btn-sm" data-act="chEdit" data-id="'+c.id+'">✏️ Editar</button><button class="btn-danger btn-sm" data-act="chDel" data-id="'+c.id+'">Excluir</button></div>';
+    return '<tr class="ch-row" id="ch_card_'+c.id+'" data-chid="'+c.id+'">'+
+      '<td><input class="fld ch-in" data-chf="name" value="'+esc(c.name)+'" aria-label="Igreja"></td>'+
+      '<td><input class="fld ch-in" data-chf="leaderRole" value="'+esc(c.leaderRole||"")+'" list="ch_roles" aria-label="Cargo" style="min-width:110px"></td>'+
+      '<td><input class="fld ch-in" data-chf="leader" value="'+esc(c.leader||"")+'" aria-label="Dirigente"></td>'+
+      '<td><input class="fld ch-in" data-chf="city" value="'+esc(c.city||"")+'" aria-label="Cidade" placeholder="Cidade/UF"></td>'+
+      '<td style="white-space:nowrap"><button class="btn-soft btn-sm" data-act="chEdit" data-id="'+c.id+'" title="Mais dados (endereço, telefone…)">✏️</button> <button class="btn-danger btn-sm" data-act="chDel" data-id="'+c.id+'" title="Excluir">✕</button></td></tr>';
   }).join("");
-  var add='<div class="card" style="display:grid;gap:.6rem;margin-bottom:.8rem"><b>Cadastrar igreja</b>'+churchFormFields(null,"chn_")+'<button class="btn-main" data-act="chAdd">+ Adicionar igreja</button></div>';
+  if(rows) rows='<div class="card" style="padding:.5rem"><div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.3rem .3rem .6rem"><b>Lista de igrejas e dirigentes</b><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-act="chAddRow">+ Linha</button><button class="btn-main btn-sm" data-act="chSaveAll">Salvar alterações da lista</button></div></div>'+
+    '<datalist id="ch_roles"><option value="Pastor"><option value="Evangelista"><option value="Presbítero"><option value="Diácono"><option value="Missionário"><option value="Cooperador"></datalist>'+
+    '<div class="table-wrap"><table class="adx ch-table"><thead><tr><th>Igreja (por onde passar)</th><th>Cargo</th><th>Dirigente da igreja</th><th>Cidade</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<p class="help" style="margin:.5rem .3rem 0">Edite direto na tabela e toque em <b>Salvar alterações da lista</b>. O ✏️ abre endereço, telefone e observações.</p></div>';
+  var add='<details class="card" style="margin-bottom:.8rem"><summary style="font-weight:800;cursor:pointer">➕ Cadastrar igreja (com todos os dados)</summary><div style="display:grid;gap:.6rem;margin-top:.6rem">'+churchFormFields(null,"chn_")+'<button class="btn-main" data-act="chAdd">+ Adicionar igreja</button></div></details>';
   var batch='<details class="card" style="margin-bottom:.8rem"'+(ui.chBatchOpen?" open":"")+'><summary style="font-weight:800;cursor:pointer">📋 Colar em lote</summary><div style="display:grid;gap:.55rem;margin-top:.6rem">'+
-    '<p class="help" style="margin:0">Uma igreja por linha, na ordem: <b>Igreja ; Dirigente ; Cargo ; Cidade/UF ; Telefone ; Endereço</b>. Pode separar por ponto e vírgula, barra vertical ou colar direto de uma planilha (Excel/Google). Só o nome é obrigatório.</p>'+
+    '<p class="help" style="margin:0">Uma igreja por linha: <b>Igreja ; Cargo ; Dirigente</b> (ou Igreja ; Dirigente ; Cargo), depois Cidade/UF ; Telefone ; Endereço, se quiser. Pode separar por ponto e vírgula, barra vertical ou colar direto de uma planilha (Excel/Google). Só o nome é obrigatório.</p>'+
     '<textarea class="fld" id="ch_batch" rows="7" placeholder="AD Centro ; Pr. João Silva ; Pastor ; Paranaguá/PR ; (41) 99999-0000\nAD Vila Nova ; Ev. Pedro Souza ; Evangelista ; Morretes/PR"></textarea>'+
     chk("ch_batch_upd",true,"Se a igreja já existir (mesmo nome e cidade), atualizar os dados")+
     '<button class="btn-main" data-act="chBatch">Adicionar da lista</button></div></details>';
   return hd("Igrejas & Dirigentes","Cadastre as igrejas e seus dirigentes. Elas aparecem para escolher nos pedidos e nos documentos (cartas de recomendação, mudança…).")+
-    add+batch+
     '<div class="card" style="display:flex;gap:.5rem;align-items:center;margin-bottom:.6rem"><input class="fld" id="ch_q" placeholder="Procurar por igreja, dirigente ou cidade" value="'+esc(ui.chQuery||"")+'"><button class="btn-soft btn-sm" data-act="chSearch">Procurar</button></div>'+
     '<div class="help" style="margin:0 0 .5rem">'+list.length+" igreja(s) cadastrada(s)"+(q?" • "+shown.length+" encontrada(s)":"")+"</div>"+
-    (rows||'<p class="help">Nenhuma igreja cadastrada ainda.</p>');
+    (rows||'<p class="help">Nenhuma igreja encontrada.</p>')+add+batch;
 }
 A.chAdd=function(){var c=readChurchForm("chn_");if(!c.name){toast("Informe o nome da igreja.","error");return;}c.id="ch"+Date.now();churchList().push(c);save();render();toast("Igreja adicionada.","success");};
-A.chEdit=function(el){ui.chEdit=el.getAttribute("data-id");render();setTimeout(function(){var e=document.getElementById("ch_card_"+ui.chEdit);if(e) e.scrollIntoView({block:"center"});},30);};
+A.chEdit=function(el){chCollectTable();ui.chEdit=el.getAttribute("data-id");render();setTimeout(function(){var e=document.getElementById("ch_card_"+ui.chEdit);if(e) e.scrollIntoView({block:"center"});},30);};
 A.chCancel=function(){ui.chEdit=null;render();};
 A.chSave=function(el){var id=el.getAttribute("data-id");var c=churchList().filter(function(x){return x.id===id;})[0];if(!c) return;var n=readChurchForm("che_");if(!n.name){toast("Informe o nome da igreja.","error");return;}Object.assign(c,n);ui.chEdit=null;save();render();toast("Igreja salva.","success");};
 A.chDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta igreja do cadastro?",function(){state.churchesDir=churchList().filter(function(x){return x.id!==id;});save();render();toast("Igreja excluída.");});};
-A.chSearch=function(){ui.chQuery=v("ch_q");render();};
+A.chSearch=function(){chCollectTable();ui.chQuery=v("ch_q");render();};
+function chCollectTable(){
+  var n=0;
+  document.querySelectorAll("tr.ch-row[data-chid]").forEach(function(tr){
+    var c=churchList().filter(function(x){return x.id===tr.getAttribute("data-chid");})[0];if(!c) return;
+    tr.querySelectorAll("[data-chf]").forEach(function(i){var k=i.getAttribute("data-chf"),val=i.value.trim();if(k==="name"&&!val) return;if((c[k]||"")!==val){c[k]=val;n++;}});
+  });
+  return n;
+}
+A.chSaveAll=function(){var n=chCollectTable();save();render();toast(n?"Lista salva ("+n+" alteração(ões)).":"Nenhuma alteração.","success");};
+A.chAddRow=function(){chCollectTable();var c={id:"ch"+Date.now(),name:"Nova igreja",leaderRole:"",leader:"",city:"",address:"",phone:"",notes:""};churchList().unshift(c);ui.chQuery="";save();render();setTimeout(function(){var i=document.querySelector('tr[data-chid="'+c.id+'"] [data-chf="name"]');if(i){i.focus();i.select();}},40);};
 A.chBatch=function(){
   var txt=v("ch_batch");var upd=ch("ch_batch_upd");
   var lines=String(txt||"").split(/\r?\n/).map(function(l){return l.trim();}).filter(Boolean);
@@ -3298,7 +3338,9 @@ A.chBatch=function(){
   var added=0,updated=0,skipped=0,list=churchList(),t=Date.now();
   lines.forEach(function(l,i){
     var p=l.split(CH_SEP).map(function(x){return x.trim();});
-    if(/^igreja$/i.test(p[0]||"")) return; /* linha de título da planilha */
+    if(/^igreja$/i.test(p[0]||"")||/dirigente da igreja|por onde passar/i.test(l)) return; /* linha de título */
+    /* aceita "Igreja ; Cargo ; Dirigente" ou "Igreja ; Dirigente ; Cargo" */
+    if(p[1]&&CH_ROLES.test(p[1])&&!(p[2]&&CH_ROLES.test(p[2]))){var tmp=p[1];p[1]=p[2]||"";p[2]=tmp;}
     var c={name:p[0]||"",leader:p[1]||"",leaderRole:p[2]||"",city:p[3]||"",phone:p[4]||"",address:p[5]||"",notes:""};
     if(!c.name){skipped++;return;}
     var ex=list.filter(function(x){return churchKey(x)===churchKey(c);})[0];
@@ -6327,7 +6369,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.1.0";var APP_BUILD=1795895439280;
+var APP_VERSION="4.1.1";var APP_BUILD=1795898847006;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
