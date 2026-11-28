@@ -3418,17 +3418,25 @@ function readEnrollForm(p){
 }
 function areaMgmtCard(pg){
   var P=priv();
-  if(pg==="ebd"){var n=P.ebdEnroll.filter(function(e){return e.status!=="Inativo"&&e.status!=="Transferido";}).length;
-    return '<div class="card" style="display:flex;gap:.7rem;align-items:center"><div style="font-size:1.6rem">📋</div><div style="flex:1"><b>Matrículas da EBD</b><div class="help" style="margin:0">'+n+' aluno(s) ativo(s) • só gestores veem este cartão</div></div><button class="btn-main btn-sm" data-act="openAdminTab" data-tab="ebd_mat">Abrir</button></div>';}
+  if(pg==="ebd"){ebdForm();var n=P.ebdEnroll.filter(ebdActive).length;
+    return '<div class="card" style="display:flex;gap:.7rem;align-items:center"><div style="font-size:1.6rem">📋</div><div style="flex:1"><b>Matrículas da EBD</b><div class="help" style="margin:0">'+n+' aluno(s) ativo(s) • só gestores veem este cartão</div></div><button class="btn-main btn-sm" data-act="ebdCall">📋 Chamada</button><button class="btn-soft btn-sm" data-act="openAdminTab" data-tab="ebd_mat">Abrir</button></div>';}
   var m=P.tithers.filter(function(t){return t.status!=="Inativo";}).length;
   return '<div class="card" style="display:flex;gap:.7rem;align-items:center"><div style="font-size:1.6rem">💰</div><div style="flex:1"><b>Rol de dizimistas</b><div class="help" style="margin:0">'+m+' dizimista(s) ativo(s) • só gestores veem este cartão</div></div><button class="btn-main btn-sm" data-act="openAdminTab" data-tab="tithers">Abrir</button></div>';
 }
 A.openAdminTab=function(el){ui.page="admin-panel";ui.adminTab=el.getAttribute("data-tab");render();window.scrollTo(0,0);};
+function ebdRecentCallsHtml(){
+  var L=priv().ebdCalls.slice().sort(function(a,b){return b.date<a.date?-1:(b.date>a.date?1:0);}).slice(0,6);
+  if(!L.length) return "";
+  return '<div class="card" style="margin-bottom:.7rem;display:grid;gap:.35rem"><b>Últimas chamadas</b>'+L.map(function(c){var s=callStats(c);
+    return '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;border-top:1px solid #f0efed;padding-top:.35rem"><div style="flex:1;min-width:160px"><div style="font-weight:700;font-size:.84rem">'+fmtISO(c.date)+" • "+esc(ebdClassName(c.classId))+(c.lesson?" • lição "+esc(c.lesson):"")+'</div><div class="help" style="margin:0">'+s.pres+" de "+s.mat+" presentes • "+s.vis+" visitante(s)"+(c.teacherPresent==="nao"?" • prof. substituído":"")+"</div></div>"+
+      '<button class="btn-soft btn-sm" data-act="ebdCall" data-id="'+c.id+'">✏️</button><button class="btn-soft btn-sm" data-act="ebdLessonReport" data-id="'+c.id+'">🖨️</button><button class="btn-danger btn-sm" data-act="ebdCallDel" data-id="'+c.id+'">✕</button></div>';}).join("")+"</div>";
+}
+A.ebdLessonReport=function(el){var c=priv().ebdCalls.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(c) reportLesson(c);};
 function tabEbd(){
   var P=priv(),q=String(ui.ebdQ||"").toLowerCase(),cf=ui.ebdClass||"";
   var list=P.ebdEnroll.filter(function(e){return (!cf||e.classId===cf)&&(!q||(e.name+" "+e.num).toLowerCase().indexOf(q)>=0);})
     .sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
-  var active=P.ebdEnroll.filter(function(e){return e.status!=="Inativo"&&e.status!=="Transferido";}).length;
+  ebdForm();var active=P.ebdEnroll.filter(ebdActive).length;
   var rows=list.map(function(e){
     if(ui.ebdEdit===e.id) return '<div class="card" id="en_'+e.id+'" style="display:grid;gap:.6rem;margin-bottom:.6rem;border:2px solid var(--p4-primary,#4a5d78)"><b>Editar matrícula nº '+esc(e.num)+'</b>'+enrollFormHtml(e,"ene_")+'<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-main btn-sm" data-act="ebdSave" data-id="'+e.id+'">Salvar</button><button class="btn-soft btn-sm" data-act="ebdCancel">Cancelar</button></div></div>';
     var u=e.userId?findUser(e.userId):null,age=ageOf(e.birth);
@@ -3437,16 +3445,23 @@ function tabEbd(){
       '<button class="btn-soft btn-sm" data-act="ebdEdit" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="ebdDel" data-id="'+e.id+'">✕</button></div>';
   }).join("");
   var classes=P.ebdClasses.map(function(c){
-    var n=P.ebdEnroll.filter(function(e){return e.classId===c.id&&e.status!=="Inativo"&&e.status!=="Transferido";}).length;
-    return '<div class="fe-row" data-cl="'+c.id+'" style="grid-template-columns:1.4fr 1.2fr auto auto"><input class="fld" data-clf="name" value="'+esc(c.name)+'" placeholder="Nome da classe"><input class="fld" data-clf="teacher" value="'+esc(c.teacher||"")+'" placeholder="Professor(a)" list="cl_members"><span class="help" style="margin:0;white-space:nowrap">'+n+' aluno(s)</span><button class="btn-soft btn-sm" data-act="ebdClassDel" data-id="'+c.id+'" title="Excluir classe">✕</button></div>';
+    var n=P.ebdEnroll.filter(function(e){return e.classId===c.id&&ebdActive(e);}).length;
+    var ts=classTeachers(c);if(!ts.length) ts=[""];
+    return '<div class="card" data-cl="'+c.id+'" style="display:grid;gap:.4rem;padding:.65rem;margin-bottom:.4rem">'+
+      '<div style="display:flex;gap:.4rem;align-items:center"><input class="fld" data-clf="name" value="'+esc(c.name)+'" placeholder="Nome da classe" style="font-weight:700"><span class="help" style="margin:0;white-space:nowrap">'+n+' aluno(s)</span><button class="btn-danger btn-sm" data-act="ebdClassDel" data-id="'+c.id+'" title="Excluir classe">✕</button></div>'+
+      '<div class="lbl" style="margin:0">Professores desta classe</div>'+
+      ts.map(function(t,i){return '<div style="display:flex;gap:.35rem;align-items:center"><span class="help" style="margin:0;min-width:1.2rem">'+(i+1)+'.</span><input class="fld" data-clt value="'+esc(t)+'" placeholder="Nome do professor(a)" list="cl_members"><button class="btn-soft btn-sm" data-act="ebdTeacherDel" data-id="'+c.id+'" data-i="'+i+'" title="Remover professor">✕</button></div>';}).join("")+
+      '<button class="btn-soft btn-sm" style="justify-self:start" data-act="ebdTeacherAdd" data-id="'+c.id+'">+ Professor</button></div>';
   }).join("");
   var clsFilter='<select class="fld" id="ebd_cf" data-act-change="ebdFilter"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(cf===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>";
   return hd("EBD — Matrículas","Matrículas da Escola Bíblica Dominical, ligadas à lista de membros. Quem está matriculado aparece como “Aluno(a) da EBD” na ficha do membro e nos documentos.")+
     privNoteHtml()+
+    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdFormEdit">⚙️ Formulário de matrícula</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas</button></div>'+
+    ebdRecentCallsHtml()+
     '<div class="card" style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:.7rem"><div><div style="font-size:1.4rem;font-weight:900">'+active+'</div><div class="help" style="margin:0">alunos ativos</div></div><div><div style="font-size:1.4rem;font-weight:900">'+P.ebdClasses.length+'</div><div class="help" style="margin:0">classes</div></div></div>'+
     '<details class="card" style="margin-bottom:.7rem"'+(ui.ebdNewOpen?" open":"")+'><summary style="font-weight:800;cursor:pointer">➕ Nova matrícula</summary><div style="display:grid;gap:.6rem;margin-top:.6rem">'+enrollFormHtml(null,"enn_")+'<button class="btn-main" data-act="ebdAdd">Matricular</button></div></details>'+
     '<details class="card" style="margin-bottom:.7rem"><summary style="font-weight:800;cursor:pointer">📋 Matricular em lote</summary><div style="display:grid;gap:.5rem;margin-top:.6rem"><p class="help" style="margin:0">Um nome por linha. Pode acrescentar a classe depois de ; (ex.: <b>Maria Souza ; Senhoras</b>). Nomes iguais aos da lista de membros ficam ligados ao cadastro.</p><textarea class="fld" id="ebd_batch" rows="6"></textarea><button class="btn-main" data-act="ebdBatch">Matricular da lista</button></div></details>'+
-    '<details class="card" style="margin-bottom:.7rem"><summary style="font-weight:800;cursor:pointer">🏫 Classes e professores</summary><div style="display:grid;gap:.3rem;margin-top:.6rem">'+memberDatalist("cl_members")+classes+'<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.3rem"><button class="btn-soft btn-sm" data-act="ebdClassAdd">+ Classe</button><button class="btn-main btn-sm" data-act="ebdClassSave">Salvar classes</button></div></div></details>'+
+    '<details class="card" style="margin-bottom:.7rem"'+(ui.ebdClassesOpen?" open":"")+'><summary style="font-weight:800;cursor:pointer">🏫 Classes e professores</summary><div style="display:grid;gap:.3rem;margin-top:.6rem">'+memberDatalist("cl_members")+classes+'<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.3rem"><button class="btn-soft btn-sm" data-act="ebdClassAdd">+ Classe</button><button class="btn-main btn-sm" data-act="ebdClassSave">Salvar classes</button></div></div></details>'+
     '<div class="card" style="display:grid;gap:.5rem;margin-bottom:.6rem"><div style="display:flex;gap:.5rem"><input class="fld" id="ebd_q" placeholder="Procurar aluno ou nº" value="'+esc(ui.ebdQ||"")+'"><button class="btn-soft btn-sm" data-act="ebdSearch">Procurar</button></div>'+clsFilter+"</div>"+
     '<div class="help" style="margin:0 0 .4rem">'+list.length+" matrícula(s) na lista</div>"+(rows||'<p class="help">Nenhuma matrícula.</p>');
 }
@@ -3469,9 +3484,16 @@ A.ebdBatch=function(){
   });
   privTouch();render();toast(n+" matriculado(s)"+(dup?", "+dup+" já estavam":"")+".","success");
 };
-function ebdCollectClasses(){document.querySelectorAll("[data-cl]").forEach(function(r){var c=priv().ebdClasses.filter(function(x){return x.id===r.getAttribute("data-cl");})[0];if(!c) return;r.querySelectorAll("[data-clf]").forEach(function(i){c[i.getAttribute("data-clf")]=i.value.trim();});});}
-A.ebdClassAdd=function(){ebdCollectClasses();priv().ebdClasses.push({id:"cl"+Date.now(),name:"Nova classe",teacher:""});privTouch();render();};
-A.ebdClassSave=function(){ebdCollectClasses();privTouch();render();toast("Classes salvas.","success");};
+function classTeachers(c){if(!c) return [];if(!Array.isArray(c.teachers)) c.teachers=c.teacher?[c.teacher]:[];return c.teachers;}
+function ebdCollectClasses(){document.querySelectorAll("[data-cl]").forEach(function(r){var c=priv().ebdClasses.filter(function(x){return x.id===r.getAttribute("data-cl");})[0];if(!c) return;
+  r.querySelectorAll("[data-clf]").forEach(function(i){c[i.getAttribute("data-clf")]=i.value.trim();});
+  var t=[].map.call(r.querySelectorAll("[data-clt]"),function(i){return i.value.trim();});c.teachers=t;c.teacher=t.filter(Boolean)[0]||"";});}
+function ebdTidyTeachers(){priv().ebdClasses.forEach(function(c){c.teachers=classTeachers(c).filter(Boolean);c.teacher=c.teachers[0]||"";});}
+A.ebdTeacherAdd=function(el){ebdCollectClasses();var c=priv().ebdClasses.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(!c) return;classTeachers(c).push("");ui.ebdClassesOpen=true;render();
+  setTimeout(function(){var r=document.querySelector('[data-cl="'+c.id+'"]');if(r){var ins=r.querySelectorAll("[data-clt]");if(ins.length) ins[ins.length-1].focus();}},40);};
+A.ebdTeacherDel=function(el){ebdCollectClasses();var c=priv().ebdClasses.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(!c) return;classTeachers(c).splice(+el.getAttribute("data-i"),1);c.teacher=c.teachers.filter(Boolean)[0]||"";ui.ebdClassesOpen=true;privTouch();render();};
+A.ebdClassAdd=function(){ebdCollectClasses();priv().ebdClasses.push({id:"cl"+Date.now(),name:"Nova classe",teacher:"",teachers:[]});ui.ebdClassesOpen=true;privTouch();render();};
+A.ebdClassSave=function(){ebdCollectClasses();ebdTidyTeachers();privTouch();render();toast("Classes e professores salvos.","success");};
 A.ebdClassDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta classe? Os alunos dela ficam “Sem classe”.",function(){ebdCollectClasses();var P=priv();P.ebdClasses=P.ebdClasses.filter(function(c){return c.id!==id;});P.ebdEnroll.forEach(function(e){if(e.classId===id) e.classId="";});privTouch();render();});};
 
 /* ---------- aba: Tesouraria - Dizimistas ---------- */
@@ -3552,6 +3574,270 @@ A.privPush=function(){askPassword("Salvar dados privados","Digite sua senha (mas
 A.privPull=function(){askPassword("Trazer dados privados","Digite sua senha (master ou pessoal de gestor).",function(pw){privPull(pw,false);});};
 
 document.addEventListener("change",function(e){if(e.target&&e.target.id==="ebd_cf") A.ebdFilter();});
+
+/* ======================================================================
+   EBD 2: formulário de matrícula editável, revistas, CHAMADA e RELATÓRIOS
+   ====================================================================== */
+var EBD_FIELDS_DEFAULT=[
+  {id:"birth",label:"Data de nascimento",type:"date"},{id:"sex",label:"Sexo",type:"select",opts:"Masculino;Feminino"},
+  {id:"phone",label:"Telefone / WhatsApp",type:"phone"},{id:"guardian",label:"Responsável (para menores)",type:"text"},
+  {id:"guardianPhone",label:"Telefone do responsável",type:"phone"},{id:"address",label:"Endereço",type:"text"},
+  {id:"magazine",label:"Revista",type:"magazine"},{id:"baptized",label:"Batizado(a) nas águas?",type:"yesno"},
+  {id:"notes",label:"Observações (saúde, alergias, autorização de imagem…)",type:"textarea"}];
+function ebdFTypes(){return FIELD_TYPES.concat([["magazine","Revista (da lista de revistas)"],["member","Pessoa da lista de membros"]]);}
+function ebdForm(){
+  var P=priv();
+  if(!P.ebdForm) P.ebdForm={core:{name:"Aluno(a)",classId:"Classe",date:"Data da matrícula",status:"Situação"},statuses:"Ativo;Inativo;Transferido",fields:clone(EBD_FIELDS_DEFAULT)};
+  if(!P.ebdMagazines) P.ebdMagazines=[];
+  P.ebdCalls=P.ebdCalls||[];
+  return P.ebdForm;
+}
+function ebdStatuses(){return String(ebdForm().statuses||"Ativo;Inativo;Transferido").split(";").map(function(x){return x.trim();}).filter(Boolean);}
+function ebdActive(e){return e.status===ebdStatuses()[0]||e.status==="Ativo"||(!e.status);}
+function ebdFieldInput(f,val,id){
+  val=val==null?"":String(val);
+  var lbl='<label class="lbl" for="'+id+'">'+esc(f.label)+(f.req?' <span style="color:#b91c1c">*</span>':"")+"</label>";
+  var inp;
+  if(f.type==="textarea") inp='<textarea class="fld" id="'+id+'" rows="2">'+esc(val)+"</textarea>";
+  else if(f.type==="select"||f.type==="yesno"||f.type==="magazine"){
+    var opts=f.type==="yesno"?["Sim","Não"]:(f.type==="magazine"?priv().ebdMagazines.map(function(m){return m.name;}):String(f.opts||"").split(";").map(function(o){return o.trim();}).filter(Boolean));
+    inp='<select class="fld" id="'+id+'"><option value="">—</option>'+opts.map(function(o){return "<option"+(o===val?" selected":"")+">"+esc(o)+"</option>";}).join("")+(val&&opts.indexOf(val)<0?"<option selected>"+esc(val)+"</option>":"")+"</select>";
+  }
+  else if(f.type==="member") inp='<input class="fld" id="'+id+'" list="ebd_mem_all" value="'+esc(val)+'">';
+  else{var tp={date:"date",number:"number",phone:"tel",email:"email"}[f.type]||"text";inp='<input class="fld" id="'+id+'" type="'+tp+'" value="'+esc(val)+'">';}
+  return "<div"+(f.type==="textarea"?' style="grid-column:1/-1"':"")+">"+lbl+inp+"</div>";
+}
+/* substitui o formulário fixo da 1ª versão */
+enrollFormHtml=function(e,p){
+  e=e||{};var F=ebdForm(),P=priv(),C=F.core;
+  var clsOpts='<option value="">Sem classe</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(e.classId===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("");
+  return memberDatalist("ebd_mem_all")+'<div class="safe-grid-sm">'+
+    '<div><label class="lbl" for="'+p+'name">'+esc(C.name)+' — escolha da lista de membros ou digite</label><input class="fld" id="'+p+'name" list="ebd_mem_all" value="'+esc(e.name||"")+'" placeholder="Nome completo"></div>'+
+    '<div><label class="lbl" for="'+p+'class">'+esc(C.classId)+'</label><select class="fld" id="'+p+'class">'+clsOpts+"</select></div>"+
+    '<div><label class="lbl" for="'+p+'date">'+esc(C.date)+'</label><input class="fld" type="date" id="'+p+'date" value="'+esc(e.date||todayISO())+'"></div>'+
+    '<div><label class="lbl" for="'+p+'status">'+esc(C.status)+'</label><select class="fld" id="'+p+'status">'+ebdStatuses().map(function(s){return "<option"+((e.status||ebdStatuses()[0])===s?" selected":"")+">"+esc(s)+"</option>";}).join("")+"</select></div>"+
+    F.fields.map(function(f){return ebdFieldInput(f,e[f.id],p+"f_"+f.id);}).join("")+"</div>";
+};
+readEnrollForm=function(p){
+  function g(k){var el=document.getElementById(p+k);return el?el.value.trim():"";}
+  var name=g("name"),u=findMemberByName(name);
+  var o={name:u?u.name:name,userId:u?u.id:"",classId:g("class"),date:g("date"),status:g("status")||ebdStatuses()[0]};
+  var miss=[];
+  ebdForm().fields.forEach(function(f){var val=g("f_"+f.id);o[f.id]=val;if(f.req&&!val) miss.push(f.label);});
+  if(miss.length){toast("Preencha: "+miss.join(", "),"error");o._invalid=true;}
+  return o;
+};
+(function(){var a=A.ebdAdd,s=A.ebdSave;
+  A.ebdAdd=function(){var t=readEnrollForm("enn_");if(t._invalid) return;a();};
+  A.ebdSave=function(el){var t=readEnrollForm("ene_");if(t._invalid) return;s(el);};
+})();
+ebdOf=function(uid){return uid?priv().ebdEnroll.filter(function(e){return e.userId===uid&&ebdActive(e);})[0]||null:null;};
+
+/* ---------- editor do formulário de matrícula ---------- */
+A.ebdFormEdit=function(){
+  var F=clone(ebdForm());
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem">⚙️ Formulário de matrícula</div><div data-ef></div><div style="position:sticky;bottom:-1.2rem;background:var(--p4-card,#fff);padding:.6rem 0 .8rem"><button class="btn-main" data-ef-save style="width:100%">Salvar formulário</button></div></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;var box=d.querySelector("[data-ef]");
+    function draw(){
+      box.innerHTML='<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b style="font-size:.85rem">Campos fixos (só o nome muda)</b><div class="safe-grid-sm">'+
+        [["name","Aluno(a)"],["classId","Classe"],["date","Data da matrícula"],["status","Situação"]].map(function(c){return '<div><label class="lbl">'+c[1]+'</label><input class="fld" data-core="'+c[0]+'" value="'+esc(F.core[c[0]]||c[1])+'"></div>';}).join("")+"</div>"+
+        '<label class="lbl">Opções de situação (separe com ;)</label><input class="fld" data-statuses value="'+esc(F.statuses)+'"><p class="help" style="margin:0">A primeira opção é a de aluno ativo.</p></div>'+
+        '<b style="margin-top:.3rem">Campos da matrícula</b>'+
+        F.fields.map(function(f,i){
+          return '<div class="fe-row" data-fi="'+i+'" style="grid-template-columns:1fr auto auto auto"><input class="fld" data-k="label" value="'+esc(f.label)+'" style="grid-column:1/-1">'+
+            '<select class="fld" data-k="type">'+ebdFTypes().map(function(t){return '<option value="'+t[0]+'"'+(f.type===t[0]?" selected":"")+">"+t[1]+"</option>";}).join("")+"</select>"+
+            '<label style="font-size:.75rem;display:flex;gap:.25rem;align-items:center"><input type="checkbox" data-k="req"'+(f.req?" checked":"")+'>Obrig.</label>'+
+            '<span style="display:flex;gap:.2rem"><button type="button" class="btn-soft btn-sm" data-mv="-1">↑</button><button type="button" class="btn-soft btn-sm" data-mv="1">↓</button></span>'+
+            '<button type="button" class="btn-danger btn-sm" data-del>✕</button>'+
+            '<input class="fld" data-k="opts" value="'+esc(f.opts||"")+'" placeholder="Opções separadas por ;" style="grid-column:1/-1;'+(f.type==="select"?"":"display:none")+'"></div>';
+        }).join("")+'<button type="button" class="btn-soft" data-add>+ Campo</button>';
+    }
+    function sync(){
+      box.querySelectorAll("[data-core]").forEach(function(i){F.core[i.getAttribute("data-core")]=i.value.trim()||F.core[i.getAttribute("data-core")];});
+      var st=box.querySelector("[data-statuses]");if(st) F.statuses=st.value;
+      box.querySelectorAll("[data-fi]").forEach(function(r){var f=F.fields[+r.getAttribute("data-fi")];r.querySelectorAll("[data-k]").forEach(function(i){var k=i.getAttribute("data-k");f[k]=i.type==="checkbox"?i.checked:i.value;});});
+    }
+    draw();
+    d.addEventListener("change",function(e){if(e.target.matches('[data-k="type"]')){var o=e.target.closest(".fe-row").querySelector('[data-k="opts"]');if(o) o.style.display=e.target.value==="select"?"":"none";}});
+    d.addEventListener("click",function(e){
+      var t=e.target;
+      if(t.closest("[data-add]")){sync();F.fields.push({id:"cf"+Date.now().toString(36),label:"Novo campo",type:"text"});draw();return;}
+      var r=t.closest("[data-fi]");
+      if(r&&t.closest("[data-del]")){sync();F.fields.splice(+r.getAttribute("data-fi"),1);draw();return;}
+      var mv=t.closest("[data-mv]");if(r&&mv){sync();var i=+r.getAttribute("data-fi"),j=i+(+mv.getAttribute("data-mv"));if(j>=0&&j<F.fields.length){var x=F.fields[i];F.fields[i]=F.fields[j];F.fields[j]=x;}draw();return;}
+      if(t.closest("[data-ef-save]")){sync();F.fields=F.fields.filter(function(f){return String(f.label||"").trim();});priv().ebdForm=F;privTouch();d._allowClose=true;d.close();render();toast("Formulário de matrícula salvo.","success");}
+    });
+  });
+};
+
+/* ---------- revistas ---------- */
+A.ebdMagEdit=function(){
+  ebdForm();var M=clone(priv().ebdMagazines),P=priv();
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem">📚 Revistas da EBD</div><p class="help" style="margin:0">Cadastre as revistas (lições) usadas em cada classe e trimestre. Elas aparecem na matrícula e na chamada.</p><div data-mg></div><button class="btn-soft" data-mg-add>+ Revista</button><button class="btn-main" data-mg-save>Salvar revistas</button></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;var box=d.querySelector("[data-mg]");
+    function draw(){box.innerHTML=M.map(function(m,i){
+      return '<div class="fe-row" data-mi="'+i+'" style="grid-template-columns:1fr 1fr auto"><input class="fld" data-k="name" value="'+esc(m.name||"")+'" placeholder="Nome da revista" style="grid-column:1/-1">'+
+        '<select class="fld" data-k="classId"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(m.classId===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>"+
+        '<input class="fld" data-k="period" value="'+esc(m.period||"")+'" placeholder="Trimestre/ano (ex.: 1º/2027)"><button type="button" class="btn-danger btn-sm" data-del>✕</button></div>';}).join("")||'<p class="help">Nenhuma revista cadastrada.</p>';}
+    function sync(){box.querySelectorAll("[data-mi]").forEach(function(r){var m=M[+r.getAttribute("data-mi")];r.querySelectorAll("[data-k]").forEach(function(i){m[i.getAttribute("data-k")]=i.value.trim();});});}
+    draw();
+    d.addEventListener("click",function(e){
+      if(e.target.closest("[data-mg-add]")){sync();M.push({id:"mg"+Date.now(),name:"",classId:"",period:""});draw();return;}
+      var r=e.target.closest("[data-mi]");if(r&&e.target.closest("[data-del]")){sync();M.splice(+r.getAttribute("data-mi"),1);draw();return;}
+      if(e.target.closest("[data-mg-save]")){sync();P.ebdMagazines=M.filter(function(m){return m.name;});privTouch();d._allowClose=true;d.close();render();toast("Revistas salvas.","success");}
+    });
+  });
+};
+
+/* ---------- CHAMADA ---------- */
+function lastSundayISO(){var d=new Date();d.setDate(d.getDate()-d.getDay());return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function ebdStudentsOf(classId){return priv().ebdEnroll.filter(function(e){return e.classId===classId&&ebdActive(e);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});}
+A.ebdCall=function(el){
+  ebdForm();var P=priv();
+  var pre=el&&el.getAttribute&&el.getAttribute("data-id")?P.ebdCalls.filter(function(c){return c.id===el.getAttribute("data-id");})[0]:null;
+  var call=pre?clone(pre):{id:"",date:new Date().getDay()===0?todayISO():lastSundayISO(),classId:(P.ebdClasses[0]||{}).id||"",lesson:"",title:"",magazine:"",teacher:"",teacherPresent:"sim",substitute:"",present:[],visitors:0,bibles:0,mags:0,offering:"",notes:""};
+  var memberNames=state.users.map(function(u){return u.name;}).filter(Boolean).sort(function(a,b){return a.localeCompare(b,"pt-BR");});
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.08rem">📋 Chamada da EBD</div><div data-cl-body></div>'+
+    '<div style="position:sticky;bottom:-1.2rem;background:var(--p4-card,#fff);padding:.6rem 0 .8rem;display:flex;gap:.5rem"><button class="btn-main" data-cl-save style="flex:1">Salvar chamada</button></div></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");
+    var body=d.querySelector("[data-cl-body]");
+    function cls(){return P.ebdClasses.filter(function(c){return c.id===call.classId;})[0]||{};}
+    function draw(){
+      var c=cls(),studs=ebdStudentsOf(call.classId);
+      var cts=classTeachers(c).filter(Boolean);
+      if(!call.teacher&&cts.length) call.teacher=cts[0];
+      var mags=P.ebdMagazines.filter(function(m){return !m.classId||m.classId===call.classId;});
+      var subIsOther=call.substitute&&memberNames.indexOf(call.substitute)<0;
+      body.innerHTML='<div class="safe-grid-sm">'+
+        '<div><label class="lbl">Data da aula</label><input class="fld" type="date" data-c="date" value="'+esc(call.date)+'"></div>'+
+        '<div><label class="lbl">Classe</label><select class="fld" data-c="classId">'+P.ebdClasses.map(function(x){return '<option value="'+x.id+'"'+(x.id===call.classId?" selected":"")+">"+esc(x.name)+"</option>";}).join("")+"</select></div>"+
+        '<div><label class="lbl">Nº da lição / aula</label><input class="fld" type="number" min="1" data-c="lesson" value="'+esc(call.lesson)+'"></div>'+
+        '<div><label class="lbl">Tema da lição (opcional)</label><input class="fld" data-c="title" value="'+esc(call.title)+'"></div>'+
+        '<div><label class="lbl">Revista</label><select class="fld" data-c="magazine"><option value="">—</option>'+mags.map(function(m){return "<option"+(m.name===call.magazine?" selected":"")+">"+esc(m.name)+"</option>";}).join("")+"</select></div>"+
+        '<div><label class="lbl">Professor(a) escalado(a)</label><input class="fld" data-c="teacher" list="cl_tea" value="'+esc(call.teacher)+'" placeholder="Escolha ou digite">'+
+          '<datalist id="cl_tea">'+cts.map(function(n){return '<option value="'+esc(n)+'">Professor(a) desta classe</option>';}).join("")+memberNames.filter(function(n){return cts.indexOf(n)<0;}).map(function(n){return '<option value="'+esc(n)+'">';}).join("")+"</datalist>"+
+          (cts.length>1?'<div class="vp-chips" style="margin-top:.3rem">'+cts.map(function(n){return '<button type="button" class="vp-pre" data-pick-t="'+esc(n)+'">'+esc(n.split(" ").slice(0,2).join(" "))+"</button>";}).join("")+"</div>":"")+"</div></div>"+
+        '<datalist id="cl_mem">'+memberNames.map(function(n){return '<option value="'+esc(n)+'">';}).join("")+"</datalist>"+
+        '<div class="card" style="display:grid;gap:.45rem;padding:.7rem"><b style="font-size:.88rem">O professor escalado compareceu?</b><div class="vp-chips">'+
+          '<label class="vp-chip req-opt'+(call.teacherPresent!=="nao"?" on":"")+'"><input type="radio" name="cl_tp" value="sim"'+(call.teacherPresent!=="nao"?" checked":"")+'> Sim</label>'+
+          '<label class="vp-chip req-opt'+(call.teacherPresent==="nao"?" on":"")+'"><input type="radio" name="cl_tp" value="nao"'+(call.teacherPresent==="nao"?" checked":"")+'> Não</label></div>'+
+          (call.teacherPresent==="nao"?'<div style="display:grid;gap:.4rem"><label class="lbl">Professor(a) que substituiu</label><select class="fld" data-sub-sel><option value="">Escolha da lista de membros…</option>'+memberNames.map(function(n){return "<option"+(n===call.substitute?" selected":"")+">"+esc(n)+"</option>";}).join("")+'<option value="__outro"'+(subIsOther?" selected":"")+'>Outra pessoa (não cadastrada) — digitar o nome</option></select>'+
+            '<input class="fld" data-sub-txt placeholder="Digite o nome do substituto" value="'+esc(subIsOther?call.substitute:"")+'" style="'+(subIsOther?"":"display:none")+'"></div>':"")+
+        "</div>"+
+        '<div class="card" style="display:grid;gap:.4rem;padding:.7rem"><div style="display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap"><b style="font-size:.88rem">Alunos ('+studs.length+') — marque quem veio</b><span style="display:flex;gap:.3rem"><button type="button" class="btn-soft btn-sm" data-all="1">Todos presentes</button><button type="button" class="btn-soft btn-sm" data-all="0">Limpar</button></span></div>'+
+          (studs.length?studs.map(function(e){var on=call.present.indexOf(e.id)>=0;return '<label class="vp-chip'+(on?" on":"")+'" style="justify-content:flex-start;border-radius:12px"><input type="checkbox" data-st="'+e.id+'"'+(on?" checked":"")+'> '+esc(e.name)+"</label>";}).join(""):'<p class="help" style="margin:0">Nenhum aluno ativo matriculado nesta classe.</p>')+
+          '<div class="help" style="margin:0" data-cnt></div></div>'+
+        '<div class="safe-grid-sm"><div><label class="lbl">Visitantes</label><input class="fld" type="number" min="0" data-c="visitors" value="'+esc(call.visitors)+'"></div>'+
+          '<div><label class="lbl">Bíblias</label><input class="fld" type="number" min="0" data-c="bibles" value="'+esc(call.bibles)+'"></div>'+
+          '<div><label class="lbl">Revistas</label><input class="fld" type="number" min="0" data-c="mags" value="'+esc(call.mags)+'"></div>'+
+          '<div><label class="lbl">Oferta (R$)</label><input class="fld" inputmode="decimal" data-c="offering" value="'+esc(call.offering)+'" placeholder="0,00"></div></div>'+
+        areaF("Observações da aula","cl_notes",call.notes||"","",2);
+      count();
+    }
+    function count(){var n=body.querySelectorAll("[data-st]:checked").length,t=body.querySelectorAll("[data-st]").length,c=body.querySelector("[data-cnt]");if(c) c.textContent=n+" presente(s) • "+(t-n)+" ausente(s)";}
+    function sync(){
+      body.querySelectorAll("[data-c]").forEach(function(i){call[i.getAttribute("data-c")]=i.value.trim();});
+      var tp=body.querySelector('input[name="cl_tp"]:checked');if(tp) call.teacherPresent=tp.value;
+      var ss=body.querySelector("[data-sub-sel]"),st=body.querySelector("[data-sub-txt]");
+      if(ss) call.substitute=ss.value==="__outro"?(st?st.value.trim():""):ss.value;
+      var n=body.querySelector("#cl_notes");if(n) call.notes=n.value;
+      call.present=[].map.call(body.querySelectorAll("[data-st]:checked"),function(i){return i.getAttribute("data-st");});
+    }
+    function loadExisting(){var ex=P.ebdCalls.filter(function(c){return c.date===call.date&&c.classId===call.classId&&c.id!==call.id;})[0];if(ex){call=clone(ex);toast("Já existe chamada desta classe neste dia — abrindo para editar.");}}
+    draw();
+    body.addEventListener("change",function(e){
+      var t=e.target;
+      if(t.matches('[data-c="classId"]')||t.matches('[data-c="date"]')){sync();if(t.matches('[data-c="classId"]')){call.present=[];call.teacher=classTeachers(cls()).filter(Boolean)[0]||"";}loadExisting();draw();return;}
+      if(t.name==="cl_tp"){sync();draw();return;}
+      if(t.matches("[data-sub-sel]")){var tx=body.querySelector("[data-sub-txt]");if(tx){tx.style.display=t.value==="__outro"?"":"none";if(t.value==="__outro") tx.focus();}return;}
+      if(t.matches("[data-st]")){t.closest(".vp-chip").classList.toggle("on",t.checked);count();}
+    });
+    body.addEventListener("click",function(e){var pt=e.target.closest("[data-pick-t]");if(pt){var ti=body.querySelector('[data-c="teacher"]');if(ti) ti.value=pt.getAttribute("data-pick-t");return;}var a=e.target.closest("[data-all]");if(!a) return;var on=a.getAttribute("data-all")==="1";body.querySelectorAll("[data-st]").forEach(function(i){i.checked=on;i.closest(".vp-chip").classList.toggle("on",on);});count();});
+    d.querySelector("[data-cl-save]").addEventListener("click",function(){
+      sync();
+      if(!call.date||!call.classId){toast("Escolha a data e a classe.","error");return;}
+      if(call.teacherPresent==="nao"&&!call.substitute){toast("Informe quem substituiu o professor.","error");return;}
+      call.enrolled=ebdStudentsOf(call.classId).length;
+      ["visitors","bibles","mags"].forEach(function(k){call[k]=parseInt(call[k],10)||0;});
+      if(!call.id){call.id="ca"+Date.now();P.ebdCalls.push(call);}
+      else{var i=P.ebdCalls.findIndex(function(c){return c.id===call.id;});if(i>=0) P.ebdCalls[i]=call;else P.ebdCalls.push(call);}
+      privTouch();d._allowClose=true;d.close();render();
+      toast("Chamada salva: "+call.present.length+" presente(s).","success");
+    });
+  });
+};
+A.ebdCallDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta chamada?",function(){priv().ebdCalls=priv().ebdCalls.filter(function(c){return c.id!==id;});privTouch();render();});};
+
+/* ---------- RELATÓRIOS (modelo provisório: o layout final será definido depois) ---------- */
+function offNum(v){return parseFloat(String(v||"0").replace(/\./g,"").replace(",","."))||0;}
+function money(n){return "R$ "+n.toFixed(2).replace(".",",");}
+function callStats(c){var pres=(c.present||[]).length,mat=c.enrolled||ebdStudentsOf(c.classId).length;return {mat:mat,pres:pres,aus:Math.max(0,mat-pres),vis:c.visitors||0,total:pres+(c.visitors||0),freq:mat?Math.round(pres*100/mat):0,off:offNum(c.offering)};}
+function reportShell(title,inner){
+  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#1c1917;margin:28px;font-size:12px}h1{font-size:17px;margin:0}h2{font-size:14px;margin:18px 0 6px}.sub{color:#57534e;margin:2px 0 14px}table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #a8a29e;padding:5px 6px;text-align:left}th{background:#f5f5f4}td.n,th.n{text-align:right}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.box{border:1px solid #d6d3d1;border-radius:6px;padding:6px}.box b{display:block;font-size:15px}.foot{margin-top:24px;color:#78716c;font-size:10px}@media print{.noprint{display:none}body{margin:12mm}}</style></head><body>'+
+    '<div class="noprint" style="margin-bottom:12px"><button onclick="window.print()">🖨️ Imprimir / salvar PDF</button></div>'+
+    "<h1>"+esc(state.church.name||"")+" — Escola Bíblica Dominical</h1><div class=sub>"+esc(title)+"</div>"+inner+
+    '<div class="foot">Gerado pelo app em '+new Date().toLocaleString("pt-BR")+". Modelo provisório de relatório.</div></body></html>";
+}
+function openReport(title,inner){
+  var html=reportShell(title,inner),w=null;
+  try{w=window.open("","_blank");}catch(e){}
+  if(w&&w.document){w.document.open();w.document.write(html);w.document.close();setTimeout(function(){try{w.focus();w.print();}catch(e){}},400);}
+  else{var b=new Blob([html],{type:"text/html"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=title.replace(/[^\w\- ]+/g,"")+".html";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1500);toast("Relatório baixado. Abra o arquivo e imprima.","success");}
+}
+function reportLesson(c){
+  var s=callStats(c),studs=priv().ebdEnroll.filter(function(e){return e.classId===c.classId;});
+  var pres=studs.filter(function(e){return (c.present||[]).indexOf(e.id)>=0;}),aus=ebdStudentsOf(c.classId).filter(function(e){return (c.present||[]).indexOf(e.id)<0;});
+  var inner='<table><tr><th>Data</th><td>'+fmtISO(c.date)+'</td><th>Classe</th><td>'+esc(ebdClassName(c.classId))+'</td></tr><tr><th>Lição nº</th><td>'+esc(c.lesson||"—")+'</td><th>Tema</th><td>'+esc(c.title||"—")+'</td></tr><tr><th>Revista</th><td>'+esc(c.magazine||"—")+'</td><th>Professor(a)</th><td>'+esc(c.teacher||"—")+(c.teacherPresent==="nao"?" — <b>faltou</b>; substituto(a): "+esc(c.substitute||"—"):" — compareceu")+"</td></tr></table>"+
+    '<div class="grid"><div class=box>Matriculados<b>'+s.mat+'</b></div><div class=box>Presentes<b>'+s.pres+'</b></div><div class=box>Ausentes<b>'+s.aus+'</b></div><div class=box>Visitantes<b>'+s.vis+'</b></div><div class=box>Total na aula<b>'+s.total+'</b></div><div class=box>Frequência<b>'+s.freq+'%</b></div><div class=box>Bíblias / Revistas<b>'+(c.bibles||0)+" / "+(c.mags||0)+'</b></div><div class=box>Oferta<b>'+money(s.off)+"</b></div></div>"+
+    "<h2>Presentes ("+pres.length+")</h2><table><tr><th>Nº</th><th>Nome</th></tr>"+pres.map(function(e){return "<tr><td>"+esc(e.num)+"</td><td>"+esc(e.name)+"</td></tr>";}).join("")+"</table>"+
+    "<h2>Ausentes ("+aus.length+")</h2><table><tr><th>Nº</th><th>Nome</th><th>Telefone</th></tr>"+aus.map(function(e){return "<tr><td>"+esc(e.num)+"</td><td>"+esc(e.name)+"</td><td>"+esc(e.phone||e.guardianPhone||"")+"</td></tr>";}).join("")+"</table>"+
+    (c.notes?"<h2>Observações</h2><p>"+esc(c.notes)+"</p>":"");
+  openReport("Relatório da aula — "+ebdClassName(c.classId)+" — "+fmtISO(c.date),inner);
+}
+function reportDay(date){
+  var calls=priv().ebdCalls.filter(function(c){return c.date===date;});
+  if(!calls.length){toast("Nenhuma chamada nesta data.","error");return;}
+  var T={mat:0,pres:0,aus:0,vis:0,total:0,off:0,bib:0,mag:0};
+  var rows=calls.map(function(c){var s=callStats(c);T.mat+=s.mat;T.pres+=s.pres;T.aus+=s.aus;T.vis+=s.vis;T.total+=s.total;T.off+=s.off;T.bib+=c.bibles||0;T.mag+=c.mags||0;
+    return "<tr><td>"+esc(ebdClassName(c.classId))+"</td><td>"+esc(c.teacherPresent==="nao"?(c.substitute+" (subst.)"):c.teacher)+"</td><td class=n>"+s.mat+"</td><td class=n>"+s.pres+"</td><td class=n>"+s.aus+"</td><td class=n>"+s.vis+"</td><td class=n>"+s.total+"</td><td class=n>"+s.freq+"%</td><td class=n>"+(c.bibles||0)+"</td><td class=n>"+(c.mags||0)+"</td><td class=n>"+money(s.off)+"</td></tr>";}).join("");
+  var inner="<table><tr><th>Classe</th><th>Professor(a)</th><th class=n>Matric.</th><th class=n>Pres.</th><th class=n>Aus.</th><th class=n>Visit.</th><th class=n>Total</th><th class=n>Freq.</th><th class=n>Bíblias</th><th class=n>Revistas</th><th class=n>Oferta</th></tr>"+rows+
+    "<tr><th>TOTAL</th><th>"+calls.length+" classe(s)</th><th class=n>"+T.mat+"</th><th class=n>"+T.pres+"</th><th class=n>"+T.aus+"</th><th class=n>"+T.vis+"</th><th class=n>"+T.total+"</th><th class=n>"+(T.mat?Math.round(T.pres*100/T.mat):0)+"%</th><th class=n>"+T.bib+"</th><th class=n>"+T.mag+"</th><th class=n>"+money(T.off)+"</th></tr></table>";
+  var missing=priv().ebdClasses.filter(function(cl){return !calls.some(function(c){return c.classId===cl.id;});});
+  if(missing.length) inner+='<p class="sub">Classes sem chamada neste dia: '+missing.map(function(c){return esc(c.name);}).join(", ")+"</p>";
+  openReport("Relatório geral do dia "+fmtISO(date),inner);
+}
+function reportPeriod(from,to){
+  var calls=priv().ebdCalls.filter(function(c){return (!from||c.date>=from)&&(!to||c.date<=to);});
+  if(!calls.length){toast("Nenhuma chamada no período.","error");return;}
+  var by={};calls.forEach(function(c){(by[c.classId]=by[c.classId]||[]).push(c);});
+  var G={aulas:0,pres:0,mat:0,vis:0,off:0,falt:0};
+  var rows=Object.keys(by).map(function(k){var L=by[k],p=0,m=0,v=0,o=0,f=0;L.forEach(function(c){var s=callStats(c);p+=s.pres;m+=s.mat;v+=s.vis;o+=s.off;if(c.teacherPresent==="nao") f++;});
+    G.aulas+=L.length;G.pres+=p;G.mat+=m;G.vis+=v;G.off+=o;G.falt+=f;
+    return "<tr><td>"+esc(ebdClassName(k))+"</td><td class=n>"+L.length+"</td><td class=n>"+(L.length?(p/L.length).toFixed(1).replace(".",","):0)+"</td><td class=n>"+(m?Math.round(p*100/m):0)+"%</td><td class=n>"+v+"</td><td class=n>"+f+"</td><td class=n>"+money(o)+"</td></tr>";}).join("");
+  /* frequência por aluno */
+  var stud=priv().ebdEnroll.filter(ebdActive).map(function(e){var L=calls.filter(function(c){return c.classId===e.classId;});var p=L.filter(function(c){return (c.present||[]).indexOf(e.id)>=0;}).length;return {e:e,aulas:L.length,p:p};}).filter(function(x){return x.aulas;})
+    .sort(function(a,b){return (b.p/b.aulas)-(a.p/a.aulas);});
+  var inner="<table><tr><th>Classe</th><th class=n>Aulas</th><th class=n>Média pres.</th><th class=n>Frequência</th><th class=n>Visitantes</th><th class=n>Faltas do prof.</th><th class=n>Ofertas</th></tr>"+rows+
+    "<tr><th>TOTAL</th><th class=n>"+G.aulas+"</th><th class=n>"+(G.aulas?(G.pres/G.aulas).toFixed(1).replace(".",","):0)+"</th><th class=n>"+(G.mat?Math.round(G.pres*100/G.mat):0)+"%</th><th class=n>"+G.vis+"</th><th class=n>"+G.falt+"</th><th class=n>"+money(G.off)+"</th></tr></table>"+
+    "<h2>Frequência por aluno</h2><table><tr><th>Aluno</th><th>Classe</th><th class=n>Presenças</th><th class=n>Aulas</th><th class=n>%</th></tr>"+stud.map(function(x){return "<tr><td>"+esc(x.e.name)+"</td><td>"+esc(ebdClassName(x.e.classId))+"</td><td class=n>"+x.p+"</td><td class=n>"+x.aulas+"</td><td class=n>"+Math.round(x.p*100/x.aulas)+"%</td></tr>";}).join("")+"</table>";
+  openReport("Relatório geral do período "+(from?fmtISO(from):"início")+" a "+(to?fmtISO(to):"hoje"),inner);
+}
+A.ebdReports=function(){
+  ebdForm();var P=priv();
+  var dates=P.ebdCalls.map(function(c){return c.date;}).filter(function(x,i,a){return a.indexOf(x)===i;}).sort().reverse();
+  var recent=P.ebdCalls.slice().sort(function(a,b){return b.date<a.date?-1:1;}).slice(0,30);
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem">📊 Relatórios da EBD</div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>Por aula (classe)</b><select class="fld" data-r-call>'+(recent.map(function(c){return '<option value="'+c.id+'">'+fmtISO(c.date)+" — "+esc(ebdClassName(c.classId))+(c.lesson?" — lição "+esc(c.lesson):"")+"</option>";}).join("")||"<option value=''>Nenhuma chamada ainda</option>")+'</select><button class="btn-main btn-sm" data-r="lesson">Gerar relatório da aula</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>Geral do dia (todas as classes)</b><select class="fld" data-r-day>'+(dates.map(function(d){return '<option value="'+d+'">'+fmtISO(d)+"</option>";}).join("")||"<option value=''>—</option>")+'</select><button class="btn-main btn-sm" data-r="day">Gerar relatório do dia</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>Geral do período</b><div class="safe-grid-sm"><input class="fld" type="date" data-r-from><input class="fld" type="date" data-r-to value="'+todayISO()+'"></div><button class="btn-main btn-sm" data-r="period">Gerar relatório do período</button></div>'+
+    '<p class="help" style="margin:0">Os relatórios abrem prontos para imprimir ou salvar em PDF. O modelo visual definitivo pode ser ajustado depois.</p></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-r]");if(!b) return;var k=b.getAttribute("data-r");
+      if(k==="lesson"){var c=P.ebdCalls.filter(function(x){return x.id===d.querySelector("[data-r-call]").value;})[0];if(c) reportLesson(c);else toast("Nenhuma chamada.","error");}
+      if(k==="day"){var dd=d.querySelector("[data-r-day]").value;if(dd) reportDay(dd);}
+      if(k==="period") reportPeriod(d.querySelector("[data-r-from]").value,d.querySelector("[data-r-to]").value);
+    });
+  });
+};
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -6577,7 +6863,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.2.0";var APP_BUILD=1795900327671;
+var APP_VERSION="4.3.1";var APP_BUILD=1795902840042;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -7364,3 +7650,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
+<!--ADALEX_FIM:1944201-->
