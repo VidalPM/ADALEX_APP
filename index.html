@@ -916,6 +916,7 @@ dialog.dz-dialog .adalex-panel{max-width:1100px;width:100%}
 .hl-back-title{font-weight:800;font-size:1rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.skin-p4:not(.p4-light) .hl-tile,body.skin-p4:not(.p4-light) .hl-hero,body.skin-p4:not(.p4-light) .hl-back-bar{border-color:rgba(255,255,255,.08)}
 body.skin-p4:not(.p4-light) .hl-back{background:rgba(255,255,255,.08)}
+.um-ov{position:fixed;inset:0;z-index:950;background:rgba(28,25,23,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px 10px;overflow:auto;-webkit-overflow-scrolling:touch}.um-box{position:relative;width:min(640px,100%);margin:auto 0;background:var(--p4-card,#fff);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}.um-box>.card{border:0;box-shadow:none}.um-x{position:absolute;top:.55rem;right:.55rem;z-index:2;width:36px;height:36px;border-radius:50%;border:1px solid #e7e5e4;background:#fff;font-size:1.1rem;cursor:pointer}body.um-open{overflow:hidden}
 #syncFab{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:900;display:none;align-items:center;gap:.45rem;padding:.75rem 1rem;border:0;border-radius:999px;background:#166534;color:#fff;font:800 .9rem/1.1 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;max-width:calc(100vw - 28px)}
 #syncFab.show{display:inline-flex;animation:syncPulse 2.2s ease-in-out infinite}
 #syncFab.busy{background:#57534e;animation:none;cursor:wait}
@@ -6844,7 +6845,7 @@ function tabUsers(){
     field("Departamento principal","us_dept",v.department)+
     '<div><label class="lbl">Foto (opcional)</label><div style="display:flex;gap:.6rem;align-items:center">'+avatar(currentPhoto,v.name||"P",48)+'<button type="button" class="btn-soft btn-sm" data-act="userPhotoForm">Foto do aparelho</button>'+(currentPhoto?'<button type="button" class="btn-danger btn-sm" data-act="userPhotoRemove">Remover</button>':"")+'</div></div>'+
     (f&&isUnder12(f)?'<div class="help" style="opacity:.8">🔒 Acessos individuais bloqueados (menor de 12 anos).</div>':accessBoxesHtml(v.role))+
-    '<div style="display:flex;gap:.5rem;justify-content:flex-end">'+(f?'<button type="button" class="btn-soft" data-act="userCancel">Cancelar</button>':"")+'<button type="button" class="btn-main" style="flex:1" data-act="saveUser">Salvar pessoa</button></div>'+
+    '<div style="display:flex;gap:.5rem;justify-content:flex-end"><button type="button" class="btn-soft" data-act="userCancel">Cancelar</button><button type="button" class="btn-main" style="flex:1" data-act="saveUser">Salvar pessoa</button></div>'+
   '</div>';
 
   /* Filter & Search bar */
@@ -6925,9 +6926,10 @@ function tabUsers(){
     '<button class="btn-main" style="width:100%" data-act="importCheck">Conferir lista antes de importar</button>'+
   '</div></details>';
 
-  return hd("Usuários, Cargos & Funções","Cadastre pessoas, crie novos cargos e atribua múltiplas funções na igreja.")+
-    '<div class="safe-grid-2" style="align-items:start">'+
-      form+
+  var modal=ui.userModal?'<div class="um-ov" data-um-ov role="dialog" aria-modal="true"><div class="um-box"><button type="button" class="um-x" data-act="userCancel" aria-label="Fechar">✕</button>'+form+'</div></div>':"";
+  return hd("Usuários, Cargos & Funções","Cadastre pessoas, crie novos cargos e atribua múltiplas funções na igreja.")+modal+
+    '<div class="card" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem"><button type="button" class="btn-main" data-act="userNew">➕ Cadastrar nova pessoa</button><button type="button" class="btn-soft" data-act="userPickEdit">✏️ Editar um membro</button><span class="help" style="margin:0">'+state.users.length+' pessoa(s) cadastrada(s)</span></div>'+
+    '<div>'+
       '<div style="display:flex;flex-direction:column;gap:.55rem">'+
         '<div class="safe-grid-sm">'+
           '<input class="fld" id="us_search" placeholder="Buscar por nome, código, cargo ou função..." value="'+esc(ui.userSearch)+'">'+
@@ -7518,7 +7520,10 @@ function render(){
     else if(ui.page==="ebd") html=headerHtml()+(can("verPaginaEBD")?ebdHtml():restrictedPageHtml());
     else if(String(ui.page).indexOf("cp:")===0) html=headerHtml()+customPageHtml(ui.page.slice(3));
     else html=headerHtml()+homeHtml();
+    var _umo=document.querySelector("[data-um-ov]");if(_umo) ui.umScroll=_umo.scrollTop;
     app.innerHTML=html;
+    var _umn=document.querySelector("[data-um-ov]");if(_umn&&ui.umScroll) _umn.scrollTop=ui.umScroll;
+    document.body.classList.toggle("um-open",!!_umn);
     try{updateSyncFab();}catch(e){}
     if(ui.page!=="admin-panel"){applyVarsIn(app);decorateEditPens(app);}
     document.getElementById("footName").textContent=state.church.name;
@@ -7931,13 +7936,29 @@ A.userPhotoRemove=function(){
 A.userFilter=function(el){ui.userFilter=el.getAttribute("data-f");render();};
 A.userFilterAll=function(){ui.userFilter="todos";ui.funcFilter="todas";ui.userSearch="";render();};
 A.userEdit=function(el){
-  var u=findUser(el.getAttribute("data-id"));
-  ui.userEditId=el.getAttribute("data-id");
+  var id=el.getAttribute?el.getAttribute("data-id"):el;
+  var u=findUser(id);
+  ui.userEditId=id;
   ui.userForm={functions:u&&Array.isArray(u.functions)?u.functions.slice():[],perms:clone((u&&u.perms)||{}),pages:clone((u&&u.pages)||{})};
-  ui.showNewRoleBox=false;ui.showFuncPicker=false;
-  render();window.scrollTo(0,0);
+  ui.showNewRoleBox=false;ui.showFuncPicker=false;ui.userModal=true;ui.umScroll=0;
+  render();
 };
-A.userCancel=function(){ui.userEditId=null;ui.userForm={functions:[]};ui.showNewRoleBox=false;ui.showFuncPicker=false;render();};
+A.userNew=function(){ui.userEditId=null;ui.userForm={functions:[]};ui.showNewRoleBox=false;ui.showFuncPicker=false;ui.userModal=true;ui.umScroll=0;render();setTimeout(function(){var n=document.getElementById("us_name");if(n) try{n.focus();}catch(e){}},80);};
+function userCloseModal(){ui.userEditId=null;ui.userForm={functions:[]};ui.showNewRoleBox=false;ui.showFuncPicker=false;ui.userModal=false;render();}
+A.userCancel=function(){if(!ui.userModal){userCloseModal();return;}openConfirm("Deseja realmente parar de editar e sair? O que não foi salvo será perdido.",userCloseModal);};
+document.addEventListener("click",function(e){if(e.target&&e.target.matches&&e.target.matches("[data-um-ov]")) A.userCancel();});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&ui.userModal&&!document.querySelector("dialog[open]")){e.preventDefault();A.userCancel();}});
+/* escolher um membro para editar */
+A.userPickEdit=function(){
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✏️ Editar membro</div><input class="fld" data-up-q placeholder="Buscar por nome, código ou cargo..." autocomplete="off"><div data-up-list style="display:grid;gap:.35rem;max-height:55vh;overflow:auto"></div></div>',function(d){
+    var q=d.querySelector("[data-up-q]"),box=d.querySelector("[data-up-list]");
+    function draw(){var t=q.value.trim().toLowerCase();
+      var L=state.users.filter(function(u){return !t||(String(u.name||"")+" "+(u.memberCode||"")+" "+roleObj(u.role).label+" "+(u.functions||[]).join(" ")).toLowerCase().indexOf(t)>=0;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}).slice(0,80);
+      box.innerHTML=L.map(function(u){return '<button type="button" class="card" data-up-id="'+u.id+'" style="display:flex;gap:.6rem;align-items:center;padding:.5rem .65rem;text-align:left;cursor:pointer;width:100%">'+avatar(u.photo,u.name,36)+'<span style="flex:1;min-width:0"><b style="font-size:.9rem">'+esc(u.name)+'</b><span class="help" style="display:block;margin:0">'+esc(roleObj(u.role).label)+(u.memberCode?" • cód. "+esc(u.memberCode):"")+"</span></span>✏️</button>";}).join("")||'<p class="help" style="margin:0">Ninguém encontrado.</p>';}
+    draw();q.addEventListener("input",draw);setTimeout(function(){try{q.focus();}catch(e){}},120);
+    box.addEventListener("click",function(e){var b=e.target.closest("[data-up-id]");if(!b) return;d.close();A.userEdit(b.getAttribute("data-up-id"));});
+  });
+};
 A.saveUser=function(){
   var name=v("us_name").trim();
   if(!name){toast("Informe o nome completo.","error");return;}
@@ -7966,10 +7987,17 @@ A.saveUser=function(){
   else{Object.assign(target,data);state.users.push(target);}
   syncMinorFlag(target);if(!bIso&&target.minorUntil&&todayISO()>=target.minorUntil) delete target.minorUntil;
   P0.updatedAt=Date.now();
-  ui.userEditId=null;ui.userForm={functions:[]};ui.showNewRoleBox=false;
+  var wasModal=ui.userModal,wasNew=!editing;
+  ui.userEditId=null;ui.userForm={functions:[]};ui.showNewRoleBox=false;ui.userModal=false;
   save();render();
   if(roleLevel(data.role)>=2&&!data.accessPassword) toast("Pessoa salva. Atenção: sem senha pessoal ela não consegue entrar como "+roleObj(data.role).label+".","error");
   else toast("Pessoa salva com sucesso!","success");
+  if(wasModal) setTimeout(function(){
+    openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">✅</div><div style="font-weight:900;font-size:1.05rem">'+esc(target.name)+' '+(wasNew?"cadastrado(a)":"atualizado(a)")+'</div>'+
+      '<div style="display:grid;gap:.45rem;margin-top:.3rem"><button class="btn-main" data-us-nx="edit">✏️ Editar outro membro</button><button class="btn-soft" data-us-nx="new">➕ Cadastrar nova pessoa</button><button class="btn-soft" data-us-nx="exit">Sair</button></div></div>',function(d){
+      d.addEventListener("click",function(e){var b=e.target.closest("[data-us-nx]");if(!b) return;var a=b.getAttribute("data-us-nx");d.close();if(a==="edit") setTimeout(A.userPickEdit,120);if(a==="new") setTimeout(A.userNew,120);});
+    });
+  },150);
 };
 A.userRole=function(el){var u=findUser(el.getAttribute("data-id"));if(u){u.role=el.value;save();render();toast("Cargo atualizado","success");}};
 function nextMemberCode(){
@@ -9499,7 +9527,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.9.3";var APP_BUILD=1795962583657;
+var APP_VERSION="4.9.4";var APP_BUILD=1795972553370;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
