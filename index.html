@@ -1372,6 +1372,9 @@ function migrate(s){
   DEFAULT_ROLES.forEach(function(dr){
     if(!s.roles.find(function(r){return r.id===dr.id;})) s.roles.push(Object.assign({},dr));
   });
+  /* cargo "Criança": identifica crianças quando não há data de nascimento */
+  if(!s.roles.find(function(r){return r.id==="crianca";})){var mi=s.roles.findIndex(function(r){return r.id==="membro";});s.roles.splice(mi>=0?mi:1,0,{id:"crianca",label:"Criança",cls:"b-amber",level:1,system:true});
+    if(s.permissions) Object.keys(s.permissions).forEach(function(k){var pk=s.permissions[k];if(pk&&typeof pk==="object"&&pk.crianca===undefined&&pk.membro!==undefined) pk.crianca=pk.membro;});}
   if(typeof s.church.secretariaPin!=="string") s.church.secretariaPin="";
   if(typeof s.church.tesourariaPin!=="string") s.church.tesourariaPin="";
   if(typeof s.church.ebdPin!=="string") s.church.ebdPin="";
@@ -3592,7 +3595,8 @@ function minorUntilFrom(iso){var m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2
 function isUnder12(u){
   if(!u) return false;
   var b=memberBirth(u);
-  if(b){var a=ageOf(b);return a!==""&&a<12;}
+  if(b){var a=ageOf(b);if(a!=="") return a<12;}
+  if(u.role==="crianca") return true;
   return !!(u.minorUntil&&todayISO()<u.minorUntil);
 }
 function syncMinorFlag(u){
@@ -7021,7 +7025,9 @@ function memberCategory(u){
   var b=memberBirth(u),ag=b?ageOf(b):"",kidsAge=Number(mcCfg().kidsAge)||9;
   var cargo=MC_OBREIRO.test(f.cargoMinisterial||"")?f.cargoMinisterial:((u.functions||[]).filter(function(x){return MC_OBREIRO.test(x);})[0]||"");
   if(man&&man!=="auto") return {k:man,cargo:man==="obreiro"?cargo:""};
-  if(ag!==""&&ag<kidsAge) return {k:"kids",cargo:""};
+  /* criança: prioridade para a idade; sem data de nascimento, vale o cargo/nível de acesso "Criança" */
+  if(ag!==""){if(ag<kidsAge) return {k:"kids",cargo:""};}
+  else if(u.role==="crianca"||/crian[cç]a|kids/i.test((f.cargoMinisterial||"")+" "+(f.tipoAdesao||""))) return {k:"kids",cargo:""};
   if(cargo) return {k:"obreiro",cargo:cargo};
   if(/congregad/i.test((f.cargoMinisterial||"")+" "+(f.tipoAdesao||"")+" "+(u.role||""))) return {k:"congregado",cargo:""};
   return {k:"membro",cargo:""};
@@ -10243,7 +10249,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.14.1";var APP_BUILD=1795986283141;
+var APP_VERSION="4.14.2";var APP_BUILD=1795987552957;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -11190,4 +11196,3 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2238518-->
