@@ -3797,7 +3797,7 @@ A.ebdCall=function(el){
         "</div>"+
         '<div class="card" style="display:grid;gap:.4rem;padding:.7rem"><div style="display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap"><b style="font-size:.88rem">Alunos ('+studs.length+') — marque quem veio</b><span style="display:flex;gap:.3rem;flex-wrap:wrap"><button type="button" class="btn-main btn-sm" data-qr-scan>📷 Ler QR das carteiras</button><button type="button" class="btn-soft btn-sm" data-all="1">Todos presentes</button><button type="button" class="btn-soft btn-sm" data-all="0">Limpar</button></span></div>'+
           '<p class="help" style="margin:0">Leia o QR da carteira com a câmera ou marque à mão. Quem não for marcado recebe <b>falta automaticamente</b>.</p>'+
-          (studs.length?studs.map(function(e){var on=call.present.indexOf(e.id)>=0;return '<label class="vp-chip'+(on?" on":"")+'" style="justify-content:flex-start;border-radius:12px"><input type="checkbox" data-st="'+e.id+'"'+(on?" checked":"")+'> '+esc(e.name)+"</label>";}).join(""):'<p class="help" style="margin:0">Nenhum aluno ativo matriculado nesta classe.</p>')+
+          (studs.length?studs.map(function(e){var on=call.present.indexOf(e.id)>=0,sc=call.scans&&call.scans[e.id];var hr=sc?new Date(sc).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";return '<div style="display:flex;gap:.35rem;align-items:center"><label class="vp-chip'+(on?" on":"")+'" style="justify-content:flex-start;border-radius:12px;flex:1"><input type="checkbox" data-st="'+e.id+'"'+(on?" checked":"")+'> '+esc(e.name)+(hr?' <small style="opacity:.75;margin-left:auto">📷 '+hr+'</small>':"")+"</label>"+(on?'<button type="button" class="btn-danger btn-sm" data-unpres="'+e.id+'" title="Excluir a presença">🗑️</button>':"")+"</div>";}).join(""):'<p class="help" style="margin:0">Nenhum aluno ativo matriculado nesta classe.</p>')+
           '<div class="help" style="margin:0" data-cnt></div></div>'+
         '<div class="safe-grid-sm"><div><label class="lbl">Visitantes</label><input class="fld" type="number" min="0" data-c="visitors" value="'+esc(call.visitors)+'"></div>'+
           '<div><label class="lbl">Bíblias</label><input class="fld" type="number" min="0" data-c="bibles" value="'+esc(call.bibles)+'"></div>'+
@@ -3819,10 +3819,10 @@ A.ebdCall=function(el){
     draw();
     body.addEventListener("change",function(e){
       var t=e.target;
-      if(t.matches('[data-c="classId"]')||t.matches('[data-c="date"]')){sync();if(t.matches('[data-c="classId"]')){call.present=[];call.teacher=classTeachers(cls()).filter(Boolean)[0]||"";}loadExisting();draw();return;}
+      if(t.matches('[data-c="classId"]')||t.matches('[data-c="date"]')){sync();if(t.matches('[data-c="classId"]')){call.present=[];call.scans={};call.teacher=classTeachers(cls()).filter(Boolean)[0]||"";}loadExisting();draw();return;}
       if(t.name==="cl_tp"){sync();draw();return;}
       if(t.matches("[data-sub-sel]")){var tx=body.querySelector("[data-sub-txt]");if(tx){tx.style.display=t.value==="__outro"?"":"none";if(t.value==="__outro") tx.focus();}return;}
-      if(t.matches("[data-st]")){t.closest(".vp-chip").classList.toggle("on",t.checked);count();}
+      if(t.matches("[data-st]")){if(!t.checked&&call.scans) delete call.scans[t.getAttribute("data-st")];sync();draw();}
     });
     body.addEventListener("click",function(e){
       if(e.target.closest("[data-qr-scan]")){
@@ -3830,18 +3830,30 @@ A.ebdCall=function(el){
           var q=parseQrPayload(code);if(!q) return {ok:false,msg:"Este QR não é de uma carteira da EBD."};
           var en=findEnrollFromQr(q);
           if(!en) return {ok:false,msg:"Aluno não encontrado nas matrículas deste aparelho"+(q.name?" ("+q.name+")":"")+(HAS_SERVER()?". Toque em “⬇️ Trazer do Drive” na aba EBD para atualizar as matrículas.":".")};
-          if(en.classId!==call.classId) return {ok:false,msg:en.name+" é da classe "+ebdClassName(en.classId)+", não desta."};
-          var cb=body.querySelector('[data-st="'+en.id+'"]');if(cb&&!cb.checked){cb.checked=true;cb.closest(".vp-chip").classList.add("on");count();}
-          toast("✅ Presença: "+en.name,"success");
-          return {ok:true,name:en.name};
+          var cn=ebdClassName(en.classId)||"sem classe";
+          if(en.classId!==call.classId) return {ok:false,name:en.name,cls:cn,msg:"❌ "+en.name+" é da classe "+cn+", não da classe "+ebdClassName(call.classId)+". Presença não registrada."};
+          if(!call.scans) call.scans={};
+          var cb=body.querySelector('[data-st="'+en.id+'"]');
+          if(call.scans[en.id]||(cb&&cb.checked)){
+            var hr=call.scans[en.id]?new Date(call.scans[en.id]).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";
+            return {ok:false,dup:true,name:en.name,cls:cn,msg:"⚠️ "+en.name+" ("+cn+") já está com presença nesta aula"+(hr?" — lida às "+hr:"")+". O mesmo QR não pode ser lido duas vezes."};
+          }
+          call.scans[en.id]=new Date().toISOString();
+          if(cb){cb.checked=true;cb.closest(".vp-chip").classList.add("on");}
+          sync();if(call.present.indexOf(en.id)<0) call.present.push(en.id);draw();
+          toast("✅ "+en.name+" • "+cn+" — presença registrada","success");
+          return {ok:true,name:en.name,cls:cn,msg:"✅ "+en.name+" • Classe "+cn+" — presença registrada."};
         });
         return;
       }
-      var pt=e.target.closest("[data-pick-t]");if(pt){var ti=body.querySelector('[data-c="teacher"]');if(ti) ti.value=pt.getAttribute("data-pick-t");return;}var a=e.target.closest("[data-all]");if(!a) return;var on=a.getAttribute("data-all")==="1";body.querySelectorAll("[data-st]").forEach(function(i){i.checked=on;i.closest(".vp-chip").classList.toggle("on",on);});count();});
+      var up=e.target.closest("[data-unpres]");if(up){var sid=up.getAttribute("data-unpres"),en2=P.ebdEnroll.filter(function(x){return x.id===sid;})[0];
+        openConfirm("Excluir a presença de "+(en2?en2.name:"este aluno")+" nesta aula? Ele ficará com falta e o QR da carteira poderá ser lido de novo.",function(){sync();call.present=call.present.filter(function(x){return x!==sid;});if(call.scans) delete call.scans[sid];draw();toast("Presença excluída.","success");});return;}
+      var pt=e.target.closest("[data-pick-t]");if(pt){var ti=body.querySelector('[data-c="teacher"]');if(ti) ti.value=pt.getAttribute("data-pick-t");return;}var a=e.target.closest("[data-all]");if(!a) return;var on=a.getAttribute("data-all")==="1";body.querySelectorAll("[data-st]").forEach(function(i){i.checked=on;});if(!on) call.scans={};sync();draw();});
     d.querySelector("[data-cl-save]").addEventListener("click",function(){
       sync();
       if(!call.date||!call.classId){toast("Escolha a data e a classe.","error");return;}
       if(call.teacherPresent==="nao"&&!call.substitute){toast("Informe quem substituiu o professor.","error");return;}
+      if(call.scans) Object.keys(call.scans).forEach(function(k){if(call.present.indexOf(k)<0) delete call.scans[k];});
       call.enrolled=ebdStudentsOf(call.classId).length;
       call.absent=ebdStudentsOf(call.classId).filter(function(e){return call.present.indexOf(e.id)<0;}).map(function(e){return e.id;}); /* falta automática */
       ["visitors","bibles","mags"].forEach(function(k){call[k]=parseInt(call[k],10)||0;});
@@ -5424,7 +5436,8 @@ function qrPopupHtml(cont){
   '<style>body{margin:0;background:#111;color:#fff;font-family:Arial,sans-serif;text-align:center}video{width:100%;max-height:72vh;object-fit:cover;background:#000}#m{padding:12px;font-size:16px;min-height:22px}button{margin:6px;padding:12px 18px;font-size:16px;border-radius:10px;border:0}</style></head><body>'+
   '<video id="v" playsinline muted autoplay></video><div id="m">Abrindo a câmera…</div><button onclick="window.close()">Fechar</button>'+
   '\x3Cscript>(function(){var cont='+(cont?"true":"false")+',v=document.getElementById("v"),m=document.getElementById("m"),busy=false,last="",lastAt=0,det=null;'+
-  'function send(t){var n=Date.now();if(t===last&&n-lastAt<2500)return;last=t;lastAt=n;try{window.opener.postMessage({adxQR:t},"*");}catch(e){}try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}m.textContent="✅ Lido! "+(cont?"Pode ler o próximo.":"");if(!cont)setTimeout(function(){window.close();},350);}'+
+  'function send(t){var n=Date.now();if(t===last&&n-lastAt<2500)return;last=t;lastAt=n;try{window.opener.postMessage({adxQR:t},"*");}catch(e){}try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}m.style.color="#fff";m.textContent="Lido! Conferindo…";if(!cont){clearTimeout(window._ct);window._ct=setTimeout(function(){window.close();},4000);}}'+
+  'window.addEventListener("message",function(e){var r=e.data&&e.data.adxRes;if(!r)return;clearTimeout(window._ct);m.textContent=r.text+(r.ok&&cont?" Pode ler o próximo.":"");m.style.color=r.ok?"#86efac":(r.dup?"#fde047":"#fca5a5");if(r.ok&&!cont)window._ct=setTimeout(function(){window.close();},1500);});'+
   'function dec(cv){if(det)return det.detect(cv).then(function(r){return r&&r[0]?r[0].rawValue:"";});if(window.jsQR){var c=cv.getContext("2d"),d=c.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,cv.width,cv.height);return Promise.resolve(r?r.data:"");}return Promise.resolve("");}'+
   'function tick(){if(busy||!v.videoWidth)return;busy=true;var cv=document.createElement("canvas"),w=Math.min(720,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(v,0,0,w,h);dec(cv).then(function(t){busy=false;if(t)send(t);}).catch(function(){busy=false;});}'+
   'function start(){navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){v.srcObject=s;v.play();m.textContent="Aponte para o QR da carteira";setInterval(tick,300);}).catch(function(e){m.textContent="Não foi possível abrir a câmera: "+(e&&e.message||e)+". Permita o uso da câmera e tente de novo.";});}'+
@@ -5450,12 +5463,17 @@ function openQrScanner(onCode){
   function say(t,ok){msg.textContent=t;msg.style.color=ok===false?"#b91c1c":(ok?"#15803d":"");msg.style.fontWeight=ok===undefined?"":"700";}
   function handle(code){
     if(!code) return;var now=Date.now();if(code===last&&now-lastAt<2500) return;last=code;lastAt=now;
-    var r=onCode(code);
-    if(r&&r.ok){
+    var r=onCode(code)||{};
+    var txt=r.msg||(r.ok?"Presença marcada: "+r.name:"QR não reconhecido.");
+    try{if(pop&&!pop.closed) pop.postMessage({adxRes:{ok:!!r.ok,dup:!!r.dup,text:txt}},"*");}catch(e){}
+    if(r.ok){
       try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}
-      list.insertAdjacentHTML("afterbegin",'<div class="vp-chip on" style="justify-content:flex-start;border-radius:10px">✅ '+esc(r.name)+"</div>");say("Presença marcada: "+r.name,true);
-      if(!d.querySelector("[data-qcont]").checked) setTimeout(function(){if(d.open) d.close();},450);
-    }else say(r&&r.msg||"QR não reconhecido.",false);
+      list.insertAdjacentHTML("afterbegin",'<div class="vp-chip on" style="justify-content:flex-start;border-radius:10px">✅ '+esc(r.name)+(r.cls?' <small style="opacity:.75">• '+esc(r.cls)+"</small>":"")+"</div>");say(txt,true);
+      if(!d.querySelector("[data-qcont]").checked) setTimeout(function(){if(d.open) d.close();},1300);
+    }else{
+      if(r.dup){try{navigator.vibrate&&navigator.vibrate([60,60,60]);}catch(e){}lastAt=now+2500;}
+      say(txt,false);
+    }
   }
   qrHandler=handle;
   function tick(){
@@ -8557,7 +8575,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.6.2";var APP_BUILD=1795922041463;
+var APP_VERSION="4.6.3";var APP_BUILD=1795925896602;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
