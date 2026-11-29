@@ -6698,7 +6698,7 @@ function betterName(oldN,newN){
 function buildImportPlan(recs){
   return recs.map(function(r,i){
     var d=recToData(r),u=matchUser(d),ch=[];
-    if(!u) return {i:i,d:d,u:null,isNew:true,changes:["Novo cadastro"],on:true};
+    if(!u) return {i:i,d:d,u:null,isNew:true,changes:["Novo cadastro"],on:true,codeCh:d.ficha.matricula?"Código de membro: "+d.ficha.matricula:""};
     var nn=betterName(u.name,d.name);if(nn!==u.name) ch.push("Nome: "+u.name+" → "+nn);
     var ob=memberBirth(u);if(d.birth&&d.birth!==ob) ch.push("Nascimento: "+(ob?fmtISO(ob):"—")+" → "+fmtISO(d.birth));
     if(d.email&&d.email!==String(u.email||"").toLowerCase()) ch.push("E-mail: "+(u.email||"—")+" → "+d.email);
@@ -6706,12 +6706,13 @@ function buildImportPlan(recs){
     var nf=d.functions.filter(function(f){return (u.functions||[]).map(plainName).indexOf(plainName(f))<0;});if(nf.length) ch.push("Funções: + "+nf.join(", "));
     var of=fichas()[u.id]||{},nfi=FICHA_FIELDS.filter(function(f){return d.ficha[f[0]]&&d.ficha[f[0]]!==of[f[0]];}).length;if(nfi) ch.push("Ficha: "+nfi+" campo(s) novos/atualizados");
     var nh=(d.ficha.historico||[]).length-(of.historico||[]).length;if(nh>0) ch.push("Histórico: +"+nh+" registro(s)");
-    return {i:i,d:d,u:u,isNew:false,newName:nn,changes:ch,on:ch.length>0};
+    var cc=(d.ficha.matricula||"")!==String(u.memberCode||"")?"Código de membro: "+(u.memberCode||"—")+" → "+(d.ficha.matricula||"(sem código)"):"";
+    return {i:i,d:d,u:u,isNew:false,newName:nn,changes:ch,on:ch.length>0,codeCh:cc};
   });
 }
 function applyImport(plan,opt){
   var P=priv(),stats={novos:0,atual:0,funcs:0,diz:0};P.memberBirth=P.memberBirth||{};state.functions=state.functions||[];
-  plan.forEach(function(it){if(!it.on) return;var d=it.d,u=it.u;
+  plan.forEach(function(it){if(!it.on){if(it.u) it._uid=it.u.id;return;}var d=it.d,u=it.u;
     if(!u){u={id:"u"+Date.now()+"_"+it.i,name:d.name,role:"membro",functions:[],cpf:"",memberCode:"",accessPassword:"",whatsapp:"",email:"",department:"",photo:"",perms:{},pages:{}};state.users.push(u);stats.novos++;}
     else{u.name=it.newName||u.name;stats.atual++;}
     if(d.email) u.email=d.email;if(d.phone) u.whatsapp=d.phone;
@@ -6722,9 +6723,14 @@ function applyImport(plan,opt){
     if(d.ficha.historico.length>=(cur.historico||[]).length) nf.historico=d.ficha.historico;
     if(d.ficha.movimentacoes.length>=(cur.movimentacoes||[]).length) nf.movimentacoes=d.ficha.movimentacoes;
     nf.importedAt=new Date().toISOString();fichas()[u.id]=nf;
-    if(opt.code&&!u.memberCode&&d.ficha.matricula&&!state.users.some(function(x){return x!==u&&String(x.memberCode)===d.ficha.matricula;})) u.memberCode=d.ficha.matricula;
+    it._uid=u.id;
     if(opt.diz&&/^sim$/i.test(d.ficha.dizimista)&&!P.tithers.some(function(t){return t.userId===u.id;})){P.tithers.push({id:"ti"+Date.now()+"_"+it.i,name:u.name,userId:u.id,envelope:nextEnvelope(),since:todayISO(),phone:u.whatsapp||"",status:"Ativo"});stats.diz++;}
   });
+  if(opt.code){
+    /* apaga todos os códigos anteriores e usa somente a matrícula do Sigloc */
+    state.users.forEach(function(x){x.memberCode="";});var used={};stats.codes=0;
+    plan.forEach(function(it){var u=it._uid?findUser(it._uid):it.u;var m=it.d.ficha.matricula;if(!u||!m||used[m]) return;u.memberCode=m;used[m]=1;stats.codes++;var f=fichas()[u.id];if(f&&!f.matricula) f.matricula=m;});
+  }
   try{fixEnrollNums();}catch(e){}
   save();privTouch();render();return stats;
 }
@@ -6746,24 +6752,26 @@ function importPreview(plan){
     d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");
     var box=d.querySelector("[data-ipv]");
     function draw(){
-      var nN=plan.filter(function(x){return x.isNew;}).length,nU=plan.filter(function(x){return !x.isNew&&x.changes.length;}).length,nS=plan.filter(function(x){return !x.isNew&&!x.changes.length;}).length,sel=plan.filter(function(x){return x.on;}).length;
-      var t=plainName(q),L=plan.filter(function(x){return (flt==="todos"||(flt==="novos"&&x.isNew)||(flt==="atual"&&!x.isNew&&x.changes.length)||(flt==="iguais"&&!x.isNew&&!x.changes.length))&&(!t||plainName(x.d.name).indexOf(t)>=0);});
+      function chg(x){return x.changes.length||(box._code&&x.codeCh);}
+      var nN=plan.filter(function(x){return x.isNew;}).length,nU=plan.filter(function(x){return !x.isNew&&chg(x);}).length,nS=plan.filter(function(x){return !x.isNew&&!chg(x);}).length,sel=plan.filter(function(x){return x.on;}).length;
+      var t=plainName(q),L=plan.filter(function(x){return (flt==="todos"||(flt==="novos"&&x.isNew)||(flt==="atual"&&!x.isNew&&chg(x))||(flt==="iguais"&&!x.isNew&&!chg(x)))&&(!t||plainName(x.d.name).indexOf(t)>=0);});
       box.innerHTML='<div class="grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem"><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nN+'</b><div class="help" style="margin:0">novos</div></div><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nU+'</b><div class="help" style="margin:0">a atualizar</div></div><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nS+'</b><div class="help" style="margin:0">sem mudança</div></div></div>'+
-        '<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-ipo="code"'+(box._code?" checked":"")+'> Usar a matrícula do Sigloc como código de membro de quem ainda não tem código</label>'+
+        '<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-ipo="code"'+(box._code?" checked":"")+'> <b>Código de membro = matrícula do Sigloc</b> (apaga todos os códigos anteriores; quem não tem matrícula no PDF fica sem código)</label>'+
         '<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-ipo="diz"'+(box._diz?" checked":"")+'> Incluir no rol de dizimistas quem está como “Dizimista: Sim” (envelope automático)</label>'+
         '<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+[["todos","Todos"],["novos","Novos"],["atual","Atualizar"],["iguais","Sem mudança"]].map(function(f){return '<button type="button" class="'+(flt===f[0]?"btn-main":"btn-soft")+' btn-sm" data-ipf="'+f[0]+'">'+f[1]+"</button>";}).join("")+'</div>'+
         '<input class="fld" data-ipq placeholder="Buscar nome…" value="'+esc(q)+'">'+
-        '<div style="display:grid;gap:.35rem;max-height:46vh;overflow:auto">'+L.map(function(x){return '<label class="card" style="display:flex;gap:.5rem;align-items:flex-start;padding:.5rem .6rem;cursor:pointer"><input type="checkbox" data-ipi="'+x.i+'"'+(x.on?" checked":"")+' style="margin-top:.2rem"><span style="flex:1;min-width:0"><b style="font-size:.88rem">'+esc(x.d.name)+'</b> <small style="font-weight:800;color:'+(x.isNew?"#15803d":(x.changes.length?"#1d4ed8":"#78716c"))+'">'+(x.isNew?"NOVO":(x.changes.length?"ATUALIZAR":"SEM MUDANÇA"))+'</small>'+
+        '<div style="display:grid;gap:.35rem;max-height:46vh;overflow:auto">'+L.map(function(x){return '<label class="card" style="display:flex;gap:.5rem;align-items:flex-start;padding:.5rem .6rem;cursor:pointer"><input type="checkbox" data-ipi="'+x.i+'"'+(x.on?" checked":"")+' style="margin-top:.2rem"><span style="flex:1;min-width:0"><b style="font-size:.88rem">'+esc(x.d.name)+'</b> <small style="font-weight:800;color:'+(x.isNew?"#15803d":(chg(x)?"#1d4ed8":"#78716c"))+'">'+(x.isNew?"NOVO":(chg(x)?"ATUALIZAR":"SEM MUDANÇA"))+'</small>'+(box._code&&x.codeCh?'<span class="help" style="display:block;margin:0;color:#1d4ed8">• '+esc(x.codeCh)+"</span>":"")+
           (x.isNew?'<span class="help" style="display:block;margin:0">'+esc([x.d.birth?"Nasc. "+fmtISO(x.d.birth):"",x.d.ficha.cargoMinisterial,x.d.functions.join(", "),x.d.ficha.historico.length?x.d.ficha.historico.length+" registro(s) de histórico":""].filter(Boolean).join(" • "))+"</span>":x.changes.map(function(c){return '<span class="help" style="display:block;margin:0">• '+esc(c)+"</span>";}).join(""))+"</span></label>";}).join("")+"</div>"+
         '<button class="btn-main" data-ip-go>Importar '+sel+" membro(s) selecionado(s)</button>";
     }
-    box._code=false;box._diz=false;draw();
-    box.addEventListener("change",function(e){var t=e.target;if(t.matches("[data-ipi]")){plan[+t.getAttribute("data-ipi")].on=t.checked;draw();}if(t.matches("[data-ipo]")){box["_"+t.getAttribute("data-ipo")]=t.checked;}});
+    box._code=true;box._diz=false;draw();
+    box.addEventListener("change",function(e){var t=e.target;if(t.matches("[data-ipi]")){plan[+t.getAttribute("data-ipi")].on=t.checked;draw();}if(t.matches("[data-ipo]")){box["_"+t.getAttribute("data-ipo")]=t.checked;draw();}});
     box.addEventListener("input",function(e){if(e.target.matches("[data-ipq]")){q=e.target.value;draw();var qi=box.querySelector("[data-ipq]");qi.focus();qi.setSelectionRange(q.length,q.length);}});
     box.addEventListener("click",function(e){var f=e.target.closest("[data-ipf]");if(f){flt=f.getAttribute("data-ipf");draw();return;}
       if(e.target.closest("[data-ip-go]")){var n=plan.filter(function(x){return x.on;}).length;if(!n){toast("Nenhum membro selecionado.","error");return;}
-        openConfirm("Importar "+n+" membro(s)? Os dados do PDF vão completar e atualizar as fichas.",function(){var st=applyImport(plan,{code:box._code,diz:box._diz});d._allowClose=true;d.close();
-          toast("Importação concluída: "+st.novos+" novo(s), "+st.atual+" atualizado(s)"+(st.funcs?", "+st.funcs+" função(ões) criada(s)":"")+(st.diz?", "+st.diz+" no rol de dizimistas":"")+".","success");});}
+        var outN=box._code?state.users.filter(function(u){return u.memberCode&&!plan.some(function(x){return x.u&&x.u.id===u.id&&x.d.ficha.matricula;});}).length:0;
+        openConfirm("Importar "+n+" membro(s)? Os dados do PDF vão completar e atualizar as fichas."+(box._code?" Todos os códigos de membro anteriores serão apagados e substituídos pelas matrículas do Sigloc"+(outN?" ("+outN+" pessoa(s) que não estão no PDF com matrícula ficarão sem código)":"")+".":""),function(){var st=applyImport(plan,{code:box._code,diz:box._diz});d._allowClose=true;d.close();
+          toast("Importação concluída: "+st.novos+" novo(s), "+st.atual+" atualizado(s)"+(st.funcs?", "+st.funcs+" função(ões) criada(s)":"")+(st.diz?", "+st.diz+" no rol de dizimistas":"")+(st.codes!=null?", "+st.codes+" código(s) do Sigloc":"")+".","success");});}
     });
   });
 }
@@ -6784,6 +6792,184 @@ function fichaReportHtml(u){
   if((f.historico||[]).length) h+="<h2>🗂️ Histórico do membro</h2><table><tr><th>Data</th><th>Tipo</th><th>Observação</th></tr>"+f.historico.map(function(x){return "<tr><td>"+fmtISO(x.data)+"</td><td>"+esc(x.tipo)+"</td><td>"+esc(x.obs)+"</td></tr>";}).join("")+"</table>";
   return h;
 }
+
+/* ===================== SINCRONIZAÇÃO AUTOMÁTICA =====================
+   Cada vez que um gestor salva algo, o app envia sozinho para o servidor
+   (dados públicos + dados privados). Os outros aparelhos conferem o servidor
+   a cada 15 s (e ao abrir/voltar ao app) e recebem na hora.
+   Se duas pessoas mexeram ao mesmo tempo, as alterações são mescladas
+   item a item (membro, aviso, chamada, lançamento…) em vez de uma apagar a outra. */
+var SYNC_K="adalex_sk_v1",BASE_PUB="adalex_base_pub_v1",BASE_PRIV="adalex_base_priv_v1";
+var AS={timer:null,busy:false,again:false,state:"",err:"",lastOk:0,privBusy:false,applyQuiet:false};
+function obfS(s){try{return btoa(unescape(encodeURIComponent(String(s)))).split("").reverse().join("");}catch(e){return "";}}
+function deobfS(s){try{return decodeURIComponent(escape(atob(String(s).split("").reverse().join(""))));}catch(e){return "";}}
+function setSyncCred(pw){syncPwMem=pw||"";try{if(pw) localStorage.setItem(SYNC_K,obfS(pw));else localStorage.removeItem(SYNC_K);}catch(e){}}
+function syncCred(){if(syncPwMem) return syncPwMem;try{var v=localStorage.getItem(SYNC_K);if(v) syncPwMem=deobfS(v);}catch(e){}return syncPwMem||"";}
+/* ---- assinaturas (hashes) para saber o que mudou desde a última sincronização ---- */
+function hstr(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+":"+s.length;}
+function hval(v){return hstr(v===undefined?"u":JSON.stringify(v));}
+function isIdArr(a){return Array.isArray(a)&&a.length>0&&a.every(function(x){return x&&typeof x==="object"&&!Array.isArray(x)&&x.id!=null;});}
+function isPlainObj(o){return o&&typeof o==="object"&&!Array.isArray(o);}
+function sigOf(obj){var s={h:hval(obj),k:{}};if(!isPlainObj(obj)) return s;Object.keys(obj).forEach(function(k){var v=obj[k],e={h:hval(v)};
+  if(isIdArr(v)){e.i={};v.forEach(function(x){e.i[String(x.id)]=hval(x);});}
+  else if(Array.isArray(v)&&v.every(function(x){return x==null||typeof x!=="object";})){e.p=v.slice(0,500);}
+  else if(isPlainObj(v)){e.o={};Object.keys(v).forEach(function(kk){e.o[kk]=hval(v[kk]);});}
+  s.k[k]=e;});return s;}
+function stripVol(o){var c=Object.assign({},o);delete c.lastEditAt;delete c.publishedAt;delete c.membersCleanupV2;return c;}
+function pubSnap(){return stripVol(publishableState());}
+function getBase(k){try{var t=localStorage.getItem(k);return t?JSON.parse(t):null;}catch(e){return null;}}
+function setBase(k,o){try{localStorage.setItem(k,JSON.stringify(sigOf(o)));}catch(e){}}
+/* mescla três vias: base (assinatura), local e remoto */
+function merge3Val(bh,l,r){var hl=hval(l),hr=hval(r);if(hl===hr) return {v:l};if(bh&&hl===bh) return {v:r};if(bh&&hr===bh) return {v:l};return null;}
+function syncMerge(base,local,remote){
+  if(!isPlainObj(local)||!isPlainObj(remote)) return local;
+  var bk=(base&&base.k)||{},out={},keys={};Object.keys(local).concat(Object.keys(remote)).forEach(function(k){keys[k]=1;});
+  Object.keys(keys).forEach(function(k){
+    var b=bk[k],l=local[k],r=remote[k],m=merge3Val(b&&b.h,l,r);
+    if(m){if(m.v!==undefined) out[k]=m.v;return;}
+    if((isIdArr(l)||Array.isArray(l)&&!l.length)&&(isIdArr(r)||Array.isArray(r)&&!r.length)&&(isIdArr(l)||isIdArr(r))){
+      var bi=(b&&b.i)||{},L={},R={},res=[],seen={};(l||[]).forEach(function(x){L[String(x.id)]=x;});(r||[]).forEach(function(x){R[String(x.id)]=x;});
+      function pick(id){if(seen[id]) return;seen[id]=1;var li=L[id],ri=R[id],bh=bi[id];
+        if(li&&ri){var mm=merge3Val(bh,li,ri);res.push(mm?mm.v:li);return;}
+        if(li&&!ri){if(bh&&hval(li)===bh) return;res.push(li);return;}
+        if(!li&&ri){if(bh&&hval(ri)===bh) return;res.push(ri);}}
+      (r||[]).forEach(function(x){pick(String(x.id));});(l||[]).forEach(function(x){pick(String(x.id));});
+      out[k]=res;return;}
+    if(Array.isArray(l)&&Array.isArray(r)&&l.concat(r).every(function(x){return x==null||typeof x!=="object";})){
+      var bp=(b&&b.p)||[],un=[];l.concat(r).forEach(function(x){if(un.indexOf(x)<0) un.push(x);});
+      out[k]=un.filter(function(x){return !(bp.indexOf(x)>=0&&(l.indexOf(x)<0||r.indexOf(x)<0));});return;}
+    if(isPlainObj(l)&&isPlainObj(r)){var bo=(b&&b.o)||{},o2={},kk={};Object.keys(l).concat(Object.keys(r)).forEach(function(x){kk[x]=1;});
+      Object.keys(kk).forEach(function(x){var mm=merge3Val(bo[x],l[x],r[x]);var v=mm?mm.v:(l[x]!==undefined?l[x]:r[x]);if(v!==undefined) o2[x]=v;});out[k]=o2;return;}
+    out[k]=l!==undefined?l:r;
+  });
+  return out;
+}
+/* ---- servidor ---- */
+function fetchMeta(){return new Promise(function(res,rej){
+  if(IS_GAS){gasRun("getMeta",[],function(m){res(Number(m&&m.publishedAt)||0);},rej);return;}
+  serverGet("meta").then(function(t){var j=JSON.parse(t);res(Number(j&&j.out&&j.out.publishedAt)||0);}).catch(rej);});}
+function fetchDados(){return new Promise(function(res,rej){
+  function parse(t){try{var o=JSON.parse(t);if(!o||typeof o!=="object") throw 0;res(o);}catch(e){rej(new Error("Dados do servidor inválidos."));}}
+  if(IS_GAS){gasRun("appDados",[],parse,rej);return;}
+  serverGet("dados").then(parse).catch(rej);});}
+/* aplica o estado público vindo do servidor, mesclando com o que há de novo aqui */
+function applyRemotePub(o,localDirty){
+  var mergedPub=o;
+  if(localDirty){mergedPub=syncMerge(getBase(BASE_PUB),pubSnap(),stripVol(o));}
+  var keepPriv=state.priv,keepSubs=state.submissions,oldUsers={};(state.users||[]).forEach(function(u){oldUsers[u.id]=u;});
+  var ns=clone(mergedPub);ns.priv=keepPriv;ns.submissions=keepSubs||[];
+  /* campos que não vão para o servidor (contatos) continuam deste aparelho */
+  (ns.users||[]).forEach(function(u){var ou=oldUsers[u.id];if(!ou) return;if(!u.whatsapp&&ou.whatsapp) u.whatsapp=ou.whatsapp;if(!u.email&&ou.email) u.email=ou.email;if(!u.photo&&ou.photo) u.photo=ou.photo;});
+  ns.publishedAt=o.publishedAt;ns.lastEditAt=localDirty?Date.now():o.publishedAt;
+  state=migrate(merge(defaultState(),ns));
+  try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+  LOADED_PUBLISHED=String(o.publishedAt||"");setBase(BASE_PUB,stripVol(o));
+  try{localStorage.setItem(SEEN_KEY,LOADED_VERSION);}catch(e){}
+  return localDirty&&hval(pubSnap())!==hval(stripVol(o));
+}
+function userBusyEditing(){var a=document.activeElement;return !!(document.querySelector("dialog[open]")||ui.userModal||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!a.closest("#syncFab")));}
+function pubDirty(){var b=getBase(BASE_PUB);if(!b) return (Number(state.lastEditAt)||0)>(Number(state.publishedAt)||0)+2000;return hval(pubSnap())!==b.h;}
+/* ---- puxar do servidor (todos os aparelhos) ---- */
+remoteSync=function(force){
+  if(!HAS_SERVER()||rsync.busy) return;
+  if(!force&&Date.now()-rsync.last<8000) return;
+  rsync.busy=true;rsync.last=Date.now();
+  fetchMeta().then(function(pub){
+    if(!pub||pub<=(Number(state.publishedAt)||0)){rsync.busy=false;return;}
+    if(userBusyEditing()){rsync.busy=false;rsync.pending=pub;return;}
+    return fetchDados().then(function(o){rsync.busy=false;
+      if((Number(o.publishedAt)||0)<=(Number(state.publishedAt)||0)) return;
+      var dirty=pubDirty(),needPush=applyRemotePub(o,dirty);rsync.pending=null;
+      render();toast("📲 Atualizado com as últimas alterações.","success");
+      if(needPush) scheduleAutoSync(800);
+    });
+  }).catch(function(){rsync.busy=false;});
+  if(syncCred()&&syncCanSee()) privSyncPull();
+};
+/* ---- dados privados (EBD, dizimistas, tesouraria, fichas…) ---- */
+function privSyncPull(cb){
+  var pw=syncCred();if(!pw||AS.privBusy||!HAS_SERVER()){cb&&cb();return;}
+  AS.privBusy=true;
+  gasRun("lerPrivado",[pw],function(r){AS.privBusy=false;
+    if(!r||!r.ok||!r.txt){cb&&cb();return;}
+    var o;try{o=JSON.parse(r.txt);}catch(e){cb&&cb();return;}
+    var b=getBase(BASE_PRIV),rh=hval(o);
+    if(b&&b.h===rh){cb&&cb(false);return;}
+    if(userBusyEditing()&&!cb){return;}
+    var lp=state.priv||{},merged=b?syncMerge(b,lp,o):(hval(lp)===hval({})?o:syncMerge(null,lp,o));
+    state.priv=merged;setBase(BASE_PRIV,o);
+    try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+    if(!cb){render();}
+    var need=hval(merged)!==rh;
+    if(cb) cb(need,merged);else if(need) scheduleAutoSync(800);
+  },function(){AS.privBusy=false;cb&&cb();});
+}
+function privSyncPush(pw,done){
+  privSyncPull(function(){
+    var b=getBase(BASE_PRIV);if(b&&b.h===hval(state.priv||{})){done&&done(true);return;}
+    var txt=JSON.stringify(state.priv||{});
+    gasRun("salvarPrivado",[pw,txt],function(r){if(r&&r.ok){setBase(BASE_PRIV,state.priv||{});done&&done(true);}else done&&done(false,(r&&r.msg)||"Não foi possível salvar os dados privados.");},function(e){done&&done(false,(e&&e.message)||String(e));});
+  });
+}
+/* ---- enviar (gestor) ---- */
+function scheduleAutoSync(ms){
+  if(!HAS_SERVER()||AS.applyQuiet) return;
+  if(!syncCanSee()){return;}
+  clearTimeout(AS.timer);AS.timer=setTimeout(autoSyncNow,ms==null?2500:ms);
+}
+function autoSyncNow(){
+  var pw=syncCred();if(!pw){AS.state="need";updateSyncFab();return;}
+  if(AS.busy){AS.again=true;return;}
+  AS.busy=true;AS.state="busy";AS.err="";updateSyncFab();
+  function finish(ok,msg){AS.busy=false;AS.state=ok?"ok":"err";AS.err=msg||"";if(ok) AS.lastOk=Date.now();updateSyncFab();
+    if(!ok){if(/senha|autoriz|permiss/i.test(msg||"")){setSyncCred("");AS.state="need";updateSyncFab();toast("A senha de sincronização não foi aceita. Toque em “Ativar sincronização”.","error");}else setTimeout(function(){scheduleAutoSync(0);},20000);}
+    if(AS.again){AS.again=false;scheduleAutoSync(600);}
+    if(ok) setTimeout(function(){if(AS.state==="ok"){AS.state="";updateSyncFab();}},3000);}
+  function doPriv(){privSyncPush(pw,function(ok,msg){finish(ok,msg);});}
+  if(!pubDirty()){doPriv();return;}
+  function tryPub(n){
+    var sent=pubSnap();
+    publishNow(pw,false,function(r){
+      if(r.ok){setBase(BASE_PUB,sent);doPriv();return;}
+      if(r.conflito&&n<2){fetchDados().then(function(o){applyRemotePub(o,true);render();tryPub(n+1);}).catch(function(e){finish(false,(e&&e.message)||"Sem conexão.");});return;}
+      finish(false,r.erro||"Não foi possível sincronizar.");
+    },true);
+  }
+  tryPub(0);
+}
+/* save(): cada gravação de gestor agenda a sincronização */
+var _saveOrig=save;
+save=function(){_saveOrig();try{scheduleAutoSync();}catch(e){}};
+A.syncAll=function(){
+  if(!HAS_SERVER()){syncSetupDialog();return;}
+  if(syncCred()){scheduleAutoSync(0);return;}
+  askPassword("☁️ Ativar sincronização automática","Digite sua senha uma vez. A partir daí, tudo o que você salvar neste aparelho vai para todos os celulares e computadores sozinho, sem precisar tocar em nada.",function(pw,d,go){
+    busy(go,true,"Conferindo...");
+    gasRun("lerPrivado",[pw],function(r){busy(go,false,"Confirmar");if(!r||!r.ok){toast((r&&r.msg)||"Senha não aceita.","error");return;}
+      setSyncCred(pw);d._allowClose=true;d.close();toast("✅ Sincronização automática ativada neste aparelho.","success");scheduleAutoSync(0);privSyncPull();},
+      function(e){busy(go,false,"Confirmar");toast("Sem conexão com o servidor: "+((e&&e.message)||e),"error");});
+  });
+};
+updateSyncFab=function(){
+  var b=document.getElementById("syncFab");
+  if(!b){b=document.createElement("button");b.type="button";b.id="syncFab";b.setAttribute("data-act","syncAll");document.body.appendChild(b);}
+  var can=syncCanSee()&&HAS_SERVER()&&!ui.welcomePreview,st=AS.state,need=can&&!syncCred()&&pubDirty();
+  var show=can&&(st==="busy"||st==="ok"||st==="err"||need);
+  b.classList.toggle("show",show);b.classList.toggle("busy",st==="busy");
+  b.style.background=st==="ok"?"#15803d":(st==="err"?"#b45309":"");b.style.animation=st==="busy"||st==="ok"?"none":"";
+  b.innerHTML=st==="busy"?'☁️ <span>Sincronizando…</span>':(st==="ok"?'✅ <span>Sincronizado com todos</span>':(st==="err"?'⚠️ <span>Sem conexão — tentando de novo</span>':'🔄 <span>Ativar sincronização automática</span>'));
+  b.title=st==="err"?(AS.err||""):"Sincronização com todos os aparelhos";
+};
+startRemoteSync=function(){
+  if(!HAS_SERVER()) return;
+  setTimeout(function(){remoteSync(true);if(syncCanSee()&&syncCred()&&pubDirty()) scheduleAutoSync(1500);},1200);
+  setInterval(function(){if(document.visibilityState==="visible"){if(rsync.pending&&!userBusyEditing()) remoteSync(true);else remoteSync(false);}},15000);
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible") remoteSync(true);else if(AS.timer&&syncCred()){clearTimeout(AS.timer);autoSyncNow();}});
+  window.addEventListener("online",function(){remoteSync(true);scheduleAutoSync(500);});
+  window.addEventListener("focus",function(){remoteSync(true);});
+  document.addEventListener("focusout",function(){if(rsync.pending) setTimeout(function(){if(!userBusyEditing()) remoteSync(true);},600);});
+  if(!getBase(BASE_PUB)&&!((Number(state.lastEditAt)||0)>(Number(state.publishedAt)||0)+2000)) setBase(BASE_PUB,pubSnap());
+};
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -7636,6 +7822,7 @@ function openDecision(){
 
 /* ---------- login ---------- */
 function openLogin(){
+  try{setSyncCred("");}catch(e){}
   session={role:"visitante",userId:null,realRole:"visitante",visitorName:"",identified:false};
   saveSession();
   ui.forceGate=true;ui.welcomePreview=null;ui.loginError="";
@@ -9883,7 +10070,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.11.0";var APP_BUILD=1795978526282;
+var APP_VERSION="4.12.0";var APP_BUILD=1795980096812;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -10224,7 +10411,8 @@ function enterVisitor(raw){
 function loginStaff(raw){
   var pass=normalizePass(raw);
   if(!pass) return failLogin("Digite sua senha pessoal.");
-  if(HAS_SERVER()&&(passMatches(state.church.masterAdminPin,pass)||state.users.some(function(u){return passMatches(u.accessPassword,pass);}))) setTimeout(function(){privPull(pass,true);},400);
+  if(HAS_SERVER()&&(passMatches(state.church.masterAdminPin,pass)||state.users.some(function(u){return passMatches(u.accessPassword,pass)&&roleLevel(u.role)>=2;}))){setSyncCred(pass);setTimeout(function(){privSyncPull();},400);}
+  else if(HAS_SERVER()&&state.users.some(function(u){return passMatches(u.accessPassword,pass);})) setTimeout(function(){privPull(pass,true);},400);
   if(passMatches(state.church.masterAdminPin,pass)){
     var adm=findUser("u1")||{id:"u1",name:"Administrador",role:"admin_geral",photo:"",memberCode:""};
     return previewLogin(adm,"admin_geral",true,"password");
@@ -10553,7 +10741,7 @@ function askPassword(title,text,cb){
 function busy(btn,on,label){if(!btn) return;btn.disabled=!!on;if(label) btn.textContent=label;}
 /* núcleo da publicação: usado pelo diálogo e pelo botão Sincronizar */
 var syncPwMem="";
-function publishNow(pw,force,done){
+function publishNow(pw,force,done,skipPriv){
   var pub=publishableState();
   gasRun("publicar",[pw,JSON.stringify(pub),String(LOADED_PUBLISHED||""),!!force],function(r){
     if(r&&r.ok){
@@ -10565,7 +10753,7 @@ function publishNow(pw,force,done){
         if(IS_GAS){LOADED_VERSION=APP_VERSION+"|"+LOADED_PUBLISHED;try{localStorage.setItem(SEEN_KEY,LOADED_VERSION);}catch(e){}}
         done({ok:true});
       };
-      if(state.priv) privPush(pw,function(){fin();}); else fin();
+      if(skipPriv) fin();else if(state.priv&&typeof privSyncPush==="function") privSyncPush(pw,function(){fin();});else if(state.priv) privPush(pw,function(){fin();}); else fin();
     }else if(r&&r.conflito) done({conflito:true,publishedAt:r.publishedAt});
     else done({erro:(r&&r.msg)||"Não foi possível publicar."});
   },function(e){done({erro:"Erro ao publicar: "+((e&&e.message)||e)});});
@@ -10773,4 +10961,3 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2196436-->
