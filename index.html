@@ -5531,7 +5531,7 @@ function loadJsQR(){
 }
 function decodeQrFromCanvas(cv){
   if("BarcodeDetector" in window){
-    try{var bd=new BarcodeDetector({formats:["qr_code"]});return bd.detect(cv).then(function(r){return r&&r[0]?r[0].rawValue:"";}).catch(function(){return decodeWithJsQR(cv);});}catch(e){}
+    try{var bd;try{bd=new BarcodeDetector({formats:["qr_code","code_128","code_39","ean_13","ean_8","itf","upc_a","codabar","data_matrix"]});}catch(x){bd=new BarcodeDetector({formats:["qr_code"]});}return bd.detect(cv).then(function(r){return r&&r[0]?r[0].rawValue:"";}).catch(function(){return decodeWithJsQR(cv);});}catch(e){}
   }
   return decodeWithJsQR(cv);
 }
@@ -5550,7 +5550,7 @@ function qrPopupHtml(cont){
   'function dec(cv){if(det)return det.detect(cv).then(function(r){return r&&r[0]?r[0].rawValue:"";});if(window.jsQR){var c=cv.getContext("2d"),d=c.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,cv.width,cv.height);return Promise.resolve(r?r.data:"");}return Promise.resolve("");}'+
   'function tick(){if(busy||!v.videoWidth||document.getElementById("f").style.display==="flex")return;busy=true;var cv=document.createElement("canvas"),w=Math.min(720,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(v,0,0,w,h);dec(cv).then(function(t){busy=false;if(t)send(t);}).catch(function(){busy=false;});}'+
   'function start(){navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){v.srcObject=s;v.play();m.textContent="Aponte para o QR da carteira";setInterval(tick,300);}).catch(function(e){m.textContent="Não foi possível abrir a câmera: "+(e&&e.message||e)+". Permita o uso da câmera e tente de novo.";});}'+
-  'try{if("BarcodeDetector" in window)det=new BarcodeDetector({formats:["qr_code"]});}catch(e){}'+
+  'try{if("BarcodeDetector" in window){try{det=new BarcodeDetector({formats:["qr_code","code_128","code_39","ean_13","ean_8","itf","upc_a","codabar","data_matrix"]});}catch(x){det=new BarcodeDetector({formats:["qr_code"]});}}}catch(e){}'+
   'if(det)start();else{var sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";sc.onload=start;sc.onerror=function(){m.textContent="Sem internet para carregar o leitor de QR.";};document.head.appendChild(sc);}'+
   '})();\x3C/script></body></html>';
 }
@@ -6433,6 +6433,144 @@ function tesExpensesHtml(){
     (L.slice(0,30).map(function(e){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(e.desc||e.cat)+'</b><div class="help" style="margin:0">'+fmtISO(e.date)+" • "+esc(e.cat)+" • "+esc(e.pay||"")+(e.doc?" • nº "+esc(e.doc):"")+'</div></div><b style="white-space:nowrap;color:#b91c1c">'+money(e.value)+'</b><button class="btn-soft btn-sm" data-act="tesExpense" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="tesExpenseDel" data-id="'+e.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhuma saída lançada.</p>')+"</div></details>";
 }
 
+/* ===================== SECRETARIA: presença em Reunião Local e Culto de Ceia + relatórios do membro ===================== */
+var MEET_KINDS={reuniao:{icon:"🙋",label:function(){return T("meet_reuniao","Reunião local");}},ceia:{icon:"🍷",label:function(){return T("meet_ceia","Culto de Santa Ceia");}}};
+function meetings(){var P=priv();P.meetings=P.meetings||[];return P.meetings;}
+function canSecretaria(){return !!(session&&session.identified!==false&&(isManager()||["secretaria","diretoria","admin_geral"].indexOf(session.role)>=0||roleLevel(session.role)>=3));}
+function memberPool(){return state.users.filter(function(u){return u.name&&u.role!=="visitante"&&!isUnder12(u);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});}
+function memberQrPayload(u){return ["ADXMEM",u.id,u.memberCode||"",String(u.name||"").replace(/\|/g," ")].join("|");}
+/* identifica o membro a partir de QR da carteira de membro, carteira da EBD, envelope, código de barras (código de membro ou CPF) ou nome */
+function memberFromCode(code){
+  var s=String(code||"").trim();if(!s) return null;var p=s.split("|");
+  if(p[0]==="ADXMEM") return findUser(p[1])||state.users.filter(function(u){return p[3]&&u.name===p[3];})[0]||null;
+  if(p[0]==="ADXEBD"){var e=findEnrollFromQr(parseQrPayload(s)||{});return e&&e.userId?findUser(e.userId):(e?state.users.filter(function(u){return u.name===e.name;})[0]||null:null);}
+  if(p[0]==="ADXDIZ"){var t=findTitherFromQr(parseTitherQr(s)||{});return t&&t.userId?findUser(t.userId):null;}
+  var dig=s.replace(/\D/g,"");
+  if(dig&&dig.length===s.replace(/[\s.\-\/]/g,"").length){
+    var byCode=state.users.filter(function(u){var c=String(u.memberCode||"").replace(/\D/g,"");return c&&(c===dig||parseInt(c,10)===parseInt(dig,10));})[0];if(byCode) return byCode;
+    if(dig.length===11){var byCpf=state.users.filter(function(u){return u.cpf&&cpfMatches(u.cpf,dig);})[0];if(byCpf) return byCpf;}
+  }
+  var lo=s.toLowerCase();return state.users.filter(function(u){return String(u.name||"").toLowerCase()===lo;})[0]||null;
+}
+function meetLabel(m){return (m.title||MEET_KINDS[m.kind].label());}
+function openMeeting(kind,id){
+  var m=id?meetings().filter(function(x){return x.id===id;})[0]:null,isNew=!m;
+  if(!m){m={id:"mt"+Date.now(),kind:kind,date:todayISO(),title:MEET_KINDS[kind].label(),present:[],scans:{},how:{},notes:"",at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};meetings().push(m);}
+  kind=m.kind;var K=MEET_KINDS[kind];
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">'+K.icon+" Presença — "+esc(K.label())+'</div><div data-mt-body></div></div>',function(d){
+    d.classList.add("dz-dialog");
+    var body=d.querySelector("[data-mt-body]"),q="";
+    function hm(iso){return iso?new Date(iso).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";}
+    function mark(u,how){
+      if(!u) return {ok:false,msg:"Membro não encontrado."};
+      if(m.present.indexOf(u.id)>=0) return {ok:false,dup:true,name:u.name,photo:u.photo?imgSrc(u.photo):"",msg:"⚠️ "+u.name+" já está com presença"+(m.scans[u.id]?" (registrada às "+hm(m.scans[u.id])+")":"")+"."};
+      m.present.push(u.id);m.scans[u.id]=new Date().toISOString();m.how[u.id]=how;privTouch();draw();
+      return {ok:true,name:u.name,photo:u.photo?imgSrc(u.photo):"",msg:"✅ Presença registrada — "+meetLabel(m)};
+    }
+    function draw(){
+      var pool=memberPool(),pres=m.present.map(function(id){return findUser(id)||{id:id,name:"(removido)"};}).sort(function(a,b){return (m.scans[b.id]||"")<(m.scans[a.id]||"")?-1:1;});
+      var t=q.trim().toLowerCase(),dig=t.replace(/\D/g,""),res=[];
+      if(t.length>=2) res=pool.filter(function(u){return String(u.name).toLowerCase().indexOf(t)>=0||(dig&&String(u.memberCode||"").replace(/\D/g,"")===dig)||(dig.length===11&&u.cpf&&cpfMatches(u.cpf,dig));}).slice(0,8);
+      var hi={qr:"📷",manual:"✍️",barcode:"▥"};
+      body.innerHTML='<div class="safe-grid-sm"><div><label class="lbl">Data</label><input class="fld" type="date" data-mt="date" value="'+esc(m.date)+'"></div><div><label class="lbl">Descrição</label><input class="fld" data-mt="title" value="'+esc(m.title||"")+'"></div></div>'+
+        '<button class="btn-main" data-mt-scan style="min-height:54px;width:100%">📷 Escanear QR ou código de barras</button>'+
+        '<div><label class="lbl" for="mt_q">Entrada manual — nome, CPF ou código de membro</label><input class="fld" id="mt_q" value="'+esc(q)+'" placeholder="Digite para pesquisar…" autocomplete="off"></div>'+
+        (res.length?'<div style="display:grid;gap:.3rem">'+res.map(function(u){var on=m.present.indexOf(u.id)>=0;return '<button type="button" class="card" data-mt-add="'+u.id+'" style="display:flex;gap:.55rem;align-items:center;padding:.45rem .6rem;text-align:left;width:100%;cursor:pointer'+(on?";opacity:.55":"")+'">'+avatar(u.photo,u.name,34)+'<span style="flex:1;min-width:0"><b style="font-size:.88rem">'+esc(u.name)+'</b><span class="help" style="display:block;margin:0">'+esc(roleObj(u.role).label)+(u.memberCode?" • cód. "+esc(u.memberCode):"")+"</span></span>"+(on?"✅":"➕")+"</button>";}).join("")+"</div>":(t.length>=2?'<p class="help" style="margin:0">Ninguém encontrado.</p>':""))+
+        '<div class="card" style="padding:.6rem;display:grid;gap:.35rem"><div style="display:flex;justify-content:space-between;align-items:center"><b>Presentes: '+m.present.length+'</b><span class="help" style="margin:0">de '+pool.length+" membros ("+(pool.length?Math.round(m.present.length*100/pool.length):0)+"%)</span></div>"+
+          (pres.map(function(u){return '<div style="display:flex;gap:.5rem;align-items:center;border-top:1px solid #f5f5f4;padding-top:.3rem">'+avatar(u.photo,u.name,30)+'<span style="flex:1;min-width:0;font-size:.86rem"><b>'+esc(u.name)+'</b> <small class="help">'+(hi[m.how[u.id]]||"")+" "+hm(m.scans[u.id])+'</small></span><button type="button" class="btn-danger btn-sm" data-mt-del="'+u.id+'" title="Excluir presença">🗑️</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhuma presença ainda.</p>')+"</div>"+
+        '<div><label class="lbl">Observações</label><textarea class="fld" data-mt="notes" rows="2">'+esc(m.notes||"")+'</textarea></div>'+
+        '<div style="display:flex;gap:.45rem"><button class="btn-main" data-mt-done style="flex:1">Concluir</button><button class="btn-soft" data-mt-rep>📄 Relatório</button></div>';
+      var qi=body.querySelector("#mt_q");if(qi&&document.activeElement!==qi&&q){qi.focus();qi.setSelectionRange(q.length,q.length);}
+    }
+    draw();
+    body.addEventListener("input",function(e){if(e.target.id==="mt_q"){q=e.target.value;var pos=e.target.selectionStart;draw();var qi=body.querySelector("#mt_q");qi.focus();try{qi.setSelectionRange(pos,pos);}catch(x){}}});
+    body.addEventListener("change",function(e){var k=e.target.getAttribute("data-mt");if(k){m[k]=e.target.value;privTouch();}});
+    body.addEventListener("click",function(e){
+      var ad=e.target.closest("[data-mt-add]");if(ad){var r=mark(findUser(ad.getAttribute("data-mt-add")),"manual");if(r.ok){q="";draw();toast(r.name+" — presença registrada.","success");}else toast(r.msg,"error");return;}
+      var dl=e.target.closest("[data-mt-del]");if(dl){var uid=dl.getAttribute("data-mt-del"),u=findUser(uid)||{name:""};openConfirm("Excluir a presença de "+u.name+"?",function(){m.present=m.present.filter(function(x){return x!==uid;});delete m.scans[uid];delete m.how[uid];privTouch();draw();});return;}
+      if(e.target.closest("[data-mt-scan]")){ui.qrContinuous=true;openQrScanner(function(code){var u=memberFromCode(code);if(!u) return {ok:false,msg:"Não foi possível identificar o membro por este código."};var isBar=!/\|/.test(code);return mark(u,isBar?"barcode":"qr");});return;}
+      if(e.target.closest("[data-mt-rep]")){reportMeeting(m);return;}
+      if(e.target.closest("[data-mt-done]")){d.close();}
+    });
+    d.addEventListener("close",function(){if(!m.present.length&&isNew&&!m.notes){priv().meetings=meetings().filter(function(x){return x.id!==m.id;});}privTouch();render();if(m.present.length) toast(meetLabel(m)+": "+m.present.length+" presença(s) salva(s).","success");});
+  });
+}
+A.meetNew=function(el){openMeeting(el.getAttribute("data-kind"));};
+A.meetOpen=function(el){openMeeting(null,el.getAttribute("data-id"));};
+A.meetDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta lista de presença?",function(){priv().meetings=meetings().filter(function(x){return x.id!==id;});privTouch();render();});};
+A.meetRep=function(el){var m=meetings().filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(m) reportMeeting(m);};
+function reportMeeting(m){
+  var pool=memberPool(),pres=m.present.map(function(id){return findUser(id);}).filter(Boolean).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}),aus=pool.filter(function(u){return m.present.indexOf(u.id)<0;});
+  var hi={qr:"QR",manual:"Manual",barcode:"Cód. barras"};
+  function two(L,fn){var nc=L.length>60?3:2,h=Math.ceil(L.length/nc),parts=[];for(var z=0;z<nc;z++) parts.push(L.slice(z*h,(z+1)*h));if(nc===3) fn={head:"",row:function(){return "";}};return '<div class="cols" style="grid-template-columns:repeat('+nc+',1fr)">'+parts.map(function(P,pi){return "<table><tr><th class=n>#</th><th>Nome</th>"+fn.head+"</tr>"+P.map(function(u,i){return "<tr><td class=n>"+(pi*h+i+1)+"</td><td>"+esc(u.name)+"</td>"+fn.row(u)+"</tr>";}).join("")+"</table>";}).join("")+"</div>";}
+  var hs=function(iso){return iso?new Date(iso).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";};
+  var h='<div class="grid"><div class=box>Data<b>'+fmtISO(m.date)+'</b></div><div class=box>Presentes<b>'+pres.length+'</b></div><div class=box>Ausentes<b>'+aus.length+'</b></div><div class=box>Frequência<b>'+(pool.length?Math.round(pres.length*100/pool.length):0)+"%</b></div></div>"+
+    "<h2>✅ Presentes ("+pres.length+")</h2>"+(pres.length?two(pres,{head:"<th>Cargo</th><th>Hora</th><th>Via</th>",row:function(u){return "<td>"+esc(roleObj(u.role).label)+"</td><td>"+hs(m.scans[u.id])+"</td><td>"+(hi[m.how[u.id]]||"")+"</td>";}}):'<p class="sub">Nenhum.</p>')+
+    "<h2>❌ Ausentes ("+aus.length+")</h2>"+(aus.length?two(aus,{head:"<th>Cargo</th>",row:function(u){return "<td>"+esc(roleObj(u.role).label)+"</td>";}}):'<p class="sub">Todos presentes.</p>')+
+    (m.notes?"<h2>Observações</h2><p>"+esc(m.notes)+"</p>":"");
+  openReport(meetLabel(m)+" — "+fmtISO(m.date),h,"secretaria");
+}
+function reportMeetFreq(kind,from,to){
+  var L=meetings().filter(function(m){return (kind==="todos"||m.kind===kind)&&m.date>=from&&m.date<=to;}).sort(function(a,b){return a.date<b.date?-1:1;});
+  if(!L.length){toast("Nenhuma lista de presença no período.","error");return;}
+  var pool=memberPool(),rows=pool.map(function(u){var n=L.filter(function(m){return m.present.indexOf(u.id)>=0;}).length;return {u:u,n:n,pct:n/L.length};}).sort(function(a,b){return b.pct-a.pct||String(a.u.name).localeCompare(String(b.u.name),"pt-BR");});
+  var h='<div class="grid"><div class=box>Encontros<b>'+L.length+'</b></div><div class=box>Membros<b>'+pool.length+'</b></div><div class=box>Média de presentes<b>'+Math.round(L.reduce(function(s,m){return s+m.present.length;},0)/L.length)+'</b></div><div class=box>Frequência média<b>'+(pool.length?Math.round(L.reduce(function(s,m){return s+m.present.length;},0)*100/(L.length*pool.length)):0)+"%</b></div></div>"+
+    "<h2>Encontros</h2><table><tr><th>Data</th><th>Tipo / descrição</th><th class=n>Presentes</th><th class=n>%</th></tr>"+L.map(function(m){return "<tr><td>"+fmtISO(m.date)+"</td><td>"+esc(meetLabel(m))+"</td><td class=n>"+m.present.length+"</td><td class=n>"+(pool.length?Math.round(m.present.length*100/pool.length):0)+"%</td></tr>";}).join("")+"</table>"+
+    "<h2>Frequência por membro</h2>"+(function(){var nc=rows.length>60?3:2,hh=Math.ceil(rows.length/nc),parts=[];for(var z=0;z<nc;z++) parts.push(rows.slice(z*hh,(z+1)*hh));return '<div class="cols" style="grid-template-columns:repeat('+nc+',1fr)">'+parts.map(function(P,pi){return "<table><tr><th class=n>#</th><th>Nome</th><th class=n>Pres.</th><th class=n>%</th></tr>"+P.map(function(r,i){return "<tr"+(r.n?"":' style="color:#b91c1c"')+"><td class=n>"+(pi*hh+i+1)+"</td><td>"+esc(r.u.name)+"</td><td class=n>"+r.n+"/"+L.length+"</td><td class=n>"+Math.round(r.pct*100)+"%</td></tr>";}).join("")+"</table>";}).join("")+"</div>";})();
+  openReport("Frequência — "+(kind==="todos"?"Reuniões e Ceia":MEET_KINDS[kind].label())+" — "+fmtISO(from)+" a "+fmtISO(to),h,"secretaria");
+}
+A.meetFreq=function(){
+  var y=new Date().getFullYear();
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📊 Relatório de frequência</div><select class="fld" data-mf-k><option value="reuniao">'+esc(MEET_KINDS.reuniao.label())+'</option><option value="ceia">'+esc(MEET_KINDS.ceia.label())+'</option><option value="todos">Todos</option></select><div class="safe-grid-sm"><input class="fld" type="date" data-mf-from value="'+y+'-01-01"><input class="fld" type="date" data-mf-to value="'+todayISO()+'"></div><button class="btn-main" data-mf-go>Gerar relatório</button></div>',function(d){
+    d.querySelector("[data-mf-go]").addEventListener("click",function(){reportMeetFreq(d.querySelector("[data-mf-k]").value,d.querySelector("[data-mf-from]").value,d.querySelector("[data-mf-to]").value);});
+  });
+};
+function meetingsCardHtml(){
+  var L=meetings().slice().sort(function(a,b){return a.date<b.date?1:-1;}).slice(0,8);
+  return '<div class="card" style="display:grid;gap:.55rem;margin-bottom:.9rem;border:2px solid #bfdbfe;background:#eff6ff"><b>📋 Listas de presença</b>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.45rem"><button class="btn-main" data-act="meetNew" data-kind="reuniao" style="flex-direction:column;min-height:58px">🙋<span>'+esc(MEET_KINDS.reuniao.label())+'</span></button><button class="btn-main" data-act="meetNew" data-kind="ceia" style="flex-direction:column;min-height:58px">🍷<span>'+esc(MEET_KINDS.ceia.label())+'</span></button></div>'+
+    '<button class="btn-soft btn-sm" data-act="meetFreq" style="justify-self:start">📊 Relatório de frequência</button>'+
+    (L.length?'<div style="display:grid;gap:.3rem">'+L.map(function(m){return '<div style="display:flex;gap:.4rem;align-items:center;background:#fff;border-radius:10px;padding:.4rem .55rem"><span style="flex:1;min-width:0;font-size:.85rem"><b>'+MEET_KINDS[m.kind].icon+" "+esc(meetLabel(m))+'</b><span class="help" style="display:block;margin:0">'+fmtISO(m.date)+" • "+m.present.length+' presente(s)</span></span><button class="btn-soft btn-sm" data-act="meetOpen" data-id="'+m.id+'">✏️</button><button class="btn-soft btn-sm" data-act="meetRep" data-id="'+m.id+'">📄</button><button class="btn-danger btn-sm" data-act="meetDel" data-id="'+m.id+'">✕</button></div>';}).join("")+"</div>":"")+"</div>";
+}
+/* ---------- relatórios do membro ---------- */
+function memberFichaHtml(u){
+  var b=memberBirth(u),ag=b?ageOf(b):"",e=priv().ebdEnroll.filter(function(x){return x.userId===u.id;})[0],t=priv().tithers.filter(function(x){return x.userId===u.id;})[0];
+  return '<table><tr><th colspan=4 style="background:#1e3a5f;color:#fff">FICHA DO MEMBRO</th></tr><tr>'+(u.photo?'<td rowspan=5 style="width:26mm;text-align:center"><img src="'+esc(imgSrc(u.photo))+'" style="width:24mm;height:32mm;object-fit:contain"></td>':"")+
+    "<th>Nome</th><td colspan=2><b>"+esc(u.name)+"</b></td></tr><tr><th>Cargo</th><td colspan=2>"+esc(roleObj(u.role).label)+"</td></tr><tr><th>Funções</th><td colspan=2>"+esc((u.functions||[]).join(", ")||"—")+"</td></tr>"+
+    "<tr><th>Código de membro</th><td colspan=2>"+esc(u.memberCode||"—")+"</td></tr><tr><th>Nascimento</th><td colspan=2>"+(b?fmtISO(b)+(ag!==""?" ("+ag+" anos)":""):"—")+"</td></tr></table>"+
+    '<table style="margin-top:5px"><tr><th>WhatsApp</th><td>'+esc(u.whatsapp||"—")+"</td><th>E-mail</th><td>"+esc(u.email||"—")+"</td></tr><tr><th>Departamento</th><td>"+esc(u.department||"—")+"</td><th>Aluno da EBD</th><td>"+(e?"Sim — "+esc(ebdClassName(e.classId)||"")+" (matr. "+esc(e.num||"")+")":"Não")+"</td></tr><tr><th>Dizimista</th><td colspan=3>"+(t?"Sim — envelope "+esc(t.envelope||"—")+(t.since?", desde "+fmtISO(t.since):""):"Não")+"</td></tr></table>";
+}
+function memberPresenceHtml(u,year){
+  var L=meetings().filter(function(m){return !year||String(m.date).slice(0,4)===String(year);}).sort(function(a,b){return a.date<b.date?-1:1;});
+  function stat(k){var M=L.filter(function(m){return m.kind===k;}),n=M.filter(function(m){return m.present.indexOf(u.id)>=0;}).length;return {t:M.length,n:n};}
+  var r=stat("reuniao"),c=stat("ceia");
+  return '<h2>📋 Presença em reuniões e Ceia'+(year?" — "+year:"")+'</h2><div class="grid"><div class=box>'+esc(MEET_KINDS.reuniao.label())+'<b>'+r.n+"/"+r.t+(r.t?" ("+Math.round(r.n*100/r.t)+"%)":"")+'</b></div><div class=box>'+esc(MEET_KINDS.ceia.label())+'<b>'+c.n+"/"+c.t+(c.t?" ("+Math.round(c.n*100/c.t)+"%)":"")+"</b></div></div>"+
+    (L.length?"<table><tr><th>Data</th><th>Encontro</th><th>Situação</th></tr>"+L.map(function(m){var on=m.present.indexOf(u.id)>=0;return "<tr"+(on?"":' style="color:#b91c1c"')+"><td>"+fmtISO(m.date)+"</td><td>"+MEET_KINDS[m.kind].icon+" "+esc(meetLabel(m))+"</td><td>"+(on?"✅ Presente":"❌ Ausente")+"</td></tr>";}).join("")+"</table>":'<p class="sub">Nenhuma lista de presença registrada.</p>');
+}
+function memberQrLabel(u){var k=12,cv=document.createElement("canvas");cv.width=30*k;cv.height=30*k;var ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);drawQr(ctx,memberQrPayload(u),4.5*k,1*k,21*k);ctx.fillStyle="#000";ctx.textAlign="center";ctx.textBaseline="top";ctx.font="bold "+(2.4*k)+"px Arial";ctx.fillText(u.memberCode?"Membro nº "+u.memberCode:"Membro",15*k,22.2*k);ctx.font=(1.8*k)+"px Arial";txtFit(ctx,u.name||"",28*k,2).forEach(function(l,i){ctx.fillText(l,15*k,(25.2+i*2.1)*k);});return cv;}
+A.userReports=function(el){
+  var u=findUser(el.getAttribute("data-id"));if(!u) return;
+  var e=priv().ebdEnroll.filter(function(x){return x.userId===u.id;})[0],hasT=!!priv().tithers.filter(function(x){return x.userId===u.id;})[0]||contribsOfUser(u.id).length>0,y=new Date().getFullYear();
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="display:flex;gap:.6rem;align-items:center;padding-right:2.2rem">'+avatar(u.photo,u.name,44)+'<div><div style="font-weight:900;font-size:1.02rem">📊 Relatórios</div><div class="help" style="margin:0">'+esc(u.name)+"</div></div></div>"+
+    '<div><label class="lbl" for="ur_y">Ano</label><select class="fld" id="ur_y">'+[y,y-1,y-2].map(function(v){return "<option>"+v+"</option>";}).join("")+'<option value="">Todos</option></select></div>'+
+    '<button class="btn-main" data-ur="all">📚 Relatório completo do membro</button>'+
+    '<button class="btn-soft" data-ur="ficha">🪪 Ficha cadastral</button>'+
+    '<button class="btn-soft" data-ur="ebd"'+(e?"":" disabled")+'>🎓 Boletim da EBD'+(e?"":" (não matriculado)")+'</button>'+
+    '<button class="btn-soft" data-ur="tes"'+(hasT?"":" disabled")+'>💰 Dízimos e ofertas'+(hasT?"":" (sem lançamentos)")+'</button>'+
+    '<button class="btn-soft" data-ur="pres">📋 Presença em reuniões e Ceia</button>'+
+    '<button class="btn-soft" data-ur="qr">🔳 QR do membro (para as listas de presença)</button><div data-ur-qr style="display:grid;justify-items:center;gap:.3rem"></div></div>',function(d){
+    d.addEventListener("click",function(ev){var b=ev.target.closest("[data-ur]");if(!b||b.disabled) return;var a=b.getAttribute("data-ur"),yr=d.querySelector("#ur_y").value;
+      if(a==="ficha") openReport("Ficha cadastral — "+u.name,memberFichaHtml(u),"secretaria");
+      if(a==="ebd") openReport("Boletim individual — "+e.name,boletimHtml(e),"ebd");
+      if(a==="tes") openReport("Extrato individual de contribuições — "+u.name,indivReportHtml(infoOfUser(u.id),contribsOfUser(u.id),yr),"tesouraria");
+      if(a==="pres") openReport("Presença em reuniões e Ceia — "+u.name,memberFichaHtml(u).split("</table>")[0]+"</table>"+memberPresenceHtml(u,yr),"secretaria");
+      if(a==="all") openReport("Relatório completo do membro — "+u.name,memberFichaHtml(u)+memberPresenceHtml(u,yr)+(e?'<h2>🎓 Escola Bíblica Dominical</h2>'+boletimHtml(e).replace(/^[\s\S]*?<h2>📊/,"<h2>📊"):"")+(hasT?'<h2>💰 Dízimos e ofertas'+(yr?" — "+yr:"")+'</h2>'+indivReportHtml(infoOfUser(u.id),contribsOfUser(u.id),yr).replace(/^<table>[\s\S]*?<\/table>/,""):""),"secretaria");
+      if(a==="qr"){var cv=memberQrLabel(u),box=d.querySelector("[data-ur-qr]");cv.style.cssText="width:170px;height:170px;box-shadow:0 4px 14px rgba(0,0,0,.18)";box.innerHTML="";box.appendChild(cv);
+        var bt=document.createElement("button");bt.className="btn-soft btn-sm";bt.textContent="⬇️ Baixar etiqueta (3 x 3 cm)";bt.onclick=function(){var k=TQ.dpi/25.4,pw=Math.round(210*k),ph=Math.round(297*k),pc=document.createElement("canvas");pc.width=pw;pc.height=ph;var x=pc.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,pw,ph);x.drawImage(memberQrLabel(u),10*k,10*k,30*k,30*k);var blob=pdfFromPages([{url:pc.toDataURL("image/jpeg",.92),w:pw,h:ph}]),a2=document.createElement("a");a2.href=URL.createObjectURL(blob);a2.download="qr-membro-"+String(u.name).replace(/[^\w]+/g,"-")+".pdf";document.body.appendChild(a2);a2.click();setTimeout(function(){a2.remove();},1500);};box.appendChild(bt);}
+    });
+  });
+};
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -6533,7 +6671,7 @@ function prayerHtml(){return renderLayoutPage("prayer");}
 
 function areaButtonsPageHtml(area){return renderLayoutPage(area);}
 function secretariaHtml(){
-  return areaButtonsPageHtml("secretaria","Secretaria da Igreja","Solicitação de cartas, apresentação de crianças e atendimento da secretaria.");
+  return (canSecretaria()?meetingsCardHtml():"")+areaButtonsPageHtml("secretaria","Secretaria da Igreja","Solicitação de cartas, apresentação de crianças e atendimento da secretaria.");
 }
 function ebdHtml(){
   return areaButtonsPageHtml("ebd","Escola Bíblica Dominical","Revistas, materiais, chamada, inscrições e atendimento da EBD.");
@@ -6894,6 +7032,7 @@ function tabUsers(){
         '</select>'+
         (!u.memberCode?'<button class="btn-soft btn-sm" data-act="genMemberCode" data-id="'+u.id+'">Gerar Código</button>':"")+
         '<button class="btn-soft btn-sm" data-act="userEdit" data-id="'+u.id+'">Editar</button>'+
+        '<button class="btn-soft btn-sm" data-act="userReports" data-id="'+u.id+'" title="Relatórios do membro">📊 Relatórios</button>'+
         '<button class="btn-danger btn-sm" data-act="userDelete" data-id="'+u.id+'">Excluir</button>'+
       '</div>'+
     '</div>';
@@ -9527,7 +9666,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.9.4";var APP_BUILD=1795972553370;
+var APP_VERSION="4.10.0";var APP_BUILD=1795973790588;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
