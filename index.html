@@ -3472,7 +3472,7 @@ A.ebdAdd=function(){var e=readEnrollForm("enn_");if(!e.name){toast("Informe o no
     '<div style="display:grid;gap:.45rem;margin-top:.3rem"><button class="btn-main" data-en-more>➕ Cadastrar mais uma matrícula</button><button class="btn-soft" data-en-card>🪪 Gerar a carteira deste aluno</button><button class="btn-soft" data-en-exit>Sair</button></div></div>',function(d){
     d.querySelector("[data-en-more]").addEventListener("click",function(){d.close();ui.ebdNewOpen=true;ui.ebdLastClass=e.classId;render();
       setTimeout(function(){var cl=document.getElementById("enn_class");if(cl&&ui.ebdLastClass) cl.value=ui.ebdLastClass;var n=document.getElementById("enn_name");if(n){n.scrollIntoView({block:"center"});n.focus();}},60);});
-    d.querySelector("[data-en-card]").addEventListener("click",function(){d.close();generateCardsPdf([e],"carteira-"+(e.name||"aluno").replace(/[^\wÀ-ÿ ]+/g,"").replace(/\s+/g,"-")+".pdf");});
+    d.querySelector("[data-en-card]").addEventListener("click",function(){d.close();cardAction([e],"carteira-"+(e.name||"aluno").replace(/[^\wÀ-ÿ ]+/g,"").replace(/\s+/g,"-")+".pdf");});
     d.querySelector("[data-en-exit]").addEventListener("click",function(){d.close();ui.ebdNewOpen=false;render();window.scrollTo(0,0);});
   });
 };
@@ -5258,15 +5258,13 @@ function pdfFromPages(pages){
   add(x);add("trailer\n<< /Size "+(objs+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
   return new Blob(parts,{type:"application/pdf"});
 }
-function generateCardsPdf(list,fname){
-  if(!list.length){toast("Nenhum aluno para gerar carteira.","error");return;}
+function buildCardPages(list){
   var cfg=cardCfg(),L=cardsPerPage(),k=200/25.4; /* 200 dpi */
   var pw=Math.round(A4MM.w*k),ph=Math.round(A4MM.h*k);
   var gw=L.cols*CARD_MM.w+(L.cols-1)*CARD_GAP,gh=L.rows*CARD_MM.h+(L.rows-1)*CARD_GAP;
   var mx=(A4MM.w-gw)/2,my=(A4MM.h-gh)/2;
-  toast("Gerando "+list.length+" carteira(s)…");
   var photoSrcs=list.map(function(e){var u=e.userId?findUser(e.userId):null;return u&&u.photo?imgSrc(u.photo):"";});
-  Promise.all([loadImg(cardLogo())].concat(photoSrcs.map(loadImg))).then(function(r){
+  return Promise.all([loadImg(cardLogo())].concat(photoSrcs.map(loadImg))).then(function(r){
     var logo=r[0],photos=r.slice(1),pages=[];
     for(var p=0;p<list.length;p+=L.n){
       var cv=document.createElement("canvas");cv.width=pw;cv.height=ph;var ctx=cv.getContext("2d");
@@ -5278,12 +5276,53 @@ function generateCardsPdf(list,fname){
       ctx.fillStyle="#a8a29e";ctx.font=(2.6*k)+"px Arial";ctx.fillText("Carteiras da EBD • "+(cfg.year||"")+" • tamanho real 5,5 x 8 cm (imprimir em 100%, sem ajustar à página) • folha "+(p/L.n+1),mx*k,(A4MM.h-3.5)*k);
       pages.push({url:cv.toDataURL("image/jpeg",0.9),w:pw,h:ph});
     }
-    var blob=pdfFromPages(pages),url=URL.createObjectURL(blob),a=document.createElement("a");
+    return {pages:pages,logo:logo,photos:photos};
+  });
+}
+function generateCardsPdf(list,fname){
+  if(!list.length){toast("Nenhum aluno para gerar carteira.","error");return;}
+  var L=cardsPerPage();
+  toast("Gerando "+list.length+" carteira(s)…");
+  buildCardPages(list).then(function(res){
+    var pages=res.pages,blob=pdfFromPages(pages),url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download=fname||"carteiras-ebd.pdf";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1500);
     toast(list.length+" carteira(s) em "+pages.length+" folha(s) A4 ("+L.n+" por folha).","success");
   });
 }
-A.ebdCardOne=function(el){var e=priv().ebdEnroll.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(e) generateCardsPdf([e],"carteira-"+(e.name||"aluno").replace(/[^\wÀ-ÿ ]+/g,"").replace(/\s+/g,"-")+".pdf");};
+/* antes de gerar: escolher Visualizar ou Gerar PDF */
+function cardAction(list,fname){
+  if(!list.length){toast("Nenhum aluno para gerar carteira.","error");return;}
+  var L=cardsPerPage(),one=list.length===1;
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2rem">🪪</div><div style="font-weight:900;font-size:1.05rem">'+(one?"Carteira de "+esc(list[0].name):list.length+" carteiras")+'</div>'+
+    '<div class="help" style="margin:0">'+(one?"Tamanho 5,5 x 8 cm":Math.ceil(list.length/L.n)+" folha(s) A4 • "+L.n+" por folha")+'</div>'+
+    '<div style="display:grid;gap:.45rem;margin-top:.2rem"><button class="btn-soft" data-ca="view">👁 Visualizar</button><button class="btn-main" data-ca="pdf">⬇️ Gerar PDF</button></div></div>',function(d){
+    d.querySelector('[data-ca="pdf"]').addEventListener("click",function(){d.close();generateCardsPdf(list,fname);});
+    d.querySelector('[data-ca="view"]').addEventListener("click",function(){d.close();viewCards(list,fname);});
+  });
+}
+function viewCards(list,fname){
+  var one=list.length===1;
+  var d=openDialog('<div style="padding:1rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem">👁 '+(one?"Carteira":"Carteiras ("+list.length+")")+'</div><div data-vw style="display:grid;gap:.8rem;justify-items:center"><div class="help">Montando a visualização…</div></div>'+
+    '<div style="position:sticky;bottom:-1rem;background:var(--p4-card,#fff);padding:.6rem 0 .8rem;display:flex;gap:.5rem"><button class="btn-main" data-vw-pdf style="flex:1">⬇️ Gerar PDF</button><button class="btn-soft" data-close>Fechar</button></div></div>',function(){});
+  d.classList.add("dz-dialog");
+  d.querySelector("[data-vw-pdf]").addEventListener("click",function(){d.close();generateCardsPdf(list,fname);});
+  var box=d.querySelector("[data-vw]");
+  if(one){
+    var e=list[0],u=e.userId?findUser(e.userId):null,k=9;
+    Promise.all([loadImg(cardLogo()),loadImg(u&&u.photo?imgSrc(u.photo):"")]).then(function(r){
+      var cv=document.createElement("canvas");cv.width=Math.round(55*k);cv.height=Math.round(80*k);
+      drawStudentCard(cv.getContext("2d"),0,0,k,e,cardCfg(),{logo:r[0],photo:r[1]});
+      cv.style.cssText="width:min(78vw,330px);height:auto;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)";
+      box.innerHTML="";box.appendChild(cv);
+      box.insertAdjacentHTML("beforeend",'<div class="help" style="margin:0">Na impressão, a carteira sai com 5,5 x 8 cm.</div>');
+    });
+    return;
+  }
+  buildCardPages(list).then(function(res){
+    box.innerHTML=res.pages.map(function(p,i){return '<div style="display:grid;gap:.3rem;justify-items:center;width:100%"><div class="help" style="margin:0">Folha '+(i+1)+" de "+res.pages.length+'</div><img src="'+p.url+'" alt="Folha '+(i+1)+'" style="width:100%;max-width:560px;border:1px solid #e7e5e4;box-shadow:0 4px 14px rgba(0,0,0,.12)"></div>';}).join("");
+  });
+}
+A.ebdCardOne=function(el){var e=priv().ebdEnroll.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(e) cardAction([e],"carteira-"+(e.name||"aluno").replace(/[^\wÀ-ÿ ]+/g,"").replace(/\s+/g,"-")+".pdf");};
 A.ebdCardsBatch=function(){
   var P=priv(),L=cardsPerPage();
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem">🪪 Carteiras em lote</div>'+
@@ -5291,7 +5330,7 @@ A.ebdCardsBatch=function(){
     '<label class="vp-chip"><input type="checkbox" data-cb-active checked> Só alunos ativos</label>'+
     '<div data-cb-list style="max-height:40vh;overflow:auto;display:grid;gap:.3rem"></div>'+
     '<p class="help" style="margin:0">Tamanho real de 5,5 x 8 cm. Cabem <b>'+L.n+' carteiras por folha A4</b> ('+L.cols+' x '+L.rows+'). Na impressão escolha <b>Tamanho real / 100%</b>.</p>'+
-    '<button class="btn-main" data-cb-go>Gerar PDF das carteiras</button></div>',function(d){
+    '<button class="btn-main" data-cb-go>Continuar</button></div>',function(d){
     function sel(){var cl=d.querySelector("[data-cb-class]").value,act=d.querySelector("[data-cb-active]").checked;return P.ebdEnroll.filter(function(e){return (!cl||e.classId===cl)&&(!act||ebdActive(e));}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});}
     function draw(){var L2=sel();d.querySelector("[data-cb-list]").innerHTML=L2.map(function(e){return '<label class="vp-chip on" style="justify-content:flex-start;border-radius:10px"><input type="checkbox" data-cb-e="'+e.id+'" checked> '+esc(e.name)+' <small style="opacity:.7">• '+esc(ebdClassName(e.classId))+"</small></label>";}).join("")||'<p class="help">Nenhum aluno.</p>';}
     draw();
@@ -5299,7 +5338,7 @@ A.ebdCardsBatch=function(){
     d.querySelector("[data-cb-go]").addEventListener("click",function(){
       var ids=[].map.call(d.querySelectorAll("[data-cb-e]:checked"),function(i){return i.getAttribute("data-cb-e");});
       var list=P.ebdEnroll.filter(function(e){return ids.indexOf(e.id)>=0;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
-      generateCardsPdf(list,"carteiras-ebd.pdf");
+      d.close();cardAction(list,"carteiras-ebd.pdf");
     });
   });
 };
@@ -8461,7 +8500,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.4.2";var APP_BUILD=1795910774343;
+var APP_VERSION="4.4.3";var APP_BUILD=1795911904284;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
