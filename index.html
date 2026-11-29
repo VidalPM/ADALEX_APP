@@ -3478,7 +3478,7 @@ function tabEbd(){
   var clsFilter='<select class="fld" id="ebd_cf" data-act-change="ebdFilter"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(cf===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>";
   return hd("EBD — Matrículas","Matrículas da Escola Bíblica Dominical, ligadas à lista de membros. Quem está matriculado aparece como “Aluno(a) da EBD” na ficha do membro e nos documentos.")+
     privNoteHtml()+
-    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdFormEdit">⚙️ Formulário de matrícula</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas</button><button class="btn-soft" data-act="ebdCardsBatch">🪪 Carteiras em lote</button><button class="btn-soft" data-act="ebdCardCfg">🎨 Modelo da carteira</button></div>'+
+    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdFormEdit">⚙️ Formulário de matrícula</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas</button><button class="btn-soft" data-act="ebdCardsBatch">🪪 Carteiras em lote</button><button class="btn-soft" data-act="ebdCardCfg">🎨 Modelo da carteira</button></div>'+
     ebdRecentCallsHtml()+
     '<div class="card" style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:.7rem"><div><div style="font-size:1.4rem;font-weight:900">'+active+'</div><div class="help" style="margin:0">alunos ativos</div></div><div><div style="font-size:1.4rem;font-weight:900">'+P.ebdClasses.length+'</div><div class="help" style="margin:0">classes</div></div></div>'+
     '<details class="card" style="margin-bottom:.7rem"'+(ui.ebdNewOpen?" open":"")+'><summary style="font-weight:800;cursor:pointer">➕ Nova matrícula</summary><div style="display:grid;gap:.6rem;margin-top:.6rem">'+enrollFormHtml(null,"enn_")+'<button class="btn-main" data-act="ebdAdd">Matricular</button></div></details>'+
@@ -3763,6 +3763,40 @@ A.ebdMagEdit=function(){
 /* ---------- CHAMADA ---------- */
 function lastSundayISO(){var d=new Date();d.setDate(d.getDate()-d.getDay());return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function ebdStudentsOf(classId){return priv().ebdEnroll.filter(function(e){return e.classId===classId&&ebdActive(e);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});}
+/* ---------- chamada por QR: a presença vai para a classe do aluno ---------- */
+function ebdPhotoSrc(en){var u=en&&en.userId?findUser(en.userId):null;return u&&u.photo?imgSrc(u.photo):"";}
+function ebdNewCall(date,classId){var c=priv().ebdClasses.filter(function(x){return x.id===classId;})[0]||{};return {id:"ca"+Date.now()+Math.floor(Math.random()*1000),date:date,classId:classId,lesson:"",title:"",magazine:"",teacher:classTeachers(c).filter(Boolean)[0]||"",teacherPresent:"sim",substitute:"",present:[],scans:{},visitors:0,bibles:0,mags:0,offering:"",notes:"",byQr:true};}
+function ebdQrResolve(code){
+  var q=parseQrPayload(code);if(!q) return {err:{ok:false,msg:"Este QR não é de uma carteira da EBD."}};
+  var en=findEnrollFromQr(q);
+  if(!en) return {err:{ok:false,msg:"Aluno não encontrado nas matrículas deste aparelho"+(q.name?" ("+q.name+")":"")+(HAS_SERVER()?". Toque em “⬇️ Trazer do Drive” na aba EBD para atualizar as matrículas.":".")}};
+  if(!en.classId) return {err:{ok:false,name:en.name,photo:ebdPhotoSrc(en),msg:"❌ "+en.name+" não está matriculado(a) em nenhuma classe. Edite a matrícula e escolha a classe."}};
+  return {en:en,cls:ebdClassName(en.classId)||"",photo:ebdPhotoSrc(en)};
+}
+function ebdDupMsg(en,cls,iso){var hr=iso?new Date(iso).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";return "⚠️ "+en.name+" já está com presença na classe "+cls+" nesta aula"+(hr?" (lida às "+hr+")":"")+". O mesmo QR não pode ser lido duas vezes.";}
+/* grava direto na chamada salva da classe do aluno (cria a chamada do dia, se não existir) */
+function ebdQrSaveTo(en,date){
+  var P=priv(),cls=ebdClassName(en.classId);
+  var c=P.ebdCalls.filter(function(x){return x.date===date&&x.classId===en.classId;})[0];
+  if(!c){c=ebdNewCall(date,en.classId);P.ebdCalls.push(c);}
+  if(!c.scans) c.scans={};if(!c.present) c.present=[];
+  if(c.present.indexOf(en.id)>=0||c.scans[en.id]) return {ok:false,dup:true,name:en.name,cls:cls,photo:ebdPhotoSrc(en),msg:ebdDupMsg(en,cls,c.scans[en.id])};
+  c.present.push(en.id);c.scans[en.id]=new Date().toISOString();
+  var studs=ebdStudentsOf(en.classId);c.enrolled=studs.length;c.absent=studs.filter(function(e){return c.present.indexOf(e.id)<0;}).map(function(e){return e.id;});
+  privTouch();
+  return {ok:true,name:en.name,cls:cls,photo:ebdPhotoSrc(en),msg:"✅ Presença registrada na classe "+cls};
+}
+A.ebdQrCall=function(){
+  ebdForm();var date=new Date().getDay()===0?todayISO():lastSundayISO();
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📷 Chamada por QR — todas as classes</div><p class="help" style="margin:0">Leia as carteiras de qualquer classe: cada presença vai sozinha para a classe em que o aluno está matriculado. Quem não for lido fica com falta.</p><div><label class="lbl" for="qc_date">Data da aula</label><input class="fld" type="date" id="qc_date" value="'+date+'"></div><button class="btn-main" id="qc_go" style="width:100%">📷 Começar a ler</button></div>',function(d){
+    d.querySelector("#qc_go").addEventListener("click",function(){
+      var dt=d.querySelector("#qc_date").value||date;d._allowClose=true;d.close();
+      ui.qrContinuous=true;
+      var sd=openQrScanner(function(code){var r=ebdQrResolve(code);if(r.err) return r.err;return ebdQrSaveTo(r.en,dt);});
+      if(sd) sd.addEventListener("close",function(){render();});
+    });
+  });
+};
 A.ebdCall=function(el){
   ebdForm();var P=priv();
   var pre=el&&el.getAttribute&&el.getAttribute("data-id")?P.ebdCalls.filter(function(c){return c.id===el.getAttribute("data-id");})[0]:null;
@@ -3827,22 +3861,18 @@ A.ebdCall=function(el){
     body.addEventListener("click",function(e){
       if(e.target.closest("[data-qr-scan]")){
         openQrScanner(function(code){
-          var q=parseQrPayload(code);if(!q) return {ok:false,msg:"Este QR não é de uma carteira da EBD."};
-          var en=findEnrollFromQr(q);
-          if(!en) return {ok:false,msg:"Aluno não encontrado nas matrículas deste aparelho"+(q.name?" ("+q.name+")":"")+(HAS_SERVER()?". Toque em “⬇️ Trazer do Drive” na aba EBD para atualizar as matrículas.":".")};
-          var cn=ebdClassName(en.classId)||"sem classe";
-          if(en.classId!==call.classId) return {ok:false,name:en.name,cls:cn,msg:"❌ "+en.name+" é da classe "+cn+", não da classe "+ebdClassName(call.classId)+". Presença não registrada."};
+          var rr=ebdQrResolve(code);if(rr.err) return rr.err;
+          var en=rr.en,cn=rr.cls;
+          sync();
+          if(en.classId!==call.classId){var o=ebdQrSaveTo(en,call.date||todayISO());if(o.ok) toast("✅ "+en.name+" — presença registrada na classe "+cn,"success");return o;}
           if(!call.scans) call.scans={};
           var cb=body.querySelector('[data-st="'+en.id+'"]');
-          if(call.scans[en.id]||(cb&&cb.checked)){
-            var hr=call.scans[en.id]?new Date(call.scans[en.id]).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";
-            return {ok:false,dup:true,name:en.name,cls:cn,msg:"⚠️ "+en.name+" ("+cn+") já está com presença nesta aula"+(hr?" — lida às "+hr:"")+". O mesmo QR não pode ser lido duas vezes."};
-          }
+          if(call.scans[en.id]||(cb&&cb.checked)) return {ok:false,dup:true,name:en.name,cls:cn,photo:rr.photo,msg:ebdDupMsg(en,cn,call.scans[en.id])};
           call.scans[en.id]=new Date().toISOString();
           if(cb){cb.checked=true;cb.closest(".vp-chip").classList.add("on");}
           sync();if(call.present.indexOf(en.id)<0) call.present.push(en.id);draw();
-          toast("✅ "+en.name+" • "+cn+" — presença registrada","success");
-          return {ok:true,name:en.name,cls:cn,msg:"✅ "+en.name+" • Classe "+cn+" — presença registrada."};
+          toast("✅ "+en.name+" — presença registrada na classe "+cn,"success");
+          return {ok:true,name:en.name,cls:cn,photo:rr.photo,msg:"✅ Presença registrada na classe "+cn};
         });
         return;
       }
@@ -5434,16 +5464,31 @@ window.addEventListener("message",function(e){var d=e.data;if(d&&d.adxQR&&qrHand
 function qrPopupHtml(cont){
   return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ler QR</title>'+
   '<style>body{margin:0;background:#111;color:#fff;font-family:Arial,sans-serif;text-align:center}video{width:100%;max-height:72vh;object-fit:cover;background:#000}#m{padding:12px;font-size:16px;min-height:22px}button{margin:6px;padding:12px 18px;font-size:16px;border-radius:10px;border:0}</style></head><body>'+
-  '<video id="v" playsinline muted autoplay></video><div id="m">Abrindo a câmera…</div><button onclick="window.close()">Fechar</button>'+
+  '<div id="f" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);flex-direction:column;align-items:center;justify-content:center;padding:16px"></div><video id="v" playsinline muted autoplay></video><div id="m">Abrindo a câmera…</div><button onclick="window.close()">Fechar</button>'+
   '\x3Cscript>(function(){var cont='+(cont?"true":"false")+',v=document.getElementById("v"),m=document.getElementById("m"),busy=false,last="",lastAt=0,det=null;'+
   'function send(t){var n=Date.now();if(t===last&&n-lastAt<2500)return;last=t;lastAt=n;try{window.opener.postMessage({adxQR:t},"*");}catch(e){}try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}m.style.color="#fff";m.textContent="Lido! Conferindo…";if(!cont){clearTimeout(window._ct);window._ct=setTimeout(function(){window.close();},4000);}}'+
-  'window.addEventListener("message",function(e){var r=e.data&&e.data.adxRes;if(!r)return;clearTimeout(window._ct);m.textContent=r.text+(r.ok&&cont?" Pode ler o próximo.":"");m.style.color=r.ok?"#86efac":(r.dup?"#fde047":"#fca5a5");if(r.ok&&!cont)window._ct=setTimeout(function(){window.close();},1500);});'+
+  'window.addEventListener("message",function(e){var r=e.data&&e.data.adxRes;if(!r)return;clearTimeout(window._ct);var f=document.getElementById("f"),cc=r.ok?"#86efac":(r.dup?"#fde047":"#fca5a5"),es=function(x){return String(x||"").replace(/[<>&]/g,"");};f.innerHTML=(r.photo?"\x3Cimg src=\'"+r.photo.replace(/\'/g,"%27")+"\' style=\'width:160px;height:210px;object-fit:contain;background:#fff;border-radius:12px\'>":"")+"\x3Cdiv style=\'font-size:20px;font-weight:bold;margin-top:8px\'>"+es(r.name)+"\x3C/div>\x3Cdiv style=\'margin-top:6px;font-weight:bold;color:"+cc+"\'>"+es(r.text)+"\x3C/div>";f.style.display="flex";setTimeout(function(){f.style.display="none";},2000);m.textContent=r.ok&&cont?"Pode ler o próximo.":"";if(r.ok&&!cont)window._ct=setTimeout(function(){window.close();},2100);});'+
   'function dec(cv){if(det)return det.detect(cv).then(function(r){return r&&r[0]?r[0].rawValue:"";});if(window.jsQR){var c=cv.getContext("2d"),d=c.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,cv.width,cv.height);return Promise.resolve(r?r.data:"");}return Promise.resolve("");}'+
   'function tick(){if(busy||!v.videoWidth)return;busy=true;var cv=document.createElement("canvas"),w=Math.min(720,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(v,0,0,w,h);dec(cv).then(function(t){busy=false;if(t)send(t);}).catch(function(){busy=false;});}'+
   'function start(){navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){v.srcObject=s;v.play();m.textContent="Aponte para o QR da carteira";setInterval(tick,300);}).catch(function(e){m.textContent="Não foi possível abrir a câmera: "+(e&&e.message||e)+". Permita o uso da câmera e tente de novo.";});}'+
   'try{if("BarcodeDetector" in window)det=new BarcodeDetector({formats:["qr_code"]});}catch(e){}'+
   'if(det)start();else{var sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";sc.onload=start;sc.onerror=function(){m.textContent="Sem internet para carregar o leitor de QR.";};document.head.appendChild(sc);}'+
   '})();\x3C/script></body></html>';
+}
+/* mostra a foto + nome + mensagem por 2 segundos ao ler um QR */
+function qrFlash(r){
+  var old=document.getElementById("qrFlash");if(old) old.remove();
+  var col=r.ok?"#15803d":(r.dup?"#a16207":"#b91c1c");
+  var ini=String(r.name||"?").trim().split(/\s+/).map(function(w){return w[0];}).slice(0,2).join("").toUpperCase();
+  var el=document.createElement("div");el.id="qrFlash";
+  el.setAttribute("style","position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:1rem");
+  el.innerHTML='<div style="background:#fff;border-radius:20px;padding:1.2rem 1.1rem;width:min(340px,92vw);text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.4);border-top:8px solid '+col+'">'+
+    (r.photo?'<img src="'+esc(r.photo)+'" alt="" style="display:block;margin:0 auto;width:150px;height:200px;object-fit:contain;background:#f5f5f4;border-radius:12px;border:3px solid '+col+'">':'<div style="width:130px;height:130px;margin:0 auto;border-radius:50%;background:'+col+';color:#fff;font:900 2.6rem/130px system-ui">'+esc(ini)+'</div>')+
+    '<div style="font-weight:900;font-size:1.2rem;margin-top:.7rem;color:#1c1917">'+esc(r.name||"")+'</div>'+
+    '<div style="font-weight:800;font-size:1rem;margin-top:.35rem;color:'+col+'">'+esc(r.msg||"")+'</div></div>';
+  el.addEventListener("click",function(){el.remove();});
+  var host=document.querySelector("dialog[open]:last-of-type")||document.body;host.appendChild(el);
+  setTimeout(function(){if(el.parentNode) el.remove();},2000);
 }
 function openQrScanner(onCode){
   var stream=null,timer=null,busy=false,last="",lastAt=0,pop=null;
@@ -5465,11 +5510,12 @@ function openQrScanner(onCode){
     if(!code) return;var now=Date.now();if(code===last&&now-lastAt<2500) return;last=code;lastAt=now;
     var r=onCode(code)||{};
     var txt=r.msg||(r.ok?"Presença marcada: "+r.name:"QR não reconhecido.");
-    try{if(pop&&!pop.closed) pop.postMessage({adxRes:{ok:!!r.ok,dup:!!r.dup,text:txt}},"*");}catch(e){}
+    try{if(pop&&!pop.closed) pop.postMessage({adxRes:{ok:!!r.ok,dup:!!r.dup,text:txt,name:r.name||"",photo:r.photo||""}},"*");}catch(e){}
+    if(r.name) qrFlash(r);
     if(r.ok){
       try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}
       list.insertAdjacentHTML("afterbegin",'<div class="vp-chip on" style="justify-content:flex-start;border-radius:10px">✅ '+esc(r.name)+(r.cls?' <small style="opacity:.75">• '+esc(r.cls)+"</small>":"")+"</div>");say(txt,true);
-      if(!d.querySelector("[data-qcont]").checked) setTimeout(function(){if(d.open) d.close();},1300);
+      if(!d.querySelector("[data-qcont]").checked) setTimeout(function(){if(d.open) d.close();},2100);
     }else{
       if(r.dup){try{navigator.vibrate&&navigator.vibrate([60,60,60]);}catch(e){}lastAt=now+2500;}
       say(txt,false);
@@ -8575,7 +8621,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.6.3";var APP_BUILD=1795925896602;
+var APP_VERSION="4.6.4";var APP_BUILD=1795926790016;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
