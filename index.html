@@ -6838,7 +6838,7 @@ function fichaFormHtml(u){
   var f=Object.assign({},u?fichas()[u.id]||{}:{},(ui.userForm&&ui.userForm.ficha)||{}),hist=(u&&fichas()[u.id]&&fichas()[u.id].historico)||[],mov=(u&&fichas()[u.id]&&fichas()[u.id].movimentacoes)||[];
   var G=[["👤 Dados pessoais",["sexo","estadoCivil","naturalidade","profissao","escolaridade","curso","telefone"]],["🏠 Endereço e família",["rua","numero","complemento","bairro","cep","cidade","conjuge","dataCasamento"]],["⛪ Dados ministeriais",["igreja","cargoMinisterial","dataBatismo","dataConversao","comoConverteu","igrejaProcedencia","membroDesde","batizadoES","dizimista","tipoAdesao","observacoes"]]];
   var byK={};FICHA_FIELDS.forEach(function(x){byK[x[0]]=x;});
-  function inp(x){var v=f[x[0]]||"";return '<div'+(x[2]==="area"?' style="grid-column:1/-1"':"")+'><label class="lbl">'+esc(x[1])+'</label>'+(x[2]==="area"?'<textarea class="fld" rows="2" data-fi="'+x[0]+'">'+esc(v)+"</textarea>":'<input class="fld" data-fi="'+x[0]+'"'+(x[2]==="date"?' type="date"':"")+' value="'+esc(v)+'">')+"</div>";}
+  function inp(x){var v=f[x[0]]||"";return '<div'+(x[2]==="area"?' style="grid-column:1/-1"':"")+'><label class="lbl">'+esc(x[1])+'</label>'+(x[2]==="area"?'<textarea class="fld" rows="2" data-fi="'+x[0]+'">'+esc(v)+"</textarea>":fichaHasOpts(x[0])?fichaSelectHtml(x[0],v):'<input class="fld" data-fi="'+x[0]+'"'+(x[2]==="date"?' type="date"':"")+' value="'+esc(v)+'">')+"</div>";}
   var cat=u?memberCategory(u):null;
   return '<div data-fi-box style="display:grid;gap:.7rem">'+
     G.map(function(g){return '<div style="font-weight:800;font-size:.9rem;border-bottom:1px solid #e7e5e4;padding-bottom:.25rem;margin-top:.3rem">'+g[0]+'</div><div class="safe-grid-sm">'+g[1].map(function(k){return byK[k]?inp(byK[k]):"";}).join("")+"</div>";}).join("")+
@@ -7307,6 +7307,57 @@ A.pageArrange=function(el){
     d.querySelector("[data-ar-done]").addEventListener("click",function(){d.close();toast("Página organizada.","success");});
   });
 };
+
+/* ===================== FICHA: listas suspensas editáveis ===================== */
+var FICHA_OPTS_DEF={
+  sexo:["Masculino","Feminino"],
+  estadoCivil:["Solteiro(a)","Casado(a)","União estável","Divorciado(a)","Separado(a)","Viúvo(a)"],
+  escolaridade:["Não alfabetizado","Fundamental incompleto","Fundamental completo","Médio incompleto","Médio completo","Técnico","Superior incompleto","Superior completo","Pós-graduação","Mestrado","Doutorado"],
+  bairro:["Alexandra"],
+  cidade:["Paranaguá - PR"],
+  igreja:["ALEXANDRA"],
+  cargoMinisterial:["Membro","Auxiliar","Cooperador(a)","Diácono / Diaconisa","Presbítero","Evangelista","Pastor","Missionário(a)"],
+  comoConverteu:["Em culto na igreja","Evangelismo","Pela família","Por amigos","Escola Bíblica Dominical","Rádio / TV / Internet","Outro"],
+  batizadoES:["Sim","Não"],
+  dizimista:["Sim","Não"],
+  tipoAdesao:["Batismo","Transferência (carta de mudança)","Aclamação","Reconciliação"]
+};
+function fichaOptsAll(){var P=priv();P.fichaOpts=P.fichaOpts||{};return P.fichaOpts;}
+function fichaOptList(k){var o=fichaOptsAll();return (o[k]||FICHA_OPTS_DEF[k]||[]).slice();}
+function fichaHasOpts(k){return !!(FICHA_OPTS_DEF[k]||fichaOptsAll()[k]);}
+function fichaOptionsHtml(k,v){
+  var L=fichaOptList(k),norm=function(x){return String(x).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim();};
+  var has=!v||L.some(function(x){return norm(x)===norm(v);});
+  var cur=v&&!has?v:(L.filter(function(x){return norm(x)===norm(v);})[0]||"");
+  return '<option value="">— selecione —</option>'+(v&&!has?'<option value="'+esc(v)+'" selected>'+esc(v)+"</option>":"")+
+    L.map(function(x){return '<option value="'+esc(x)+'"'+(x===cur?" selected":"")+">"+esc(x)+"</option>";}).join("")+'<option value="__edit__">✏️ Editar esta lista…</option>';
+}
+function fichaSelectHtml(k,v){return '<div style="display:flex;gap:.3rem"><select class="fld" data-fi="'+k+'" data-fi-sel="'+k+'" data-prev="'+esc(v||"")+'" style="flex:1;min-width:0">'+fichaOptionsHtml(k,v)+'</select><button type="button" class="btn-soft btn-sm" data-fi-edit="'+k+'" title="Editar lista" style="flex:0 0 auto;width:auto">✏️</button></div>';}
+function fichaFieldLabel(k){var f=FICHA_FIELDS.filter(function(x){return x[0]===k;})[0];return f?f[1]:k;}
+function openFichaOptsEditor(k,onDone){
+  var list=fichaOptList(k);
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✏️ Lista: '+esc(fichaFieldLabel(k))+'</div><p class="help" style="margin:0">Adicione, renomeie, apague ou mude a ordem das opções. Vale para todas as fichas.</p><div data-fo-list style="display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;max-height:48vh;overflow:auto"></div><div style="display:flex;gap:.35rem"><input class="fld" data-fo-new placeholder="Nova opção" style="flex:1;min-width:0"><button type="button" class="btn-soft" data-fo-add style="flex:0 0 auto;width:auto">➕</button></div><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-main" data-fo-save style="flex:1">Salvar lista</button>'+(FICHA_OPTS_DEF[k]?'<button type="button" class="btn-soft" data-fo-reset style="flex:0 0 auto;width:auto">↺ Padrão</button>':"")+'</div></div>',function(d){
+    d.classList.add("dz-dialog");var box=d.querySelector("[data-fo-list]");
+    function draw(){box.innerHTML=list.map(function(x,i){return '<div class="ar-row"><input class="fld" data-fo-i="'+i+'" value="'+esc(x)+'" style="flex:1;min-width:0;padding:.35rem .5rem"><button type="button" class="btn-soft btn-sm" data-fo-mv="-1" data-i="'+i+'"'+(i?"":" disabled")+'>▲</button><button type="button" class="btn-soft btn-sm" data-fo-mv="1" data-i="'+i+'"'+(i<list.length-1?"":" disabled")+'>▼</button><button type="button" class="btn-danger btn-sm" data-fo-del="'+i+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Lista vazia.</p>';}
+    function pull(){box.querySelectorAll("[data-fo-i]").forEach(function(el){list[+el.getAttribute("data-fo-i")]=el.value.trim();});}
+    draw();
+    box.addEventListener("click",function(e){var m=e.target.closest("[data-fo-mv]");if(m&&!m.disabled){pull();arrMove(list,+m.getAttribute("data-i"),+m.getAttribute("data-fo-mv"));draw();return;}
+      var x=e.target.closest("[data-fo-del]");if(x){pull();list.splice(+x.getAttribute("data-fo-del"),1);draw();}});
+    var ni=d.querySelector("[data-fo-new]");
+    function add(){var v=ni.value.trim();if(!v) return;pull();if(list.indexOf(v)<0) list.push(v);ni.value="";draw();ni.focus();}
+    d.querySelector("[data-fo-add]").addEventListener("click",add);
+    ni.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();add();}});
+    var rs=d.querySelector("[data-fo-reset]");if(rs) rs.addEventListener("click",function(){list=FICHA_OPTS_DEF[k].slice();draw();});
+    d.querySelector("[data-fo-save]").addEventListener("click",function(){pull();var seen={};list=list.filter(function(x){if(!x||seen[x]) return false;seen[x]=1;return true;});
+      fichaOptsAll()[k]=list;save();d.close();toast("Lista atualizada.","success");if(onDone) onDone();});
+    d.addEventListener("close",function(){if(onDone) onDone(true);},{once:true});
+  });
+}
+function fichaRefreshSelects(k){document.querySelectorAll('select[data-fi-sel="'+k+'"]').forEach(function(s){var v=s.getAttribute("data-prev")||"";s.innerHTML=fichaOptionsHtml(k,v);});}
+function fichaEditList(k){var done=false;openFichaOptsEditor(k,function(){if(done) return;done=true;fichaRefreshSelects(k);});}
+document.addEventListener("change",function(e){var s=e.target;if(!s||!s.matches||!s.matches("select[data-fi-sel]")) return;var k=s.getAttribute("data-fi-sel");
+  if(s.value==="__edit__"){s.value=s.getAttribute("data-prev")||"";fichaEditList(k);return;}s.setAttribute("data-prev",s.value);});
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-fi-edit]");if(!b) return;e.preventDefault();var k=b.getAttribute("data-fi-edit"),s=document.querySelector('select[data-fi-sel="'+k+'"]');if(s) s.setAttribute("data-prev",s.value);fichaEditList(k);});
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -10423,7 +10474,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.16.0";var APP_BUILD=1795994484856;
+var APP_VERSION="4.17.0";var APP_BUILD=1795995917878;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
