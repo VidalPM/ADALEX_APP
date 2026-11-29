@@ -1376,8 +1376,16 @@ function migrate(s){
     if(!s.roles.find(function(r){return r.id===dr.id;})) s.roles.push(Object.assign({},dr));
   });
   /* cargo "Criança": identifica crianças quando não há data de nascimento */
-  if(!s.roles.find(function(r){return r.id==="crianca";})){var mi=s.roles.findIndex(function(r){return r.id==="membro";});s.roles.splice(mi>=0?mi:1,0,{id:"crianca",label:"Criança",cls:"b-amber",level:1,system:true});
-    if(s.permissions) Object.keys(s.permissions).forEach(function(k){var pk=s.permissions[k];if(pk&&typeof pk==="object"&&pk.crianca===undefined&&pk.membro!==undefined) pk.crianca=pk.membro;});}
+  /* cargo "Criança" único: se já existe um cargo chamado Criança (criado no app), usa esse; não duplica */
+  (function(){var isKid=function(r){return r.id==="crianca"||/^crian[cç]a/i.test(String(r.label||"").trim());};
+    var kids=s.roles.filter(isKid);
+    if(!kids.length){var mi=s.roles.findIndex(function(r){return r.id==="membro";});s.roles.splice(mi>=0?mi:1,0,{id:"crianca",label:"Criança",cls:"b-amber",level:1,system:true});
+      if(s.permissions) Object.keys(s.permissions).forEach(function(k){var pk=s.permissions[k];if(pk&&typeof pk==="object"&&pk.crianca===undefined&&pk.membro!==undefined) pk.crianca=pk.membro;});return;}
+    if(kids.length>1){var keep=kids.filter(function(r){return r.id!=="crianca";})[0]||kids[0];
+      kids.forEach(function(r){if(r===keep) return;(s.users||[]).forEach(function(u){if(u.role===r.id) u.role=keep.id;});
+        if(s.permissions) Object.keys(s.permissions).forEach(function(k){var pk=s.permissions[k];if(pk&&typeof pk==="object") delete pk[r.id];});
+        s.roles=s.roles.filter(function(x){return x!==r;});});}
+  })();
   if(typeof s.church.secretariaPin!=="string") s.church.secretariaPin="";
   if(typeof s.church.tesourariaPin!=="string") s.church.tesourariaPin="";
   if(typeof s.church.ebdPin!=="string") s.church.ebdPin="";
@@ -3606,11 +3614,12 @@ function memberBirth(u){
   return e?e.birth:"";
 }
 function minorUntilFrom(iso){var m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m) return "";var d=new Date(+m[1]+12,+m[2],1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";}
+function isChildRole(id){if(!id) return false;if(id==="crianca") return true;var r=(state.roles||[]).filter(function(x){return x.id===id;})[0];return !!(r&&/^crian[cç]a/i.test(String(r.label||"").trim()));}
 function isUnder12(u){
   if(!u) return false;
   var b=memberBirth(u);
   if(b){var a=ageOf(b);if(a!=="") return a<12;}
-  if(u.role==="crianca") return true;
+  if(isChildRole(u.role)) return true;
   return !!(u.minorUntil&&todayISO()<u.minorUntil);
 }
 function syncMinorFlag(u){
@@ -7044,7 +7053,7 @@ function memberCategory(u){
   if(man&&man!=="auto") return {k:man,cargo:man==="obreiro"?cargo:""};
   /* criança: prioridade para a idade; sem data de nascimento, vale o cargo/nível de acesso "Criança" */
   if(ag!==""){if(ag<kidsAge) return {k:"kids",cargo:""};}
-  else if(u.role==="crianca"||/crian[cç]a|kids/i.test((f.cargoMinisterial||"")+" "+(f.tipoAdesao||""))) return {k:"kids",cargo:""};
+  else if(isChildRole(u.role)||/crian[cç]a|kids/i.test((f.cargoMinisterial||"")+" "+(f.tipoAdesao||""))) return {k:"kids",cargo:""};
   if(cargo) return {k:"obreiro",cargo:cargo};
   if(/congregad/i.test((f.cargoMinisterial||"")+" "+(f.tipoAdesao||"")+" "+(u.role||""))) return {k:"congregado",cargo:""};
   return {k:"membro",cargo:""};
@@ -10346,7 +10355,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.15.0";var APP_BUILD=1795993287947;
+var APP_VERSION="4.15.1";var APP_BUILD=1795993890053;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
