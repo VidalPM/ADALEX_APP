@@ -5846,7 +5846,7 @@ A.ebdCertCfg=function(){
   function nf(id,lbl,val,min,max){return '<div><label class="lbl" for="'+id+'">'+lbl+'</label><input class="fld" type="number" id="'+id+'" min="'+min+'" max="'+max+'" value="'+esc(val)+'"></div>';}
   function cf(id,lbl,val){return '<div><label class="lbl" for="'+id+'">'+lbl+'</label><input type="color" id="'+id+'" value="'+esc(val)+'" style="width:100%;height:40px;border:0"></div>';}
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🎓 Modelo do certificado</div>'+
-    '<div style="background:#e7e5e4;border-radius:10px;padding:.5rem;position:sticky;top:-1.1rem;z-index:2"><canvas data-ce-prev width="594" height="420" style="width:100%;height:auto;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.15)"></canvas></div>'+
+    '<div data-ce-top style="background:#e7e5e4;border-radius:10px;padding:.5rem"><canvas data-ce-prev width="594" height="420" style="width:100%;height:auto;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.15)"></canvas></div>'+
     '<p class="help" style="margin:0">Variáveis que você pode usar nos textos: <b>{nome} {classe} {trimestre} {frequencia} {presencas} {aulas} {nota} {igreja} {cidade} {data} {ano} {superintendente} {secretario}</b></p>'+
     '<details open class="card" style="padding:.6rem"><summary style="font-weight:800;cursor:pointer">✏️ Textos</summary><div class="safe-grid-sm" style="margin-top:.5rem">'+
       tf("ce_line1","Linha 1 do topo",c.line1)+tf("ce_line2","Linha 2 do topo",c.line2)+tf("ce_title","Título",c.title)+tf("ce_intro","Frase antes do nome",c.intro)+
@@ -5864,7 +5864,7 @@ A.ebdCertCfg=function(){
     '</div><div style="display:grid;gap:.3rem;margin-top:.5rem">'+chk("ce_showFrame",c.showFrame!==false,"Moldura")+chk("ce_showLogo",c.showLogo!==false,"Logo no topo")+chk("ce_showWm",c.showWm!==false,"Marca d’água com a logo do app")+chk("ce_showNota",c.showNota!==false,"Mostrar a nota")+'</div>'+
     '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem"><button type="button" class="btn-soft btn-sm" data-ce="logo">🖼️ Trocar logo do topo</button><button type="button" class="btn-soft btn-sm" data-ce="bg">🧾 Imagem de fundo</button><button type="button" class="btn-soft btn-sm" data-ce="bgdel">Remover fundo</button></div>'+
     '<p class="help" style="margin:.3rem 0 0">Imagem de fundo: use uma arte pronta em A4 deitado (paisagem). Ela cobre a folha inteira; desligue a moldura se a arte já tiver uma.</p></details>'+
-    '<div style="display:flex;gap:.5rem;position:sticky;bottom:-1.2rem;background:var(--p4-card,#fff);padding:.6rem 0 .8rem"><button class="btn-main" data-ce="save" style="flex:1">Salvar modelo</button><button class="btn-soft" data-ce="reset">Restaurar padrão</button></div></div>',function(d){
+    '<div style="display:flex;gap:.5rem;padding:.4rem 0 .2rem"><button class="btn-main" data-ce="save" style="flex:1">Salvar modelo</button><button class="btn-soft" data-ce="view">👁 Prévia</button><button class="btn-soft" data-ce="reset">Padrão</button></div></div>',function(d){
     d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");
     var TXT=["line1","line2","title","intro","body","notaLabel","dateLine","city","minNota","sig1Name","sig1Role","sig2Name","sig2Role","sig3Name","sig3Role","color","accent","bgColor","textColor","font","titleSize","nameSize","bodySize","wmOpacity"],CHK=["showFrame","showLogo","showWm","showNota"];
     function read(){TXT.forEach(function(k){var el=d.querySelector("#ce_"+k);if(el) c[k]=el.value;});CHK.forEach(function(k){var el=d.querySelector("#ce_"+k);if(el) c[k]=el.checked;});}
@@ -5882,6 +5882,7 @@ A.ebdCertCfg=function(){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-ce]");if(!b) return;var a=b.getAttribute("data-ce");
       if(a==="logo"||a==="bg"){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.onchange=function(){var f=inp.files&&inp.files[0];if(f) compressFile(f,a==="bg"?"banner":"logo",function(url){if(url){if(a==="bg") c.bgImage=url;else c.logo=url;prev();}});};inp.click();return;}
       if(a==="bgdel"){c.bgImage="";prev();return;}
+      if(a==="view"){prev();var t=d.querySelector("[data-ce-top]");if(t) t.scrollIntoView({behavior:"smooth",block:"start"});return;}
       if(a==="reset"){openConfirm("Voltar o certificado ao modelo padrão?",function(){c=certDefaults();P.ebdCert=clone(c);privTouch();d._allowClose=true;d.close();A.ebdCertCfg();});return;}
       if(a==="save"){read();P.ebdCert=c;privTouch();d._allowClose=true;d.close();toast("Modelo do certificado salvo.","success");}
     });
@@ -8951,7 +8952,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.7.1";var APP_BUILD=1795931177869;
+var APP_VERSION="4.7.2";var APP_BUILD=1795931845092;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -9841,3 +9842,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
+<!--ADALEX_FIM:2072395-->
