@@ -2741,6 +2741,7 @@ function launcherHomeHtml(){
     }
     tiles+=homeTileHtml(tileIcon(x.it),tileLabel(x.it),tileSub(x.it),'data-act="homeOpen" data-id="'+esc(x.it.id)+'" data-edit="section:home:'+esc(x.it.id)+'"',t,false);
   });
+  if(session&&session.userId&&session.identified!==false&&state.church.showMyContribs!==false) tiles+=homeTileHtml(ico("wallet",22),T("my_contribs","Minhas contribuições"),T("my_contribs_sub","Dízimos e ofertas em seu nome"),'data-act="myContribs"',t,false);
   var pages="";
   if(c.homePageTiles!==false){
     function pt(key,icon,label,cond){if(cond&&navCfg(key).show!==false) pages+=homeTileHtml(icon,navCfg(key).label||label,"",'data-act="go" data-page="'+key+'"',t,false);}
@@ -3544,8 +3545,8 @@ function tabTithers(){
   return hd("Tesouraria — Rol de Dizimistas","Lista ligada aos membros. Quem está aqui aparece como “Dizimista” na ficha do membro e nos documentos. Informação privada: não vai para o link público.")+
     privNoteHtml()+
     '<div class="card" style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:.7rem"><div><div style="font-size:1.4rem;font-weight:900">'+act+'</div><div class="help" style="margin:0">dizimistas ativos</div></div></div>'+
-    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="tiCollect">💰 Recolher contribuições</button><button class="btn-soft" data-act="tiAdd">➕ Novo dizimista</button><button class="btn-soft" data-act="tiQrBatch">🔳 QR dos envelopes em lote</button></div>'+
-    contribsHtml()+
+    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="tiCollect">💰 Recolher contribuições</button><button class="btn-soft" data-act="tesReports">📊 Relatórios</button><button class="btn-soft" data-act="tiAdd">➕ Novo dizimista</button><button class="btn-soft" data-act="tiQrBatch">🔳 QR dos envelopes em lote</button></div>'+
+    contribsHtml()+tesExpensesHtml()+
     '<details class="card" style="margin-bottom:.7rem"><summary style="font-weight:800;cursor:pointer">📋 Adicionar em lote</summary><div style="display:grid;gap:.5rem;margin-top:.6rem"><p class="help" style="margin:0">Um nome por linha (pode acrescentar ; nº do envelope).</p><textarea class="fld" id="ti_batch" rows="6"></textarea><button class="btn-main" data-act="tiBatch">Adicionar da lista</button></div></details>'+
     '<div class="card" style="display:flex;gap:.5rem;margin-bottom:.6rem"><input class="fld" id="ti_q" placeholder="Procurar dizimista ou envelope" value="'+esc(ui.tiQ||"")+'"><button class="btn-soft btn-sm" data-act="tiSearch">Procurar</button></div>'+
     (rows||'<p class="help">Nenhum dizimista no rol ainda.</p>');
@@ -3603,6 +3604,7 @@ function memberFlagsHtml(uid){
   return '<div class="card" style="display:grid;gap:.45rem;padding:.75rem;background:#f8fafc"><b style="font-size:.88rem">EBD e Tesouraria</b>'+
     '<label class="vp-chip'+(e?" on":"")+'"><input type="checkbox" id="us_ebd"'+(e?" checked":"")+'> 📖 Aluno(a) da EBD'+(e?" — "+esc(ebdClassName(e.classId))+" (nº "+esc(e.num)+")":"")+"</label>"+
     '<label class="vp-chip'+(t?" on":"")+'"><input type="checkbox" id="us_diz"'+(t?" checked":"")+'> 💰 Dizimista'+(t&&t.envelope?" — envelope "+esc(t.envelope):"")+"</label>"+
+    (uid&&(t||contribsOfUser(uid).length)?'<button type="button" class="btn-soft btn-sm" data-act="tesIndiv" data-uid="'+uid+'">💰 Extrato de dízimos e ofertas</button>':"")+
     (e?'<button type="button" class="btn-soft btn-sm" data-act="ebdBoletim" data-id="'+e.id+'">📄 Boletim individual da EBD</button>':"")+
     '<p class="help" style="margin:0">Marcar aqui matricula na EBD / põe no rol de dizimistas (e vice-versa). Os detalhes ficam nas abas “EBD — Matrículas” e “Tesouraria — Dizimistas”.</p></div>';
 }
@@ -3950,7 +3952,7 @@ A.ebdCallDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir
 function offNum(v){return parseFloat(String(v||"0").replace(/\./g,"").replace(",","."))||0;}
 function money(n){return "R$ "+n.toFixed(2).replace(".",",");}
 function callStats(c){var pres=(c.present||[]).length,mat=c.enrolled||ebdStudentsOf(c.classId).length;return {mat:mat,pres:pres,aus:Math.max(0,mat-pres),vis:c.visitors||0,total:pres+(c.visitors||0),freq:mat?Math.round(pres*100/mat):0,off:offNum(c.offering)};}
-function reportShell(title,inner){
+function reportShell(title,inner,area){
   /* A4 retrato: a página é ajustada (zoom) para caber numa única folha sempre que possível */
   var css='@page{size:A4 portrait;margin:9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;padding:0;background:#e7e5e4}body{font-family:Arial,Helvetica,sans-serif;color:#1c1917;font-size:10.5px;line-height:1.25}'+
     '#pg{width:192mm;margin:8px auto;background:#fff;padding:0}#pg .in{padding:0}'+
@@ -3964,11 +3966,17 @@ function reportShell(title,inner){
   var fit='(function(){var AV=Math.floor(279*96/25.4);function go(){var p=document.getElementById("pg");p.style.zoom=1;var h=p.scrollHeight;var n=1;while(n*AV/h<0.62&&n<30)n++;var z=Math.min(1,(n*AV/h)*0.985);p.style.zoom=z;var i=document.getElementById("pginfo");if(i)i.textContent=n===1?"Ajustado para 1 folha A4":"Ajustado para "+n+" folhas A4 (conteúdo muito longo)";}if(document.readyState==="complete")go();else window.addEventListener("load",go);window.addEventListener("beforeprint",go);})();';
   return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+
     '<div class="noprint bar"><button onclick="window.print()">🖨️ Imprimir / salvar PDF</button> <span id="pginfo" style="color:#57534e;margin-left:8px"></span></div>'+
-    '<div id="pg"><div class="in"><h1>'+esc(state.church.name||"")+' — Escola Bíblica Dominical</h1><div class=sub>'+esc(title)+'</div>'+inner+
+    '<div id="pg"><div class="in">'+(function(){var an=reportAreaName(area||"igreja"),lg=state.church.logoUrl?imgSrc(state.church.logoUrl):"",al=reportAreaLogo(area||"igreja");if(al===lg) al="";
+      return '<div style="display:flex;gap:10px;align-items:center;border-bottom:2px solid #1c1917;padding-bottom:6px;margin-bottom:6px">'+(lg?'<img src="'+esc(lg)+'" alt="" style="width:16mm;height:16mm;object-fit:contain">':'<div style="width:16mm"></div>')+'<div style="flex:1;min-width:0;text-align:center"><h1>'+esc(state.church.name||"")+'</h1>'+(an?'<div style="font-size:12px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;color:#44403c">'+esc(an)+"</div>":"")+(state.church.cnpj?'<div class=sub style="margin:0">CNPJ '+esc(state.church.cnpj)+"</div>":"")+"</div>"+
+        (al?'<img src="'+esc(al)+'" alt="" style="width:16mm;height:16mm;object-fit:contain">':'<div style="width:16mm"></div>')+"</div>";})()+
+    '<div class=sub style="font-size:12px;font-weight:bold;color:#1c1917">'+esc(title)+'</div>'+inner+
     '<div class="foot">Gerado pelo app em '+new Date().toLocaleString("pt-BR")+'.</div></div></div>\x3Cscript>'+fit+'\x3C/script></body></html>';
 }
-function openReport(title,inner){
-  var html=reportShell(title,inner),w=null;
+/* cabeçalho de cada relatório conforme a área: igreja, ebd, tesouraria, secretaria */
+function reportAreaName(area){var m={ebd:T("rpt_area_ebd","Escola Bíblica Dominical"),tesouraria:T("rpt_area_tes","Tesouraria"),secretaria:T("rpt_area_sec","Secretaria"),igreja:""};return m.hasOwnProperty(area)?m[area]:"";}
+function reportAreaLogo(area){var src="";if(area==="ebd") src=cardLogo();else if(area==="tesouraria"||area==="secretaria") src=getPageLogo(area);return src?imgSrc(driveLink(safeUrl(src))):"";}
+function openReport(title,inner,area){
+  var html=reportShell(title,inner,area||"igreja"),w=null;
   try{w=window.open("","_blank");}catch(e){}
   if(w&&w.document){w.document.open();w.document.write(html);w.document.close();setTimeout(function(){try{w.focus();w.print();}catch(e){}},400);}
   else{var b=new Blob([html],{type:"text/html"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=title.replace(/[^\w\- ]+/g,"")+".html";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1500);toast("Relatório baixado. Abra o arquivo e imprima.","success");}
@@ -3983,7 +3991,7 @@ function reportLesson(c){
     birthdaysHtml(c.classId,c.date)+
     ((c.offerers||[]).length?"<h2>Ofertaram ("+c.offerers.length+")</h2><p>"+studs.filter(function(e){return c.offerers.indexOf(e.id)>=0;}).map(function(e){return esc(e.name);}).join(", ")+"</p>":"")+
     (c.notes?"<h2>Observações</h2><p>"+esc(c.notes)+"</p>":"");
-  openReport("Relatório da aula — "+ebdClassName(c.classId)+" — "+fmtISO(c.date),inner);
+  openReport("Relatório da aula — "+ebdClassName(c.classId)+" — "+fmtISO(c.date),inner,"ebd");
 }
 function reportDay(date){
   var calls=priv().ebdCalls.filter(function(c){return c.date===date;});
@@ -3995,7 +4003,7 @@ function reportDay(date){
     "<tr><th>TOTAL</th><th>"+calls.length+" classe(s)</th><th class=n>"+T.mat+"</th><th class=n>"+T.pres+"</th><th class=n>"+T.aus+"</th><th class=n>"+T.vis+"</th><th class=n>"+T.total+"</th><th class=n>"+(T.mat?Math.round(T.pres*100/T.mat):0)+"%</th><th class=n>"+T.bib+"</th><th class=n>"+T.mag+"</th><th class=n>"+money(T.off)+"</th></tr></table>";
   var missing=priv().ebdClasses.filter(function(cl){return !calls.some(function(c){return c.classId===cl.id;});});
   if(missing.length) inner+='<p class="sub">Classes sem chamada neste dia: '+missing.map(function(c){return esc(c.name);}).join(", ")+"</p>";
-  openReport("Relatório geral do dia "+fmtISO(date),inner);
+  openReport("Relatório geral do dia "+fmtISO(date),inner,"ebd");
 }
 function reportPeriod(from,to){
   var calls=priv().ebdCalls.filter(function(c){return (!from||c.date>=from)&&(!to||c.date<=to);});
@@ -4011,7 +4019,7 @@ function reportPeriod(from,to){
   var inner="<table><tr><th>Classe</th><th class=n>Aulas</th><th class=n>Média pres.</th><th class=n>Frequência</th><th class=n>Visitantes</th><th class=n>Faltas do prof.</th><th class=n>Ofertas</th></tr>"+rows+
     "<tr><th>TOTAL</th><th class=n>"+G.aulas+"</th><th class=n>"+(G.aulas?(G.pres/G.aulas).toFixed(1).replace(".",","):0)+"</th><th class=n>"+(G.mat?Math.round(G.pres*100/G.mat):0)+"%</th><th class=n>"+G.vis+"</th><th class=n>"+G.falt+"</th><th class=n>"+money(G.off)+"</th></tr></table>"+
     "<h2>Frequência por aluno</h2><table><tr><th>Aluno</th><th>Classe</th><th class=n>Presenças</th><th class=n>Aulas</th><th class=n>%</th></tr>"+stud.map(function(x){return "<tr><td>"+esc(x.e.name)+"</td><td>"+esc(ebdClassName(x.e.classId))+"</td><td class=n>"+x.p+"</td><td class=n>"+x.aulas+"</td><td class=n>"+Math.round(x.p*100/x.aulas)+"%</td></tr>";}).join("")+"</table>";
-  openReport("Relatório geral do período "+(from?fmtISO(from):"início")+" a "+(to?fmtISO(to):"hoje"),inner);
+  openReport("Relatório geral do período "+(from?fmtISO(from):"início")+" a "+(to?fmtISO(to):"hoje"),inner,"ebd");
 }
 A.ebdReports=function(){
   ebdForm();var P=priv();
@@ -5687,7 +5695,7 @@ reportDay=function(date){
     '<h2>🪞 Espelho da aula anterior'+(prevDate?" — "+fmtISO(prevDate):"")+"</h2>"+
     (prevDate?(function(){var p=dayTableHtml(prevDate),dv=cur.T.pres-p.T.pres,doff=cur.T.off-p.T.off;
       return p.html+'<p class="sub"><b>Comparação com hoje:</b> presentes '+(dv>=0?"+":"")+dv+" • ofertas "+(doff>=0?"+ ":"− ")+money(Math.abs(doff))+" • frequência "+(p.T.mat?Math.round(p.T.pres*100/p.T.mat):0)+"% → "+(cur.T.mat?Math.round(cur.T.pres*100/cur.T.mat):0)+"%</p>";})():'<p class="sub">Não há aula anterior registrada.</p>');
-  openReport("Relatório geral do dia "+fmtISO(date),inner);
+  openReport("Relatório geral do dia "+fmtISO(date),inner,"ebd");
 };
 /* ---------- TRIMESTRE ---------- */
 function quarterOf(iso){var d=isoD(iso);return d?d.getFullYear()+"-T"+(Math.floor(d.getMonth()/3)+1):"";}
@@ -5722,7 +5730,7 @@ function reportQuarter(q){
       if(st.length<=22) return tb(st,0,false);
       var h=Math.ceil(st.length/2);return '<div class="cols">'+tb(st.slice(0,h),0,true)+tb(st.slice(h),h,true)+"</div>";
     })();
-  openReport("Relatório final do "+quarterLabel(q),inner);
+  openReport("Relatório final do "+quarterLabel(q),inner,"ebd");
   return st;
 }
 /* ---------- CERTIFICADO (A4 paisagem) ---------- */
@@ -5983,7 +5991,7 @@ function boletimHtml(e){
   h+="<h2>📝 Histórico de justificativas ("+allJ.length+")</h2>"+(allJ.length?"<table><tr><th>Data da aula</th><th>Classe</th><th>Justificativa</th><th>Observação</th><th>Vale 50%</th><th>Registrado por</th></tr>"+allJ.map(function(x){return "<tr><td>"+fmtISO(x.date)+"</td><td>"+esc(ebdClassName(x.cls))+"</td><td>"+esc(x.j.reason)+"</td><td>"+esc(x.j.note||"")+"</td><td>"+(justifHalf(x.j.reason)?"Sim":"Não")+"</td><td>"+esc(x.j.by||"")+"</td></tr>";}).join("")+"</table>":'<p class="sub">Nenhuma falta justificada.</p>');
   return h;
 }
-A.ebdBoletim=function(el){var id=el.getAttribute("data-id"),e=priv().ebdEnroll.filter(function(x){return x.id===id;})[0];if(!e){toast("Matrícula não encontrada.","error");return;}openReport("Boletim individual — "+e.name,boletimHtml(e));};
+A.ebdBoletim=function(el){var id=el.getAttribute("data-id"),e=priv().ebdEnroll.filter(function(x){return x.id===id;})[0];if(!e){toast("Matrícula não encontrada.","error");return;}openReport("Boletim individual — "+e.name,boletimHtml(e),"ebd");};
 
 /* ===================== DIZIMISTAS: cadastro em popup, QR 3x3 cm e lançamento de contribuições ===================== */
 function contribTypes(){var P=priv();if(!P.contribTypes||!P.contribTypes.length) P.contribTypes=["Dízimo","Oferta","Oferta missionária","Voto","Construção"];return P.contribTypes;}
@@ -6175,18 +6183,51 @@ function printReceiptImage(url,mmW){
   try{var w=fr.contentWindow;w.document.open();w.document.write(html);w.document.close();setTimeout(function(){try{fr.remove();}catch(e){}},60000);}
   catch(e){try{fr.remove();}catch(x){}var nw=window.open("","_blank");if(nw){nw.document.open();nw.document.write(html);nw.document.close();}else toast("Não foi possível abrir a impressão.","error");}
 }
+/* ---------- envio do comprovante pelo WhatsApp do contribuinte ---------- */
+function receiptPhone(c){var t=c.titherId?priv().tithers.filter(function(x){return x.id===c.titherId;})[0]:null,uid=(t&&t.userId)||c.userId,u=uid?findUser(uid):null;return String((t&&t.phone)||(u&&(u.whatsapp||u.phone))||"").trim();}
+function receiptWaText(c){
+  var ch=state.church||{},first=String(c.name||"").trim().split(/\s+/)[0]||"";
+  return (c.name&&c.name!=="Anônimo"?"Olá, "+first+"! A paz do Senhor.\n\n":"")+
+    "*COMPROVANTE DE CONTRIBUIÇÃO nº "+String(c.num||"").padStart(6,"0")+"*\n"+(ch.name||"")+(ch.cnpj?"\nCNPJ "+ch.cnpj:"")+"\n\n"+
+    "📅 Data: "+fmtISO(c.date)+"\n🏷️ Tipo: "+c.type+(c.pay?"\n💳 Forma: "+c.pay:"")+"\n👤 Contribuinte: "+(c.name||"")+(c.envelope?"\n✉️ Envelope nº "+c.envelope:"")+
+    "\n💰 *Valor: "+money(c.value)+"* ("+numExtenso(c.value)+")"+(c.note?"\n📝 "+c.note:"")+
+    "\n\nLançado em "+new Date(c.at||Date.now()).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+(c.by?" por "+c.by:"")+"\n\n"+String(priv().receiptMsg||"Deus ama a quem dá com alegria. 2 Co 9:7");
+}
+function openWaHref(href){var a=document.createElement("a");a.href=href;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1000);}
+function sendReceiptWa(c,cv){
+  function go(phone){
+    var copied=false;
+    try{if(navigator.clipboard&&window.ClipboardItem){cv.toBlob(function(bl){try{navigator.clipboard.write([new ClipboardItem({"image/png":bl})]).then(function(){copied=true;}).catch(function(){});}catch(e){}});}}catch(e){}
+    openWaHref(waBuild(phone,receiptWaText(c)));
+    setTimeout(function(){toast(copied?"WhatsApp aberto com o comprovante em texto. A imagem também foi copiada: toque e segure no campo de mensagem e escolha Colar.":"WhatsApp aberto com o comprovante.","success");},700);
+  }
+  var ph=receiptPhone(c);
+  if(waNumberOf(ph).length>=12){go(ph);return;}
+  var t=c.titherId?priv().tithers.filter(function(x){return x.id===c.titherId;})[0]:null;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📲 Enviar comprovante</div>'+
+    '<p class="help" style="margin:0">'+esc(c.name||"Este contribuinte")+' não tem WhatsApp cadastrado. Digite o número com DDD:</p>'+
+    '<input class="fld" id="rw_ph" inputmode="tel" placeholder="(41) 99999-9999">'+
+    (t?'<label class="vp-chip on"><input type="checkbox" id="rw_save" checked> Salvar este número na ficha do dizimista</label>':"")+
+    '<button class="btn-main" id="rw_go">Abrir WhatsApp</button></div>',function(d){
+    setTimeout(function(){try{d.querySelector("#rw_ph").focus();}catch(e){}},150);
+    d.querySelector("#rw_go").addEventListener("click",function(){var v=d.querySelector("#rw_ph").value.trim();if(waNumberOf(v).length<12){toast("Número inválido. Digite com DDD.","error");return;}
+      var sv=d.querySelector("#rw_save");if(t&&sv&&sv.checked){t.phone=v;privTouch();}
+      d.close();go(v);});
+  });
+}
 function showReceipt(c,onExit){
   var mm=receiptW(),cv=drawReceipt(c,mm),url=cv.toDataURL("image/png");
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🧾 Comprovante</div>'+
     '<div style="background:#e7e5e4;border-radius:10px;padding:.7rem;display:flex;justify-content:center;max-height:55vh;overflow:auto"><img data-rc-img src="'+url+'" alt="Comprovante" style="width:'+(mm===80?260:210)+'px;height:auto;box-shadow:0 4px 14px rgba(0,0,0,.18);background:#fff"></div>'+
     '<div class="vp-chips" style="justify-content:center"><label class="vp-chip'+(mm===58?" on":"")+'"><input type="radio" name="rc_w" value="58"'+(mm===58?" checked":"")+'> Bobina 58 mm</label><label class="vp-chip'+(mm===80?" on":"")+'"><input type="radio" name="rc_w" value="80"'+(mm===80?" checked":"")+'> Bobina 80 mm</label></div>'+
-    '<div style="display:grid;gap:.45rem"><button class="btn-main" data-rc="print">🖨️ Imprimir</button>'+(navigator.share?'<button class="btn-soft" data-rc="share">📤 Enviar para app da impressora</button>':"")+'<button class="btn-soft" data-rc="exit">Sair</button></div>'+
+    '<div style="display:grid;gap:.45rem"><button class="btn-main" data-rc="print">🖨️ Imprimir</button>'+(c.name!=="Anônimo"?'<button class="btn-main" data-rc="wa" style="background:#16a34a;border-color:#16a34a">📲 Enviar pelo WhatsApp'+(receiptPhone(c)?" ("+esc(receiptPhone(c))+")":"")+'</button>':"")+(navigator.share?'<button class="btn-soft" data-rc="share">📤 Enviar para app da impressora</button>':"")+'<button class="btn-soft" data-rc="exit">Sair</button></div>'+
     '<p class="help" style="margin:0;text-align:center">Impressora térmica Bluetooth: escolha-a na tela de impressão do celular. Se ela usa um app próprio (ex.: RawBT), use “Enviar para app da impressora”.</p></div>',function(d){
     var done=false;function exit(){if(done) return;done=true;if(onExit) setTimeout(onExit,200);}
     d.addEventListener("close",exit);
     d.addEventListener("change",function(e){if(e.target.name==="rc_w"){mm=+e.target.value;priv().receiptW=mm;privTouch();cv=drawReceipt(c,mm);url=cv.toDataURL("image/png");var im=d.querySelector("[data-rc-img]");im.src=url;im.style.width=(mm===80?260:210)+"px";d.querySelectorAll('input[name="rc_w"]').forEach(function(r){r.closest(".vp-chip").classList.toggle("on",r.checked);});}});
     d.addEventListener("click",function(e){var b=e.target.closest("[data-rc]");if(!b) return;var a=b.getAttribute("data-rc");
       if(a==="print") printReceiptImage(url,mm);
+      if(a==="wa") sendReceiptWa(c,cv);
       if(a==="share"){cv.toBlob(function(bl){var f=new File([bl],"comprovante-"+String(c.num||"").padStart(6,"0")+".png",{type:"image/png"});var data={files:[f],title:"Comprovante"};
         if(navigator.canShare&&navigator.canShare(data)) navigator.share(data).catch(function(){});else toast("Este celular não permite enviar a imagem. Use Imprimir.","error");});}
       if(a==="exit"){d.close();}
@@ -6264,6 +6305,131 @@ function openCollectManual(){
       });},200);
     });
   });
+}
+
+/* ===================== TESOURARIA: saídas, relatórios e extrato individual ===================== */
+function expenseCats(){var P=priv();if(!P.expenseCats||!P.expenseCats.length) P.expenseCats=["Água","Energia elétrica","Aluguel","Telefone / Internet","Manutenção e reformas","Material de limpeza","Missões","Ação social","EBD / material","Eventos","Prebendas e ajudas de custo","Impostos e taxas","Outras despesas"];return P.expenseCats;}
+function expenses(){var P=priv();P.expenses=P.expenses||[];return P.expenses;}
+function isDizimo(c){return /d[ií]zimo/i.test(String(c.type||""));}
+function contribsOfUser(uid){var tids=priv().tithers.filter(function(t){return t.userId===uid;}).map(function(t){return t.id;});return contribs().filter(function(c){return c.userId===uid||(c.titherId&&tids.indexOf(c.titherId)>=0);});}
+var MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+function ymLabel(ym){var p=String(ym).split("-");return MESES[(+p[1]||1)-1]+" de "+p[0];}
+function parseMoneyIn(raw){raw=String(raw||"").trim().replace(/^R\$\s*/i,"");return /,/.test(raw)?offNum(raw):(parseFloat(raw)||0);}
+/* ---------- lançar saída ---------- */
+A.tesExpense=function(el){
+  var id=el&&el.getAttribute&&el.getAttribute("data-id"),x=id?expenses().filter(function(e){return e.id===id;})[0]:null,isNew=!x;x=x||{date:todayISO(),cat:expenseCats()[0],pay:"Dinheiro"};
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📤 '+(isNew?"Lançar saída (despesa)":"Editar saída")+'</div><div class="safe-grid-sm">'+
+    '<div><label class="lbl" for="ex_date">Data</label><input class="fld" type="date" id="ex_date" value="'+esc(x.date)+'"></div>'+
+    '<div><label class="lbl" for="ex_val">Valor (R$)</label><input class="fld" id="ex_val" inputmode="decimal" placeholder="0,00" value="'+(x.value?numBR(x.value,2):"")+'" style="font-size:1.15rem;font-weight:800"></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="ex_cat">Categoria</label><div style="display:flex;gap:.35rem"><select class="fld" id="ex_cat" style="flex:1">'+expenseCats().map(function(c){return "<option"+(c===x.cat?" selected":"")+">"+esc(c)+"</option>";}).join("")+'</select><button type="button" class="btn-soft btn-sm" data-ex-edit>✏️</button></div></div>'+
+    '<div style="grid-column:1/-1;display:none" data-ex-ed><label class="lbl" for="ex_cats">Categorias de saída (uma por linha)</label><textarea class="fld" id="ex_cats" rows="6">'+esc(expenseCats().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-ex-savecats style="margin-top:.3rem">Salvar categorias</button></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="ex_desc">Descrição / favorecido</label><input class="fld" id="ex_desc" value="'+esc(x.desc||"")+'" placeholder="Ex.: Conta de luz - Copel"></div>'+
+    '<div><label class="lbl" for="ex_pay">Forma de pagamento</label><select class="fld" id="ex_pay">'+["Dinheiro","Pix","Cartão","Transferência","Boleto","Outro"].map(function(p){return "<option"+(p===x.pay?" selected":"")+">"+p+"</option>";}).join("")+'</select></div>'+
+    '<div><label class="lbl" for="ex_doc">Nº do comprovante / nota</label><input class="fld" id="ex_doc" value="'+esc(x.doc||"")+'"></div></div>'+
+    '<button class="btn-main" data-ex-save>Salvar saída</button></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;
+    d.querySelector("[data-ex-edit]").addEventListener("click",function(){var ed=d.querySelector("[data-ex-ed]");ed.style.display=ed.style.display==="none"?"":"none";});
+    d.querySelector("[data-ex-savecats]").addEventListener("click",function(){var L=d.querySelector("#ex_cats").value.split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean);if(!L.length){toast("Informe ao menos uma categoria.","error");return;}priv().expenseCats=L;privTouch();d.querySelector("#ex_cat").innerHTML=L.map(function(c){return "<option>"+esc(c)+"</option>";}).join("");d.querySelector("[data-ex-ed]").style.display="none";toast("Categorias salvas.","success");});
+    d.querySelector("[data-ex-save]").addEventListener("click",function(){
+      var v=parseMoneyIn(d.querySelector("#ex_val").value),dt=d.querySelector("#ex_date").value;
+      if(!dt){toast("Informe a data.","error");return;}if(!(v>0)){toast("Informe o valor.","error");return;}
+      var o={date:dt,value:Math.round(v*100)/100,cat:d.querySelector("#ex_cat").value,desc:d.querySelector("#ex_desc").value.trim(),pay:d.querySelector("#ex_pay").value,doc:d.querySelector("#ex_doc").value.trim()};
+      if(isNew){o.id="ex"+Date.now();o.at=new Date().toISOString();o.by=(findUser(session.userId)||{}).name||"";expenses().push(o);}else Object.assign(x,o);
+      privTouch();d._allowClose=true;d.close();render();toast("Saída de "+money(o.value)+" salva ("+o.cat+").","success");
+    });
+  });
+};
+A.tesExpenseDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta saída?",function(){priv().expenses=expenses().filter(function(e){return e.id!==id;});privTouch();render();});};
+/* ---------- relatórios ---------- */
+function rptDizimistasMes(ym){
+  var L=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),act=priv().tithers.filter(function(t){return t.status!=="Inativo";});
+  var rows=act.map(function(t){var mine=L.filter(function(c){return c.titherId===t.id||(t.userId&&c.userId===t.userId);});var dz=mine.filter(isDizimo).reduce(function(s,c){return s+c.value;},0),ot=mine.filter(function(c){return !isDizimo(c);}).reduce(function(s,c){return s+c.value;},0);return {t:t,dz:dz,ot:ot,n:mine.length,last:mine.map(function(c){return c.date;}).sort().pop()||""};})
+    .sort(function(a,b){return (parseInt(a.t.envelope,10)||9e9)-(parseInt(b.t.envelope,10)||9e9)||String(a.t.name).localeCompare(String(b.t.name),"pt-BR");});
+  var deu=rows.filter(function(r){return r.dz>0;}),nao=rows.filter(function(r){return !(r.dz>0);});
+  var avulsos=L.filter(function(c){return isDizimo(c)&&!c.titherId&&!act.some(function(t){return t.userId&&t.userId===c.userId;});});
+  var TD=rows.reduce(function(s,r){return s+r.dz;},0)+avulsos.reduce(function(s,c){return s+c.value;},0),TO=rows.reduce(function(s,r){return s+r.ot;},0);
+  var h='<div class="grid"><div class=box>Dizimistas no rol<b>'+act.length+'</b></div><div class=box>Devolveram no mês<b>'+deu.length+'</b></div><div class=box>Total de dízimos<b>'+money(TD)+'</b></div><div class=box>Outras contribuições<b>'+money(TO)+"</b></div></div>";
+  h+="<h2>✅ Dizimistas que devolveram em "+esc(ymLabel(ym))+" ("+deu.length+")</h2><table><tr><th class=n>Env.</th><th>Nome</th><th class=n>Dízimo</th><th class=n>Outras</th><th>Último lanç.</th></tr>"+
+    (deu.map(function(r){return "<tr><td class=n>"+esc(r.t.envelope||"—")+"</td><td>"+esc(r.t.name)+"</td><td class=n>"+money(r.dz)+"</td><td class=n>"+(r.ot?money(r.ot):"—")+"</td><td>"+fmtISO(r.last)+"</td></tr>";}).join("")||'<tr><td colspan=5 class="sub">Nenhum.</td></tr>')+"</table>";
+  if(avulsos.length) h+="<h2>Dízimos avulsos / de fora do rol ("+avulsos.length+")</h2><table><tr><th>Data</th><th>Nome</th><th class=n>Valor</th></tr>"+avulsos.map(function(c){return "<tr><td>"+fmtISO(c.date)+"</td><td>"+esc(c.name)+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")+"</table>";
+  h+="<h2>⏳ Sem lançamento de dízimo no mês ("+nao.length+")</h2>"+(nao.length?'<div class="cols"><table><tr><th class=n>Env.</th><th>Nome</th></tr>'+nao.slice(0,Math.ceil(nao.length/2)).map(function(r){return "<tr><td class=n>"+esc(r.t.envelope||"—")+"</td><td>"+esc(r.t.name)+"</td></tr>";}).join("")+'</table><table><tr><th class=n>Env.</th><th>Nome</th></tr>'+nao.slice(Math.ceil(nao.length/2)).map(function(r){return "<tr><td class=n>"+esc(r.t.envelope||"—")+"</td><td>"+esc(r.t.name)+"</td></tr>";}).join("")+"</table></div>":'<p class="sub">Todos os dizimistas do rol devolveram.</p>');
+  openReport("Dizimistas do mês — "+ymLabel(ym),h,"tesouraria");
+}
+function rptExtrato(from,to){
+  if(!from||!to||from>to){toast("Escolha o período.","error");return;}
+  var P=priv(),open=Number(P.cashOpening)||0;
+  var ins=contribs(),outs=expenses();
+  var before=open+ins.filter(function(c){return c.date<from;}).reduce(function(s,c){return s+c.value;},0)-outs.filter(function(e){return e.date<from;}).reduce(function(s,e){return s+e.value;},0);
+  var mv=ins.filter(function(c){return c.date>=from&&c.date<=to;}).map(function(c){return {d:c.date,at:c.at||"",desc:(c.name||"")+(c.envelope?" (env. "+c.envelope+")":""),cat:c.type,inV:c.value,outV:0,pay:c.pay||""};})
+    .concat(outs.filter(function(e){return e.date>=from&&e.date<=to;}).map(function(e){return {d:e.date,at:e.at||"",desc:e.desc||"",cat:e.cat,inV:0,outV:e.value,pay:e.pay||"",doc:e.doc||""};}))
+    .sort(function(a,b){return a.d<b.d?-1:(a.d>b.d?1:(a.at<b.at?-1:1));});
+  var bal=before,TI=0,TO=0,ci={},co={};
+  var rows=mv.map(function(m){bal+=m.inV-m.outV;TI+=m.inV;TO+=m.outV;if(m.inV) ci[m.cat]=(ci[m.cat]||0)+m.inV;if(m.outV) co[m.cat]=(co[m.cat]||0)+m.outV;
+    return "<tr><td>"+fmtISO(m.d)+"</td><td>"+esc(m.desc)+(m.doc?" <small>nº "+esc(m.doc)+"</small>":"")+"</td><td>"+esc(m.cat)+"</td><td class=n style=\"color:#15803d\">"+(m.inV?money(m.inV):"")+"</td><td class=n style=\"color:#b91c1c\">"+(m.outV?money(m.outV):"")+"</td><td class=n>"+money(bal)+"</td></tr>";}).join("");
+  function catTable(title,o,col){var K=Object.keys(o).sort(function(a,b){return o[b]-o[a];}),T=K.reduce(function(s,k){return s+o[k];},0);return '<div><h3 style="font-size:11.5px;margin:4px 0">'+title+'</h3><table><tr><th>Categoria</th><th class=n>Valor</th><th class=n>%</th></tr>'+(K.map(function(k){return "<tr><td>"+esc(k)+'</td><td class=n style="color:'+col+'">'+money(o[k])+"</td><td class=n>"+(T?Math.round(o[k]*100/T):0)+"%</td></tr>";}).join("")||'<tr><td colspan=3 class="sub">—</td></tr>')+"<tr><th>Total</th><th class=n>"+money(T)+"</th><th></th></tr></table></div>";}
+  var h='<div class="grid"><div class=box>Saldo anterior<b>'+money(before)+'</b></div><div class=box>Entradas<b style="color:#15803d">'+money(TI)+'</b></div><div class=box>Saídas<b style="color:#b91c1c">'+money(TO)+'</b></div><div class=box>Saldo final<b>'+money(bal)+"</b></div></div>"+
+    '<h2>📊 Resumo por categoria</h2><div class="cols">'+catTable("Entradas",ci,"#15803d")+catTable("Saídas",co,"#b91c1c")+"</div>"+
+    "<h2>📒 Movimentação</h2><table><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class=n>Entrada</th><th class=n>Saída</th><th class=n>Saldo</th></tr><tr><td>"+fmtISO(from)+"</td><td colspan=4><i>Saldo anterior</i></td><td class=n>"+money(before)+"</td></tr>"+(rows||'<tr><td colspan=6 class="sub">Sem movimentação no período.</td></tr>')+
+    "<tr><th colspan=3>TOTAIS</th><th class=n>"+money(TI)+"</th><th class=n>"+money(TO)+"</th><th class=n>"+money(bal)+"</th></tr></table>"+
+    '<div style="margin-top:22px;display:flex;justify-content:space-around;text-align:center"><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Tesoureiro(a)</div><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Pastor / Dirigente</div></div>';
+  openReport("Extrato de entradas e saídas — "+fmtISO(from)+" a "+fmtISO(to),h,"tesouraria");
+}
+function indivReportHtml(info,list,year){
+  list=list.filter(function(c){return !year||String(c.date).slice(0,4)===String(year);}).sort(function(a,b){return a.date<b.date?-1:1;});
+  var byT={},tot=0,mon=[];for(var i=0;i<12;i++) mon.push({dz:0,ot:0});
+  list.forEach(function(c){byT[c.type]=(byT[c.type]||0)+c.value;tot+=c.value;var m=+String(c.date).slice(5,7)-1;if(m>=0&&m<12){if(isDizimo(c)) mon[m].dz+=c.value;else mon[m].ot+=c.value;}});
+  var h='<table><tr><th>Contribuinte</th><td><b>'+esc(info.name||"")+"</b></td><th>Envelope</th><td>"+esc(info.envelope||"—")+"</td></tr><tr><th>Código de membro</th><td>"+esc(info.memberCode||"—")+"</td><th>Dizimista desde</th><td>"+(info.since?fmtISO(info.since):"—")+"</td></tr></table>";
+  h+='<div class="grid"><div class=box>Lançamentos<b>'+list.length+'</b></div><div class=box>Total '+(year||"")+'<b>'+money(tot)+'</b></div><div class=box>Dízimos<b>'+money(list.filter(isDizimo).reduce(function(s,c){return s+c.value;},0))+'</b></div><div class=box>Ofertas especiais<b>'+money(list.filter(function(c){return !isDizimo(c);}).reduce(function(s,c){return s+c.value;},0))+"</b></div></div>";
+  h+="<h2>🗓️ Mês a mês "+(year||"")+'</h2><table><tr><th>Mês</th>'+MESES.map(function(m){return "<th class=n>"+m.slice(0,3)+"</th>";}).join("")+"</tr><tr><th>Dízimo</th>"+mon.map(function(m){return '<td class=n'+(m.dz?' style="background:#dcfce7"':"")+">"+(m.dz?numBR(m.dz,2):"—")+"</td>";}).join("")+"</tr><tr><th>Ofertas</th>"+mon.map(function(m){return "<td class=n>"+(m.ot?numBR(m.ot,2):"—")+"</td>";}).join("")+"</tr></table>";
+  h+='<h2>📊 Por tipo</h2><table><tr><th>Tipo</th><th class=n>Total</th></tr>'+(Object.keys(byT).map(function(k){return "<tr><td>"+esc(k)+"</td><td class=n>"+money(byT[k])+"</td></tr>";}).join("")||'<tr><td colspan=2 class="sub">—</td></tr>')+"</table>";
+  h+="<h2>📒 Lançamentos</h2><table><tr><th>Data</th><th>Comprovante</th><th>Tipo</th><th>Forma</th><th class=n>Valor</th></tr>"+(list.map(function(c){return "<tr><td>"+fmtISO(c.date)+"</td><td>"+(c.num?"nº "+String(c.num).padStart(6,"0"):"—")+"</td><td>"+esc(c.type)+"</td><td>"+esc(c.pay||"")+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")||'<tr><td colspan=5 class="sub">Nenhum lançamento neste período.</td></tr>')+"</table>";
+  return h;
+}
+function infoOfUser(uid){var u=findUser(uid)||{},t=priv().tithers.filter(function(x){return x.userId===uid;})[0]||{};return {name:u.name||t.name||"",envelope:t.envelope||"",memberCode:u.memberCode||"",since:t.since||""};}
+A.tesIndiv=function(el){var uid=el.getAttribute("data-uid"),yr=String(new Date().getFullYear());openReport("Extrato individual de contribuições — "+((findUser(uid)||{}).name||""),indivReportHtml(infoOfUser(uid),contribsOfUser(uid),yr),"tesouraria");};
+A.tesReports=function(){
+  var ym=todayISO().slice(0,7),y=new Date().getFullYear(),first=ym+"-01";
+  var people=priv().tithers.filter(function(t){return t.status!=="Inativo";}).map(function(t){return {k:"t:"+t.id,l:t.name+(t.envelope?" — env. "+t.envelope:"")};})
+    .concat(contribs().filter(function(c){return !c.titherId&&c.name&&c.name!=="Anônimo";}).map(function(c){return {k:"n:"+c.name,l:c.name+" (avulso)"};}).filter(function(x,i,a){return a.map(function(z){return z.k;}).indexOf(x.k)===i;}));
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📊 Relatórios da Tesouraria</div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>👥 Dizimistas do mês</b><span class="help" style="margin:0">Quem devolveu o dízimo, valores e quem ainda não lançou.</span><input class="fld" type="month" data-tr-ym value="'+ym+'"><button class="btn-main btn-sm" data-tr="diz">Gerar lista</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>📒 Extrato de entradas e saídas</b><span class="help" style="margin:0">Movimentação com saldo, resumo por categoria de entrada e de saída.</span><div class="safe-grid-sm"><input class="fld" type="date" data-tr-from value="'+first+'"><input class="fld" type="date" data-tr-to value="'+todayISO()+'"></div>'+
+      '<div><label class="lbl" for="tr_open">Saldo inicial do caixa (antes do 1º lançamento)</label><input class="fld" id="tr_open" inputmode="decimal" value="'+numBR(Number(priv().cashOpening)||0,2)+'"></div><button class="btn-main btn-sm" data-tr="ext">Gerar extrato</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>🙋 Relatório individual do dizimista</b><span class="help" style="margin:0">Dízimos e ofertas especiais lançados em nome da pessoa.</span><select class="fld" data-tr-who>'+(people.map(function(p){return '<option value="'+esc(p.k)+'">'+esc(p.l)+"</option>";}).join("")||"<option value=''>Nenhum dizimista</option>")+'</select><select class="fld" data-tr-y>'+[y,y-1,y-2].map(function(v){return "<option>"+v+"</option>";}).join("")+'<option value="">Todos os anos</option></select><button class="btn-main btn-sm" data-tr="ind">Gerar relatório individual</button></div>'+
+    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;padding:.75rem"><button class="btn-soft btn-sm" data-tr="out">📤 Lançar saída</button><button class="btn-soft btn-sm" data-tr="col">💰 Lançar entrada</button></div></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-tr]");if(!b) return;var a=b.getAttribute("data-tr");
+      if(a==="diz") rptDizimistasMes(d.querySelector("[data-tr-ym]").value||ym);
+      if(a==="ext"){var ov=parseMoneyIn(d.querySelector("#tr_open").value);if(ov!==(Number(priv().cashOpening)||0)){priv().cashOpening=ov;privTouch();}rptExtrato(d.querySelector("[data-tr-from]").value,d.querySelector("[data-tr-to]").value);}
+      if(a==="ind"){var k=d.querySelector("[data-tr-who]").value,yr=d.querySelector("[data-tr-y]").value;if(!k) return;var list,info;
+        if(k.indexOf("t:")===0){var t=priv().tithers.filter(function(x){return x.id===k.slice(2);})[0];list=contribs().filter(function(c){return c.titherId===t.id||(t.userId&&c.userId===t.userId);});var u=t.userId?findUser(t.userId):null;info={name:t.name,envelope:t.envelope,memberCode:u&&u.memberCode,since:t.since};}
+        else{var nm=k.slice(2);list=contribs().filter(function(c){return !c.titherId&&c.name===nm;});info={name:nm};}
+        openReport("Extrato individual de contribuições — "+info.name,indivReportHtml(info,list,yr),"tesouraria");}
+      if(a==="out"){d.close();setTimeout(function(){A.tesExpense();},150);}
+      if(a==="col"){d.close();setTimeout(A.tiCollect,150);}
+    });
+  });
+};
+/* ---------- membro consulta as próprias contribuições ---------- */
+A.myContribs=function(){
+  var uid=session.userId;if(!uid){toast("Entre com seu nome e senha para ver suas contribuições.","error");return;}
+  var u=findUser(uid)||{},yr=String(new Date().getFullYear());
+  var P=state.priv;
+  if(canCollect()&&P&&P.contribs&&P.tithers){openReport("Minhas contribuições — "+(u.name||""),indivReportHtml(infoOfUser(uid),contribsOfUser(uid),yr),"tesouraria");return;}
+  if(!HAS_SERVER()){toast("As contribuições ficam no servidor da igreja, que ainda não está ligado neste app.","error");return;}
+  askPassword("💰 Minhas contribuições","Por segurança, confirme com a sua senha pessoal ou o seu CPF. Só você vê os seus lançamentos.",function(pw,d,go){
+    busy(go,true,"Consultando...");
+    gasRun("minhasContribuicoes",[uid,pw],function(r){busy(go,false,"Confirmar");
+      if(!r||!r.ok){toast((r&&r.msg)||"Não foi possível consultar.","error");return;}
+      d._allowClose=true;d.close();
+      var info={name:u.name||"",envelope:r.envelope||"",memberCode:u.memberCode||"",since:r.since||""};
+      openReport("Minhas contribuições — "+(u.name||""),indivReportHtml(info,r.list||[],yr),"tesouraria");
+    },function(e){busy(go,false,"Confirmar");toast("Erro: "+((e&&e.message)||e)+". O Codigo.gs precisa estar atualizado.","error");});
+  });
+};
+function tesExpensesHtml(){
+  var L=expenses().slice().sort(function(a,b){return a.date<b.date?1:-1;}),ym=todayISO().slice(0,7),tm=L.filter(function(e){return String(e.date).slice(0,7)===ym;}).reduce(function(s,e){return s+e.value;},0);
+  return '<details class="card" style="margin-bottom:.7rem"><summary style="font-weight:800;cursor:pointer">📤 Saídas (despesas)</summary><div style="display:grid;gap:.45rem;margin-top:.6rem"><div class="help" style="margin:0"><b>Este mês:</b> '+money(tm)+'</div><button class="btn-soft btn-sm" data-act="tesExpense" style="justify-self:start">📤 Lançar saída</button>'+
+    (L.slice(0,30).map(function(e){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(e.desc||e.cat)+'</b><div class="help" style="margin:0">'+fmtISO(e.date)+" • "+esc(e.cat)+" • "+esc(e.pay||"")+(e.doc?" • nº "+esc(e.doc):"")+'</div></div><b style="white-space:nowrap;color:#b91c1c">'+money(e.value)+'</b><button class="btn-soft btn-sm" data-act="tesExpense" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="tesExpenseDel" data-id="'+e.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhuma saída lançada.</p>')+"</div></details>";
 }
 
 A.homeOpen=function(el){
@@ -6372,7 +6538,9 @@ function ebdHtml(){
   return areaButtonsPageHtml("ebd","Escola Bíblica Dominical","Revistas, materiais, chamada, inscrições e atendimento da EBD.");
 }
 function tesourariaHtml(){
-  var col=canCollect()?'<div class="card" style="display:flex;gap:.7rem;align-items:center;margin-bottom:.9rem;border:2px solid #86efac;background:#f0fdf4"><div style="font-size:1.8rem">💰</div><div style="flex:1;min-width:0"><b>Recolhimento de contribuições</b><div class="help" style="margin:0">Lançar dízimos e ofertas pelo QR do envelope ou manualmente, com comprovante.</div></div><button class="btn-main" data-act="tiCollect">Recolher</button></div>':"";
+  var col=canCollect()?'<div class="card" style="display:flex;gap:.7rem;align-items:center;margin-bottom:.9rem;border:2px solid #86efac;background:#f0fdf4"><div style="font-size:1.8rem">💰</div><div style="flex:1;min-width:0"><b>Recolhimento de contribuições</b><div class="help" style="margin:0">Lançar dízimos e ofertas pelo QR do envelope ou manualmente, com comprovante.</div></div><button class="btn-main" data-act="tiCollect">Recolher</button></div>'+
+    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.9rem"><button class="btn-soft" data-act="tesReports">📊 Relatórios</button><button class="btn-soft" data-act="tesExpense">📤 Lançar saída</button></div>':"";
+  if(session&&session.userId&&session.identified!==false) col+='<div class="card" style="display:flex;gap:.7rem;align-items:center;margin-bottom:.9rem"><div style="font-size:1.6rem">🙋</div><div style="flex:1;min-width:0"><b>Minhas contribuições</b><div class="help" style="margin:0">Confira os dízimos e ofertas especiais lançados em seu nome.</div></div><button class="btn-soft" data-act="myContribs">Ver</button></div>';
   return col+areaButtonsPageHtml("tesouraria","Tesouraria da Igreja","Atalhos contábeis, envio de comprovantes e serviços da tesouraria.");
 }
 
@@ -9331,7 +9499,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.8.3";var APP_BUILD=1795936953375;
+var APP_VERSION="4.9.3";var APP_BUILD=1795962583657;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -10221,4 +10389,3 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2118805-->
