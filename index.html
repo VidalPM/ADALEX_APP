@@ -629,7 +629,8 @@ body.skin-p4 nav.top-nav{background:var(--card);border-bottom:2px solid var(--go
 body.skin-p4 .nav-inner{max-width:none;padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand right" "tabs tabs";gap:0}
 body.skin-p4 #navBrand{grid-area:brand;display:flex;align-items:center;gap:10px;min-width:0;padding:10px 16px}
 body.skin-p4 #navRight{grid-area:right;padding:10px 16px;display:flex;align-items:center;gap:6px}
-body.skin-p4 #navLeft{grid-area:tabs;padding:9px 16px;border-top:1px solid var(--line);gap:7px}
+body.skin-p4 #navLeft{grid-area:tabs;padding:9px 16px;border-top:1px solid var(--line);gap:7px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
+body.skin-p4 #navLeft .nav-btn{flex:0 0 auto}
 #navBrand{display:none}
 .nav-brand-logo{width:38px;height:38px;border-radius:10px;object-fit:contain;background:#fff;padding:2px;flex-shrink:0}
 .nav-brand-ico{font-size:1.7rem;line-height:1;flex-shrink:0}
@@ -1125,6 +1126,8 @@ var PERM_VIEW=[
   {k:"verPaginaSecretaria",n:"Página da Secretaria",d:"Pedido de cartas, apresentação de criança e secretaria",def:[0,1,1,1,1]},
   {k:"verPaginaTesouraria",n:"Página da Tesouraria",d:"Botões e serviços da tesouraria",def:[0,1,1,1,1]},
   {k:"verPaginaEBD",n:"Página da EBD",d:"Botões e serviços da Escola Bíblica Dominical",def:[0,1,1,1,1]},
+  {k:"verPaginaDiretoria",n:"Página da Diretoria",d:"Diretoria da igreja, botões e serviços",def:[0,1,1,1,1]},
+  {k:"verPaginasDepartamentos",n:"Páginas dos Departamentos",d:"Uma página para cada departamento",def:[0,1,1,1,1]},
   {k:"verDiretoria",n:"Nossa Diretoria",d:"Cargos da diretoria",def:[0,1,1,1,1]},
   {k:"verEquipes",n:"Equipes",d:"Equipes dos departamentos",def:[0,1,1,1,1]}
 ];
@@ -1168,7 +1171,7 @@ var SEC_DEPTS=[
   ["Obras e Reformas","adalex.financeiro@gmail.com","hammer","Manutenções, pintura e reparos estruturais do Templo.","todos"],
   ["Departamento de Louvor","adalex.financeiro@gmail.com","music","Manutenção dos instrumentos e equipamentos.","todos"]
 ];
-var AREA_NAMES={secretaria:"Secretaria",tesouraria:"Tesouraria",ebd:"EBD"};
+var AREA_NAMES={secretaria:"Secretaria",tesouraria:"Tesouraria",ebd:"EBD",diretoria:"Diretoria"};
 var DAYS=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 
 /* ---------- defaults ---------- */
@@ -2286,6 +2289,12 @@ function renderNav(){
   if(can("verPaginaEBD")&&navCfg("ebd").show!==false){
     left+='<button class="nav-btn '+(ui.page==="ebd"?"on":"")+'" data-act="go" data-page="ebd">'+ico("book-open",15)+'<span>'+esc(navCfg("ebd").label||"EBD")+'</span></button>';
   }
+  if(can("verPaginaDiretoria")&&navCfg("diretoria").show!==false){
+    left+='<button class="nav-btn '+(ui.page==="diretoria"?"on":"")+'" data-act="go" data-page="diretoria">'+ico("users",15)+'<span>'+esc((((L().nav||{}).diretoria||{}).label||"Diretoria"))+'</span></button>';
+  }
+  deptPagesList().forEach(function(dp){
+    left+='<button class="nav-btn '+(ui.page==="dep:"+dp.id?"on":"")+'" data-act="go" data-page="dep:'+esc(dp.id)+'"><span aria-hidden="true">'+deptIconHtml(dp,18)+'</span><span>'+esc(deptShortName(dp))+'</span></button>';
+  });
   customPagesFor("nav").forEach(function(p){
     left+='<button class="nav-btn '+(ui.page==="cp:"+p.id?"on":"")+'" data-act="go" data-page="cp:'+esc(p.id)+'"><span aria-hidden="true">'+(p.logo?'<img src="'+esc(driveLink(safeUrl(p.logo)))+'" alt="" style="width:20px;height:20px;border-radius:6px;object-fit:contain;background:#fff">':esc(p.icon||"📄"))+'</span><span>'+esc(p.title)+'</span></button>';
   });
@@ -2324,6 +2333,8 @@ function mobileNavItems(){
   add("secretaria",navCfg("secretaria").label||"Secretaria",ico("file-text",22),navCfg("secretaria").show!==false&&can("verPaginaSecretaria"));
   add("tesouraria",navCfg("tesouraria").label||"Tesouraria",ico("wallet",22),navCfg("tesouraria").show!==false&&can("verPaginaTesouraria"));
   add("ebd",navCfg("ebd").label||"EBD",ico("book-open",22),navCfg("ebd").show!==false&&can("verPaginaEBD"));
+  add("diretoria",(((L().nav||{}).diretoria||{}).label||"Diretoria"),ico("users",22),navCfg("diretoria").show!==false&&can("verPaginaDiretoria"));
+  deptPagesList().forEach(function(dp){it.push({page:"dep:"+dp.id,label:deptShortName(dp),icon:deptIconHtml(dp,24)});});
   customPagesFor("nav").forEach(function(p){
     it.push({page:"cp:"+p.id,label:p.title||"Página",icon:p.logo?'<img src="'+esc(driveLink(safeUrl(p.logo)))+'" alt="" style="width:24px;height:24px;border-radius:7px;object-fit:cover">':'<span style="font-size:1.25rem;line-height:1">'+esc(p.icon||"📌")+"</span>"});
   });
@@ -2474,7 +2485,7 @@ var SYS={
   prayerCard:{label:"Cartão de pedido de oração",pages:["home"],titles:true,defTitle:function(c){return c.prayerTitle;},defSub:function(c){return c.prayerDescription;},opts:[{f:"btnLabel",label:"Texto do botão",type:"text",ph:function(c){return c.prayerBtnLabel||"Enviar pedido de oração";}}]},
   info:{label:"Informações sobre a Igreja",pages:["home"],titles:true,defTitle:function(c){return c.infoSectionTitle||"Informações sobre a Igreja";},defSub:function(c){return c.infoSectionSubtitle||"Conheça nossa igreja e nossos horários.";},opts:[{f:"showAbout",label:"Mostrar texto Sobre a igreja",type:"check",def:true},{f:"showTime",label:"Mostrar horário principal de culto",type:"check",def:true}]},
   customPages:{label:"Cartões das Páginas Personalizadas",pages:["home"],titles:true,defTitle:function(c){return c.customPagesTitle||"Páginas & Serviços";},defSub:function(c){return c.customPagesSubtitle||"Toque para abrir.";}},
-  directorate:{label:"Nossa Diretoria",pages:["home"],titles:true,defTitle:function(c){return c.directorateTitle||"Nossa Diretoria";},defSub:function(c){return c.directorateSubtitle||"Quem cuida da obra no dia a dia.";},opts:[{f:"maxItems",label:"Quantidade exibida antes de 'Ver toda a diretoria'",type:"number",ph:function(){return "6";}}]},
+  directorate:{label:"Nossa Diretoria",pages:["home","diretoria"],titles:true,defTitle:function(c){return c.directorateTitle||"Nossa Diretoria";},defSub:function(c){return c.directorateSubtitle||"Quem cuida da obra no dia a dia.";},opts:[{f:"maxItems",label:"Quantidade exibida antes de 'Ver toda a diretoria'",type:"number",ph:function(){return "6";}}]},
   departments:{label:"Departamentos & Contribuições Pix",pages:["home"],titles:true,defTitle:function(c){return c.deptsTitle||"Departamentos & Contribuições Pix";},defSub:function(c){return c.deptsSubtitle||"Toque em copiar e cole no aplicativo do seu banco.";}},
   services:{label:"Dias de Cultos",pages:["home"],titles:true,defTitle:function(c){return c.servicesTitle||"Dias de Cultos";},defSub:function(c){return c.servicesSubtitle||"Horários da semana. O dia de hoje aparece destacado.";}},
   notices:{label:"Mural de Avisos",pages:["home"],titles:true,defTitle:function(c){return c.noticesTitle||"Mural de Avisos";},defSub:function(c){return c.noticesSubtitle||"Comunicados da igreja.";}},
@@ -2482,19 +2493,20 @@ var SYS={
   prayerMain:{label:"Central de oração (botões de pedido)",pages:["prayer"],titles:true,defTitle:function(c){return c.prayerTitle;},defSub:function(c){return c.prayerDescription;},opts:[{f:"showAppBtn",label:"Mostrar botão de pedido no app",type:"check",def:true},{f:"appBtnLabel",label:"Texto do botão de pedido no app",type:"text",ph:function(){return "Pedido de oração no app";}},{f:"showWaBtn",label:"Mostrar botão do WhatsApp",type:"check",def:true},{f:"waBtnLabel",label:"Texto do botão do WhatsApp",type:"text",ph:function(){return "Falar pelo WhatsApp";}}]},
   adminShortcuts:{label:"Atalhos administrativos (Secretaria & Gabinete)",pages:["prayer"],titles:true,defTitle:function(){return "Secretaria & Gabinete";},defSub:function(){return "Atalhos administrativos disponíveis para o seu acesso.";},opts:[{f:"areas",label:"Áreas dos atalhos exibidos",type:"areas"},{f:"onlyGab",label:"Mostrar somente os marcados como Gabinete",type:"check",def:false},{f:"showEmpty",label:"Mostrar aviso quando não houver atalhos",type:"check",def:true}]},
   staffAccess:{label:"Cartão Acesso da equipe",pages:["prayer"],titles:true,defTitle:function(){return "Acesso da equipe";},defSub:function(){return "Membros entram com o CPF; a equipe entra com a senha pessoal.";},opts:[{f:"btnLabel",label:"Texto do botão",type:"text",ph:function(){return "Entrar";}}]},
-  areaButtons:{label:"Botões / serviços da página",pages:["secretaria","tesouraria","ebd"],titles:true,defTitle:function(c,pg){return AREA_DEF[pg][0];},defSub:function(c,pg){return AREA_DEF[pg][1];},opts:[{f:"showEmpty",label:"Mostrar aviso quando não houver botões",type:"check",def:true}],note:"Os botões são cadastrados nas abas Botões Secretaria / Tesouraria / EBD."},
+  areaButtons:{label:"Botões / serviços da página",pages:["secretaria","tesouraria","ebd","diretoria"],titles:true,defTitle:function(c,pg){return AREA_DEF[pg][0];},defSub:function(c,pg){return AREA_DEF[pg][1];},opts:[{f:"showEmpty",label:"Mostrar aviso quando não houver botões",type:"check",def:true}],note:"Os botões são cadastrados nas abas Botões Secretaria / Tesouraria / EBD."},
   areaTeam:{label:"Equipe da área (automática)",pages:["secretaria","tesouraria","ebd"],titles:true,defTitle:function(){return "Nossa Equipe";},defSub:function(){return "Automático: quantidade de integrantes";},note:"A equipe vem somente da aba Diretoria & Equipes: cargos da Diretoria da igreja ligados à área + a equipe do departamento ligado (Equipes dos departamentos). Atualiza automaticamente.",opts:[{f:"srcDir",label:"Incluir cargos da Diretoria ligados à área (Secretários, Gestores Contábeis, Superintendentes de Ensino)",type:"check",def:true},{f:"srcDept",label:"Incluir a equipe do departamento ligado (Equipes dos departamentos)",type:"check",def:true},{f:"deptId",label:"Departamento ligado",type:"select",def:"auto",choices:function(){return deptOpts(true).map(function(o){return o[0]==="auto"?["auto","Automático (pelo nome da área)"]:o;});}},{f:"showPhone",label:"Mostrar botão de WhatsApp",type:"check",def:true}]},
-  memberCta:{label:"Convite 'É membro da igreja?' (só visitantes)",pages:["secretaria","tesouraria","ebd"],titles:true,defTitle:function(){return "É membro da igreja?";},defSub:function(){return "Entre com seu CPF para acessar todos os serviços.";},opts:[{f:"btnLabel",label:"Texto do botão",type:"text",ph:function(){return "Entrar com CPF";}}]}
+  memberCta:{label:"Convite 'É membro da igreja?' (só visitantes)",pages:["secretaria","tesouraria","ebd","diretoria"],titles:true,defTitle:function(){return "É membro da igreja?";},defSub:function(){return "Entre com seu CPF para acessar todos os serviços.";},opts:[{f:"btnLabel",label:"Texto do botão",type:"text",ph:function(){return "Entrar com CPF";}}]}
 };
 var AREA_DEF={
   secretaria:["Secretaria da Igreja","Solicitação de cartas, apresentação de crianças e atendimento da secretaria."],
   tesouraria:["Tesouraria da Igreja","Atalhos contábeis, envio de comprovantes e serviços da tesouraria."],
-  ebd:["Escola Bíblica Dominical","Revistas, materiais, chamada, inscrições e atendimento da EBD."]
+  ebd:["Escola Bíblica Dominical","Revistas, materiais, chamada, inscrições e atendimento da EBD."],
+  diretoria:["Diretoria da Igreja","Membros da diretoria, comunicados e serviços da diretoria."]
 };
 var DEFAULT_LAYOUT_KEYS={
   home:["welcome","christ","prayerCard","info","customPages","directorate","departments","services","notices","links"],
   prayer:["prayerMain","adminShortcuts","staffAccess"],
-  secretaria:["areaButtons","areaTeam","memberCta"],tesouraria:["areaButtons","areaTeam","memberCta"],ebd:["areaButtons","areaTeam","memberCta"]
+  secretaria:["areaButtons","areaTeam","memberCta"],tesouraria:["areaButtons","areaTeam","memberCta"],ebd:["areaButtons","areaTeam","memberCta"],diretoria:["areaButtons","directorate","memberCta"]
 };
 function sysItem(key){
   var it={id:"sys_"+key,type:"sys",key:key,show:true,visibility:"todos",title:"",subtitle:""};
@@ -2761,6 +2773,8 @@ function launcherHomeHtml(){
     pt("secretaria",T("ptile_secretaria","📄"),"Secretaria",can("verPaginaSecretaria"));
     pt("tesouraria",T("ptile_tesouraria","💰"),"Tesouraria",can("verPaginaTesouraria"));
     pt("ebd",T("ptile_ebd","📖"),"EBD",can("verPaginaEBD"));
+    if(can("verPaginaDiretoria")&&((L().nav||{}).diretoria||{}).show!==false) pages+=homeTileHtml(T("ptile_diretoria","👥"),(((L().nav||{}).diretoria||{}).label||"Diretoria"),"",'data-act="go" data-page="diretoria"',t,false);
+    deptPagesList().forEach(function(dp){pages+=homeTileHtml(deptIconHtml(dp,28),deptShortName(dp),"",'data-act="go" data-page="dep:'+esc(dp.id)+'"',t,false);});
     customPagesFor("nav").forEach(function(pg){
       var ic=pg.logo?'<img src="'+esc(driveLink(safeUrl(pg.logo)))+'" alt="" style="width:28px;height:28px;border-radius:8px;object-fit:cover">':(pg.icon||"📌");
       pages+=homeTileHtml(ic,pg.title||pg.name||"Página","",'data-act="go" data-page="cp:'+esc(pg.id)+'"',t,false);
@@ -7146,6 +7160,77 @@ A.memberCardCfg=function(){
   });
 };
 
+/* ===================== PÁGINAS: Diretoria + uma por Departamento, e "Quem vê o quê" por nível de acesso ===================== */
+function deptHasPage(d){if(!d||!d.active) return false;if(typeof d.hasPage==="boolean") return d.hasPage;return /^departamento/i.test(String(d.name||"").trim())&&!/escola b[ií]blica/i.test(d.name||"");}
+function deptPagesList(){if(!can("verPaginasDepartamentos")) return [];return (state.departments||[]).filter(function(d){return deptHasPage(d)&&visible(d.visibility,session.role,d);});}
+function deptShortName(d){return String(d.name||"").replace(/^departamento\s+(de|da|do|das|dos)?\s*/i,"").replace(/\s+-\s+.*$/,"").trim()||d.name;}
+function deptIconHtml(d,sz){return d.photo?'<img src="'+esc(imgSrc(d.photo))+'" alt="" style="width:'+sz+'px;height:'+sz+'px;border-radius:'+Math.round(sz/3.5)+'px;object-fit:cover">':'<span style="font-size:'+Math.round(sz*.8)+'px;line-height:1">'+(DEP_ICONS[d.icon]||"🏛️")+"</span>";}
+A.btnDepPick=function(el){ui.btnDep=el.value;render();};
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute("data-act-change")==="btnDepPick") A.btnDepPick(t);});
+function diretoriaHtml(){return areaButtonsPageHtml("diretoria","");}
+function deptPageHtml(id){
+  var d=(state.departments||[]).filter(function(x){return x.id===id;})[0];
+  if(!d||!d.active||!can("verPaginasDepartamentos")||!visible(d.visibility,session.role,d)) return restrictedPageHtml();
+  var t=theme(),pg="dep:"+d.id;
+  var ab=state.adminButtons.filter(function(b){return b.active&&b.area===pg&&visible(b.visibility,session.role);});
+  var head='<div class="card"><div style="display:flex;align-items:center;gap:.75rem">'+'<div style="width:56px;height:56px;border-radius:16px;background:'+t.hexLight+';display:flex;align-items:center;justify-content:center;flex:0 0 auto;overflow:hidden">'+deptIconHtml(d,56)+'</div>'+
+    '<div style="min-width:0"><div style="font-size:1.05rem;font-weight:800;line-height:1.25">'+esc(d.name)+"</div>"+(d.description?'<p class="help" style="margin:.15rem 0 0">'+esc(d.description)+"</p>":"")+(d.leader?'<p class="help" style="margin:.15rem 0 0">👤 Líder: <b>'+esc(d.leader)+"</b></p>":"")+"</div></div></div>";
+  var top=AREA_TOP[pg]||"";AREA_TOP[pg]="";
+  var pix=d.pixKey&&can("verDepartamentosPix")?'<div class="card" style="display:grid;gap:.5rem"><b>💠 Contribuição Pix</b><div class="help" style="margin:0">'+esc(d.pixType||"Chave")+": <b>"+esc(d.pixKey)+'</b></div><button data-act="pixCopy" data-id="'+d.id+'" class="btn-main btn-sm" style="background:linear-gradient(90deg,'+t.hex+','+t.hex2+');font-weight:800">'+ico("copy",13)+"<span>"+esc(d.btnLabel||state.church.pixCopyBtnLabel||"COPIAR PIX")+"</span></button></div>":"";
+  var btns=ab.length?'<div class="card"><div style="display:flex;flex-direction:column;gap:.6rem">'+ab.map(function(b){return '<a '+btnAttrs(b)+' style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;min-height:48px;padding:.75rem .9rem;border-radius:14px;border:1px solid '+t.hex+";background:"+t.hexLight+";color:"+t.hex+';text-decoration:none;font-weight:800;font-size:.86rem"><span>'+esc(b.title)+"</span>"+pill(b.badge||deptShortName(d),"b-white")+"</a>";}).join("")+"</div></div>":"";
+  var team=(d.team||[]).length&&can("verEquipes")?'<div class="card">'+teamListHtml(d.team.map(function(m){return {name:m.name,role:m.role,photo:m.photo||"",phone:m.phone||""};}),"Equipe",(d.team.length)+" integrante(s) • "+deptShortName(d),true)+"</div>":"";
+  var cp=(state.customPages||[]).filter(function(p){return p.departmentId===d.id;})[0];
+  var cpBtn=cp?'<div class="card"><button class="btn-soft" data-act="go" data-page="cp:'+esc(cp.id)+'" style="width:100%">📄 '+esc(cp.title||"Página do departamento")+"</button></div>":"";
+  return '<section style="max-width:56rem;margin:-1.35rem auto 0;padding:0 .85rem;width:100%;display:flex;flex-direction:column;gap:.9rem">'+head+top+pix+btns+cpBtn+team+
+    ((!pix&&!btns&&!team&&!cpBtn)?'<div class="card"><p class="help" style="margin:0">Em breve: informações e serviços deste departamento.'+(isManager()?" Crie botões em Gestor → Botões Departamentos.":"")+"</p></div>":"")+"</section>";
+}
+/* ---------- quem vê o quê ---------- */
+var PAGE_PERM={prayer:"verPaginaOracao",secretaria:"verPaginaSecretaria",tesouraria:"verPaginaTesouraria",ebd:"verPaginaEBD",diretoria:"verPaginaDiretoria"};
+function accRoles(){return allRoles().filter(function(r){return r.id!=="admin_geral"&&(r.level||0)<4;});}
+function visToSet(vis,obj){var R=accRoles(),o={};R.forEach(function(r){o[r.id]=visible(vis||"todos",r.id,obj);});return o;}
+function setToVis(set){var R=accRoles(),on=R.filter(function(r){return set[r.id];}).map(function(r){return r.id;});return on.length===R.length?"todos":"roles:"+on.join(",");}
+function pageAccessCanEdit(){return isManager()&&!isReadOnly()&&canAccessAdminPanel();}
+function pageAccessBar(pg){
+  if(!pageAccessCanEdit()) return "";
+  return '<div class="card" style="display:flex;gap:.6rem;align-items:center;padding:.55rem .75rem;border:1px dashed #a8a29e;background:#fafaf9"><span style="font-size:1.2rem">👁</span><span class="help" style="margin:0;flex:1">Gestor: escolha o que cada nível de acesso pode ver nesta página.</span><button class="btn-soft btn-sm" data-act="pageAccess" data-page="'+esc(pg)+'">Quem vê o quê</button></div>';
+}
+A.pageAccess=function(el){
+  var pg=el.getAttribute("data-page");if(!pageAccessCanEdit()) return;
+  var R=accRoles(),rows=[];
+  var isDep=pg.indexOf("dep:")===0,dep=isDep?(state.departments||[]).filter(function(x){return "dep:"+x.id===pg;})[0]:null;
+  if(PAGE_PERM[pg]){var pk=PAGE_PERM[pg],ps={};R.forEach(function(r){ps[r.id]=can(pk,r.id);});rows.push({id:"page",label:"📄 Página inteira (aparece no menu)",set:ps,kind:"perm",key:pk});}
+  if(dep){rows.push({id:"page",label:"📄 Página inteira (aparece no menu)",set:visToSet(dep.visibility,dep),kind:"dep",dep:dep});}
+  if(!isDep){
+    var items=(L().pages||{})[pg]||defaultLayout(pg);
+    items.forEach(function(it,ix){var lab=it.type==="sys"?((SYS[it.key]&&SYS[it.key].label)||it.key):("Bloco: "+(it.title||it.text||it.type||"").toString().slice(0,40));
+      rows.push({id:"sec"+ix,label:"🧩 "+lab,set:visToSet(it.visibility||"todos"),kind:"sec",ix:ix,show:it.show!==false});});
+  }
+  state.adminButtons.filter(function(b){return (b.area||"secretaria")===pg;}).forEach(function(b){rows.push({id:"b_"+b.id,label:"🔘 Botão: "+(b.title||""),set:visToSet(b.visibility||"todos"),kind:"btn",b:b,active:b.active!==false});});
+  if(pg==="home") (state.departments||[]).filter(function(d){return d.active;}).forEach(function(d){rows.push({id:"d_"+d.id,label:"💠 Departamento/Pix: "+d.name,set:visToSet(d.visibility,d),kind:"dep",dep:d});});
+  var short={visitante:"Visit.",crianca:"Criança",membro:"Membro",secretaria:"Secret.",tesouraria:"Tesour.",ebd:"EBD",lideranca:"Lider.",diretoria:"Direto."};
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">👁 Quem vê o quê</div><p class="help" style="margin:0">Marque quais níveis de acesso podem ver cada item desta página. O Administrador vê tudo sempre.</p>'+
+    (dep?'<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-pa-haspage'+(deptHasPage(dep)?" checked":"")+'> Este departamento tem página própria no menu</label>':"")+
+    '<div style="display:grid;gap:.5rem;max-height:58vh;overflow:auto">'+rows.map(function(r){return '<div class="card" style="padding:.55rem .65rem;display:grid;gap:.35rem"><div style="display:flex;justify-content:space-between;gap:.4rem;align-items:center"><b style="font-size:.86rem">'+esc(r.label)+'</b><span style="display:flex;gap:.25rem"><button type="button" class="btn-soft btn-sm" data-pa-all="'+r.id+'" data-v="1" style="padding:.15rem .45rem">todos</button><button type="button" class="btn-soft btn-sm" data-pa-all="'+r.id+'" data-v="0" style="padding:.15rem .45rem">nenhum</button></span></div><div style="display:flex;flex-wrap:wrap;gap:.3rem">'+
+      R.map(function(ro){var on=!!r.set[ro.id];return '<label class="vp-chip'+(on?" on":"")+'" style="font-size:.76rem;padding:.25rem .5rem"><input type="checkbox" data-pa="'+r.id+'" data-role="'+ro.id+'"'+(on?" checked":"")+"> "+esc(short[ro.id]||ro.label)+"</label>";}).join("")+"</div></div>";}).join("")+"</div>"+
+    '<div style="display:flex;gap:.45rem"><button class="btn-main" data-pa-save style="flex:1">Salvar</button><button class="btn-soft" data-pa-sim>👀 Simular como…</button></div></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");
+    d.addEventListener("change",function(e){var t=e.target;if(t.matches("[data-pa]")){var r=rows.filter(function(x){return x.id===t.getAttribute("data-pa");})[0];r.set[t.getAttribute("data-role")]=t.checked;t.closest(".vp-chip").classList.toggle("on",t.checked);}});
+    d.addEventListener("click",function(e){var a=e.target.closest("[data-pa-all]");if(a){var r=rows.filter(function(x){return x.id===a.getAttribute("data-pa-all");})[0],v=a.getAttribute("data-v")==="1";R.forEach(function(ro){r.set[ro.id]=v;});d.querySelectorAll('[data-pa="'+r.id+'"]').forEach(function(i){i.checked=v;i.closest(".vp-chip").classList.toggle("on",v);});return;}
+      if(e.target.closest("[data-pa-sim]")){d._allowClose=true;d.close();toast("Use a barra “Simulador” no topo para ver o app como cada nível.");return;}
+      if(!e.target.closest("[data-pa-save]")) return;
+      var lay=L();lay.pages=lay.pages||{};
+      rows.forEach(function(r){
+        if(r.kind==="perm"){state.permissions[r.key]=state.permissions[r.key]||{};R.forEach(function(ro){state.permissions[r.key][ro.id]=!!r.set[ro.id];});}
+        if(r.kind==="dep"){r.dep.visibility=setToVis(r.set);}
+        if(r.kind==="btn"){r.b.visibility=setToVis(r.set);}
+        if(r.kind==="sec"){if(!lay.pages[pg]) lay.pages[pg]=clone(defaultLayout(pg));var it=lay.pages[pg][r.ix];if(it) it.visibility=setToVis(r.set);}
+      });
+      var hp=d.querySelector("[data-pa-haspage]");if(hp&&dep) dep.hasPage=hp.checked;
+      save();d._allowClose=true;d.close();render();toast("Acessos da página salvos.","success");
+    });
+  });
+};
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -7271,6 +7356,8 @@ var ADMIN_TABS=[
   ["btn_secretaria","5. Botões Secretaria","file-text"],
   ["btn_tesouraria","6. Botões Tesouraria","wallet"],
   ["btn_ebd","6.1 Botões EBD","book-open"],
+  ["btn_diretoria","6.2 Botões Diretoria","users"],
+  ["btn_deps","6.3 Botões Departamentos","qr-code"],
   ["services","7. Cultos","calendar"],
   ["notices","8. Avisos & Links","bell"],
   ["directorate","9. Diretoria & Equipes","users-round"],
@@ -7316,6 +7403,9 @@ function adminTabBody(tab){
   if(tab==="btn_secretaria") return tabButtons("secretaria");
   if(tab==="btn_tesouraria") return tabButtons("tesouraria");
   if(tab==="btn_ebd") return tabButtons("ebd");
+  if(tab==="btn_diretoria") return tabButtons("diretoria");
+  if(tab==="btn_deps"){var DL=(state.departments||[]).filter(function(x){return x.active;});if(!DL.length) return hd("Botões dos Departamentos","Cadastre departamentos primeiro.");var cur=ui.btnDep&&DL.some(function(x){return x.id===ui.btnDep;})?ui.btnDep:(DL.filter(deptHasPage)[0]||DL[0]).id;
+    return '<div class="card" style="margin-bottom:.75rem"><label class="lbl">Departamento</label><select class="fld" data-act-change="btnDepPick">'+DL.map(function(x){return '<option value="'+x.id+'"'+(x.id===cur?" selected":"")+">"+esc(x.name)+(deptHasPage(x)?"":" (sem página no menu)")+"</option>";}).join("")+"</select></div>"+tabButtons("dep:"+cur);}
   if(tab==="services") return tabServices();
   if(tab==="notices") return tabNotices();
   if(tab==="directorate") return tabDirectorate();
@@ -7722,7 +7812,8 @@ function tabPerms(){
 function tabButtons(area){
   area=area||"secretaria";
   var isSec=(area==="secretaria");
-  var areaName=AREA_NAMES[area]||"Secretaria";
+  var _dp=String(area).indexOf("dep:")===0?(state.departments||[]).filter(function(x){return "dep:"+x.id===area;})[0]:null;
+  var areaName=_dp?deptShortName(_dp):(AREA_NAMES[area]||"Secretaria");
   var areaTitle="Botões da "+areaName;
   var areaSub=isSec?"Crie botões para pedido de cartas, apresentação de crianças e atendimento da secretaria.":(area==="ebd"?"Crie botões exclusivos para a página da EBD (revistas, materiais, chamada, inscrições, etc.).":"Crie botões exclusivos para a página da Tesouraria (comprovantes, sistemas, etc.).");
   var filtered=state.adminButtons.filter(function(b){return (b.area||"secretaria")===area;});
@@ -8241,8 +8332,11 @@ function render(){
     else if(ui.page==="secretaria") html=headerHtml()+(can("verPaginaSecretaria")?secretariaHtml():restrictedPageHtml());
     else if(ui.page==="tesouraria") html=headerHtml()+(can("verPaginaTesouraria")?tesourariaHtml():restrictedPageHtml());
     else if(ui.page==="ebd") html=headerHtml()+(can("verPaginaEBD")?ebdHtml():restrictedPageHtml());
+    else if(ui.page==="diretoria") html=headerHtml()+(can("verPaginaDiretoria")?diretoriaHtml():restrictedPageHtml());
+    else if(String(ui.page).indexOf("dep:")===0) html=headerHtml()+deptPageHtml(ui.page.slice(4));
     else if(String(ui.page).indexOf("cp:")===0) html=headerHtml()+customPageHtml(ui.page.slice(3));
     else html=headerHtml()+homeHtml();
+    if(!ui.welcomePreview&&!gateNow&&ui.page!=="admin-panel"&&/^(home|prayer|secretaria|tesouraria|ebd|diretoria|dep:.+)$/.test(String(ui.page||"home"))&&pageAccessCanEdit()){var _pab=pageAccessBar(String(ui.page||"home"));html=html.replace(/(<section[^>]*>)/,"$1"+_pab);}
     var _umo=document.querySelector("[data-um-ov]");if(_umo) ui.umScroll=_umo.scrollTop;
     app.innerHTML=html;
     var _umn=document.querySelector("[data-um-ov]");if(_umn&&ui.umScroll) _umn.scrollTop=ui.umScroll;
@@ -10252,7 +10346,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.14.3";var APP_BUILD=1795988371742;
+var APP_VERSION="4.15.0";var APP_BUILD=1795993287947;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
