@@ -3945,10 +3945,21 @@ function offNum(v){return parseFloat(String(v||"0").replace(/\./g,"").replace(",
 function money(n){return "R$ "+n.toFixed(2).replace(".",",");}
 function callStats(c){var pres=(c.present||[]).length,mat=c.enrolled||ebdStudentsOf(c.classId).length;return {mat:mat,pres:pres,aus:Math.max(0,mat-pres),vis:c.visitors||0,total:pres+(c.visitors||0),freq:mat?Math.round(pres*100/mat):0,off:offNum(c.offering)};}
 function reportShell(title,inner){
-  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#1c1917;margin:28px;font-size:12px}h1{font-size:17px;margin:0}h2{font-size:14px;margin:18px 0 6px}.sub{color:#57534e;margin:2px 0 14px}table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #a8a29e;padding:5px 6px;text-align:left}th{background:#f5f5f4}td.n,th.n{text-align:right}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.box{border:1px solid #d6d3d1;border-radius:6px;padding:6px}.box b{display:block;font-size:15px}.foot{margin-top:24px;color:#78716c;font-size:10px}@media print{.noprint{display:none}body{margin:12mm}}</style></head><body>'+
-    '<div class="noprint" style="margin-bottom:12px"><button onclick="window.print()">🖨️ Imprimir / salvar PDF</button></div>'+
-    "<h1>"+esc(state.church.name||"")+" — Escola Bíblica Dominical</h1><div class=sub>"+esc(title)+"</div>"+inner+
-    '<div class="foot">Gerado pelo app em '+new Date().toLocaleString("pt-BR")+". Modelo provisório de relatório.</div></body></html>";
+  /* A4 retrato: a página é ajustada (zoom) para caber numa única folha sempre que possível */
+  var css='@page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#e7e5e4}body{font-family:Arial,Helvetica,sans-serif;color:#1c1917;font-size:10.5px;line-height:1.25}'+
+    '#pg{width:192mm;margin:8px auto;background:#fff;padding:0}#pg .in{padding:0}'+
+    'h1{font-size:15px;margin:0}h2{font-size:12px;margin:9px 0 4px}h3{font-size:11px;margin:4px 0}.sub{color:#57534e;margin:2px 0 6px}'+
+    'table{width:100%;border-collapse:collapse;margin:3px 0}th,td{border:1px solid #a8a29e;padding:2.5px 4px;text-align:left;vertical-align:top}th{background:#f5f5f4}td.n,th.n{text-align:right;white-space:nowrap}'+
+    '.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0}.box{border:1px solid #d6d3d1;border-radius:5px;padding:4px 6px}.box b{display:block;font-size:13px}'+
+    '.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.top1 td{background:#fef9c3;font-weight:bold}'+
+    '.bd-week td,span.bd-week{background:#dcfce7;color:#15803d;font-weight:bold}.bd-past td,span.bd-past{text-decoration:line-through;color:#78716c}'+
+    '.foot{margin-top:8px;color:#78716c;font-size:9px}.bar{text-align:center;padding:8px;font:13px Arial}.bar button{padding:8px 14px;font-size:14px;border-radius:8px;border:1px solid #a8a29e;background:#fff;cursor:pointer}'+
+    'tr{page-break-inside:avoid}@media print{html,body{background:#fff}.noprint{display:none!important}#pg{margin:0 auto}}';
+  var fit='(function(){var AV=Math.floor(279*96/25.4);function go(){var p=document.getElementById("pg");p.style.zoom=1;var h=p.scrollHeight;var n=1;while(n*AV/h<0.62&&n<30)n++;var z=Math.min(1,(n*AV/h)*0.985);p.style.zoom=z;var i=document.getElementById("pginfo");if(i)i.textContent=n===1?"Ajustado para 1 folha A4":"Ajustado para "+n+" folhas A4 (conteúdo muito longo)";}if(document.readyState==="complete")go();else window.addEventListener("load",go);window.addEventListener("beforeprint",go);})();';
+  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+
+    '<div class="noprint bar"><button onclick="window.print()">🖨️ Imprimir / salvar PDF</button> <span id="pginfo" style="color:#57534e;margin-left:8px"></span></div>'+
+    '<div id="pg"><div class="in"><h1>'+esc(state.church.name||"")+' — Escola Bíblica Dominical</h1><div class=sub>'+esc(title)+'</div>'+inner+
+    '<div class="foot">Gerado pelo app em '+new Date().toLocaleString("pt-BR")+'.</div></div></div>\x3Cscript>'+fit+'\x3C/script></body></html>';
 }
 function openReport(title,inner){
   var html=reportShell(title,inner),w=null;
@@ -3963,6 +3974,7 @@ function reportLesson(c){
     '<div class="grid"><div class=box>Matriculados<b>'+s.mat+'</b></div><div class=box>Presentes<b>'+s.pres+'</b></div><div class=box>Ausentes<b>'+s.aus+'</b></div><div class=box>Visitantes<b>'+s.vis+'</b></div><div class=box>Total na aula<b>'+s.total+'</b></div><div class=box>Frequência<b>'+s.freq+'%</b></div><div class=box>Bíblias / Revistas<b>'+(c.bibles||0)+" / "+(c.mags||0)+'</b></div><div class=box>Ofertas da classe<b>'+money(s.off)+"</b></div></div>"+
     "<h2>Presentes ("+pres.length+")</h2><table><tr><th>Nº</th><th>Nome</th></tr>"+pres.map(function(e){return "<tr><td>"+esc(e.num)+"</td><td>"+esc(e.name)+"</td></tr>";}).join("")+"</table>"+
     "<h2>Ausentes — falta automática ("+aus.length+")</h2><table><tr><th>Nº</th><th>Nome</th><th>Telefone</th></tr>"+aus.map(function(e){return "<tr><td>"+esc(e.num)+"</td><td>"+esc(e.name)+"</td><td>"+esc(e.phone||e.guardianPhone||"")+"</td></tr>";}).join("")+"</table>"+
+    birthdaysHtml(c.classId,c.date)+
     ((c.offerers||[]).length?"<h2>Ofertaram ("+c.offerers.length+")</h2><p>"+studs.filter(function(e){return c.offerers.indexOf(e.id)>=0;}).map(function(e){return esc(e.name);}).join(", ")+"</p>":"")+
     (c.notes?"<h2>Observações</h2><p>"+esc(c.notes)+"</p>":"");
   openReport("Relatório da aula — "+ebdClassName(c.classId)+" — "+fmtISO(c.date),inner);
@@ -5371,9 +5383,10 @@ function pdfFromPages(pages){
   pages.forEach(function(p,i){
     var po=3+i*3,io=po+1,co=po+2;
     var bin=atob(p.url.split(",")[1]),img=new Uint8Array(bin.length);for(var j=0;j<bin.length;j++) img[j]=bin.charCodeAt(j);
-    offs[po]=len;add(po+" 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /XObject << /Im"+i+" "+io+" 0 R >> >> /Contents "+co+" 0 R >>\nendobj\n");
+    var PW=p.land?H:W,PH=p.land?W:H;
+    offs[po]=len;add(po+" 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+PW+" "+PH+"] /Resources << /XObject << /Im"+i+" "+io+" 0 R >> >> /Contents "+co+" 0 R >>\nendobj\n");
     offs[io]=len;add(io+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+p.w+" /Height "+p.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+img.length+" >>\nstream\n");add(img);add("\nendstream\nendobj\n");
-    var cs="q "+W+" 0 0 "+H+" 0 0 cm /Im"+i+" Do Q";
+    var cs="q "+PW+" 0 0 "+PH+" 0 0 cm /Im"+i+" Do Q";
     offs[co]=len;add(co+" 0 obj\n<< /Length "+cs.length+" >>\nstream\n"+cs+"\nendstream\nendobj\n");
   });
   var xref=len,x="xref\n0 "+(objs+1)+"\n0000000000 65535 f \n";for(var k=1;k<=objs;k++) x+=("0000000000"+offs[k]).slice(-10)+" 00000 n \n";
@@ -5613,6 +5626,267 @@ function decodeQrFromImage(im){
   }
   return next();
 }
+
+/* ===================== RELATÓRIOS 2: aniversariantes, rankings, trimestre e certificados ===================== */
+function isoD(s){var m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],+m[2]-1,+m[3]):null;}
+function dISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function enrollBirth(e){if(e.birth) return e.birth;var u=e.userId?findUser(e.userId):null;return u?memberBirth(u):"";}
+function numBR(n,dec){return Number(n).toFixed(dec==null?1:dec).replace(".",",");}
+/* adultos, jovens e adolescentes x demais classes */
+function isOlderClass(id){return /adult|jove|juven|adolesc|senhor|irm[aã]|var[oõ]|casa(is|l)|terceira|melhor idade|obreir|convertid|mocidade/i.test(ebdClassName(id)||"");}
+function birthdaysHtml(classId,date){
+  var d=isoD(date)||new Date(),dow=d.getDay(),mon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((dow+6)%7)),sun=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6);
+  var M=d.getMonth(),Y=d.getFullYear();
+  var list=priv().ebdEnroll.filter(function(e){return e.classId===classId&&ebdActive(e);}).map(function(e){var b=isoD(enrollBirth(e));return b&&b.getMonth()===M?{e:e,b:b,day:new Date(Y,M,b.getDate())}:null;}).filter(Boolean).sort(function(a,b){return a.day-b.day;});
+  var names=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  var h="<h2>🎂 Aniversariantes de "+names[M]+" ("+list.length+")</h2>";
+  if(!list.length) return h+'<p class="sub">Nenhum aniversariante neste mês (ou sem data de nascimento cadastrada).</p>';
+  h+='<p class="sub">Semana de '+fmtISO(dISO(mon))+" a "+fmtISO(dISO(sun))+': <span class="bd-week">em verde, aniversariantes da semana</span> • <span class="bd-past">riscados, os que já passaram</span>.</p>';
+  h+="<table><tr><th>Dia</th><th>Nome</th><th class=n>Idade</th></tr>"+list.map(function(x){
+    var cl=x.day>=mon&&x.day<=sun?"bd-week":(x.day<mon?"bd-past":"");var age=Y-x.b.getFullYear();
+    return '<tr class="'+cl+'"><td>'+String(x.b.getDate()).padStart(2,"0")+"/"+String(M+1).padStart(2,"0")+"</td><td>"+esc(x.e.name)+'</td><td class=n>'+(age>0&&age<120?age:"")+"</td></tr>";}).join("")+"</table>";
+  return h;
+}
+/* tabela geral de um dia */
+function dayTableHtml(date){
+  var calls=priv().ebdCalls.filter(function(c){return c.date===date;});
+  var T={mat:0,pres:0,aus:0,vis:0,total:0,off:0,bib:0,mag:0};
+  var rows=calls.map(function(c){var s=callStats(c);T.mat+=s.mat;T.pres+=s.pres;T.aus+=s.aus;T.vis+=s.vis;T.total+=s.total;T.off+=s.off;T.bib+=c.bibles||0;T.mag+=c.mags||0;
+    return "<tr><td>"+esc(ebdClassName(c.classId))+"</td><td>"+esc(c.teacherPresent==="nao"?((c.substitute||"")+" (subst.)"):(c.teacher||""))+"</td><td class=n>"+s.mat+"</td><td class=n>"+s.pres+"</td><td class=n>"+s.aus+"</td><td class=n>"+s.vis+"</td><td class=n>"+s.total+"</td><td class=n>"+s.freq+"%</td><td class=n>"+(c.bibles||0)+"</td><td class=n>"+(c.mags||0)+"</td><td class=n>"+money(s.off)+"</td></tr>";}).join("");
+  var h="<table><tr><th>Classe</th><th>Professor(a)</th><th class=n>Matric.</th><th class=n>Pres.</th><th class=n>Aus.</th><th class=n>Visit.</th><th class=n>Total</th><th class=n>Freq.</th><th class=n>Bíblias</th><th class=n>Revistas</th><th class=n>Oferta</th></tr>"+rows+
+    "<tr><th>TOTAL</th><th>"+calls.length+" classe(s)</th><th class=n>"+T.mat+"</th><th class=n>"+T.pres+"</th><th class=n>"+T.aus+"</th><th class=n>"+T.vis+"</th><th class=n>"+T.total+"</th><th class=n>"+(T.mat?Math.round(T.pres*100/T.mat):0)+"%</th><th class=n>"+T.bib+"</th><th class=n>"+T.mag+"</th><th class=n>"+money(T.off)+"</th></tr></table>";
+  var missing=priv().ebdClasses.filter(function(cl){return !calls.some(function(c){return c.classId===cl.id;});});
+  if(missing.length) h+='<p class="sub">Classes sem chamada neste dia: '+missing.map(function(c){return esc(c.name);}).join(", ")+"</p>";
+  return {html:h,calls:calls,T:T};
+}
+/* agrega por classe uma lista de chamadas */
+function classAgg(calls){
+  var by={};calls.forEach(function(c){var a=by[c.classId]=by[c.classId]||{id:c.classId,aulas:0,pres:0,mat:0,vis:0,off:0};var s=callStats(c);a.aulas++;a.pres+=s.pres;a.mat+=s.mat;a.vis+=s.vis;a.off+=s.off;});
+  return Object.keys(by).map(function(k){var a=by[k];a.freq=a.mat?a.pres*100/a.mat:0;return a;});
+}
+function rankTwoCols(title,agg,key,fmt,subLbl){
+  function tbl(lbl,L){L=L.slice().sort(function(a,b){return b[key]-a[key]||b.pres-a.pres;});
+    return '<div><h3 style="font-size:12.5px;margin:6px 0">'+lbl+'</h3><table><tr><th class=n>#</th><th>Classe</th><th class=n>'+subLbl+'</th></tr>'+(L.length?L.map(function(a,i){return "<tr"+(i===0?' class="top1"':"")+"><td class=n>"+(i+1)+"º</td><td>"+esc(ebdClassName(a.id))+"</td><td class=n>"+fmt(a)+"</td></tr>";}).join(""):'<tr><td colspan=3 class="sub">—</td></tr>')+"</table></div>";}
+  return "<h2>"+title+'</h2><div class="cols">'+tbl("Adultos, Jovens e Adolescentes",agg.filter(function(a){return isOlderClass(a.id);}))+tbl("Demais classes",agg.filter(function(a){return !isOlderClass(a.id);}))+"</div>";
+}
+var RANK_OFF=function(a){return money(a.off);},RANK_FREQ=function(a){return Math.round(a.freq)+"% <small>("+a.pres+" pres.)</small>";};
+reportDay=function(date){
+  var cur=dayTableHtml(date);
+  if(!cur.calls.length){toast("Nenhuma chamada nesta data.","error");return;}
+  var prevDate=priv().ebdCalls.map(function(c){return c.date;}).filter(function(x){return x<date;}).sort().pop();
+  var agg=classAgg(cur.calls);
+  var inner="<h2>Relatório geral da aula — "+fmtISO(date)+"</h2>"+cur.html+
+    rankTwoCols("🏆 Ranking de ofertas por classe",agg,"off",RANK_OFF,"Oferta")+
+    rankTwoCols("🏆 Ranking de presença por classe",agg,"freq",RANK_FREQ,"Frequência")+
+    '<h2>🪞 Espelho da aula anterior'+(prevDate?" — "+fmtISO(prevDate):"")+"</h2>"+
+    (prevDate?(function(){var p=dayTableHtml(prevDate),dv=cur.T.pres-p.T.pres,doff=cur.T.off-p.T.off;
+      return p.html+'<p class="sub"><b>Comparação com hoje:</b> presentes '+(dv>=0?"+":"")+dv+" • ofertas "+(doff>=0?"+ ":"− ")+money(Math.abs(doff))+" • frequência "+(p.T.mat?Math.round(p.T.pres*100/p.T.mat):0)+"% → "+(cur.T.mat?Math.round(cur.T.pres*100/cur.T.mat):0)+"%</p>";})():'<p class="sub">Não há aula anterior registrada.</p>');
+  openReport("Relatório geral do dia "+fmtISO(date),inner);
+};
+/* ---------- TRIMESTRE ---------- */
+function quarterOf(iso){var d=isoD(iso);return d?d.getFullYear()+"-T"+(Math.floor(d.getMonth()/3)+1):"";}
+function quarterRange(q){var m=q.match(/^(\d{4})-T(\d)$/),y=+m[1],t=+m[2];return {y:y,t:t,from:dISO(new Date(y,(t-1)*3,1)),to:dISO(new Date(y,t*3,0))};}
+function quarterLabel(q){var r=quarterRange(q);return r.t+"º trimestre de "+r.y;}
+function quarterStudents(q){
+  var r=quarterRange(q),calls=priv().ebdCalls.filter(function(c){return c.date>=r.from&&c.date<=r.to;});
+  return priv().ebdEnroll.filter(ebdActive).map(function(e){
+    var L=calls.filter(function(c){return c.classId===e.classId;}),dates={};L.forEach(function(c){dates[c.date]=1;});
+    var aulas=Object.keys(dates).length,p=0;Object.keys(dates).forEach(function(dt){if(calls.some(function(c){return c.date===dt&&(c.present||[]).indexOf(e.id)>=0;})) p++;});
+    var pct=aulas?Math.min(1,p/aulas):0,nota=Math.round(pct*100)/10;
+    return {e:e,aulas:aulas,p:p,pct:pct,nota:nota,cert:aulas>0&&nota>=certMin()};
+  }).filter(function(x){return x.aulas;}).sort(function(a,b){return b.pct-a.pct||b.p-a.p||String(a.e.name).localeCompare(String(b.e.name),"pt-BR");});
+}
+function reportQuarter(q){
+  var r=quarterRange(q),calls=priv().ebdCalls.filter(function(c){return c.date>=r.from&&c.date<=r.to;});
+  if(!calls.length){toast("Nenhuma chamada neste trimestre.","error");return null;}
+  var dates=calls.map(function(c){return c.date;}).filter(function(x,i,a){return a.indexOf(x)===i;}).sort();
+  var G={pres:0,mat:0,vis:0,off:0};
+  var rows=dates.map(function(dt,i){var L=calls.filter(function(c){return c.date===dt;}),t={pres:0,mat:0,vis:0,off:0};L.forEach(function(c){var s=callStats(c);t.pres+=s.pres;t.mat+=s.mat;t.vis+=s.vis;t.off+=s.off;});G.pres+=t.pres;G.mat+=t.mat;G.vis+=t.vis;G.off+=t.off;
+    return "<tr><td class=n>"+(i+1)+"ª</td><td>"+fmtISO(dt)+"</td><td class=n>"+L.length+"</td><td class=n>"+t.mat+"</td><td class=n>"+t.pres+"</td><td class=n>"+(t.mat-t.pres)+"</td><td class=n>"+t.vis+"</td><td class=n>"+(t.pres+t.vis)+"</td><td class=n>"+(t.mat?Math.round(t.pres*100/t.mat):0)+"%</td><td class=n>"+money(t.off)+"</td></tr>";}).join("");
+  var agg=classAgg(calls),st=quarterStudents(q),nc=st.filter(function(x){return x.cert;}).length;
+  var inner='<div class="grid"><div class=box>Aulas<b>'+dates.length+'</b></div><div class=box>Presenças<b>'+G.pres+'</b></div><div class=box>Frequência média<b>'+(G.mat?Math.round(G.pres*100/G.mat):0)+'%</b></div><div class=box>Visitantes<b>'+G.vis+'</b></div><div class=box>Ofertas<b>'+money(G.off)+'</b></div><div class=box>Certificados<b>'+nc+"</b></div></div>"+
+    "<h2>📊 Comparativo de todas as aulas</h2><table><tr><th class=n>Aula</th><th>Data</th><th class=n>Classes</th><th class=n>Matric.</th><th class=n>Pres.</th><th class=n>Aus.</th><th class=n>Visit.</th><th class=n>Total</th><th class=n>Freq.</th><th class=n>Ofertas</th></tr>"+rows+
+    "<tr><th colspan=3>TOTAL DO TRIMESTRE</th><th class=n>"+G.mat+"</th><th class=n>"+G.pres+"</th><th class=n>"+(G.mat-G.pres)+"</th><th class=n>"+G.vis+"</th><th class=n>"+(G.pres+G.vis)+"</th><th class=n>"+(G.mat?Math.round(G.pres*100/G.mat):0)+"%</th><th class=n>"+money(G.off)+"</th></tr></table>"+
+    rankTwoCols("🏆 Ranking de presença entre classes (trimestre)",agg,"freq",RANK_FREQ,"Frequência")+
+    rankTwoCols("🏆 Ranking de ofertas por classe (trimestre)",agg,"off",RANK_OFF,"Ofertas")+
+    "<h2>🎖️ Ranking de alunos por presença</h2><p class=sub>Nota de referência = 10 × (aulas assistidas ÷ aulas ministradas na classe). Certificado para nota "+numBR(certMin())+" ou mais.</p>"+
+    (function(){
+      function row(x,i,short){return "<tr"+(x.cert?"":' style="color:#78716c"')+"><td class=n>"+(i+1)+"º</td><td>"+esc(x.e.name)+"</td><td>"+esc(ebdClassName(x.e.classId))+"</td><td class=n>"+x.p+"/"+x.aulas+"</td>"+(short?"":"<td class=n>"+Math.round(x.pct*100)+"%</td>")+"<td class=n><b>"+numBR(x.nota)+"</b></td><td>"+(x.cert?"✅":"—")+"</td></tr>";}
+      function tb(L,off,short){return "<table><tr><th class=n>#</th><th>Aluno</th><th>Classe</th><th class=n>Pres./Aulas</th>"+(short?"":"<th class=n>%</th>")+"<th class=n>Nota</th><th>Cert.</th></tr>"+L.map(function(x,i){return row(x,i+off,short);}).join("")+"</table>";}
+      if(st.length<=22) return tb(st,0,false);
+      var h=Math.ceil(st.length/2);return '<div class="cols">'+tb(st.slice(0,h),0,true)+tb(st.slice(h),h,true)+"</div>";
+    })();
+  openReport("Relatório final do "+quarterLabel(q),inner);
+  return st;
+}
+/* ---------- CERTIFICADO (A4 paisagem) ---------- */
+function drawCertificate(ctx,W,H,x,q,imgs,cfg){
+  var k=W/297,col=cfg.color||"#1e3a5f",r=quarterRange(q);
+  function F(pt,b,it){return (it?"italic ":"")+(b?"bold ":"")+Math.round(pt*.3528*k)+"px Georgia, 'Times New Roman', serif";}
+  ctx.fillStyle="#fffdf7";ctx.fillRect(0,0,W,H);
+  if(imgs.wm){var s=Math.min(120*k/imgs.wm.naturalWidth,120*k/imgs.wm.naturalHeight);ctx.save();ctx.globalAlpha=.07;ctx.drawImage(imgs.wm,W/2-imgs.wm.naturalWidth*s/2,H/2-imgs.wm.naturalHeight*s/2+6*k,imgs.wm.naturalWidth*s,imgs.wm.naturalHeight*s);ctx.restore();}
+  ctx.strokeStyle=col;ctx.lineWidth=3.2*k;ctx.strokeRect(9*k,9*k,W-18*k,H-18*k);
+  ctx.strokeStyle="#b08d3c";ctx.lineWidth=1*k;ctx.strokeRect(13*k,13*k,W-26*k,H-26*k);
+  if(imgs.logo){var ls=Math.min(30*k/imgs.logo.naturalWidth,30*k/imgs.logo.naturalHeight);ctx.drawImage(imgs.logo,W/2-imgs.logo.naturalWidth*ls/2,18*k,imgs.logo.naturalWidth*ls,imgs.logo.naturalHeight*ls);}
+  ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.fillStyle=col;
+  ctx.font=F(14,true);ctx.fillText(String(cfg.subtitle||state.church.name||"").toUpperCase(),W/2,58*k);
+  ctx.font=F(12);ctx.fillText(String(cfg.title||"Escola Bíblica Dominical").toUpperCase(),W/2,65*k);
+  ctx.font=F(44,true);ctx.fillText("CERTIFICADO",W/2,84*k);
+  ctx.fillStyle="#44403c";ctx.font=F(15,false,true);ctx.fillText("Certificamos que",W/2,98*k);
+  ctx.fillStyle="#1c1917";var nm=x.e.name,fs=30;ctx.font=F(fs,true);while(ctx.measureText(nm).width>240*k&&fs>16){fs-=1;ctx.font=F(fs,true);}
+  ctx.fillText(nm,W/2,112*k);ctx.strokeStyle="#b08d3c";ctx.lineWidth=.6*k;ctx.beginPath();ctx.moveTo(60*k,115.5*k);ctx.lineTo(W-60*k,115.5*k);ctx.stroke();
+  ctx.fillStyle="#292524";ctx.font=F(14);
+  var txt="aluno(a) da classe "+(ebdClassName(x.e.classId)||"")+", participou da Escola Bíblica Dominical no "+quarterLabel(q)+", com frequência de "+Math.round(x.pct*100)+"% ("+x.p+" de "+x.aulas+" aulas ministradas).";
+  txtFit(ctx,txt,235*k,3).forEach(function(l,i){ctx.fillText(l,W/2,(126+i*6.6)*k);});
+  ctx.fillStyle=col;ctx.font=F(14,true);ctx.fillText("Nota de referência",W/2,146*k);
+  ctx.beginPath();ctx.arc(W/2,159*k,9.6*k,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.fillStyle="#fff";ctx.font=F(20,true);ctx.textBaseline="middle";ctx.fillText(numBR(x.nota),W/2,159.3*k);ctx.textBaseline="alphabetic";
+  ctx.fillStyle="#57534e";ctx.font=F(12);
+  var mes=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"],hj=new Date();
+  ctx.fillText((cfg.city||"")+(cfg.city?", ":"")+hj.getDate()+" de "+mes[hj.getMonth()]+" de "+hj.getFullYear()+".",W/2,174.5*k);
+  ctx.strokeStyle="#57534e";ctx.lineWidth=.4*k;
+  [[W/2-62*k,cfg.superintendent||"",'Superintendente'],[W/2+62*k,cfg.secretary||"",'Secretário(a)']].forEach(function(s){ctx.beginPath();ctx.moveTo(s[0]-38*k,182.5*k);ctx.lineTo(s[0]+38*k,182.5*k);ctx.stroke();ctx.fillStyle="#1c1917";ctx.font=F(12,true);ctx.fillText(s[1],s[0],187*k);ctx.fillStyle="#57534e";ctx.font=F(11);ctx.fillText(s[2],s[0],191.5*k);});
+}
+function buildCertPages(list,q){
+  var cfg=cardCfg(),W=1754,H=1240;
+  return Promise.all([loadImg(cardLogo()),loadImg(state.church.logoUrl?imgSrc(state.church.logoUrl):"")]).then(function(r){
+    return list.map(function(x){var cv=document.createElement("canvas");cv.width=W;cv.height=H;drawCertificate(cv.getContext("2d"),W,H,x,q,{logo:r[0],wm:r[1]},cfg);return {url:cv.toDataURL("image/jpeg",.9),w:W,h:H,land:true};});
+  });
+}
+function certPdf(list,q,fname){
+  if(!list.length){toast("Nenhum aluno com nota "+numBR(certMin())+" ou mais.","error");return;}
+  toast("Gerando "+list.length+" certificado(s)…");
+  buildCertPages(list,q).then(function(pages){var blob=pdfFromPages(pages),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1500);toast(list.length+" certificado(s) gerado(s).","success");});
+}
+function certDialog(st,q){
+  var ok=st.filter(function(x){return x.cert;}),no=st.length-ok.length;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🎓 Certificados — '+esc(quarterLabel(q))+'</div>'+
+    '<p class="help" style="margin:0">'+ok.length+' aluno(s) com nota '+numBR(certMin())+' ou mais'+(no?" • "+no+" abaixo (sem certificado)":"")+'.</p><button class="btn-soft btn-sm" data-ct-edit>✏️ Editar modelo do certificado</button>'+
+    (ok.length?'<button class="btn-main" data-ct-all>📥 Baixar todos os certificados (PDF)</button>':"")+
+    '<div style="display:grid;gap:.35rem;max-height:50vh;overflow:auto">'+ok.map(function(x,i){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.9rem">'+esc(x.e.name)+'</b><div class="help" style="margin:0">'+esc(ebdClassName(x.e.classId))+" • "+Math.round(x.pct*100)+"% • nota <b>"+numBR(x.nota)+'</b></div></div><button class="btn-soft btn-sm" data-ct-view="'+i+'">👁</button><button class="btn-soft btn-sm" data-ct-one="'+i+'">⬇️</button></div>';}).join("")+"</div><div data-ct-prev></div></div>",function(d){
+    d.addEventListener("click",function(e){
+      if(e.target.closest("[data-ct-edit]")){d._allowClose=true;d.close();A.ebdCertCfg();return;}
+      if(e.target.closest("[data-ct-all]")){certPdf(ok,q,"certificados-ebd-"+q+".pdf");return;}
+      var o=e.target.closest("[data-ct-one]");if(o){var x=ok[+o.getAttribute("data-ct-one")];certPdf([x],q,"certificado-"+String(x.e.name).replace(/[^\w]+/g,"-")+"-"+q+".pdf");return;}
+      var vw=e.target.closest("[data-ct-view]");if(vw){var x2=ok[+vw.getAttribute("data-ct-view")];buildCertPages([x2],q).then(function(p){d.querySelector("[data-ct-prev]").innerHTML='<img src="'+p[0].url+'" alt="Certificado" style="width:100%;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.18)">';});}
+    });
+  });
+}
+A.ebdReports=function(){
+  ebdForm();var P=priv();
+  var dates=P.ebdCalls.map(function(c){return c.date;}).filter(function(x,i,a){return a.indexOf(x)===i;}).sort().reverse();
+  var recent=P.ebdCalls.slice().sort(function(a,b){return b.date<a.date?-1:1;}).slice(0,40);
+  var qs=dates.map(quarterOf).filter(function(x,i,a){return x&&a.indexOf(x)===i;});var cq=quarterOf(todayISO());if(qs.indexOf(cq)<0) qs.unshift(cq);
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem">📊 Relatórios da EBD</div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>Por aula (classe)</b><span class="help" style="margin:0">Inclui os aniversariantes do mês da classe.</span><select class="fld" data-r-call>'+(recent.map(function(c){return '<option value="'+c.id+'">'+fmtISO(c.date)+" — "+esc(ebdClassName(c.classId))+(c.lesson?" — lição "+esc(c.lesson):"")+"</option>";}).join("")||"<option value=''>Nenhuma chamada ainda</option>")+'</select><button class="btn-main btn-sm" data-r="lesson">Gerar relatório da aula</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>Geral do dia (todas as classes)</b><span class="help" style="margin:0">Com espelho da aula anterior e rankings de ofertas e de presença.</span><select class="fld" data-r-day>'+(dates.map(function(d){return '<option value="'+d+'">'+fmtISO(d)+"</option>";}).join("")||"<option value=''>—</option>")+'</select><button class="btn-main btn-sm" data-r="day">Gerar relatório do dia</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem;border:2px solid #fde68a"><b>🎓 Relatório final do trimestre + certificados</b><span class="help" style="margin:0">Comparativo das aulas, rankings de classes, ofertas e alunos. Gera os certificados (nota 7,0 ou mais).</span><select class="fld" data-r-q>'+qs.map(function(q){return '<option value="'+q+'">'+esc(quarterLabel(q))+"</option>";}).join("")+'</select><button class="btn-main btn-sm" data-r="quarter">Gerar relatório do trimestre e certificados</button><button class="btn-soft btn-sm" data-r="certcfg">✏️ Editar modelo do certificado</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>Geral do período</b><div class="safe-grid-sm"><input class="fld" type="date" data-r-from><input class="fld" type="date" data-r-to value="'+todayISO()+'"></div><button class="btn-main btn-sm" data-r="period">Gerar relatório do período</button></div>'+
+    '<p class="help" style="margin:0">Os relatórios abrem prontos para imprimir ou salvar em PDF.</p></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-r]");if(!b) return;var k=b.getAttribute("data-r");
+      if(k==="lesson"){var c=P.ebdCalls.filter(function(x){return x.id===d.querySelector("[data-r-call]").value;})[0];if(c) reportLesson(c);else toast("Nenhuma chamada.","error");}
+      if(k==="day"){var dd=d.querySelector("[data-r-day]").value;if(dd) reportDay(dd);}
+      if(k==="certcfg"){d._allowClose=true;d.close();A.ebdCertCfg();return;}
+      if(k==="quarter"){var q=d.querySelector("[data-r-q]").value,st=reportQuarter(q);if(st){d._allowClose=true;d.close();setTimeout(function(){certDialog(st,q);},300);}}
+      if(k==="period") reportPeriod(d.querySelector("[data-r-from]").value,d.querySelector("[data-r-to]").value);
+    });
+  });
+};
+
+/* ===================== CERTIFICADO 100% EDITÁVEL ===================== */
+function certDefaults(){return {color:cardCfg().color||"#1e3a5f",accent:"#b08d3c",bgColor:"#fffdf7",textColor:"#292524",font:"serif",
+  showFrame:true,showLogo:true,logo:"",showWm:true,wmOpacity:7,bgImage:"",
+  line1:"{igreja}",line2:"Escola Bíblica Dominical",title:"CERTIFICADO",titleSize:44,intro:"Certificamos que",nameSize:30,
+  body:"aluno(a) da classe {classe}, participou da Escola Bíblica Dominical no {trimestre}, com frequência de {frequencia} ({presencas} de {aulas} aulas ministradas).",bodySize:14,
+  showNota:true,notaLabel:"Nota de referência",dateLine:"{cidade}, {data}.",city:"",
+  sig1Name:"{superintendente}",sig1Role:"Superintendente",sig2Name:"{secretario}",sig2Role:"Secretário(a)",sig3Name:"",sig3Role:"",minNota:7};}
+function certCfg(){var P=priv();var d=certDefaults();P.ebdCert=P.ebdCert||{};Object.keys(d).forEach(function(k){if(P.ebdCert[k]===undefined) P.ebdCert[k]=d[k];});return P.ebdCert;}
+function certMin(){var n=parseFloat(String(certCfg().minNota).replace(",","."));return isNaN(n)?7:n;}
+function certVars(t,x,q,c){
+  var mes=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"],hj=new Date(),cc=cardCfg();
+  var map={nome:x?x.e.name:"",classe:x?ebdClassName(x.e.classId)||"":"",trimestre:q?quarterLabel(q):"",frequencia:x?Math.round(x.pct*100)+"%":"",presencas:x?x.p:"",aulas:x?x.aulas:"",nota:x?numBR(x.nota):"",
+    igreja:state.church.name||"",data:hj.getDate()+" de "+mes[hj.getMonth()]+" de "+hj.getFullYear(),cidade:c.city||"",superintendente:cc.superintendent||"",secretario:cc.secretary||"",ano:q?String(quarterRange(q).y):String(hj.getFullYear())};
+  return String(t||"").replace(/\{(\w+)\}/g,function(m,k){return map.hasOwnProperty(k)?String(map[k]):m;}).replace(/^\s*,\s*/,"").replace(/\s{2,}/g," ").trim();
+}
+drawCertificate=function(ctx,W,H,x,q,imgs,cfg){
+  var c=certCfg(),k=W/297,col=c.color||"#1e3a5f",acc=c.accent||"#b08d3c",fam=c.font==="sans"?"Arial, Helvetica, sans-serif":"Georgia, 'Times New Roman', serif";
+  function F(pt,b,it){return (it?"italic ":"")+(b?"bold ":"")+Math.round(pt*.3528*k)+"px "+fam;}
+  function V(t){return certVars(t,x,q,c);}
+  ctx.fillStyle=c.bgColor||"#fffdf7";ctx.fillRect(0,0,W,H);
+  if(imgs.bg){var b=imgs.bg,s0=Math.max(W/b.naturalWidth,H/b.naturalHeight);ctx.drawImage(b,(W-b.naturalWidth*s0)/2,(H-b.naturalHeight*s0)/2,b.naturalWidth*s0,b.naturalHeight*s0);}
+  if(imgs.wm&&c.showWm!==false){var s=Math.min(120*k/imgs.wm.naturalWidth,120*k/imgs.wm.naturalHeight);ctx.save();ctx.globalAlpha=Math.max(.02,Math.min(.4,(Number(c.wmOpacity)||7)/100));ctx.drawImage(imgs.wm,W/2-imgs.wm.naturalWidth*s/2,H/2-imgs.wm.naturalHeight*s/2+6*k,imgs.wm.naturalWidth*s,imgs.wm.naturalHeight*s);ctx.restore();}
+  if(c.showFrame!==false){ctx.strokeStyle=col;ctx.lineWidth=3.2*k;ctx.strokeRect(9*k,9*k,W-18*k,H-18*k);ctx.strokeStyle=acc;ctx.lineWidth=1*k;ctx.strokeRect(13*k,13*k,W-26*k,H-26*k);}
+  if(imgs.logo&&c.showLogo!==false){var ls=Math.min(30*k/imgs.logo.naturalWidth,30*k/imgs.logo.naturalHeight);ctx.drawImage(imgs.logo,W/2-imgs.logo.naturalWidth*ls/2,18*k,imgs.logo.naturalWidth*ls,imgs.logo.naturalHeight*ls);}
+  ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.fillStyle=col;
+  if(c.line1){ctx.font=F(14,true);ctx.fillText(V(c.line1).toUpperCase(),W/2,58*k);}
+  if(c.line2){ctx.font=F(12);ctx.fillText(V(c.line2).toUpperCase(),W/2,65*k);}
+  var ts=Number(c.titleSize)||44;ctx.font=F(ts,true);var tt=V(c.title);while(ctx.measureText(tt).width>255*k&&ts>16){ts--;ctx.font=F(ts,true);}ctx.fillText(tt,W/2,84*k);
+  ctx.fillStyle=c.textColor||"#292524";if(c.intro){ctx.font=F(15,false,true);ctx.fillText(V(c.intro),W/2,98*k);}
+  ctx.fillStyle="#1c1917";var nm=x?x.e.name:"Nome do Aluno",fs=Number(c.nameSize)||30;ctx.font=F(fs,true);while(ctx.measureText(nm).width>240*k&&fs>14){fs--;ctx.font=F(fs,true);}
+  ctx.fillText(nm,W/2,112*k);ctx.strokeStyle=acc;ctx.lineWidth=.6*k;ctx.beginPath();ctx.moveTo(60*k,115.5*k);ctx.lineTo(W-60*k,115.5*k);ctx.stroke();
+  ctx.fillStyle=c.textColor||"#292524";var bs=Number(c.bodySize)||14;ctx.font=F(bs);var lines=txtFit(ctx,V(c.body),235*k,4);while(lines.length>3&&bs>9){bs--;ctx.font=F(bs);lines=txtFit(ctx,V(c.body),235*k,4);}
+  var lh=bs*.3528*1.45;lines.forEach(function(l,i){ctx.fillText(l,W/2,(126+i*lh)*k);});
+  if(c.showNota!==false){ctx.fillStyle=col;ctx.font=F(14,true);if(c.notaLabel) ctx.fillText(V(c.notaLabel),W/2,146*k);
+    ctx.beginPath();ctx.arc(W/2,159*k,9.6*k,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.fillStyle="#fff";ctx.font=F(20,true);ctx.textBaseline="middle";ctx.fillText(x?numBR(x.nota):"10,0",W/2,159.3*k);ctx.textBaseline="alphabetic";}
+  ctx.fillStyle="#57534e";if(c.dateLine){ctx.font=F(12);ctx.fillText(V(c.dateLine),W/2,174.5*k);}
+  var sigs=[[c.sig1Name,c.sig1Role],[c.sig2Name,c.sig2Role],[c.sig3Name,c.sig3Role]].filter(function(s){return String(s[0]||"").trim()||String(s[1]||"").trim();});
+  var n=sigs.length,span=n===1?0:(n===2?124:170),wl=n===3?30:38;
+  ctx.strokeStyle="#57534e";ctx.lineWidth=.4*k;
+  sigs.forEach(function(s,i){var cx=W/2+(n===1?0:(-span/2+i*span/(n-1)))*k;ctx.beginPath();ctx.moveTo(cx-wl*k,182.5*k);ctx.lineTo(cx+wl*k,182.5*k);ctx.stroke();ctx.fillStyle="#1c1917";ctx.font=F(12,true);ctx.fillText(V(s[0]),cx,187*k);ctx.fillStyle="#57534e";ctx.font=F(11);ctx.fillText(V(s[1]),cx,191.5*k);});
+};
+function certImgSrcs(){var c=certCfg();return [c.showLogo!==false?(c.logo||cardLogo()):"",c.showWm!==false&&state.church.logoUrl?imgSrc(state.church.logoUrl):"",c.bgImage||""];}
+buildCertPages=function(list,q){
+  var W=1754,H=1240;
+  return Promise.all(certImgSrcs().map(loadImg)).then(function(r){
+    return list.map(function(x){var cv=document.createElement("canvas");cv.width=W;cv.height=H;drawCertificate(cv.getContext("2d"),W,H,x,q,{logo:r[0],wm:r[1],bg:r[2]},null);return {url:cv.toDataURL("image/jpeg",.9),w:W,h:H,land:true};});
+  });
+};
+A.ebdCertCfg=function(){
+  var P=priv(),orig=clone(certCfg()),c=clone(orig);
+  function tf(id,lbl,val,ph){return '<div><label class="lbl" for="'+id+'">'+lbl+'</label><input class="fld" id="'+id+'" value="'+esc(val||"")+'"'+(ph?' placeholder="'+esc(ph)+'"':"")+'></div>';}
+  function nf(id,lbl,val,min,max){return '<div><label class="lbl" for="'+id+'">'+lbl+'</label><input class="fld" type="number" id="'+id+'" min="'+min+'" max="'+max+'" value="'+esc(val)+'"></div>';}
+  function cf(id,lbl,val){return '<div><label class="lbl" for="'+id+'">'+lbl+'</label><input type="color" id="'+id+'" value="'+esc(val)+'" style="width:100%;height:40px;border:0"></div>';}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🎓 Modelo do certificado</div>'+
+    '<div style="background:#e7e5e4;border-radius:10px;padding:.5rem;position:sticky;top:-1.1rem;z-index:2"><canvas data-ce-prev width="594" height="420" style="width:100%;height:auto;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.15)"></canvas></div>'+
+    '<p class="help" style="margin:0">Variáveis que você pode usar nos textos: <b>{nome} {classe} {trimestre} {frequencia} {presencas} {aulas} {nota} {igreja} {cidade} {data} {ano} {superintendente} {secretario}</b></p>'+
+    '<details open class="card" style="padding:.6rem"><summary style="font-weight:800;cursor:pointer">✏️ Textos</summary><div class="safe-grid-sm" style="margin-top:.5rem">'+
+      tf("ce_line1","Linha 1 do topo",c.line1)+tf("ce_line2","Linha 2 do topo",c.line2)+tf("ce_title","Título",c.title)+tf("ce_intro","Frase antes do nome",c.intro)+
+      '<div style="grid-column:1/-1"><label class="lbl" for="ce_body">Texto principal</label><textarea class="fld" id="ce_body" rows="3">'+esc(c.body)+'</textarea></div>'+
+      tf("ce_notaLabel","Texto acima da nota",c.notaLabel)+tf("ce_dateLine","Linha da data",c.dateLine)+tf("ce_city","Cidade (para {cidade})",c.city,"Ex.: Alexandra - PR")+nf("ce_minNota","Nota mínima para certificado",c.minNota,0,10)+
+    '</div></details>'+
+    '<details class="card" style="padding:.6rem"><summary style="font-weight:800;cursor:pointer">✍️ Assinaturas (deixe em branco para ocultar)</summary><div class="safe-grid-sm" style="margin-top:.5rem">'+
+      tf("ce_sig1Name","Assinatura 1 — nome",c.sig1Name)+tf("ce_sig1Role","Assinatura 1 — cargo",c.sig1Role)+tf("ce_sig2Name","Assinatura 2 — nome",c.sig2Name)+tf("ce_sig2Role","Assinatura 2 — cargo",c.sig2Role)+tf("ce_sig3Name","Assinatura 3 — nome",c.sig3Name,"Ex.: Pr. Fulano")+tf("ce_sig3Role","Assinatura 3 — cargo",c.sig3Role,"Ex.: Pastor Presidente")+
+    '</div></details>'+
+    '<details class="card" style="padding:.6rem"><summary style="font-weight:800;cursor:pointer">🎨 Aparência</summary><div class="safe-grid-sm" style="margin-top:.5rem">'+
+      cf("ce_color","Cor principal",c.color)+cf("ce_accent","Cor dos detalhes",c.accent)+cf("ce_bgColor","Cor do fundo",c.bgColor)+cf("ce_textColor","Cor do texto",c.textColor)+
+      '<div><label class="lbl" for="ce_font">Fonte</label><select class="fld" id="ce_font"><option value="serif"'+(c.font!=="sans"?" selected":"")+'>Clássica (serifada)</option><option value="sans"'+(c.font==="sans"?" selected":"")+'>Moderna (sem serifa)</option></select></div>'+
+      nf("ce_titleSize","Tamanho do título (pt)",c.titleSize,16,72)+nf("ce_nameSize","Tamanho do nome (pt)",c.nameSize,14,48)+nf("ce_bodySize","Tamanho do texto (pt)",c.bodySize,9,22)+
+      nf("ce_wmOpacity","Marca d’água (%)",c.wmOpacity,2,40)+
+    '</div><div style="display:grid;gap:.3rem;margin-top:.5rem">'+chk("ce_showFrame",c.showFrame!==false,"Moldura")+chk("ce_showLogo",c.showLogo!==false,"Logo no topo")+chk("ce_showWm",c.showWm!==false,"Marca d’água com a logo do app")+chk("ce_showNota",c.showNota!==false,"Mostrar a nota")+'</div>'+
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem"><button type="button" class="btn-soft btn-sm" data-ce="logo">🖼️ Trocar logo do topo</button><button type="button" class="btn-soft btn-sm" data-ce="bg">🧾 Imagem de fundo</button><button type="button" class="btn-soft btn-sm" data-ce="bgdel">Remover fundo</button></div>'+
+    '<p class="help" style="margin:.3rem 0 0">Imagem de fundo: use uma arte pronta em A4 deitado (paisagem). Ela cobre a folha inteira; desligue a moldura se a arte já tiver uma.</p></details>'+
+    '<div style="display:flex;gap:.5rem;position:sticky;bottom:-1.2rem;background:var(--p4-card,#fff);padding:.6rem 0 .8rem"><button class="btn-main" data-ce="save" style="flex:1">Salvar modelo</button><button class="btn-soft" data-ce="reset">Restaurar padrão</button></div></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");
+    var TXT=["line1","line2","title","intro","body","notaLabel","dateLine","city","minNota","sig1Name","sig1Role","sig2Name","sig2Role","sig3Name","sig3Role","color","accent","bgColor","textColor","font","titleSize","nameSize","bodySize","wmOpacity"],CHK=["showFrame","showLogo","showWm","showNota"];
+    function read(){TXT.forEach(function(k){var el=d.querySelector("#ce_"+k);if(el) c[k]=el.value;});CHK.forEach(function(k){var el=d.querySelector("#ce_"+k);if(el) c[k]=el.checked;});}
+    var ex=null;try{var qq=quarterOf(todayISO()),L=quarterStudents(qq);ex=L[0]||null;}catch(e){}
+    if(!ex) ex={e:{name:"Nome do Aluno Exemplo",classId:(P.ebdClasses[0]||{}).id},p:12,aulas:13,pct:12/13,nota:9.2};
+    function prev(){
+      read();var save=P.ebdCert;P.ebdCert=c;
+      var srcs=certImgSrcs();
+      Promise.all(srcs.map(loadImg)).then(function(r){var cv=d.querySelector("[data-ce-prev]"),ctx=cv.getContext("2d");var keep=P.ebdCert;P.ebdCert=c;drawCertificate(ctx,cv.width,cv.height,ex,quarterOf(todayISO()),{logo:r[0],wm:r[1],bg:r[2]},null);P.ebdCert=keep;});
+      P.ebdCert=save;
+    }
+    prev();
+    d.addEventListener("input",function(e){if(e.target.id&&e.target.id.indexOf("ce_")===0){clearTimeout(d._t);d._t=setTimeout(prev,250);}});
+    d.addEventListener("change",function(e){if(e.target.id&&e.target.id.indexOf("ce_")===0) prev();});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-ce]");if(!b) return;var a=b.getAttribute("data-ce");
+      if(a==="logo"||a==="bg"){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.onchange=function(){var f=inp.files&&inp.files[0];if(f) compressFile(f,a==="bg"?"banner":"logo",function(url){if(url){if(a==="bg") c.bgImage=url;else c.logo=url;prev();}});};inp.click();return;}
+      if(a==="bgdel"){c.bgImage="";prev();return;}
+      if(a==="reset"){openConfirm("Voltar o certificado ao modelo padrão?",function(){c=certDefaults();P.ebdCert=clone(c);privTouch();d._allowClose=true;d.close();A.ebdCertCfg();});return;}
+      if(a==="save"){read();P.ebdCert=c;privTouch();d._allowClose=true;d.close();toast("Modelo do certificado salvo.","success");}
+    });
+  });
+};
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -8677,7 +8951,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.6.7";var APP_BUILD=1795929027319;
+var APP_VERSION="4.7.1";var APP_BUILD=1795931177869;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
