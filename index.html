@@ -5280,6 +5280,7 @@ function cardCfg(){
   if(!P.ebdCard) P.ebdCard={logo:"",year:String(new Date().getFullYear()),superintendent:"",secretary:"",color:"#1e3a5f",title:"Escola Bíblica Dominical",subtitle:state.church.name||"",showPhoto:true};
   return P.ebdCard;
 }
+function cardWmSrc(){var c=cardCfg();if(c.watermark===false) return "";var u=state.church.logoUrl||"";return u?imgSrc(u):"";}
 function cardLogo(){var c=cardCfg();return c.logo||getPageLogo("ebd")||"";}
 function qrPayload(e){return "ADXEBD|"+e.id+"|"+(e.num||"")+"|"+String(e.name||"").replace(/\|/g," ");}
 function parseQrPayload(t){var p=String(t||"").trim().split("|");if(p[0]!=="ADXEBD"||!p[1]) return null;return {id:p[1],num:p[2]||"",name:p.slice(3).join(" ")};}
@@ -5310,6 +5311,9 @@ function drawStudentCard(ctx,ox,oy,k,e,cfg,imgs){
   var col=cfg.color||"#1e3a5f",W=55,H=80;
   ctx.save();
   ctx.fillStyle="#fff";ctx.fillRect(X(0),Y(0),W*k,H*k);
+  /* marca d'água: logo do aplicativo no fundo */
+  if(imgs.wm&&cfg.watermark!==false&&imgs.wm.naturalWidth){var wm=imgs.wm,ws=Math.min(44*k/wm.naturalWidth,44*k/wm.naturalHeight),ww=wm.naturalWidth*ws,wh=wm.naturalHeight*ws;
+    ctx.save();ctx.globalAlpha=Math.max(.03,Math.min(.4,Number(cfg.wmOpacity)||.1));ctx.drawImage(wm,X(27.5)-ww/2,Y(46)-wh/2,ww,wh);ctx.restore();}
   /* faixa superior */
   ctx.fillStyle=col;ctx.fillRect(X(0),Y(0),W*k,15.5*k);
   if(imgs.logo){var lg=imgs.logo,s=Math.min(11.5*k/lg.naturalWidth,11.5*k/lg.naturalHeight),lw=lg.naturalWidth*s,lh=lg.naturalHeight*s;
@@ -5382,14 +5386,14 @@ function buildCardPages(list){
   var gw=L.cols*CARD_MM.w+(L.cols-1)*CARD_GAP,gh=L.rows*CARD_MM.h+(L.rows-1)*CARD_GAP;
   var mx=(A4MM.w-gw)/2,my=(A4MM.h-gh)/2;
   var photoSrcs=list.map(function(e){var u=e.userId?findUser(e.userId):null;return u&&u.photo?imgSrc(u.photo):"";});
-  return Promise.all([loadImg(cardLogo())].concat(photoSrcs.map(loadImg))).then(function(r){
-    var logo=r[0],photos=r.slice(1),pages=[];
+  return Promise.all([loadImg(cardLogo()),loadImg(cardWmSrc())].concat(photoSrcs.map(loadImg))).then(function(r){
+    var logo=r[0],wmI=r[1],photos=r.slice(2),pages=[];
     for(var p=0;p<list.length;p+=L.n){
       var cv=document.createElement("canvas");cv.width=pw;cv.height=ph;var ctx=cv.getContext("2d");
       ctx.fillStyle="#fff";ctx.fillRect(0,0,pw,ph);
       list.slice(p,p+L.n).forEach(function(e,i){
         var c=i%L.cols,rw=Math.floor(i/L.cols);
-        drawStudentCard(ctx,(mx+c*(CARD_MM.w+CARD_GAP))*k,(my+rw*(CARD_MM.h+CARD_GAP))*k,k,e,cfg,{logo:logo,photo:photos[p+i]});
+        drawStudentCard(ctx,(mx+c*(CARD_MM.w+CARD_GAP))*k,(my+rw*(CARD_MM.h+CARD_GAP))*k,k,e,cfg,{logo:logo,wm:wmI,photo:photos[p+i]});
       });
       ctx.fillStyle="#a8a29e";ctx.font=(2.6*k)+"px Arial";ctx.fillText("Carteiras da EBD • "+(cfg.year||"")+" • tamanho real 5,5 x 8 cm (imprimir em 100%, sem ajustar à página) • folha "+(p/L.n+1),mx*k,(A4MM.h-3.5)*k);
       pages.push({url:cv.toDataURL("image/jpeg",0.9),w:pw,h:ph});
@@ -5427,9 +5431,9 @@ function viewCards(list,fname){
   var box=d.querySelector("[data-vw]");
   if(one){
     var e=list[0],u=e.userId?findUser(e.userId):null,k=9;
-    Promise.all([loadImg(cardLogo()),loadImg(u&&u.photo?imgSrc(u.photo):"")]).then(function(r){
+    Promise.all([loadImg(cardLogo()),loadImg(u&&u.photo?imgSrc(u.photo):""),loadImg(cardWmSrc())]).then(function(r){
       var cv=document.createElement("canvas");cv.width=Math.round(55*k);cv.height=Math.round(80*k);
-      drawStudentCard(cv.getContext("2d"),0,0,k,e,cardCfg(),{logo:r[0],photo:r[1]});
+      drawStudentCard(cv.getContext("2d"),0,0,k,e,cardCfg(),{logo:r[0],photo:r[1],wm:r[2]});
       cv.style.cssText="width:min(78vw,330px);height:auto;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)";
       box.innerHTML="";box.appendChild(cv);
       box.insertAdjacentHTML("beforeend",'<div class="help" style="margin:0">Na impressão, a carteira sai com 5,5 x 8 cm.</div>');
@@ -5468,20 +5472,22 @@ A.ebdCardCfg=function(){
     '<div><label class="lbl" for="cc_color">Cor</label><input type="color" id="cc_color" value="'+esc(c.color||"#1e3a5f")+'" style="width:100%;height:42px;border:0"></div>'+
     '<div><label class="lbl" for="cc_sup">Superintendente</label><input class="fld" id="cc_sup" list="cc_mem" value="'+esc(c.superintendent||"")+'"></div><div><label class="lbl" for="cc_sec">Secretário(a)</label><input class="fld" id="cc_sec" list="cc_mem" value="'+esc(c.secretary||"")+'"></div></div>'+memberDatalist("cc_mem")+
     chk("cc_photo",c.showPhoto!==false,"Mostrar a foto do aluno (do cadastro de membro)")+
+    chk("cc_wm",c.watermark!==false,"Marca d’água com a logo do aplicativo no fundo")+
+    '<div><label class="lbl" for="cc_wmop">Intensidade da marca d’água: <b data-wmv>'+Math.round((Number(c.wmOpacity)||.1)*100)+'%</b></label><input type="range" id="cc_wmop" min="3" max="40" step="1" value="'+Math.round((Number(c.wmOpacity)||.1)*100)+'" style="width:100%"></div>'+
     '<div style="background:#e7e5e4;border-radius:10px;padding:.6rem;display:flex;justify-content:center"><canvas data-cc-prev width="330" height="480" style="width:220px;height:320px;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.15)"></canvas></div>'+
     '<div style="display:flex;gap:.5rem"><button class="btn-main" data-cc="save" style="flex:1">Salvar modelo</button><button class="btn-soft" data-cc="prev">Atualizar prévia</button></div></div>',function(d){
     d._guard=EDIT_GUARD_MSG;
-    function read(){c.title=v("cc_title");c.subtitle=v("cc_sub");c.year=v("cc_year");c.color=v("cc_color");c.superintendent=v("cc_sup");c.secretary=v("cc_sec");c.showPhoto=ch("cc_photo");}
+    function read(){c.title=v("cc_title");c.subtitle=v("cc_sub");c.year=v("cc_year");c.color=v("cc_color");c.superintendent=v("cc_sup");c.secretary=v("cc_sec");c.showPhoto=ch("cc_photo");c.watermark=ch("cc_wm");c.wmOpacity=(parseInt(v("cc_wmop"),10)||10)/100;var wv=d.querySelector("[data-wmv]");if(wv) wv.textContent=Math.round(c.wmOpacity*100)+"%";}
     function prev(){
       read();var lg=c.logo||getPageLogo("ebd")||"";
       d.querySelector("[data-cc-logo]").innerHTML=lg?'<img src="'+esc(lg)+'" style="max-width:100%;max-height:100%">':"📖";
       var ex=priv().ebdEnroll[0]||{id:"exemplo",num:"0001",name:"Nome do Aluno Exemplo",classId:(priv().ebdClasses[0]||{}).id};
       var u=ex.userId?findUser(ex.userId):null;
-      Promise.all([loadImg(lg),loadImg(u&&u.photo?imgSrc(u.photo):"")]).then(function(r){var cv=d.querySelector("[data-cc-prev]"),ctx=cv.getContext("2d");ctx.clearRect(0,0,cv.width,cv.height);drawStudentCard(ctx,0,0,cv.width/55,ex,c,{logo:r[0],photo:r[1]});});
+      var wsrc=state.church.logoUrl?imgSrc(state.church.logoUrl):"";Promise.all([loadImg(lg),loadImg(u&&u.photo?imgSrc(u.photo):""),loadImg(c.watermark===false?"":wsrc)]).then(function(r){var cv=d.querySelector("[data-cc-prev]"),ctx=cv.getContext("2d");ctx.clearRect(0,0,cv.width,cv.height);drawStudentCard(ctx,0,0,cv.width/55,ex,c,{logo:r[0],photo:r[1],wm:r[2]});});
     }
     prev();
     d.addEventListener("input",function(e){if(e.target.id&&e.target.id.indexOf("cc_")===0){clearTimeout(d._t);d._t=setTimeout(prev,300);}});
-    d.addEventListener("change",function(e){if(e.target.id==="cc_photo") prev();});
+    d.addEventListener("change",function(e){if(e.target.id==="cc_photo"||e.target.id==="cc_wm") prev();});
     d.addEventListener("click",function(e){var b=e.target.closest("[data-cc]");if(!b) return;var a=b.getAttribute("data-cc");
       if(a==="prev") prev();
       if(a==="logo"){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.onchange=function(){var f=inp.files&&inp.files[0];if(f) compressFile(f,"logo",function(url){if(url){c.logo=url;prev();}});};inp.click();}
@@ -8671,7 +8677,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.6.6";var APP_BUILD=1795928094889;
+var APP_VERSION="4.6.7";var APP_BUILD=1795929027319;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -9561,4 +9567,3 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2036316-->
