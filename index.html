@@ -3467,10 +3467,18 @@ function tabEbd(){
 }
 A.ebdAdd=function(){var e=readEnrollForm("enn_");if(!e.name){toast("Informe o nome do aluno.","error");return;}
   if(e.userId&&ebdOf(e.userId)){toast(e.name+" já está matriculado(a).","error");return;}
-  e.id="en"+Date.now();e.num=nextEnrollNum();priv().ebdEnroll.push(e);ui.ebdNewOpen=false;privTouch();render();toast("Matrícula nº "+e.num+" feita.","success");};
+  e.id="en"+Date.now();e.num=nextEnrollNum();priv().ebdEnroll.push(e);ui.ebdNewOpen=false;syncMinorFromEnroll(e);privTouch();render();
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.75rem;text-align:center"><div style="font-size:2.2rem">✅</div><div style="font-weight:900;font-size:1.05rem">Matrícula nº '+esc(e.num)+' salva!</div><div class="help" style="margin:0">'+esc(e.name)+" • "+esc(ebdClassName(e.classId))+'</div>'+
+    '<div style="display:grid;gap:.45rem;margin-top:.3rem"><button class="btn-main" data-en-more>➕ Cadastrar mais uma matrícula</button><button class="btn-soft" data-en-card>🪪 Gerar a carteira deste aluno</button><button class="btn-soft" data-en-exit>Sair</button></div></div>',function(d){
+    d.querySelector("[data-en-more]").addEventListener("click",function(){d.close();ui.ebdNewOpen=true;ui.ebdLastClass=e.classId;render();
+      setTimeout(function(){var cl=document.getElementById("enn_class");if(cl&&ui.ebdLastClass) cl.value=ui.ebdLastClass;var n=document.getElementById("enn_name");if(n){n.scrollIntoView({block:"center"});n.focus();}},60);});
+    d.querySelector("[data-en-card]").addEventListener("click",function(){d.close();generateCardsPdf([e],"carteira-"+(e.name||"aluno").replace(/[^\wÀ-ÿ ]+/g,"").replace(/\s+/g,"-")+".pdf");});
+    d.querySelector("[data-en-exit]").addEventListener("click",function(){d.close();ui.ebdNewOpen=false;render();window.scrollTo(0,0);});
+  });
+};
 A.ebdEdit=function(el){ui.ebdEdit=el.getAttribute("data-id");render();setTimeout(function(){var x=document.getElementById("en_"+ui.ebdEdit);if(x) x.scrollIntoView({block:"center"});},40);};
 A.ebdCancel=function(){ui.ebdEdit=null;render();};
-A.ebdSave=function(el){var id=el.getAttribute("data-id");var e=priv().ebdEnroll.filter(function(x){return x.id===id;})[0];if(!e) return;var n=readEnrollForm("ene_");if(!n.name){toast("Informe o nome.","error");return;}Object.assign(e,n);ui.ebdEdit=null;privTouch();render();toast("Matrícula salva.","success");};
+A.ebdSave=function(el){var id=el.getAttribute("data-id");var e=priv().ebdEnroll.filter(function(x){return x.id===id;})[0];if(!e) return;var n=readEnrollForm("ene_");if(!n.name){toast("Informe o nome.","error");return;}Object.assign(e,n);syncMinorFromEnroll(e);ui.ebdEdit=null;privTouch();render();toast("Matrícula salva.","success");};
 A.ebdDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta matrícula? (Para manter o histórico, prefira mudar a situação para Inativo.)",function(){priv().ebdEnroll=priv().ebdEnroll.filter(function(x){return x.id!==id;});privTouch();render();toast("Matrícula excluída.");});};
 A.ebdSearch=function(){ui.ebdQ=v("ebd_q");ui.ebdClass=v("ebd_cf");render();};
 A.ebdFilter=function(){ui.ebdClass=v("ebd_cf");render();};
@@ -3535,6 +3543,39 @@ A.tiBatch=function(){var P=priv(),n=0,dup=0;String(v("ti_batch")).split(/\r?\n/)
   privTouch();render();toast(n+" adicionado(s)"+(dup?", "+dup+" já estavam":"")+".","success");};
 
 /* ---------- ficha do membro: marcar Aluno EBD / Dizimista ---------- */
+/* ======================================================================
+   MENORES DE 12 ANOS: nenhum acesso ao app
+   A data de nascimento fica nos dados privados; no cadastro público vai
+   só "sem acesso até" (início do mês seguinte aos 12 anos).
+   ====================================================================== */
+var MINOR_MSG="🚫 Acesso não permitido a menores de 12 anos.";
+function memberBirth(u){
+  if(!u) return "";
+  var P=priv();P.memberBirth=P.memberBirth||{};
+  if(P.memberBirth[u.id]) return P.memberBirth[u.id];
+  var e=P.ebdEnroll.filter(function(x){return x.userId===u.id&&x.birth;})[0];
+  return e?e.birth:"";
+}
+function minorUntilFrom(iso){var m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m) return "";var d=new Date(+m[1]+12,+m[2],1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";}
+function isUnder12(u){
+  if(!u) return false;
+  var b=memberBirth(u);
+  if(b){var a=ageOf(b);return a!==""&&a<12;}
+  return !!(u.minorUntil&&todayISO()<u.minorUntil);
+}
+function syncMinorFlag(u){
+  if(!u) return;
+  var b=memberBirth(u),mu=b?minorUntilFrom(b):"";
+  if(b&&todayISO()<mu){u.minorUntil=mu;lockMinor(u);}
+  else if(b) delete u.minorUntil;
+}
+function lockMinor(u){
+  /* nada liberado: sem senha, sem permissões extras, sem páginas */
+  u.accessPassword="";u.perms={};u.pages={};
+  PERM_VIEW.concat(PERM_MANAGE).forEach(function(x){u.perms[x.k]=false;});
+  if(roleLevel(u.role)>1) u.role="membro";
+}
+function syncMinorFromEnroll(e){if(e&&e.userId){var u=findUser(e.userId);if(u){if(e.birth){var P=priv();P.memberBirth=P.memberBirth||{};if(!P.memberBirth[u.id]) P.memberBirth[u.id]=e.birth;}syncMinorFlag(u);save();}}}
 function memberFlagsHtml(uid){
   var e=ebdOf(uid),t=titherOf(uid);
   return '<div class="card" style="display:grid;gap:.45rem;padding:.75rem;background:#f8fafc"><b style="font-size:.88rem">EBD e Tesouraria</b>'+
@@ -3757,9 +3798,11 @@ A.ebdCall=function(el){
       if(e.target.closest("[data-qr-scan]")){
         openQrScanner(function(code){
           var q=parseQrPayload(code);if(!q) return {ok:false,msg:"Este QR não é de uma carteira da EBD."};
-          var en=priv().ebdEnroll.filter(function(x){return x.id===q.id;})[0];if(!en) return {ok:false,msg:"Carteira não encontrada nas matrículas."};
-          if(en.classId!==call.classId) return {ok:false,msg:en.name+" é da classe "+ebdClassName(en.classId)+"."};
+          var en=findEnrollFromQr(q);
+          if(!en) return {ok:false,msg:"Aluno não encontrado nas matrículas deste aparelho"+(q.name?" ("+q.name+")":"")+(IS_GAS?". Toque em “⬇️ Trazer do Drive” na aba EBD para atualizar as matrículas.":".")};
+          if(en.classId!==call.classId) return {ok:false,msg:en.name+" é da classe "+ebdClassName(en.classId)+", não desta."};
           var cb=body.querySelector('[data-st="'+en.id+'"]');if(cb&&!cb.checked){cb.checked=true;cb.closest(".vp-chip").classList.add("on");count();}
+          toast("✅ Presença: "+en.name,"success");
           return {ok:true,name:en.name};
         });
         return;
@@ -5121,8 +5164,17 @@ function cardCfg(){
   return P.ebdCard;
 }
 function cardLogo(){var c=cardCfg();return c.logo||getPageLogo("ebd")||"";}
-function qrPayload(e){return "ADXEBD|"+e.id+"|"+(e.num||"");}
-function parseQrPayload(t){var m=String(t||"").trim().match(/^ADXEBD\|([^|]+)\|?(.*)$/);return m?{id:m[1],num:m[2]}:null;}
+function qrPayload(e){return "ADXEBD|"+e.id+"|"+(e.num||"")+"|"+String(e.name||"").replace(/\|/g," ");}
+function parseQrPayload(t){var p=String(t||"").trim().split("|");if(p[0]!=="ADXEBD"||!p[1]) return null;return {id:p[1],num:p[2]||"",name:p.slice(3).join(" ")};}
+function normName(n){return String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();}
+/* acha a matrícula do QR: pelo código; se a carteira foi feita em outro aparelho, pelo nome; por último, pelo nº */
+function findEnrollFromQr(q){
+  var L=priv().ebdEnroll;
+  var e=L.filter(function(x){return x.id===q.id;})[0];if(e) return e;
+  if(q.name){var nn=normName(q.name);e=L.filter(function(x){return normName(x.name)===nn;})[0];if(e) return e;}
+  if(q.num){var byNum=L.filter(function(x){return String(x.num)===String(q.num);});if(byNum.length===1) return byNum[0];}
+  return null;
+}
 function drawQr(ctx,text,x,y,size){
   var m=ADXQR.make(text,"M"),n=m.length,q=1,cell=size/(n+2*q);
   ctx.fillStyle="#fff";ctx.fillRect(x,y,size,size);ctx.fillStyle="#000";
@@ -5295,38 +5347,81 @@ function decodeQrFromCanvas(cv){
 function decodeWithJsQR(cv){
   return loadJsQR().then(function(J){var ctx=cv.getContext("2d"),d=ctx.getImageData(0,0,cv.width,cv.height),r=J(d.data,cv.width,cv.height,{inversionAttempts:"attemptBoth"});return r?r.data:"";});
 }
+var qrHandler=null;
+window.addEventListener("message",function(e){var d=e.data;if(d&&d.adxQR&&qrHandler) qrHandler(String(d.adxQR),true);});
+function qrPopupHtml(cont){
+  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ler QR</title>'+
+  '<style>body{margin:0;background:#111;color:#fff;font-family:Arial,sans-serif;text-align:center}video{width:100%;max-height:72vh;object-fit:cover;background:#000}#m{padding:12px;font-size:16px;min-height:22px}button{margin:6px;padding:12px 18px;font-size:16px;border-radius:10px;border:0}</style></head><body>'+
+  '<video id="v" playsinline muted autoplay></video><div id="m">Abrindo a câmera…</div><button onclick="window.close()">Fechar</button>'+
+  '\x3Cscript>(function(){var cont='+(cont?"true":"false")+',v=document.getElementById("v"),m=document.getElementById("m"),busy=false,last="",lastAt=0,det=null;'+
+  'function send(t){var n=Date.now();if(t===last&&n-lastAt<2500)return;last=t;lastAt=n;try{window.opener.postMessage({adxQR:t},"*");}catch(e){}try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}m.textContent="✅ Lido! "+(cont?"Pode ler o próximo.":"");if(!cont)setTimeout(function(){window.close();},350);}'+
+  'function dec(cv){if(det)return det.detect(cv).then(function(r){return r&&r[0]?r[0].rawValue:"";});if(window.jsQR){var c=cv.getContext("2d"),d=c.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,cv.width,cv.height);return Promise.resolve(r?r.data:"");}return Promise.resolve("");}'+
+  'function tick(){if(busy||!v.videoWidth)return;busy=true;var cv=document.createElement("canvas"),w=Math.min(720,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(v,0,0,w,h);dec(cv).then(function(t){busy=false;if(t)send(t);}).catch(function(){busy=false;});}'+
+  'function start(){navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){v.srcObject=s;v.play();m.textContent="Aponte para o QR da carteira";setInterval(tick,300);}).catch(function(e){m.textContent="Não foi possível abrir a câmera: "+(e&&e.message||e)+". Permita o uso da câmera e tente de novo.";});}'+
+  'try{if("BarcodeDetector" in window)det=new BarcodeDetector({formats:["qr_code"]});}catch(e){}'+
+  'if(det)start();else{var sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";sc.onload=start;sc.onerror=function(){m.textContent="Sem internet para carregar o leitor de QR.";};document.head.appendChild(sc);}'+
+  '})();\x3C/script></body></html>';
+}
 function openQrScanner(onCode){
-  var stream=null,timer=null,busy=false,last="",lastAt=0;
+  var stream=null,timer=null,busy=false,last="",lastAt=0,pop=null;
+  var cont=!!ui.qrContinuous;
+  /* no Google a câmera ao vivo dentro do app costuma ser bloqueada: abre a câmera numa janela própria (precisa ser no toque) */
+  if(IS_GAS){
+    try{pop=window.open("","adx_qr","width=480,height=720");if(pop&&pop.document){pop.document.open();pop.document.write(qrPopupHtml(cont));pop.document.close();}}catch(e){pop=null;}
+  }
   var d=openDialog('<div style="padding:1rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem">📷 Ler QR das carteiras</div>'+
-    '<div style="position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:55vh"><video data-qv playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:18%;border:3px solid rgba(255,255,255,.85);border-radius:16px"></div></div>'+
-    '<div data-qmsg class="help" style="margin:0;min-height:1.2em">Aponte a câmera para o QR da carteira.</div>'+
+    (pop?'<div class="card" style="padding:.7rem;background:#eff6ff;border:1px solid #bfdbfe"><b>A câmera abriu numa janela separada.</b><div class="help" style="margin:.2rem 0 0">Aponte para o QR. Ao ler, a presença é marcada aqui e a janela fecha sozinha.</div></div>':
+      '<div data-qbox style="position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:52vh"><video data-qv playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:18%;border:3px solid rgba(255,255,255,.85);border-radius:16px"></div></div>')+
+    '<div data-qmsg class="help" style="margin:0;min-height:1.2em">'+(pop?"Aguardando leitura…":"Aponte a câmera para o QR da carteira.")+'</div>'+
     '<div data-qlist style="display:grid;gap:.25rem;max-height:22vh;overflow:auto"></div>'+
-    '<div style="display:flex;gap:.5rem;flex-wrap:wrap"><label class="btn-soft btn-sm" style="cursor:pointer">📸 Tirar foto do QR<input type="file" accept="image/*" capture="environment" data-qfile hidden></label><button class="btn-main" data-close style="flex:1">Concluir</button></div></div>',function(){});
+    '<label class="vp-chip'+(cont?" on":"")+'"><input type="checkbox" data-qcont'+(cont?" checked":"")+'> Leitura contínua (vários alunos seguidos)</label>'+
+    '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'+(pop?'<button class="btn-soft btn-sm" data-qreopen>📷 Abrir a câmera de novo</button>':"")+'<label class="btn-soft btn-sm" style="cursor:pointer;display:inline-flex;align-items:center">📸 Tirar foto do QR<input type="file" accept="image/*" capture="environment" data-qfile hidden></label><button class="btn-main" data-close style="flex:1">Concluir</button></div></div>',function(){});
   var vid=d.querySelector("[data-qv]"),msg=d.querySelector("[data-qmsg]"),list=d.querySelector("[data-qlist]");
-  function say(t,ok){msg.textContent=t;msg.style.color=ok===false?"#b91c1c":(ok?"#15803d":"");}
+  function say(t,ok){msg.textContent=t;msg.style.color=ok===false?"#b91c1c":(ok?"#15803d":"");msg.style.fontWeight=ok===undefined?"":"700";}
   function handle(code){
     if(!code) return;var now=Date.now();if(code===last&&now-lastAt<2500) return;last=code;lastAt=now;
     var r=onCode(code);
-    if(r&&r.ok){try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}list.insertAdjacentHTML("afterbegin",'<div class="vp-chip on" style="justify-content:flex-start;border-radius:10px">✅ '+esc(r.name)+"</div>");say("Presença marcada: "+r.name,true);}
-    else say(r&&r.msg||"QR não reconhecido.",false);
+    if(r&&r.ok){
+      try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}
+      list.insertAdjacentHTML("afterbegin",'<div class="vp-chip on" style="justify-content:flex-start;border-radius:10px">✅ '+esc(r.name)+"</div>");say("Presença marcada: "+r.name,true);
+      if(!d.querySelector("[data-qcont]").checked) setTimeout(function(){if(d.open) d.close();},450);
+    }else say(r&&r.msg||"QR não reconhecido.",false);
   }
+  qrHandler=handle;
   function tick(){
-    if(busy||!vid.videoWidth) return;busy=true;
-    var cv=document.createElement("canvas"),w=Math.min(640,vid.videoWidth),h=Math.round(w*vid.videoHeight/vid.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(vid,0,0,w,h);
+    if(busy||!vid||!vid.videoWidth) return;busy=true;
+    var cv=document.createElement("canvas"),w=Math.min(720,vid.videoWidth),h=Math.round(w*vid.videoHeight/vid.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(vid,0,0,w,h);
     decodeQrFromCanvas(cv).then(function(t){busy=false;handle(t);}).catch(function(){busy=false;});
   }
-  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
-    navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){stream=s;vid.srcObject=s;vid.play();timer=setInterval(tick,350);})
-      .catch(function(){say("Câmera ao vivo indisponível aqui. Use “Tirar foto do QR”.",false);});
-  }else say("Câmera ao vivo indisponível aqui. Use “Tirar foto do QR”.",false);
+  if(!pop&&vid){
+    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+      navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){stream=s;vid.srcObject=s;vid.play();timer=setInterval(tick,300);})
+        .catch(function(){var bx=d.querySelector("[data-qbox]");if(bx) bx.style.display="none";say("A câmera ao vivo não abriu aqui. Use “Tirar foto do QR” (aproxime bem a carteira).",false);});
+    }else{var bx=d.querySelector("[data-qbox]");if(bx) bx.style.display="none";say("Câmera ao vivo indisponível. Use “Tirar foto do QR”.",false);}
+  }
+  d.addEventListener("change",function(e){if(e.target.matches("[data-qcont]")){ui.qrContinuous=e.target.checked;e.target.closest(".vp-chip").classList.toggle("on",e.target.checked);}});
+  var ro=d.querySelector("[data-qreopen]");if(ro) ro.addEventListener("click",function(){try{pop=window.open("","adx_qr","width=480,height=720");pop.document.open();pop.document.write(qrPopupHtml(!!ui.qrContinuous));pop.document.close();}catch(e){}});
   d.querySelector("[data-qfile]").addEventListener("change",function(e){
     var f=e.target.files&&e.target.files[0];if(!f) return;var im=new Image();
-    im.onload=function(){var cv=document.createElement("canvas"),s=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight));cv.width=Math.round(im.naturalWidth*s);cv.height=Math.round(im.naturalHeight*s);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
-      say("Lendo…");decodeQrFromCanvas(cv).then(function(t){if(t) handle(t);else say("Não encontrei QR nesta foto. Tente mais perto e com luz.",false);}).catch(function(err){say(err&&err.message||"Erro ao ler.",false);});};
+    im.onload=function(){say("Lendo a foto…");decodeQrFromImage(im).then(function(t){if(t) handle(t);else say("Não encontrei o QR nesta foto. Tire a foto mais perto, com a carteira reta e bem iluminada.",false);}).catch(function(err){say(err&&err.message||"Erro ao ler.",false);});};
     im.src=URL.createObjectURL(f);e.target.value="";
   });
-  d.addEventListener("close",function(){if(timer) clearInterval(timer);if(stream) stream.getTracks().forEach(function(t){t.stop();});});
+  d.addEventListener("close",function(){qrHandler=null;if(timer) clearInterval(timer);if(stream) stream.getTracks().forEach(function(t){t.stop();});try{if(pop&&!pop.closed) pop.close();}catch(e){}});
   return d;
+}
+/* foto: tenta vários tamanhos e recortes (a foto do celular é grande) */
+function decodeQrFromImage(im){
+  var sizes=[1000,700,1400,500],crops=[[0,0,1],[.15,.15,.7],[.25,.25,.5]],tries=[];
+  sizes.forEach(function(sz){crops.forEach(function(c){tries.push([sz,c]);});});
+  var i=0;
+  function next(){
+    if(i>=tries.length) return Promise.resolve("");
+    var t=tries[i++],sz=t[0],c=t[1],sw=im.naturalWidth*c[2],sh=im.naturalHeight*c[2],sc=Math.min(1,sz/Math.max(sw,sh));
+    var cv=document.createElement("canvas");cv.width=Math.round(sw*sc);cv.height=Math.round(sh*sc);
+    var ctx=cv.getContext("2d");ctx.drawImage(im,im.naturalWidth*c[0],im.naturalHeight*c[1],sw,sh,0,0,cv.width,cv.height);
+    return decodeQrFromCanvas(cv).then(function(r){return r||next();},function(){return next();});
+  }
+  return next();
 }
 
 A.homeOpen=function(el){
@@ -5699,6 +5794,8 @@ function tabUsers(){
   var form='<div class="card" style="display:grid;gap:.7rem">'+
     '<div style="font-weight:800;font-size:.95rem">'+(f?"Editar pessoa":"Cadastrar nova pessoa")+'</div>'+
     field("Nome Completo","us_name",v.name)+
+    '<div><label class="lbl" for="us_birth">Data de nascimento</label><input class="fld" type="date" id="us_birth" value="'+esc(f?memberBirth(f):"")+'"><p class="help" style="margin:.2rem 0 0">Fica nos dados privados. Menores de 12 anos não têm acesso ao app.</p></div>'+
+    (f&&isUnder12(f)?'<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:.7rem;font-weight:800">'+MINOR_MSG+'<div style="font-weight:500;font-size:.8rem;margin-top:.2rem">Este cadastro fica sem senha, sem permissões e sem páginas liberadas até completar 12 anos.</div></div>':"")+
     (f?memberFlagsHtml(f.id):'<p class="help" style="margin:0">Depois de salvar, você pode marcar “Aluno(a) da EBD” e “Dizimista” nesta ficha.</p>')+
     '<div>'+
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem">'+
@@ -5734,7 +5831,7 @@ function tabUsers(){
     '</div>'+
     field("Departamento principal","us_dept",v.department)+
     '<div><label class="lbl">Foto (opcional)</label><div style="display:flex;gap:.6rem;align-items:center">'+avatar(currentPhoto,v.name||"P",48)+'<button type="button" class="btn-soft btn-sm" data-act="userPhotoForm">Foto do aparelho</button>'+(currentPhoto?'<button type="button" class="btn-danger btn-sm" data-act="userPhotoRemove">Remover</button>':"")+'</div></div>'+
-    accessBoxesHtml(v.role)+
+    (f&&isUnder12(f)?'<div class="help" style="opacity:.8">🔒 Acessos individuais bloqueados (menor de 12 anos).</div>':accessBoxesHtml(v.role))+
     '<div style="display:flex;gap:.5rem;justify-content:flex-end">'+(f?'<button type="button" class="btn-soft" data-act="userCancel">Cancelar</button>':"")+'<button type="button" class="btn-main" style="flex:1" data-act="saveUser">Salvar pessoa</button></div>'+
   '</div>';
 
@@ -5773,7 +5870,7 @@ function tabUsers(){
             (u.memberCode?'<span class="pill b-indigo" style="font-family:monospace;font-size:.72rem">Código de Login: '+esc(u.memberCode)+'</span>':pill("Sem código de login","b-amber"))+
             (u.cpf?pill(isHashed(u.cpf)?"CPF protegido":"CPF "+u.cpf,"b-teal"):"")+((u.perms&&Object.keys(u.perms).length)||(u.pages&&Object.keys(u.pages).length)?pill("Acessos personalizados","b-amber"):"")+
             (u.accessPassword?pill("Com senha pessoal","b-emerald"):(roleLevel(u.role)>=2?pill("Sem senha pessoal","b-rose"):""))+
-            (ebdOf(u.id)?pill("📖 Aluno(a) EBD","b-indigo"):"")+(titherOf(u.id)?pill("💰 Dizimista","b-emerald"):"")+
+            (isUnder12(u)?pill("🚫 Menor de 12 — sem acesso","b-rose"):"")+(ebdOf(u.id)?pill("📖 Aluno(a) EBD","b-indigo"):"")+(titherOf(u.id)?pill("💰 Dizimista","b-emerald"):"")+
             uFuncs+
           '</div>'+
         '</div>'+
@@ -6166,6 +6263,7 @@ function formatCpf(raw){
   return d;
 }
 function previewLogin(user,targetRole,openAdmin,authBy){
+  if(user&&user.id&&isUnder12(findUser(user.id)||user)) return failLogin(MINOR_MSG);
   closeLoginDialog();
   ui.welcomePreview={user:user,targetRole:targetRole,realRole:user.role||targetRole,openAdmin:!!openAdmin,authBy:authBy||"cpf"};
   ui.loginError="";
@@ -6179,6 +6277,7 @@ function loginByCpf(raw){
   if(digits.length<9) return failLogin("Digite o CPF completo (11 números).");
   var usr=state.users.find(function(u){return cpfMatches(u.cpf,digits);});
   if(!usr) return failLogin("CPF não encontrado no cadastro de membros. Procure a secretaria da igreja.");
+  if(isUnder12(usr)) return failLogin(MINOR_MSG);
   /* acessos de liderança exigem senha pessoal; pelo CPF a pessoa entra como membro */
   var target=roleLevel(usr.role)<=1?usr.role:"membro";
   return previewLogin(usr,target,false,"cpf");
@@ -6367,6 +6466,8 @@ function footNoteWithVersion(t){
 }
 /* ---------- render & action dispatcher ---------- */
 function render(){
+  /* sessão de uma criança (cadastrada depois): encerra */
+  if(session&&session.identified&&session.userId){var su=findUser(session.userId);if(su&&isUnder12(su)){session={role:"visitante",userId:null,realRole:"visitante",identified:false};try{saveSession();}catch(e){}ui.forceGate=true;setTimeout(function(){toast(MINOR_MSG,"error");},50);}}
   var app=document.getElementById("appRoot");
   try{
     applyChromeStyles();
@@ -6819,8 +6920,15 @@ A.saveUser=function(){
     whatsapp:v("us_wa"),email:v("us_email"),department:v("us_dept"),photo:photoVal,
     perms:clone(ui.userForm.perms||{}),pages:clone(ui.userForm.pages||{})
   };
+  var bIso=v("us_birth");
+  var target=editing||Object.assign({id:"u"+Date.now()},{});
+  var P0=priv();P0.memberBirth=P0.memberBirth||{};
+  if(bIso) P0.memberBirth[target.id]=bIso;else delete P0.memberBirth[target.id];
+  if(bIso){var ag=ageOf(bIso);if(ag!==""&&ag<12){data.accessPassword="";data.perms={};data.pages={};}}
   if(editing){Object.assign(editing,data);applyMemberFlags(editing);}
-  else state.users.push(Object.assign({id:"u"+Date.now()},data));
+  else{Object.assign(target,data);state.users.push(target);}
+  syncMinorFlag(target);if(!bIso&&target.minorUntil&&todayISO()>=target.minorUntil) delete target.minorUntil;
+  P0.updatedAt=Date.now();
   ui.userEditId=null;ui.userForm={functions:[]};ui.showNewRoleBox=false;
   save();render();
   if(roleLevel(data.role)>=2&&!data.accessPassword) toast("Pessoa salva. Atenção: sem senha pessoal ela não consegue entrar como "+roleObj(data.role).label+".","error");
@@ -8353,7 +8461,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.4.0";var APP_BUILD=1795904690202;
+var APP_VERSION="4.4.2";var APP_BUILD=1795910774343;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -8679,6 +8787,7 @@ function singleLoginSubmit(raw){
 function enterVisitor(raw){
   var nm=String(raw||"").trim().replace(/\s+/g," ");
   if(nm.split(" ").length<2||nm.length<5) return failLogin("Visitante: informe seu nome completo (nome e sobrenome).");
+  var mm=findMemberByName(nm);if(mm&&isUnder12(mm)) return failLogin(MINOR_MSG);
   closeLoginDialog();
   ui.forceGate=false;
   session={role:"visitante",userId:null,realRole:"visitante",visitorName:nm,identified:true,authBy:"visitor"};
