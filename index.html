@@ -5466,18 +5466,20 @@ function qrPopupHtml(cont){
   '<style>body{margin:0;background:#111;color:#fff;font-family:Arial,sans-serif;text-align:center}video{width:100%;max-height:72vh;object-fit:cover;background:#000}#m{padding:12px;font-size:16px;min-height:22px}button{margin:6px;padding:12px 18px;font-size:16px;border-radius:10px;border:0}</style></head><body>'+
   '<div id="f" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);flex-direction:column;align-items:center;justify-content:center;padding:16px"></div><video id="v" playsinline muted autoplay></video><div id="m">Abrindo a câmera…</div><button onclick="window.close()">Fechar</button>'+
   '\x3Cscript>(function(){var cont='+(cont?"true":"false")+',v=document.getElementById("v"),m=document.getElementById("m"),busy=false,last="",lastAt=0,det=null;'+
-  'function send(t){var n=Date.now();if(t===last&&n-lastAt<2500)return;last=t;lastAt=n;try{window.opener.postMessage({adxQR:t},"*");}catch(e){}try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}m.style.color="#fff";m.textContent="Lido! Conferindo…";if(!cont){clearTimeout(window._ct);window._ct=setTimeout(function(){window.close();},4000);}}'+
-  'window.addEventListener("message",function(e){var r=e.data&&e.data.adxRes;if(!r)return;clearTimeout(window._ct);var f=document.getElementById("f"),cc=r.ok?"#86efac":(r.dup?"#fde047":"#fca5a5"),es=function(x){return String(x||"").replace(/[<>&]/g,"");};f.innerHTML=(r.photo?"\x3Cimg src=\'"+r.photo.replace(/\'/g,"%27")+"\' style=\'width:160px;height:210px;object-fit:contain;background:#fff;border-radius:12px\'>":"")+"\x3Cdiv style=\'font-size:20px;font-weight:bold;margin-top:8px\'>"+es(r.name)+"\x3C/div>\x3Cdiv style=\'margin-top:6px;font-weight:bold;color:"+cc+"\'>"+es(r.text)+"\x3C/div>";f.style.display="flex";setTimeout(function(){f.style.display="none";},2000);m.textContent=r.ok&&cont?"Pode ler o próximo.":"";if(r.ok&&!cont)window._ct=setTimeout(function(){window.close();},2100);});'+
+  'function send(t){var n=Date.now();if(t===last&&n-lastAt<2500)return;last=t;lastAt=n;try{window.opener.postMessage({adxQR:t},"*");}catch(e){}try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}m.style.color="#fff";m.textContent="Lido! Conferindo…";}'+
+  'window.addEventListener("message",function(e){var r=e.data&&e.data.adxRes;if(!r)return;clearTimeout(window._ct);var f=document.getElementById("f"),cc=r.ok?"#86efac":(r.dup?"#fde047":"#fca5a5"),es=function(x){return String(x||"").replace(/[<>&]/g,"");};f.innerHTML=(r.photo?"\x3Cimg src=\'"+r.photo.replace(/\'/g,"%27")+"\' style=\'width:160px;height:210px;object-fit:contain;background:#fff;border-radius:12px\'>":"")+"\x3Cdiv style=\'font-size:20px;font-weight:bold;margin-top:8px\'>"+es(r.name)+"\x3C/div>\x3Cdiv style=\'margin-top:6px;font-weight:bold;color:"+cc+"\'>"+es(r.text)+"\x3C/div>\x3Cbutton id=\'ok\' style=\'margin-top:16px;width:220px;padding:14px;font-size:20px;font-weight:bold;border:0;border-radius:12px;background:"+cc+";color:#111\'>OK\x3C/button>";f.style.display="flex";document.getElementById("ok").onclick=function(){f.style.display="none";last="";try{window.opener.postMessage({adxFlashOk:1},"*");}catch(x){}if(r.ok&&!cont)window.close();else m.textContent=cont?"Pode ler o próximo.":"Aponte para o QR da carteira";};m.textContent="";});'+
   'function dec(cv){if(det)return det.detect(cv).then(function(r){return r&&r[0]?r[0].rawValue:"";});if(window.jsQR){var c=cv.getContext("2d"),d=c.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,cv.width,cv.height);return Promise.resolve(r?r.data:"");}return Promise.resolve("");}'+
-  'function tick(){if(busy||!v.videoWidth)return;busy=true;var cv=document.createElement("canvas"),w=Math.min(720,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(v,0,0,w,h);dec(cv).then(function(t){busy=false;if(t)send(t);}).catch(function(){busy=false;});}'+
+  'function tick(){if(busy||!v.videoWidth||document.getElementById("f").style.display==="flex")return;busy=true;var cv=document.createElement("canvas"),w=Math.min(720,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(v,0,0,w,h);dec(cv).then(function(t){busy=false;if(t)send(t);}).catch(function(){busy=false;});}'+
   'function start(){navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){v.srcObject=s;v.play();m.textContent="Aponte para o QR da carteira";setInterval(tick,300);}).catch(function(e){m.textContent="Não foi possível abrir a câmera: "+(e&&e.message||e)+". Permita o uso da câmera e tente de novo.";});}'+
   'try{if("BarcodeDetector" in window)det=new BarcodeDetector({formats:["qr_code"]});}catch(e){}'+
   'if(det)start();else{var sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";sc.onload=start;sc.onerror=function(){m.textContent="Sem internet para carregar o leitor de QR.";};document.head.appendChild(sc);}'+
   '})();\x3C/script></body></html>';
 }
 /* mostra a foto + nome + mensagem por 2 segundos ao ler um QR */
-function qrFlash(r){
-  var old=document.getElementById("qrFlash");if(old) old.remove();
+var qrFlashOk=null;
+function qrFlashClose(){var el=document.getElementById("qrFlash");if(el) el.remove();var f=qrFlashOk;qrFlashOk=null;if(f) f();}
+function qrFlash(r,onOk){
+  var old=document.getElementById("qrFlash");if(old) old.remove();qrFlashOk=onOk||null;
   var col=r.ok?"#15803d":(r.dup?"#a16207":"#b91c1c");
   var ini=String(r.name||"?").trim().split(/\s+/).map(function(w){return w[0];}).slice(0,2).join("").toUpperCase();
   var el=document.createElement("div");el.id="qrFlash";
@@ -5485,11 +5487,13 @@ function qrFlash(r){
   el.innerHTML='<div style="background:#fff;border-radius:20px;padding:1.2rem 1.1rem;width:min(340px,92vw);text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.4);border-top:8px solid '+col+'">'+
     (r.photo?'<img src="'+esc(r.photo)+'" alt="" style="display:block;margin:0 auto;width:150px;height:200px;object-fit:contain;background:#f5f5f4;border-radius:12px;border:3px solid '+col+'">':'<div style="width:130px;height:130px;margin:0 auto;border-radius:50%;background:'+col+';color:#fff;font:900 2.6rem/130px system-ui">'+esc(ini)+'</div>')+
     '<div style="font-weight:900;font-size:1.2rem;margin-top:.7rem;color:#1c1917">'+esc(r.name||"")+'</div>'+
-    '<div style="font-weight:800;font-size:1rem;margin-top:.35rem;color:'+col+'">'+esc(r.msg||"")+'</div></div>';
-  el.addEventListener("click",function(){el.remove();});
+    '<div style="font-weight:800;font-size:1rem;margin-top:.35rem;color:'+col+'">'+esc(r.msg||"")+'</div>'+
+    '<button type="button" data-qf-ok style="margin-top:1rem;width:100%;padding:.85rem;border:0;border-radius:12px;background:'+col+';color:#fff;font:900 1.1rem system-ui;cursor:pointer">OK</button></div>';
+  el.querySelector("[data-qf-ok]").addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();qrFlashClose();});
   var host=document.querySelector("dialog[open]:last-of-type")||document.body;host.appendChild(el);
-  setTimeout(function(){if(el.parentNode) el.remove();},2000);
+  setTimeout(function(){try{el.querySelector("[data-qf-ok]").focus();}catch(e){}},50);
 }
+window.addEventListener("message",function(e){if(e.data&&e.data.adxFlashOk) qrFlashClose();});
 function openQrScanner(onCode){
   var stream=null,timer=null,busy=false,last="",lastAt=0,pop=null;
   var cont=!!ui.qrContinuous;
@@ -5507,15 +5511,16 @@ function openQrScanner(onCode){
   var vid=d.querySelector("[data-qv]"),msg=d.querySelector("[data-qmsg]"),list=d.querySelector("[data-qlist]");
   function say(t,ok){msg.textContent=t;msg.style.color=ok===false?"#b91c1c":(ok?"#15803d":"");msg.style.fontWeight=ok===undefined?"":"700";}
   function handle(code){
-    if(!code) return;var now=Date.now();if(code===last&&now-lastAt<2500) return;last=code;lastAt=now;
+    if(!code||document.getElementById("qrFlash")) return;var now=Date.now();if(code===last&&now-lastAt<2500) return;last=code;lastAt=now;
     var r=onCode(code)||{};
+    var single=!d.querySelector("[data-qcont]").checked;
     var txt=r.msg||(r.ok?"Presença marcada: "+r.name:"QR não reconhecido.");
     try{if(pop&&!pop.closed) pop.postMessage({adxRes:{ok:!!r.ok,dup:!!r.dup,text:txt,name:r.name||"",photo:r.photo||""}},"*");}catch(e){}
-    if(r.name) qrFlash(r);
+    if(r.name) qrFlash(r,function(){last="";if(r.ok&&single&&d.open) d.close();});
     if(r.ok){
       try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}
       list.insertAdjacentHTML("afterbegin",'<div class="vp-chip on" style="justify-content:flex-start;border-radius:10px">✅ '+esc(r.name)+(r.cls?' <small style="opacity:.75">• '+esc(r.cls)+"</small>":"")+"</div>");say(txt,true);
-      if(!d.querySelector("[data-qcont]").checked) setTimeout(function(){if(d.open) d.close();},2100);
+      if(single&&!r.name) setTimeout(function(){if(d.open) d.close();},600);
     }else{
       if(r.dup){try{navigator.vibrate&&navigator.vibrate([60,60,60]);}catch(e){}lastAt=now+2500;}
       say(txt,false);
@@ -8621,7 +8626,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.6.4";var APP_BUILD=1795926790016;
+var APP_VERSION="4.6.5";var APP_BUILD=1795927409487;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
