@@ -3598,8 +3598,8 @@ function applyMemberFlags(u){
 
 /* ---------- dados privados: aviso + nuvem (Google) ---------- */
 function privNoteHtml(){
-  return '<div class="card" style="background:#fefce8;border:1px solid #fde68a;margin-bottom:.7rem;display:grid;gap:.45rem"><p class="help" style="margin:0;color:#713f12">🔒 Dados privados: não aparecem no link público do app.'+(IS_GAS?" Ficam guardados num arquivo protegido no seu Google Drive, junto com o “Publicar para todos”.":" Nesta versão (GitHub) ficam só neste aparelho; use o Backup (.json) para levar a outro aparelho.")+'</p>'+
-    (IS_GAS?'<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-act="privPush">☁️ Salvar no Drive agora</button><button class="btn-soft btn-sm" data-act="privPull">⬇️ Trazer do Drive</button></div>':"")+"</div>";
+  return '<div class="card" style="background:#fefce8;border:1px solid #fde68a;margin-bottom:.7rem;display:grid;gap:.45rem"><p class="help" style="margin:0;color:#713f12">🔒 Dados privados: não aparecem no link público do app.'+(HAS_SERVER()?" Ficam guardados num arquivo protegido no seu Google Drive, junto com o “Publicar para todos”.":" Nesta versão (GitHub) ficam só neste aparelho; use o Backup (.json) para levar a outro aparelho.")+'</p>'+
+    (HAS_SERVER()?'<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-act="privPush">☁️ Salvar no Drive agora</button><button class="btn-soft btn-sm" data-act="privPull">⬇️ Trazer do Drive</button></div>':"")+"</div>";
 }
 function privPush(pw,cb){gasRun("salvarPrivado",[pw,JSON.stringify(priv())],function(r){if(r&&r.ok){cb&&cb(true);}else{toast((r&&r.msg)||"Não foi possível salvar os dados privados.","error");cb&&cb(false);}},function(){cb&&cb(false);});}
 function privPull(pw,quiet){
@@ -3799,7 +3799,7 @@ A.ebdCall=function(el){
         openQrScanner(function(code){
           var q=parseQrPayload(code);if(!q) return {ok:false,msg:"Este QR não é de uma carteira da EBD."};
           var en=findEnrollFromQr(q);
-          if(!en) return {ok:false,msg:"Aluno não encontrado nas matrículas deste aparelho"+(q.name?" ("+q.name+")":"")+(IS_GAS?". Toque em “⬇️ Trazer do Drive” na aba EBD para atualizar as matrículas.":".")};
+          if(!en) return {ok:false,msg:"Aluno não encontrado nas matrículas deste aparelho"+(q.name?" ("+q.name+")":"")+(HAS_SERVER()?". Toque em “⬇️ Trazer do Drive” na aba EBD para atualizar as matrículas.":".")};
           if(en.classId!==call.classId) return {ok:false,msg:en.name+" é da classe "+ebdClassName(en.classId)+", não desta."};
           var cb=body.querySelector('[data-st="'+en.id+'"]');if(cb&&!cb.checked){cb.checked=true;cb.closest(".vp-chip").classList.add("on");count();}
           toast("✅ Presença: "+en.name,"success");
@@ -5611,7 +5611,8 @@ function adminHtml(){
         '<div style="display:flex;gap:.45rem"><button class="btn-sm" data-act="copyCode" style="background:#16a34a;color:#fff;border:0;border-radius:10px;font-weight:700;cursor:pointer">Copiar E-mail Admin</button><button class="btn-sm" data-act="go" data-page="home" style="background:#f59e0b;color:#1c1917;border:0;border-radius:10px;font-weight:700;cursor:pointer">Ver App</button></div>'+
       '</div>'+
       '<div class="tabs-row">'+tabs+"</div>"+rescueBannerHtml()+
-      ((state.lastEditAt||0)>(state.publishedAt||0)+2000?'<div style="margin:.75rem .95rem 0;background:#fffbeb;border:1px solid #fde68a;color:#78350f;border-radius:14px;padding:.75rem;display:grid;gap:.5rem"><div style="font-weight:800;font-size:.86rem">⚠️ Há alterações ainda não publicadas</div><div style="font-size:.78rem;line-height:1.45">Logos, fotos, textos e páginas que você muda aqui ficam salvos <b>só neste aparelho</b>. Para aparecerem nos celulares de todos, '+(IS_GAS?'toque em <b>Publicar para todos</b>.':'baixe o index.html personalizado e substitua o arquivo no GitHub.')+'</div><button class="btn-main btn-sm" data-act="exportCustomHtml">'+(IS_GAS?'☁️ Publicar para todos':'Baixar index.html personalizado (pronto p/ GitHub)')+'</button></div>':"")+
+      (rsync.pending?'<div style="margin:.75rem .95rem 0;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a5f;border-radius:14px;padding:.7rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px;font-size:.82rem"><b>🔄 Outro gestor publicou alterações.</b> Publique as suas primeiro ou atualize agora (as suas não publicadas ficam guardadas para restaurar).</div><button class="btn-main btn-sm" data-act="remoteApplyNow">Atualizar agora</button></div>':"")+
+      ((state.lastEditAt||0)>(state.publishedAt||0)+2000?'<div style="margin:.75rem .95rem 0;background:#fffbeb;border:1px solid #fde68a;color:#78350f;border-radius:14px;padding:.75rem;display:grid;gap:.5rem"><div style="font-weight:800;font-size:.86rem">⚠️ Há alterações ainda não publicadas</div><div style="font-size:.78rem;line-height:1.45">Logos, fotos, textos e páginas que você muda aqui ficam salvos <b>só neste aparelho</b>. Para aparecerem nos celulares de todos, '+(HAS_SERVER()?'toque em <b>Publicar para todos</b>.':'baixe o index.html personalizado e substitua o arquivo no GitHub.')+'</div><button class="btn-main btn-sm" data-act="exportCustomHtml">'+(HAS_SERVER()?'☁️ Publicar para todos':'Baixar index.html personalizado (pronto p/ GitHub)')+'</button></div>':"")+
       '<div style="padding:.95rem">'+body+"</div>"+
     "</div>"+
   "</section>";
@@ -6106,7 +6107,7 @@ function tabDirectorate(){
 
 /* tab records */
 function gasRecordsCard(){
-  if(!IS_GAS) return "";
+  if(!HAS_SERVER()) return "";
   return '<div class="card" style="display:grid;gap:.55rem;margin-bottom:1rem;background:#eff6ff;border-color:#bfdbfe"><div style="font-weight:800;color:#1e3a8a">☁️ Registros enviados pelo aplicativo</div><p class="help" style="margin:0">Pedidos de oração e decisões enviados por qualquer pessoa ficam guardados num arquivo privado do Google Drive. Carregue-os aqui.</p><div style="display:flex;flex-wrap:wrap;gap:.45rem"><button class="btn-main" data-act="gasLoadRecords">Carregar registros do servidor</button><button class="btn-danger" data-act="gasClearRecords">Apagar registros do servidor</button></div></div>';
 }
 function tabRecords(){
@@ -6120,9 +6121,33 @@ function tabRecords(){
 }
 
 /* tab backup & PWA */
+function serverCardHtml(){
+  if(IS_GAS) return "";
+  var u=state.church.serverUrl||"",ok=!!serverUrl();
+  return '<div class="card" style="display:grid;gap:.55rem;margin-bottom:1rem;border:2px solid '+(ok?"#86efac":"#fde68a")+'">'+
+    '<div style="font-weight:800">🌐 Atualizar todos os celulares (servidor de dados)</div>'+
+    '<p class="help" style="margin:0">Com o servidor ligado, tudo o que um gestor cadastrar ou editar e tocar em <b>Publicar para todos</b> chega sozinho em todos os celulares que usam o app (GitHub/Vercel), sem precisar subir arquivo no GitHub. O servidor é o seu Google Apps Script (link que termina em <b>/exec</b>).</p>'+
+    '<div><label class="lbl" for="srv_url">Link do Apps Script (/exec)</label><input class="fld" id="srv_url" value="'+esc(u)+'" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="none"></div>'+
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-main btn-sm" data-act="srvSave">Salvar</button><button class="btn-soft btn-sm" data-act="srvTest">Testar conexão</button></div>'+
+    (ok?'<p class="help" style="margin:0;color:#166534">✅ Servidor configurado. <b>Uma única vez:</b> baixe o index.html e suba no GitHub, para todos os celulares passarem a usar o servidor. Depois disso, basta tocar em Publicar para todos.</p>':'')+
+  "</div>";
+}
+A.srvSave=function(){
+  var u=v("srv_url").trim();
+  if(u&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u)){toast("Link inválido. Use o link do App da Web que termina em /exec.","error");return;}
+  state.church.serverUrl=u;save();render();toast(u?"Servidor salvo. Agora teste a conexão.":"Servidor desligado.","success");
+};
+A.srvTest=function(){
+  var u=v("srv_url").trim();if(u!==String(state.church.serverUrl||"")){A.srvSave();}
+  if(!serverUrl()){toast("Informe o link do servidor.","error");return;}
+  toast("Testando…");
+  serverGet("meta").then(function(t){var j=JSON.parse(t);if(j&&j.ok) toast("✅ Conectado! Última publicação no servidor: "+(Number(j.out.publishedAt)?fmtDateTime(Number(j.out.publishedAt)):"nenhuma ainda")+".","success");else toast("O servidor respondeu com erro: "+(j&&j.msg||"?"),"error");})
+    .catch(function(e){toast("Não foi possível conectar: "+(e&&e.message||e)+". Confira o link e se a implantação está como “Qualquer pessoa”.","error");});
+};
 function tabBackup(){
   var installed=isStandalone();
   return hd("Backup, Publicação no GitHub & PWA","Exporte o aplicativo já com suas personalizações ou salve backup dos dados.")+
+    serverCardHtml()+
     '<div class="card" style="display:grid;gap:.7rem;margin-bottom:1rem;background:#eff6ff;border-color:#bfdbfe">'+
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.4rem">'+
         '<div style="font-weight:800;color:#1e3a8a">Publicação &amp; App Instalável (PWA)</div>'+
@@ -6130,7 +6155,7 @@ function tabBackup(){
       '</div>'+
       '<div class="help" style="margin:0;color:#1e40af"><b>Service Worker:</b> '+esc(pwa.swStatus)+'</div>'+
       '<div style="display:flex;flex-direction:column;gap:.5rem">'+
-        (IS_GAS?'<button class="btn-main" data-act="exportCustomHtml">☁️ <span>Publicar para todos (Google Drive)</span></button>'+'<button class="btn-soft" data-act="exportHtmlFile">'+ico("download",15)+'<span>Baixar index.html (para GitHub ou cópia)</span></button>'
+        (HAS_SERVER()?'<button class="btn-main" data-act="exportCustomHtml">☁️ <span>Publicar para todos (todos os celulares recebem)</span></button>'+'<button class="btn-soft" data-act="exportHtmlFile">'+ico("download",15)+'<span>Baixar index.html (para GitHub ou cópia)</span></button>'
           :'<button class="btn-main" data-act="exportCustomHtml">'+ico("download",15)+'<span>Baixar index.html personalizado (pronto p/ GitHub)</span></button>')+
         '<button class="btn-soft" data-act="downloadSw">'+ico("download",15)+'<span>Baixar arquivo sw.js (offline no GitHub)</span></button>'+
         (!installed?'<button class="btn-soft" data-act="installPwa">'+ico("smartphone",15)+'<span>Instalar na Tela Inicial do Celular</span></button>':"")+
@@ -6644,7 +6669,7 @@ A.downloadSw=function(){
   toast("Arquivo sw.js baixado!","success");
 };
 A.exportCustomHtml=function(){
-  if(IS_GAS){openGasPublishDialog();return;}
+  if(HAS_SERVER()){openGasPublishDialog();return;}
   A.exportHtmlFile();
 };
 A.exportHtmlFile=function(){
@@ -8500,7 +8525,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.4.3";var APP_BUILD=1795911904284;
+var APP_VERSION="4.5.0";var APP_BUILD=1795912879980;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -8692,6 +8717,7 @@ A.checkUpdateNow=function(el){
         try{sessionStorage.removeItem("adalex_auto_upd");}catch(e){}
         toast("Atualização encontrada. Atualizando…","success");setTimeout(applyUpdateNow,400);return;
       }
+      if(serverUrl()){remoteSync(true);toast("Código atualizado. Conferindo dados no servidor…","success");return;}
       toast("Tudo certo: você já está com a versão mais recente.","success");
     })
     .catch(function(){end();toast("Não foi possível conectar. Verifique a internet.","error");});
@@ -8840,7 +8866,7 @@ function enterVisitor(raw){
 function loginStaff(raw){
   var pass=normalizePass(raw);
   if(!pass) return failLogin("Digite sua senha pessoal.");
-  if(IS_GAS&&(passMatches(state.church.masterAdminPin,pass)||state.users.some(function(u){return passMatches(u.accessPassword,pass);}))) setTimeout(function(){privPull(pass,true);},400);
+  if(HAS_SERVER()&&(passMatches(state.church.masterAdminPin,pass)||state.users.some(function(u){return passMatches(u.accessPassword,pass);}))) setTimeout(function(){privPull(pass,true);},400);
   if(passMatches(state.church.masterAdminPin,pass)){
     var adm=findUser("u1")||{id:"u1",name:"Administrador",role:"admin_geral",photo:"",memberCode:""};
     return previewLogin(adm,"admin_geral",true,"password");
@@ -9101,13 +9127,58 @@ A.membersCleanup=function(){
    "Publicar para todos" grava direto lá (sem baixar/enviar arquivos).
    ====================================================================== */
 function gasUrl(){return (GAS&&GAS.url)||"";}
+/* ======================================================================
+   SERVIDOR DE DADOS (app no GitHub / Vercel)
+   O mesmo Apps Script serve de "servidor": o gestor publica direto do
+   celular e todos os outros celulares recebem as alterações sozinhos.
+   ====================================================================== */
+function serverUrl(){var u=String((state&&state.church&&state.church.serverUrl)||"").trim();return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u)?u.split("?")[0]:"";}
+function HAS_SERVER(){return IS_GAS||!!serverUrl();}
+function serverPost(fn,args){
+  return fetch(serverUrl(),{method:"POST",body:JSON.stringify({fn:fn,args:args||[]}),redirect:"follow"})
+    .then(function(r){return r.text();}).then(function(t){var j;try{j=JSON.parse(t);}catch(e){throw new Error("Resposta inválida do servidor.");}if(!j.ok) throw new Error(j.msg||"Erro no servidor.");return j.out;});
+}
+function serverGet(op){
+  return fetch(serverUrl()+"?api="+op+"&t="+Date.now(),{redirect:"follow",cache:"no-store"}).then(function(r){return r.text();});
+}
 function gasRun(fn,args,ok,fail){
-  if(!IS_GAS){if(fail) fail({message:"Disponível apenas no Google Apps Script."});return;}
+  if(!IS_GAS&&serverUrl()){
+    serverPost(fn,args).then(function(x){if(ok) ok(x);}).catch(function(e){if(fail) fail(e); else toast("Erro no servidor: "+((e&&e.message)||e),"error");});
+    return;
+  }
+  if(!IS_GAS){if(fail) fail({message:"Configure o servidor de dados (Backup & Publicar)."});return;}
   var r=google.script.run
     .withSuccessHandler(function(x){if(ok) ok(x);})
     .withFailureHandler(function(e){if(fail) fail(e); else toast("Erro no servidor: "+((e&&e.message)||e),"error");});
   r[fn].apply(r,args||[]);
 }
+var rsync={busy:false,last:0,pending:null};
+function remoteSync(force,ignoreEdit){
+  if(IS_GAS||!serverUrl()||rsync.busy) return;
+  if(!force&&Date.now()-rsync.last<20000) return;
+  rsync.busy=true;rsync.last=Date.now();
+  serverGet("meta").then(function(t){
+    var j=JSON.parse(t);var pub=Number(j&&j.out&&j.out.publishedAt)||0;
+    if(!pub||pub<=(Number(state.publishedAt)||0)){rsync.busy=false;return;}
+    /* não atrapalha quem está editando no Painel: avisa e aplica ao sair */
+    if(!ignoreEdit&&ui.page==="admin-panel"&&(state.lastEditAt||0)>(state.publishedAt||0)+2000){rsync.pending=pub;rsync.busy=false;render();return;}
+    return serverGet("dados").then(function(txt){
+      var o=JSON.parse(txt);rsync.busy=false;
+      if(!o||typeof o!=="object"||(Number(o.publishedAt)||0)<=(Number(state.publishedAt)||0)) return;
+      EMBEDDED_STATE=o;state=load();LOADED_PUBLISHED=String(o.publishedAt||"");rsync.pending=null;
+      try{localStorage.setItem(SEEN_KEY,LOADED_VERSION);}catch(e){}
+      render();toast("App atualizado com as últimas alterações.","success");
+    });
+  }).catch(function(){rsync.busy=false;});
+}
+function startRemoteSync(){
+  if(IS_GAS) return;
+  setTimeout(function(){remoteSync(true);},1200);
+  setInterval(function(){if(document.visibilityState==="visible") remoteSync(false);},45000);
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible") remoteSync(true);});
+  window.addEventListener("online",function(){remoteSync(true);});
+}
+A.remoteApplyNow=function(){rsync.pending=null;remoteSync(true,true);};
 function askPassword(title,text,cb){
   openDialog('<div style="padding:1.25rem;display:grid;gap:.75rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">'+esc(title)+'</div>'+
     '<p class="help" style="margin:0">'+text+'</p>'+
@@ -9133,8 +9204,7 @@ function openGasPublishDialog(){
           state.publishedAt=r.publishedAt;state.lastEditAt=r.publishedAt;
           try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
           LOADED_PUBLISHED=String(r.publishedAt);
-          LOADED_VERSION=APP_VERSION+"|"+LOADED_PUBLISHED;
-          try{localStorage.setItem(SEEN_KEY,LOADED_VERSION);}catch(e){}
+          if(IS_GAS){LOADED_VERSION=APP_VERSION+"|"+LOADED_PUBLISHED;try{localStorage.setItem(SEEN_KEY,LOADED_VERSION);}catch(e){}}
           d._allowClose=true;d.close();render();
           toast("Publicado! Todos já podem ver as alterações.","success");
         }else if(r&&r.conflito){
@@ -9146,7 +9216,7 @@ function openGasPublishDialog(){
   });
 }
 function gasSendSubmission(sub){
-  if(!IS_GAS||!sub) return;
+  if(!HAS_SERVER()||!sub) return;
   gasRun("registrar",[JSON.stringify(sub)],function(){},function(){});
 }
 A.gasLoadRecords=function(){
@@ -9282,9 +9352,11 @@ updateOnlineStatus();
 applyHashRoute();
 render();
 initUpdateChecker();
+startRemoteSync();
 window.__adalexBooted=true;
 
 })();
 </script>
 
 </body></html>
+<!--ADALEX_FIM:2014045-->
