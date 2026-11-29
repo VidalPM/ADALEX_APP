@@ -916,6 +916,12 @@ dialog.dz-dialog .adalex-panel{max-width:1100px;width:100%}
 .hl-back-title{font-weight:800;font-size:1rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.skin-p4:not(.p4-light) .hl-tile,body.skin-p4:not(.p4-light) .hl-hero,body.skin-p4:not(.p4-light) .hl-back-bar{border-color:rgba(255,255,255,.08)}
 body.skin-p4:not(.p4-light) .hl-back{background:rgba(255,255,255,.08)}
+#syncFab{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:900;display:none;align-items:center;gap:.45rem;padding:.75rem 1rem;border:0;border-radius:999px;background:#166534;color:#fff;font:800 .9rem/1.1 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;max-width:calc(100vw - 28px)}
+#syncFab.show{display:inline-flex;animation:syncPulse 2.2s ease-in-out infinite}
+#syncFab.busy{background:#57534e;animation:none;cursor:wait}
+#syncFab .sf-n{background:#fff;color:#166534;border-radius:999px;padding:.1rem .45rem;font-size:.75rem}
+@keyframes syncPulse{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.25)}50%{box-shadow:0 0 0 7px rgba(22,101,52,.25),0 8px 24px rgba(0,0,0,.25)}}
+@media(max-width:760px){body.has-mtabs #syncFab{bottom:calc(80px + env(safe-area-inset-bottom,0px))}}
 </style>
 </head>
 <body>
@@ -1472,6 +1478,7 @@ function save(){
   state.lastEditAt=Date.now();
   try{localStorage.setItem(KEY,JSON.stringify(state));}
   catch(e){toast("Armazenamento cheio ou bloqueado neste navegador.","error");}
+  try{updateSyncFab();}catch(e){}
 }
 
 /* ---------- Role & Theme helpers ---------- */
@@ -6571,6 +6578,7 @@ function render(){
     else if(String(ui.page).indexOf("cp:")===0) html=headerHtml()+customPageHtml(ui.page.slice(3));
     else html=headerHtml()+homeHtml();
     app.innerHTML=html;
+    try{updateSyncFab();}catch(e){}
     if(ui.page!=="admin-panel"){applyVarsIn(app);decorateEditPens(app);}
     document.getElementById("footName").textContent=state.church.name;
     document.getElementById("footInfo").textContent=state.church.address+(can("verCnpj")&&state.church.cnpj?" • CNPJ "+state.church.cnpj:"");
@@ -8549,7 +8557,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.5.2";var APP_BUILD=1795914508317;
+var APP_VERSION="4.6.0";var APP_BUILD=1795916584462;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -9216,28 +9224,83 @@ function askPassword(title,text,cb){
     });
 }
 function busy(btn,on,label){if(!btn) return;btn.disabled=!!on;if(label) btn.textContent=label;}
+/* núcleo da publicação: usado pelo diálogo e pelo botão Sincronizar */
+var syncPwMem="";
+function publishNow(pw,force,done){
+  var pub=publishableState();
+  gasRun("publicar",[pw,JSON.stringify(pub),String(LOADED_PUBLISHED||""),!!force],function(r){
+    if(r&&r.ok){
+      syncPwMem=pw;
+      var fin=function(){
+        state.publishedAt=r.publishedAt;state.lastEditAt=r.publishedAt;
+        try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+        LOADED_PUBLISHED=String(r.publishedAt);
+        if(IS_GAS){LOADED_VERSION=APP_VERSION+"|"+LOADED_PUBLISHED;try{localStorage.setItem(SEEN_KEY,LOADED_VERSION);}catch(e){}}
+        done({ok:true});
+      };
+      if(state.priv) privPush(pw,function(){fin();}); else fin();
+    }else if(r&&r.conflito) done({conflito:true,publishedAt:r.publishedAt});
+    else done({erro:(r&&r.msg)||"Não foi possível publicar."});
+  },function(e){done({erro:"Erro ao publicar: "+((e&&e.message)||e)});});
+}
 function openGasPublishDialog(){
   askPassword("☁️ Publicar para todos","Grava as alterações deste aparelho no Google Drive da igreja. Quem abrir o app passa a ver a nova versão. CPFs e senhas vão protegidos e os pedidos de oração não são incluídos.",function(pw,d,go){
     function send(force){
       busy(go,true,"Publicando...");
-      var pub=publishableState();
-      gasRun("publicar",[pw,JSON.stringify(pub),String(LOADED_PUBLISHED||""),!!force],function(r){
+      publishNow(pw,force,function(r){
         busy(go,false,"Confirmar");
-        if(r&&r.ok){
-          if(state.priv) privPush(pw);
-          state.publishedAt=r.publishedAt;state.lastEditAt=r.publishedAt;
-          try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
-          LOADED_PUBLISHED=String(r.publishedAt);
-          if(IS_GAS){LOADED_VERSION=APP_VERSION+"|"+LOADED_PUBLISHED;try{localStorage.setItem(SEEN_KEY,LOADED_VERSION);}catch(e){}}
-          d._allowClose=true;d.close();render();
-          toast("Publicado! Todos já podem ver as alterações.","success");
-        }else if(r&&r.conflito){
-          openConfirm("Outra pessoa publicou alterações em "+(fmtVersion(r.publishedAt)||"outro momento")+", depois que você abriu o app. Publicar agora vai substituir o que ela publicou. Deseja continuar?",function(){send(true);});
-        }else toast((r&&r.msg)||"Não foi possível publicar.","error");
-      },function(e){busy(go,false,"Confirmar");toast("Erro ao publicar: "+((e&&e.message)||e),"error");});
+        if(r.ok){d._allowClose=true;d.close();render();toast("✅ Sincronizado! Todos os celulares vão receber as alterações.","success");}
+        else if(r.conflito){openConfirm("Outra pessoa publicou alterações em "+(fmtVersion(r.publishedAt)||"outro momento")+", depois que você abriu o app. Publicar agora vai substituir o que ela publicou. Deseja continuar?",function(){send(true);});}
+        else toast(r.erro,"error");
+      });
     }
     send(false);
   });
+}
+/* ---------- Botão "Sincronizar com todos os celulares" (gestores) ---------- */
+function syncCanSee(){return !!(session&&session.identified!==false&&(isManager()||(session.userId&&roleLevel(session.role)>=2)));}
+function syncDirty(){return (Number(state.lastEditAt)||0)>(Number(state.publishedAt)||0)+2000;}
+function updateSyncFab(){
+  var b=document.getElementById("syncFab");
+  if(!b){b=document.createElement("button");b.type="button";b.id="syncFab";b.setAttribute("data-act","syncAll");document.body.appendChild(b);}
+  if(b.classList.contains("busy")) return;
+  var show=syncCanSee()&&syncDirty()&&!ui.welcomePreview;
+  b.classList.toggle("show",show);
+  b.innerHTML='🔄 <span>'+esc(T("sync_btn","Sincronizar com todos"))+'</span>';
+  b.title="Envia o que você cadastrou ou editou para todos os celulares que usam o app";
+}
+function syncRun(pw,force){
+  var b=document.getElementById("syncFab");if(b){b.classList.add("busy");b.innerHTML="⏳ <span>Sincronizando…</span>";}
+  publishNow(pw,force,function(r){
+    if(b) b.classList.remove("busy");
+    if(r.ok){render();toast("✅ Sincronizado! Todos os celulares vão receber as alterações.","success");}
+    else if(r.conflito){updateSyncFab();openConfirm("Outra pessoa sincronizou alterações em "+(fmtVersion(r.publishedAt)||"outro momento")+", depois que você abriu o app. Sincronizar agora vai substituir o que ela enviou. Deseja continuar?",function(){syncRun(pw,true);});}
+    else{if(/senha|autoriz|permiss|negad/i.test(r.erro)) syncPwMem="";updateSyncFab();toast(r.erro,"error");}
+  });
+}
+A.syncAll=function(){
+  if(!HAS_SERVER()){syncSetupDialog();return;}
+  if(syncPwMem){syncRun(syncPwMem,false);return;}
+  askPassword("🔄 Sincronizar com todos os celulares","Envia tudo o que você cadastrou ou editou para o servidor da igreja. Os outros celulares recebem sozinhos em até 1 minuto (ou ao abrir o app). A senha fica lembrada só até você fechar o app.",function(pw,d,go){
+    d._allowClose=true;d.close();syncRun(pw,false);
+  });
+};
+function syncSetupDialog(){
+  openDialog('<div style="padding:1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🔄 Ligar a sincronização</div>'+
+    '<p class="help" style="margin:0">Para os cadastros chegarem em todos os celulares (app no GitHub/Vercel), o app precisa do <b>servidor de dados</b>: o link do seu Google Apps Script que termina em <b>/exec</b> (Implantar → Gerenciar implantações → App da Web, acesso “Qualquer pessoa”).</p>'+
+    '<div><label class="lbl" for="sy_url">Link do Apps Script (/exec)</label><input class="fld" id="sy_url" value="'+esc(state.church.serverUrl||"")+'" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="none"></div>'+
+    '<button class="btn-main" id="sy_go" style="width:100%">Salvar e testar</button>'+
+    '<p class="help" style="margin:0">Depois de conectar: <b>uma única vez</b>, baixe o index.html (Painel → Backup &amp; Publicar) e suba no GitHub, para todos os celulares conhecerem o servidor. A partir daí, é só tocar em <b>Sincronizar com todos</b>.</p></div>',function(d){
+      d.querySelector("#sy_go").addEventListener("click",function(){
+        var u=d.querySelector("#sy_url").value.trim();
+        if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u)){toast("Link inválido. Use o link do App da Web que termina em /exec.","error");return;}
+        state.church.serverUrl=u;save();
+        toast("Testando…");
+        serverGet("meta").then(function(t){var j=JSON.parse(t);if(!j||!j.ok) throw new Error((j&&j.msg)||"resposta inválida");
+          d._allowClose=true;d.close();render();toast("✅ Servidor conectado.","success");setTimeout(A.syncAll,300);
+        }).catch(function(e){toast("Não foi possível conectar: "+((e&&e.message)||e)+". Confira o link e se a implantação está como “Qualquer pessoa”.","error");});
+      });
+    });
 }
 function gasSendSubmission(sub){
   if(!HAS_SERVER()||!sub) return;
@@ -9383,4 +9446,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2017246-->
+<!--ADALEX_FIM:2022364-->
