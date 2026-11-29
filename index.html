@@ -1914,8 +1914,9 @@ function canEditKind(k){
   if(session.role==="admin_geral"||roleLevel(session.role)>=4) return true;
   return !!EDIT_PERM[k]&&can(EDIT_PERM[k]);
 }
+function isReadOnly(){return !!(session&&session.readOnly);}
 function decorateEditPens(root){
-  if(!root||state.church.showEditPens===false||!canAccessAdminPanel()) return;
+  if(!root||state.church.showEditPens===false||!canAccessAdminPanel()||isReadOnly()) return;
   root.querySelectorAll("[data-edit]").forEach(function(el){
     var ref=el.getAttribute("data-edit");var k=ref.split(":")[0];
     if(!canEditKind(k)) return;
@@ -2416,6 +2417,7 @@ function welcomeScreenHtml(wp){
     :'<div style="width:116px;height:116px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:2.2rem;background:'+t.hex+';border:4px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.14);margin:0 auto">'+esc(initials(u.name))+'</div>';
   return '<section style="max-width:30rem;margin:-1.35rem auto 0;padding:0 .85rem;width:100%">'+
     '<div class="card" style="display:grid;gap:.85rem;text-align:center;padding:1.6rem 1.25rem">'+
+    (wp.readOnly?'<div style="background:#f5f5f4;border:1px solid #d6d3d1;border-radius:12px;padding:.6rem .7rem;font-size:.85rem">👁 Entrando como <b>Diretoria</b> — <b>somente visualização</b>.<br>Para editar o app, entre com a <b>senha de ADM</b>.</div>':"")+
       photoHtml+
       '<div>'+
         '<div style="font-size:.74rem;font-weight:800;letter-spacing:.06em;color:'+t.hex+'">PAZ DO SENHOR!</div>'+
@@ -6913,7 +6915,7 @@ function privSyncPush(pw,done){
 }
 /* ---- enviar (gestor) ---- */
 function scheduleAutoSync(ms){
-  if(!HAS_SERVER()||AS.applyQuiet) return;
+  if(!HAS_SERVER()||AS.applyQuiet||isReadOnly()) return;
   if(!syncCanSee()){return;}
   clearTimeout(AS.timer);AS.timer=setTimeout(autoSyncNow,ms==null?2500:ms);
 }
@@ -6939,7 +6941,16 @@ function autoSyncNow(){
 }
 /* save(): cada gravação de gestor agenda a sincronização */
 var _saveOrig=save;
-save=function(){_saveOrig();try{scheduleAutoSync();}catch(e){}};
+var roToastAt=0;
+save=function(){
+  if(isReadOnly()){
+    /* modo Diretoria: nada é gravado; desfaz a alteração na tela */
+    try{state=load();}catch(e){}
+    setTimeout(function(){try{render();}catch(e){}if(Date.now()-roToastAt>2500){roToastAt=Date.now();toast("👁 Modo Diretoria: somente visualização. Para editar, entre com a senha de ADM.","error");}},60);
+    return;
+  }
+  _saveOrig();try{scheduleAutoSync();}catch(e){}
+};
 A.syncAll=function(){
   if(!HAS_SERVER()){syncSetupDialog();return;}
   if(syncCred()){scheduleAutoSync(0);return;}
@@ -6953,6 +6964,8 @@ A.syncAll=function(){
 updateSyncFab=function(){
   var b=document.getElementById("syncFab");
   if(!b){b=document.createElement("button");b.type="button";b.id="syncFab";b.setAttribute("data-act","syncAll");document.body.appendChild(b);}
+  if(isReadOnly()&&!ui.welcomePreview){b.setAttribute("data-act","roSwitch");b.classList.add("show");b.classList.remove("busy");b.style.background="#57534e";b.style.animation="none";b.innerHTML='👁 <span>Diretoria — só visualização · entrar como ADM</span>';b.title="Toque para entrar com a senha de ADM e poder editar";return;}
+  b.setAttribute("data-act","syncAll");
   var can=syncCanSee()&&HAS_SERVER()&&!ui.welcomePreview,st=AS.state,need=can&&!syncCred()&&pubDirty();
   var show=can&&(st==="busy"||st==="ok"||st==="err"||need);
   b.classList.toggle("show",show);b.classList.toggle("busy",st==="busy");
@@ -6960,7 +6973,9 @@ updateSyncFab=function(){
   b.innerHTML=st==="busy"?'☁️ <span>Sincronizando…</span>':(st==="ok"?'✅ <span>Sincronizado com todos</span>':(st==="err"?'⚠️ <span>Sem conexão — tentando de novo</span>':'🔄 <span>Ativar sincronização automática</span>'));
   b.title=st==="err"?(AS.err||""):"Sincronização com todos os aparelhos";
 };
+A.roSwitch=function(){openConfirm("Você está no modo Diretoria (somente visualização). Deseja sair e entrar com a senha de ADM para editar?",function(){openLogin();});};
 startRemoteSync=function(){
+  if(isReadOnly()){try{if(!localStorage.getItem(KEY)) localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
   if(!HAS_SERVER()) return;
   setTimeout(function(){remoteSync(true);if(syncCanSee()&&syncCred()&&pubDirty()) scheduleAutoSync(1500);},1200);
   setInterval(function(){if(document.visibilityState==="visible"){if(rsync.pending&&!userBusyEditing()) remoteSync(true);else remoteSync(false);}},15000);
@@ -8121,8 +8136,9 @@ A.confirmEnterApp=function(){
   if(!wp) return;
   var u=wp.user||{};
   ui.forceGate=false;
-  session={role:wp.targetRole,userId:u.id||null,realRole:wp.realRole||wp.targetRole,visitorName:(u.id?"":u.name),identified:true,authBy:wp.authBy||"cpf"};
+  session={role:wp.targetRole,userId:u.id||null,realRole:wp.readOnly?wp.targetRole:(wp.realRole||wp.targetRole),visitorName:(u.id?"":u.name),identified:true,authBy:wp.authBy||"cpf",readOnly:!!wp.readOnly};
   saveSession();
+  if(wp.readOnly){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
   ui.welcomePreview=null;
   ui.page=wp.openAdmin?"admin-panel":(String(ui.page).indexOf("cp:")===0?ui.page:"home");
   if(wp.openAdmin) ui.adminTab="church";
@@ -10070,7 +10086,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.12.0";var APP_BUILD=1795980096812;
+var APP_VERSION="4.12.1";var APP_BUILD=1795980863597;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -10419,6 +10435,9 @@ function loginStaff(raw){
   }
   var usr=state.users.find(function(u){return passMatches(u.accessPassword,pass);});
   if(!usr) return failLogin("Senha pessoal não encontrada. Confira ou peça ao administrador para cadastrar sua senha.");
+  /* administrador entrando com a senha pessoal = acesso de Diretoria, só visualização.
+     Para editar, entra-se com a senha de ADM (master). */
+  if(usr.role==="admin_geral"){var okp=previewLogin(usr,"diretoria",false,"password");if(ui.welcomePreview) ui.welcomePreview.readOnly=true;render();return okp;}
   return previewLogin(usr,usr.role,roleLevel(usr.role)>=4,"password");
 }
 
