@@ -6560,16 +6560,230 @@ A.userReports=function(el){
     '<button class="btn-soft" data-ur="pres">📋 Presença em reuniões e Ceia</button>'+
     '<button class="btn-soft" data-ur="qr">🔳 QR do membro (para as listas de presença)</button><div data-ur-qr style="display:grid;justify-items:center;gap:.3rem"></div></div>',function(d){
     d.addEventListener("click",function(ev){var b=ev.target.closest("[data-ur]");if(!b||b.disabled) return;var a=b.getAttribute("data-ur"),yr=d.querySelector("#ur_y").value;
-      if(a==="ficha") openReport("Ficha cadastral — "+u.name,memberFichaHtml(u),"secretaria");
+      if(a==="ficha") openReport("Ficha cadastral — "+u.name,memberFichaHtml(u)+fichaReportHtml(u),"secretaria");
       if(a==="ebd") openReport("Boletim individual — "+e.name,boletimHtml(e),"ebd");
       if(a==="tes") openReport("Extrato individual de contribuições — "+u.name,indivReportHtml(infoOfUser(u.id),contribsOfUser(u.id),yr),"tesouraria");
       if(a==="pres") openReport("Presença em reuniões e Ceia — "+u.name,memberFichaHtml(u).split("</table>")[0]+"</table>"+memberPresenceHtml(u,yr),"secretaria");
-      if(a==="all") openReport("Relatório completo do membro — "+u.name,memberFichaHtml(u)+memberPresenceHtml(u,yr)+(e?'<h2>🎓 Escola Bíblica Dominical</h2>'+boletimHtml(e).replace(/^[\s\S]*?<h2>📊/,"<h2>📊"):"")+(hasT?'<h2>💰 Dízimos e ofertas'+(yr?" — "+yr:"")+'</h2>'+indivReportHtml(infoOfUser(u.id),contribsOfUser(u.id),yr).replace(/^<table>[\s\S]*?<\/table>/,""):""),"secretaria");
+      if(a==="all") openReport("Relatório completo do membro — "+u.name,memberFichaHtml(u)+fichaReportHtml(u)+memberPresenceHtml(u,yr)+(e?'<h2>🎓 Escola Bíblica Dominical</h2>'+boletimHtml(e).replace(/^[\s\S]*?<h2>📊/,"<h2>📊"):"")+(hasT?'<h2>💰 Dízimos e ofertas'+(yr?" — "+yr:"")+'</h2>'+indivReportHtml(infoOfUser(u.id),contribsOfUser(u.id),yr).replace(/^<table>[\s\S]*?<\/table>/,""):""),"secretaria");
       if(a==="qr"){var cv=memberQrLabel(u),box=d.querySelector("[data-ur-qr]");cv.style.cssText="width:170px;height:170px;box-shadow:0 4px 14px rgba(0,0,0,.18)";box.innerHTML="";box.appendChild(cv);
         var bt=document.createElement("button");bt.className="btn-soft btn-sm";bt.textContent="⬇️ Baixar etiqueta (3 x 3 cm)";bt.onclick=function(){var k=TQ.dpi/25.4,pw=Math.round(210*k),ph=Math.round(297*k),pc=document.createElement("canvas");pc.width=pw;pc.height=ph;var x=pc.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,pw,ph);x.drawImage(memberQrLabel(u),10*k,10*k,30*k,30*k);var blob=pdfFromPages([{url:pc.toDataURL("image/jpeg",.92),w:pw,h:ph}]),a2=document.createElement("a");a2.href=URL.createObjectURL(blob);a2.download="qr-membro-"+String(u.name).replace(/[^\w]+/g,"-")+".pdf";document.body.appendChild(a2);a2.click();setTimeout(function(){a2.remove();},1500);};box.appendChild(bt);}
     });
   });
 };
+
+/* ===== leitura da "Ficha Cadastro Membro" (Sigloc) a partir do texto do PDF ===== */
+function pdfItemsToLines(items){
+  var rows=[];
+  items.forEach(function(it){var s=it.str;if(s==null) return;s=String(s);if(!s.trim()&&!it.width) return;var x=it.transform[4],y=it.transform[5],w=it.width||0;
+    if(s.trim()&&s.length>s.trim().length){var pc=w/s.length,lead=s.length-s.replace(/^\s+/,"").length;x+=lead*pc;w=s.trim().length*pc;s=(lead?" ":"")+s.trim()+(/\s$/.test(s)?" ":"");}
+    var r=null;for(var i=0;i<rows.length;i++){if(Math.abs(rows[i].y-y)<=2.5){r=rows[i];break;}}
+    if(!r){r={y:y,its:[]};rows.push(r);}r.its.push({x:x,w:w,s:String(s)});});
+  rows.sort(function(a,b){return b.y-a.y;});
+  return rows.map(function(r){r.its.sort(function(a,b){return a.x-b.x;});var segs=[],cur=null,end=-1e9;
+    var sp=false;
+    r.its.forEach(function(it){if(!it.s.trim()){sp=true;return;}var gap=it.x-end;
+      if(!cur||gap>9){cur={x:it.x,s:it.s.trim()};segs.push(cur);}else cur.s+=((gap>1.2||sp||/^\s/.test(it.s))?" ":"")+it.s.trim();
+      if(/\s$/.test(it.s)) sp=true;else sp=false;
+      end=it.x+it.w;});
+    segs.forEach(function(g){g.s=g.s.replace(/\s+/g," ").trim();});
+    return {segs:segs,text:segs.map(function(g){return g.s;}).join(" ").replace(/\s+/g," ").trim()};
+  }).filter(function(l){return l.text;});
+}
+var SIG_LABELS=["Matricula:","Sexo:","Data Nasc:","Estado Civil:","Naturalidade:","Profissão:","Email:","Telefone:","Celular:","Grau Escolaridade","Curso:","Rua:","Número:","Complemento:","Bairro:","CEP:","Cidade - UF:","Data de Casamento:","Conjuge:","Igreja de Procedência:","Cargo Ministerial:","Data de Batismo:","Data de Conversão:","Como se converteu:","Membro desde:","Batizado com Espirito Santo:","Dizimista:","Tipo de Adesão:","Funções que exerce na Igreja","Observações:","Igreja:"];
+var SIG_KEYS={"Matricula:":"matricula","Sexo:":"sexo","Data Nasc:":"nascimento","Estado Civil:":"estadoCivil","Naturalidade:":"naturalidade","Profissão:":"profissao","Email:":"email","Telefone:":"telefone","Celular:":"celular","Grau Escolaridade":"escolaridade","Curso:":"curso","Rua:":"rua","Número:":"numero","Complemento:":"complemento","Bairro:":"bairro","CEP:":"cep","Cidade - UF:":"cidade","Data de Casamento:":"dataCasamento","Conjuge:":"conjuge","Igreja de Procedência:":"igrejaProcedencia","Cargo Ministerial:":"cargoMinisterial","Data de Batismo:":"dataBatismo","Data de Conversão:":"dataConversao","Como se converteu:":"comoConverteu","Membro desde:":"membroDesde","Batizado com Espirito Santo:":"batizadoES","Dizimista:":"dizimista","Tipo de Adesão:":"tipoAdesao","Funções que exerce na Igreja":"funcoes","Observações:":"observacoes","Igreja:":"igreja"};
+function sigFindLabels(t){
+  var hits=[];SIG_LABELS.forEach(function(lb){var from=0,i;while((i=t.indexOf(lb,from))>=0){
+    var clash=hits.some(function(h){return i<h.i+h.lb.length&&h.i<i+lb.length;});if(!clash) hits.push({i:i,lb:lb});from=i+lb.length;}});
+  return hits.sort(function(a,b){return a.i-b.i;});
+}
+function sigIsHeader(t){return /^IGREJA EVANG[ÉE]LICA ASSEMBLEIA/i.test(t)||/^Emiss[ãa]o:/i.test(t)||/^\d+\s*\/\s*\d+$/.test(t);}
+function brDateISO(s){var m=String(s||"").match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?m[3]+"-"+m[2]+"-"+m[1]:"";}
+function parseSiglocLines(lines){
+  lines=lines.filter(function(l){return !sigIsHeader(l.text);});
+  var starts=[];lines.forEach(function(l,i){if(l.text==="Dados Pessoais"){var j=i-1;while(j>=0&&!lines[j].text) j--;if(j>=0) starts.push(j);}});
+  var recs=[];
+  starts.forEach(function(st,k){
+    var L=lines.slice(st,k+1<starts.length?starts[k+1]:lines.length),r={nome:L[0].text,historico:[],movimentacoes:[]},mode="",lastKey="",hcols=null,mcols=null;
+    function cols(segs,hdr,n){var out=[];for(var c=0;c<n;c++) out.push("");segs.forEach(function(g){var c=0;if(hdr){for(var z=0;z<hdr.length;z++){if(g.x+4>=hdr[z]) c=z;}}else c=Math.min(out.length-1,segs.indexOf(g));out[c]=(out[c]?out[c]+" ":"")+g.s;});return out;}
+    for(var i=1;i<L.length;i++){
+      var t=L[i].text;
+      if(/^Dados (Pessoais|Residenciais|Ministeriais)$/.test(t)){mode="";continue;}
+      if(/^Hist[óo]rico do Membro:?/.test(t)){mode="hist";continue;}
+      if(mode==="hist"){
+        if(/^Data\s+Tipo\s+Observa/.test(t)){hcols=L[i].segs.map(function(g){return g.x;});continue;}
+        var sg=L[i].segs;
+        if(/^\d{2}\/\d{2}\/\d{4}$/.test(sg[0].s)){var hc=cols(sg,hcols,3);r.historico.push({data:brDateISO(hc[0]),tipo:hc[1],obs:hc[2]});}
+        else if(r.historico.length){var hh=r.historico[r.historico.length-1];hh.obs=(hh.obs+" "+t).trim();}
+        continue;
+      }
+      if(mode==="mov"){
+        var sm=L[i].segs;if(/^\d{2}\/\d{2}\/\d{4}$/.test(sm[0].s)){var mc=cols(sm,mcols,5);r.movimentacoes.push({data:brDateISO(mc[0]),operacao:mc[1],origem:mc[2],destino:mc[3],descricao:mc[4]});}
+        else if(r.movimentacoes.length){var mm=r.movimentacoes[r.movimentacoes.length-1];mm.descricao=(mm.descricao+" "+t).trim();}
+        continue;
+      }
+      var hits=sigFindLabels(t);
+      if(!hits.length){if(lastKey==="funcoes"||lastKey==="comoConverteu"||lastKey==="conjuge") r[lastKey]=((r[lastKey]||"")+" "+t).trim();continue;}
+      hits.forEach(function(h,hi){var key=SIG_KEYS[h.lb],v=t.slice(h.i+h.lb.length,hi+1<hits.length?hits[hi+1].i:t.length).trim();
+        if(key==="observacoes"){if(/^Data\s+Opera/.test(v)){mode="mov";v="";mcols=L[i].segs.filter(function(g){return /^(Observações:\s*)?Data$|^Opera|^Origem|^Destino|^Descri/.test(g.s);}).map(function(g){return /^Observações:/.test(g.s)?g.x+56:g.x;});if(mcols.length!==5) mcols=null;}}
+        if(key==="escolaridade") v=v.replace(/^ex\s+/i,"");
+        if(v||r[key]===undefined) r[key]=v;lastKey=key;});
+    }
+    recs.push(r);
+  });
+  return recs;
+}
+
+/* ===================== IMPORTAR PDF DE MEMBROS (Ficha Cadastro Membro — Sigloc) ===================== */
+var FICHA_FIELDS=[["matricula","Matrícula (Sigloc)"],["sexo","Sexo"],["estadoCivil","Estado civil"],["naturalidade","Naturalidade"],["profissao","Profissão"],["escolaridade","Escolaridade"],["curso","Curso"],["telefone","Telefone fixo"],
+  ["rua","Rua"],["numero","Número"],["complemento","Complemento"],["bairro","Bairro"],["cep","CEP"],["cidade","Cidade - UF"],["dataCasamento","Data de casamento","date"],["conjuge","Cônjuge"],
+  ["igreja","Igreja / congregação"],["cargoMinisterial","Cargo ministerial"],["dataBatismo","Data de batismo","date"],["dataConversao","Data de conversão","date"],["comoConverteu","Como se converteu"],["igrejaProcedencia","Igreja de procedência"],
+  ["membroDesde","Membro desde","date"],["batizadoES","Batizado com o Espírito Santo"],["dizimista","Dizimista (ficha)"],["tipoAdesao","Tipo de adesão"],["observacoes","Observações","area"]];
+function fichas(){var P=priv();P.fichas=P.fichas||{};return P.fichas;}
+var NAME_PART={de:1,da:1,do:1,das:1,dos:1,e:1,di:1,du:1,del:1,della:1,van:1,von:1};
+var UFS="AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
+/* "ADAILTON MENDES DOS PASSOS" -> "Adailton Mendes dos Passos" */
+function properCase(s,opt){
+  s=String(s||"").replace(/\s+/g," ").trim();if(!s) return "";
+  return s.split(" ").map(function(w,i,arr){
+    var up=w.toUpperCase(),lo=w.toLowerCase();
+    if(opt&&opt.uf&&i===arr.length-1&&UFS.indexOf(up.replace(/[^A-Z]/g,""))>=0&&up.replace(/[^A-Z]/g,"").length===2) return up;
+    if(/^(ebd|uf|cep|cnpj|ii|iii|iv|adkids|mecri|ume|uniad|umadp)$/i.test(w.replace(/[^\wÀ-ÿ]/g,""))) return /^(ii|iii|iv)$/i.test(w)?up:up;
+    if(i>0&&NAME_PART[lo]) return lo;
+    if(/^d'/i.test(w)) return "d'"+w.slice(2,3).toUpperCase()+w.slice(3).toLowerCase();
+    return lo.replace(/(^|[-(])([a-zà-ÿ])/g,function(m,a,b){return a+b.toUpperCase();});
+  }).join(" ");
+}
+function isAllCaps(s){s=String(s||"");return /[A-ZÀ-Ý]/.test(s)&&s===s.toUpperCase();}
+function normCase(s,opt){return isAllCaps(s)?properCase(s,opt):String(s||"").trim();}
+function plainName(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
+function nameTokens(s){return plainName(s).split(" ").filter(function(t){return t&&!NAME_PART[t];});}
+function loadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  var base="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  return new Promise(function(res,rej){var sc=document.createElement("script");sc.src=base+"pdf.min.js";sc.onerror=function(){rej(new Error("Não foi possível carregar o leitor de PDF (verifique a internet)."));};document.head.appendChild(sc);
+    var t0=Date.now(),iv=setInterval(function(){if(window.pdfjsLib){clearInterval(iv);try{window.pdfjsLib.GlobalWorkerOptions.workerSrc=window.pdfjsLib.__workerSrc||base+"pdf.worker.min.js";}catch(e){}res(window.pdfjsLib);}else if(Date.now()-t0>20000){clearInterval(iv);rej(new Error("O leitor de PDF demorou demais para carregar."));}},120);});
+}
+function readPdfLines(file,onProg){
+  return loadPdfJs().then(function(lib){return file.arrayBuffer().then(function(buf){return lib.getDocument({data:new Uint8Array(buf)}).promise;}).then(function(doc){
+    var lines=[],p=0;function next(){p++;if(p>doc.numPages) return Promise.resolve(lines);if(onProg) onProg(p,doc.numPages);return doc.getPage(p).then(function(pg){return pg.getTextContent();}).then(function(tc){lines=lines.concat(pdfItemsToLines(tc.items));return next();});}
+    return next();});});
+}
+function recCargo(r){if(r.cargoMinisterial) return r.cargoMinisterial;var h=(r.historico||[]).filter(function(x){return /cargo/i.test(x.tipo);});for(var i=0;i<h.length;i++){var m=String(h[i].obs).match(/para:\s*(.*)$/i);if(m&&m[1].trim()&&!/^nenhum$/i.test(m[1].trim())) return m[1].trim();if(m&&/^nenhum$/i.test(m[1].trim())) return "";}return "";}
+function recToData(r){
+  var F={};FICHA_FIELDS.forEach(function(f){var v=r[f[0]];if(v==null) v="";v=String(v).trim();if(f[2]==="date") v=brDateISO(v);F[f[0]]=v;});
+  if(F.matricula==="-1"||F.matricula==="0") F.matricula="";
+  ["naturalidade","rua","bairro","complemento","conjuge","igreja","igrejaProcedencia","profissao","comoConverteu"].forEach(function(k){F[k]=normCase(F[k]);});
+  F.naturalidade=normCase(r.naturalidade,{uf:true});F.cidade=String(r.cidade||"").split(/\s*-\s*/).map(function(x,i,a){return i===a.length-1&&/^[A-Z]{2}$/.test(x.trim())?x.trim():normCase(x);}).join(" - ");
+  F.cargoMinisterial=normCase(recCargo(r));
+  F.historico=(r.historico||[]).filter(function(h){return !/de:\s*para:\s*$/i.test(h.obs);});
+  F.movimentacoes=(r.movimentacoes||[]).map(function(m){return {data:m.data,operacao:normCase(m.operacao),origem:normCase(m.origem),destino:normCase(m.destino),descricao:normCase(m.descricao)};});
+  var funcs=String(r.funcoes||"").split(/\s*,\s*/).map(function(x){return x.trim();}).filter(function(x){return x&&!/^(membro|nenhum)$/i.test(x);}).map(function(x){return properCase(x).replace(/\bEbd\b/g,"EBD").replace(/^(\d+)(º|ª)?\s/,"$1$2 ");});
+  return {name:properCase(r.nome),birth:brDateISO(r.nascimento),email:String(r.email||"").trim().toLowerCase(),phone:String(r.celular||r.telefone||"").trim(),functions:funcs,ficha:F};
+}
+function matchUser(d){
+  var pn=plainName(d.name),tk=nameTokens(d.name);
+  if(d.ficha.matricula){var bym=state.users.filter(function(u){var f=fichas()[u.id];return f&&f.matricula===d.ficha.matricula;})[0];if(bym) return bym;}
+  var ex=state.users.filter(function(u){return plainName(u.name)===pn;});if(ex.length===1) return ex[0];
+  var sub=state.users.filter(function(u){var ut=nameTokens(u.name);return ut.length>=2&&ut[0]===tk[0]&&ut.every(function(t){return tk.indexOf(t)>=0;});});
+  if(sub.length===1) return sub[0];
+  var sup=state.users.filter(function(u){var ut=nameTokens(u.name);return tk.length>=2&&ut[0]===tk[0]&&tk.every(function(t){return ut.indexOf(t)>=0;});});
+  return sup.length===1?sup[0]:null;
+}
+function betterName(oldN,newN){
+  var ot=nameTokens(oldN),nt=nameTokens(newN);
+  if(nt.length>ot.length&&ot.every(function(t){return nt.indexOf(t)>=0;})) return newN;
+  if(plainName(oldN)===plainName(newN)) return isAllCaps(oldN)||oldN!==newN&&/\b(Dos|Das|Da|De|Do|E)\b/.test(oldN)?newN:oldN;
+  return isAllCaps(oldN)?properCase(oldN):oldN;
+}
+function buildImportPlan(recs){
+  return recs.map(function(r,i){
+    var d=recToData(r),u=matchUser(d),ch=[];
+    if(!u) return {i:i,d:d,u:null,isNew:true,changes:["Novo cadastro"],on:true};
+    var nn=betterName(u.name,d.name);if(nn!==u.name) ch.push("Nome: "+u.name+" → "+nn);
+    var ob=memberBirth(u);if(d.birth&&d.birth!==ob) ch.push("Nascimento: "+(ob?fmtISO(ob):"—")+" → "+fmtISO(d.birth));
+    if(d.email&&d.email!==String(u.email||"").toLowerCase()) ch.push("E-mail: "+(u.email||"—")+" → "+d.email);
+    if(d.phone&&waNumberOf(d.phone)!==waNumberOf(u.whatsapp||"")) ch.push("WhatsApp: "+(u.whatsapp||"—")+" → "+d.phone);
+    var nf=d.functions.filter(function(f){return (u.functions||[]).map(plainName).indexOf(plainName(f))<0;});if(nf.length) ch.push("Funções: + "+nf.join(", "));
+    var of=fichas()[u.id]||{},nfi=FICHA_FIELDS.filter(function(f){return d.ficha[f[0]]&&d.ficha[f[0]]!==of[f[0]];}).length;if(nfi) ch.push("Ficha: "+nfi+" campo(s) novos/atualizados");
+    var nh=(d.ficha.historico||[]).length-(of.historico||[]).length;if(nh>0) ch.push("Histórico: +"+nh+" registro(s)");
+    return {i:i,d:d,u:u,isNew:false,newName:nn,changes:ch,on:ch.length>0};
+  });
+}
+function applyImport(plan,opt){
+  var P=priv(),stats={novos:0,atual:0,funcs:0,diz:0};P.memberBirth=P.memberBirth||{};state.functions=state.functions||[];
+  plan.forEach(function(it){if(!it.on) return;var d=it.d,u=it.u;
+    if(!u){u={id:"u"+Date.now()+"_"+it.i,name:d.name,role:"membro",functions:[],cpf:"",memberCode:"",accessPassword:"",whatsapp:"",email:"",department:"",photo:"",perms:{},pages:{}};state.users.push(u);stats.novos++;}
+    else{u.name=it.newName||u.name;stats.atual++;}
+    if(d.email) u.email=d.email;if(d.phone) u.whatsapp=d.phone;
+    d.functions.forEach(function(f){if((u.functions||[]).map(plainName).indexOf(plainName(f))<0){u.functions=(u.functions||[]).concat([f]);}if(state.functions.map(plainName).indexOf(plainName(f))<0){state.functions.push(f);stats.funcs++;}});
+    if(d.birth){P.memberBirth[u.id]=d.birth;try{syncMinorFlag(u);}catch(e){}}
+    var cur=fichas()[u.id]||{},nf=Object.assign({},cur);
+    FICHA_FIELDS.forEach(function(f){if(d.ficha[f[0]]) nf[f[0]]=d.ficha[f[0]];});
+    if(d.ficha.historico.length>=(cur.historico||[]).length) nf.historico=d.ficha.historico;
+    if(d.ficha.movimentacoes.length>=(cur.movimentacoes||[]).length) nf.movimentacoes=d.ficha.movimentacoes;
+    nf.importedAt=new Date().toISOString();fichas()[u.id]=nf;
+    if(opt.code&&!u.memberCode&&d.ficha.matricula&&!state.users.some(function(x){return x!==u&&String(x.memberCode)===d.ficha.matricula;})) u.memberCode=d.ficha.matricula;
+    if(opt.diz&&/^sim$/i.test(d.ficha.dizimista)&&!P.tithers.some(function(t){return t.userId===u.id;})){P.tithers.push({id:"ti"+Date.now()+"_"+it.i,name:u.name,userId:u.id,envelope:nextEnvelope(),since:todayISO(),phone:u.whatsapp||"",status:"Ativo"});stats.diz++;}
+  });
+  try{fixEnrollNums();}catch(e){}
+  save();privTouch();render();return stats;
+}
+A.importMembersPdf=function(){
+  var inp=document.createElement("input");inp.type="file";inp.accept="application/pdf,.pdf";
+  inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;
+    openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">📄</div><div style="font-weight:900">Lendo o PDF…</div><div class="help" style="margin:0" data-ip-prog>Carregando o leitor de PDF</div></div>',function(dl){
+      readPdfLines(f,function(p,n){var el=dl.querySelector("[data-ip-prog]");if(el) el.textContent="Página "+p+" de "+n;}).then(function(lines){
+        var recs=parseSiglocLines(lines);dl._allowClose=true;dl.close();
+        if(!recs.length){toast("Não encontrei fichas de membro neste PDF. Use o relatório “Ficha Cadastro Membro” do Sigloc.","error");return;}
+        importPreview(buildImportPlan(recs));
+      }).catch(function(e){dl._allowClose=true;dl.close();toast((e&&e.message)||"Não foi possível ler o PDF.","error");});
+    });
+  };inp.click();
+};
+function importPreview(plan){
+  var q="",flt="todos";
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📄 Conferir importação</div><div data-ipv></div></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");
+    var box=d.querySelector("[data-ipv]");
+    function draw(){
+      var nN=plan.filter(function(x){return x.isNew;}).length,nU=plan.filter(function(x){return !x.isNew&&x.changes.length;}).length,nS=plan.filter(function(x){return !x.isNew&&!x.changes.length;}).length,sel=plan.filter(function(x){return x.on;}).length;
+      var t=plainName(q),L=plan.filter(function(x){return (flt==="todos"||(flt==="novos"&&x.isNew)||(flt==="atual"&&!x.isNew&&x.changes.length)||(flt==="iguais"&&!x.isNew&&!x.changes.length))&&(!t||plainName(x.d.name).indexOf(t)>=0);});
+      box.innerHTML='<div class="grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem"><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nN+'</b><div class="help" style="margin:0">novos</div></div><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nU+'</b><div class="help" style="margin:0">a atualizar</div></div><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nS+'</b><div class="help" style="margin:0">sem mudança</div></div></div>'+
+        '<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-ipo="code"'+(box._code?" checked":"")+'> Usar a matrícula do Sigloc como código de membro de quem ainda não tem código</label>'+
+        '<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-ipo="diz"'+(box._diz?" checked":"")+'> Incluir no rol de dizimistas quem está como “Dizimista: Sim” (envelope automático)</label>'+
+        '<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+[["todos","Todos"],["novos","Novos"],["atual","Atualizar"],["iguais","Sem mudança"]].map(function(f){return '<button type="button" class="'+(flt===f[0]?"btn-main":"btn-soft")+' btn-sm" data-ipf="'+f[0]+'">'+f[1]+"</button>";}).join("")+'</div>'+
+        '<input class="fld" data-ipq placeholder="Buscar nome…" value="'+esc(q)+'">'+
+        '<div style="display:grid;gap:.35rem;max-height:46vh;overflow:auto">'+L.map(function(x){return '<label class="card" style="display:flex;gap:.5rem;align-items:flex-start;padding:.5rem .6rem;cursor:pointer"><input type="checkbox" data-ipi="'+x.i+'"'+(x.on?" checked":"")+' style="margin-top:.2rem"><span style="flex:1;min-width:0"><b style="font-size:.88rem">'+esc(x.d.name)+'</b> <small style="font-weight:800;color:'+(x.isNew?"#15803d":(x.changes.length?"#1d4ed8":"#78716c"))+'">'+(x.isNew?"NOVO":(x.changes.length?"ATUALIZAR":"SEM MUDANÇA"))+'</small>'+
+          (x.isNew?'<span class="help" style="display:block;margin:0">'+esc([x.d.birth?"Nasc. "+fmtISO(x.d.birth):"",x.d.ficha.cargoMinisterial,x.d.functions.join(", "),x.d.ficha.historico.length?x.d.ficha.historico.length+" registro(s) de histórico":""].filter(Boolean).join(" • "))+"</span>":x.changes.map(function(c){return '<span class="help" style="display:block;margin:0">• '+esc(c)+"</span>";}).join(""))+"</span></label>";}).join("")+"</div>"+
+        '<button class="btn-main" data-ip-go>Importar '+sel+" membro(s) selecionado(s)</button>";
+    }
+    box._code=false;box._diz=false;draw();
+    box.addEventListener("change",function(e){var t=e.target;if(t.matches("[data-ipi]")){plan[+t.getAttribute("data-ipi")].on=t.checked;draw();}if(t.matches("[data-ipo]")){box["_"+t.getAttribute("data-ipo")]=t.checked;}});
+    box.addEventListener("input",function(e){if(e.target.matches("[data-ipq]")){q=e.target.value;draw();var qi=box.querySelector("[data-ipq]");qi.focus();qi.setSelectionRange(q.length,q.length);}});
+    box.addEventListener("click",function(e){var f=e.target.closest("[data-ipf]");if(f){flt=f.getAttribute("data-ipf");draw();return;}
+      if(e.target.closest("[data-ip-go]")){var n=plan.filter(function(x){return x.on;}).length;if(!n){toast("Nenhum membro selecionado.","error");return;}
+        openConfirm("Importar "+n+" membro(s)? Os dados do PDF vão completar e atualizar as fichas.",function(){var st=applyImport(plan,{code:box._code,diz:box._diz});d._allowClose=true;d.close();
+          toast("Importação concluída: "+st.novos+" novo(s), "+st.atual+" atualizado(s)"+(st.funcs?", "+st.funcs+" função(ões) criada(s)":"")+(st.diz?", "+st.diz+" no rol de dizimistas":"")+".","success");});}
+    });
+  });
+}
+/* ---------- ficha completa dentro do cadastro do membro ---------- */
+function fichaFormHtml(u){
+  var f=Object.assign({},u?fichas()[u.id]||{}:{},(ui.userForm&&ui.userForm.ficha)||{}),hist=(u&&fichas()[u.id]&&fichas()[u.id].historico)||[],mov=(u&&fichas()[u.id]&&fichas()[u.id].movimentacoes)||[];
+  return '<details class="card" style="padding:.6rem;margin-top:.5rem"'+(ui.userForm&&ui.userForm.fichaOpen?" open":"")+' data-fi-box><summary style="font-weight:800;cursor:pointer">📇 Ficha completa (dados pessoais, residenciais e ministeriais)</summary><div class="safe-grid-sm" style="margin-top:.5rem">'+
+    FICHA_FIELDS.map(function(x){var v=f[x[0]]||"";return '<div'+(x[2]==="area"?' style="grid-column:1/-1"':"")+'><label class="lbl">'+esc(x[1])+'</label>'+(x[2]==="area"?'<textarea class="fld" rows="2" data-fi="'+x[0]+'">'+esc(v)+"</textarea>":'<input class="fld" data-fi="'+x[0]+'"'+(x[2]==="date"?' type="date"':"")+' value="'+esc(v)+'">')+"</div>";}).join("")+"</div>"+
+    (mov.length?'<div style="margin-top:.6rem"><b style="font-size:.85rem">Movimentações</b>'+mov.map(function(m){return '<div class="help" style="margin:0">'+fmtISO(m.data)+" • "+esc([m.operacao,m.origem&&("de "+m.origem),m.destino&&("para "+m.destino),m.descricao].filter(Boolean).join(" "))+"</div>";}).join("")+"</div>":"")+
+    (hist.length?'<div style="margin-top:.6rem"><b style="font-size:.85rem">Histórico do membro</b>'+hist.map(function(h){return '<div class="help" style="margin:0">'+fmtISO(h.data)+" • <b>"+esc(h.tipo)+"</b> "+esc(h.obs)+"</div>";}).join("")+"</div>":"")+"</details>";
+}
+function readFichaForm(){var box=document.querySelector("[data-fi-box]");if(!box) return null;var o={};box.querySelectorAll("[data-fi]").forEach(function(el){o[el.getAttribute("data-fi")]=el.value.trim();});o._open=box.open;return o;}
+function fichaReportHtml(u){
+  var f=fichas()[u.id];if(!f) return "";
+  var rows=FICHA_FIELDS.filter(function(x){return f[x[0]];}).map(function(x){return [x[1],x[2]==="date"?fmtISO(f[x[0]]):f[x[0]]];});
+  var h="<h2>📇 Dados da ficha</h2><table>";for(var i=0;i<rows.length;i+=2){h+="<tr><th>"+esc(rows[i][0])+"</th><td>"+esc(rows[i][1])+"</td>"+(rows[i+1]?"<th>"+esc(rows[i+1][0])+"</th><td>"+esc(rows[i+1][1])+"</td>":"<td colspan=2></td>")+"</tr>";}h+="</table>";
+  if((f.movimentacoes||[]).length) h+="<h2>🔁 Movimentações</h2><table><tr><th>Data</th><th>Operação</th><th>Origem</th><th>Destino</th><th>Descrição</th></tr>"+f.movimentacoes.map(function(m){return "<tr><td>"+fmtISO(m.data)+"</td><td>"+esc(m.operacao)+"</td><td>"+esc(m.origem)+"</td><td>"+esc(m.destino)+"</td><td>"+esc(m.descricao)+"</td></tr>";}).join("")+"</table>";
+  if((f.historico||[]).length) h+="<h2>🗂️ Histórico do membro</h2><table><tr><th>Data</th><th>Tipo</th><th>Observação</th></tr>"+f.historico.map(function(x){return "<tr><td>"+fmtISO(x.data)+"</td><td>"+esc(x.tipo)+"</td><td>"+esc(x.obs)+"</td></tr>";}).join("")+"</table>";
+  return h;
+}
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -6983,7 +7197,8 @@ function tabUsers(){
     field("Departamento principal","us_dept",v.department)+
     '<div><label class="lbl">Foto (opcional)</label><div style="display:flex;gap:.6rem;align-items:center">'+avatar(currentPhoto,v.name||"P",48)+'<button type="button" class="btn-soft btn-sm" data-act="userPhotoForm">Foto do aparelho</button>'+(currentPhoto?'<button type="button" class="btn-danger btn-sm" data-act="userPhotoRemove">Remover</button>':"")+'</div></div>'+
     (f&&isUnder12(f)?'<div class="help" style="opacity:.8">🔒 Acessos individuais bloqueados (menor de 12 anos).</div>':accessBoxesHtml(v.role))+
-    '<div style="display:flex;gap:.5rem;justify-content:flex-end"><button type="button" class="btn-soft" data-act="userCancel">Cancelar</button><button type="button" class="btn-main" style="flex:1" data-act="saveUser">Salvar pessoa</button></div>'+
+    fichaFormHtml(f)+
+    '<div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.5rem"><button type="button" class="btn-soft" data-act="userCancel">Cancelar</button><button type="button" class="btn-main" style="flex:1" data-act="saveUser">Salvar pessoa</button></div>'+
   '</div>';
 
   /* Filter & Search bar */
@@ -7067,7 +7282,7 @@ function tabUsers(){
 
   var modal=ui.userModal?'<div class="um-ov" data-um-ov role="dialog" aria-modal="true"><div class="um-box"><button type="button" class="um-x" data-act="userCancel" aria-label="Fechar">✕</button>'+form+'</div></div>':"";
   return hd("Usuários, Cargos & Funções","Cadastre pessoas, crie novos cargos e atribua múltiplas funções na igreja.")+modal+
-    '<div class="card" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem"><button type="button" class="btn-main" data-act="userNew">➕ Cadastrar nova pessoa</button><button type="button" class="btn-soft" data-act="userPickEdit">✏️ Editar um membro</button><span class="help" style="margin:0">'+state.users.length+' pessoa(s) cadastrada(s)</span></div>'+
+    '<div class="card" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem"><button type="button" class="btn-main" data-act="userNew">➕ Cadastrar nova pessoa</button><button type="button" class="btn-soft" data-act="userPickEdit">✏️ Editar um membro</button><button type="button" class="btn-soft" data-act="importMembersPdf">📄 Importar PDF de membros</button><span class="help" style="margin:0">'+state.users.length+' pessoa(s) cadastrada(s)</span></div>'+
     '<div>'+
       '<div style="display:flex;flex-direction:column;gap:.55rem">'+
         '<div class="safe-grid-sm">'+
@@ -7326,6 +7541,7 @@ function syncUserFormFromDom(){
     email:v("us_email"),
     department:v("us_dept")
   });
+  var fi=readFichaForm();if(fi){ui.userForm.fichaOpen=fi._open;delete fi._open;ui.userForm.ficha=fi;}
 }
 
 /* ---------- people picker (dialog) ---------- */
@@ -8125,6 +8341,7 @@ A.saveUser=function(){
   if(editing){Object.assign(editing,data);applyMemberFlags(editing);fixEnrollNums();}
   else{Object.assign(target,data);state.users.push(target);}
   syncMinorFlag(target);if(!bIso&&target.minorUntil&&todayISO()>=target.minorUntil) delete target.minorUntil;
+  var fiv=readFichaForm();if(fiv){delete fiv._open;var fc=fichas()[target.id]||{},chg=false;Object.keys(fiv).forEach(function(k){if((fc[k]||"")!==fiv[k]){chg=true;if(fiv[k]) fc[k]=fiv[k];else delete fc[k];}});if(chg||fichas()[target.id]) fichas()[target.id]=fc;}
   P0.updatedAt=Date.now();
   var wasModal=ui.userModal,wasNew=!editing;
   ui.userEditId=null;ui.userForm={functions:[]};ui.showNewRoleBox=false;ui.userModal=false;
@@ -9666,7 +9883,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.10.0";var APP_BUILD=1795973790588;
+var APP_VERSION="4.11.0";var APP_BUILD=1795978526282;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -10556,3 +10773,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
+<!--ADALEX_FIM:2196436-->
