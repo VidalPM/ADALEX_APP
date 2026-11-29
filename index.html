@@ -3544,7 +3544,7 @@ function tabTithers(){
   return hd("Tesouraria — Rol de Dizimistas","Lista ligada aos membros. Quem está aqui aparece como “Dizimista” na ficha do membro e nos documentos. Informação privada: não vai para o link público.")+
     privNoteHtml()+
     '<div class="card" style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:.7rem"><div><div style="font-size:1.4rem;font-weight:900">'+act+'</div><div class="help" style="margin:0">dizimistas ativos</div></div></div>'+
-    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="tiAdd">➕ Novo dizimista</button><button class="btn-main" data-act="tiScan">📷 Ler QR do envelope</button><button class="btn-soft" data-act="tiQrBatch">🔳 QR dos envelopes em lote</button></div>'+
+    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="tiCollect">💰 Recolher contribuições</button><button class="btn-soft" data-act="tiAdd">➕ Novo dizimista</button><button class="btn-soft" data-act="tiQrBatch">🔳 QR dos envelopes em lote</button></div>'+
     contribsHtml()+
     '<details class="card" style="margin-bottom:.7rem"><summary style="font-weight:800;cursor:pointer">📋 Adicionar em lote</summary><div style="display:grid;gap:.5rem;margin-top:.6rem"><p class="help" style="margin:0">Um nome por linha (pode acrescentar ; nº do envelope).</p><textarea class="fld" id="ti_batch" rows="6"></textarea><button class="btn-main" data-act="tiBatch">Adicionar da lista</button></div></details>'+
     '<div class="card" style="display:flex;gap:.5rem;margin-bottom:.6rem"><input class="fld" id="ti_q" placeholder="Procurar dizimista ou envelope" value="'+esc(ui.tiQ||"")+'"><button class="btn-soft btn-sm" data-act="tiSearch">Procurar</button></div>'+
@@ -6073,6 +6073,7 @@ function openContribForm(t,after){
     '<div><label class="lbl" for="cf_val">Valor (R$)</label><input class="fld" id="cf_val" inputmode="decimal" placeholder="0,00" style="font-size:1.2rem;font-weight:800"></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="cf_type">Tipo de contribuição</label><div style="display:flex;gap:.35rem"><select class="fld" id="cf_type" style="flex:1">'+contribTypes().map(function(x){return "<option>"+esc(x)+"</option>";}).join("")+'</select><button type="button" class="btn-soft btn-sm" data-cf-edit>✏️</button></div></div>'+
     '<div style="grid-column:1/-1;display:none" data-cf-ed><label class="lbl" for="cf_types">Tipos (um por linha)</label><textarea class="fld" id="cf_types" rows="5">'+esc(contribTypes().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-cf-savetypes style="margin-top:.3rem">Salvar lista</button></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="cf_pay">Forma de recebimento</label><select class="fld" id="cf_pay"><option>Dinheiro (envelope)</option><option>Pix</option><option>Cartão</option><option>Transferência</option><option>Outro</option></select></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="cf_note">Observação (opcional)</label><input class="fld" id="cf_note"></div></div>'+
     '<button class="btn-main" data-cf-save>Salvar lançamento</button></div>',function(d){
     d._guard=EDIT_GUARD_MSG;
@@ -6083,7 +6084,7 @@ function openContribForm(t,after){
       var raw=d.querySelector("#cf_val").value.trim().replace(/^R\$\s*/i,""),n=/,/.test(raw)?offNum(raw):(parseFloat(raw)||0),dt=d.querySelector("#cf_date").value;
       if(!dt){toast("Informe a data.","error");return;}if(!(n>0)){toast("Informe o valor.","error");return;}
       var PP=priv();PP.contribSeq=Math.max(Number(PP.contribSeq)||0,contribs().reduce(function(m,x){return Math.max(m,Number(x.num)||0);},0))+1;
-      var c={id:"ct"+Date.now(),num:PP.contribSeq,titherId:t.id,name:t.name,envelope:t.envelope||"",date:dt,value:Math.round(n*100)/100,type:d.querySelector("#cf_type").value,note:d.querySelector("#cf_note").value.trim(),at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};
+      var c={id:"ct"+Date.now(),num:PP.contribSeq,titherId:t.id,name:t.name,envelope:t.envelope||"",date:dt,value:Math.round(n*100)/100,type:d.querySelector("#cf_type").value,pay:d.querySelector("#cf_pay").value,note:d.querySelector("#cf_note").value.trim(),at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};
       contribs().push(c);privTouch();d._allowClose=true;d.close();render();
       toast(c.type+" de "+money(c.value)+" lançado para "+t.name+".","success");
       setTimeout(function(){showReceipt(c,function(){if(after) after(c);});},200);
@@ -6145,9 +6146,11 @@ function drawReceipt(c,mmW){
   sep("=");
   kv("Data:",fmtISO(c.date));
   kv("Tipo:",c.type,true);
+  if(c.pay) kv("Forma:",c.pay);
   sep();
   left("Contribuinte:",base);left(c.name||"",base,true);
-  kv("Envelope nº:",c.envelope||"—");
+  if(c.envelope) kv("Envelope nº:",c.envelope);
+  if(!u&&c.userId) u=findUser(c.userId);
   if(u&&u.memberCode) kv("Cód. membro:",u.memberCode);
   sep();
   center("VALOR",base,true);
@@ -6191,6 +6194,77 @@ function showReceipt(c,onExit){
   });
 }
 A.contribReceipt=function(el){var c=contribs().filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(c) showReceipt(c);};
+
+/* ===================== RECOLHIMENTO DE CONTRIBUIÇÕES ===================== */
+function canCollect(){return !!(session&&session.identified!==false&&(isManager()||["tesouraria","diretoria","admin_geral"].indexOf(session.role)>=0||roleLevel(session.role)>=3||(typeof can==="function"&&can("verPaginaTesouraria")&&roleLevel(session.role)>=2)));}
+function newContrib(o){
+  var PP=priv();PP.contribSeq=Math.max(Number(PP.contribSeq)||0,contribs().reduce(function(m,x){return Math.max(m,Number(x.num)||0);},0))+1;
+  var c=Object.assign({id:"ct"+Date.now(),num:PP.contribSeq,at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""},o);
+  contribs().push(c);privTouch();return c;
+}
+function collectTodayHtml(){
+  var td=todayISO(),L=contribs().filter(function(c){return c.date===td;}),tot=L.reduce(function(s,c){return s+c.value;},0);
+  return '<div class="help" style="margin:0;text-align:center">Hoje: <b>'+L.length+'</b> lançamento(s) • <b>'+money(tot)+"</b></div>";
+}
+A.tiCollect=function(){
+  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.08rem;padding-right:2.2rem">💰 Recolhimento de contribuições</div>'+
+    '<p class="help" style="margin:0">Escolha como lançar. Ao salvar, o comprovante abre para imprimir na impressora térmica.</p>'+
+    '<button class="btn-main" data-co="qr" style="min-height:64px;font-size:1rem;flex-direction:column;gap:.15rem">📷 Ler QR code do envelope<br><small style="font-weight:500;opacity:.85">Dizimista identificado pelo QR • data, valor e tipo</small></button>'+
+    '<button class="btn-main" data-co="man" style="min-height:64px;font-size:1rem;flex-direction:column;gap:.15rem">✍️ Lançar manualmente<br><small style="font-weight:500;opacity:.85">Nome ou nº do envelope, avulso ou anônimo</small></button>'+
+    collectTodayHtml()+'</div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-co]");if(!b) return;var a=b.getAttribute("data-co");d.close();
+      if(a==="qr") setTimeout(A.tiScan,150);else setTimeout(function(){openCollectManual();},150);});
+  });
+};
+function openCollectManual(){
+  var P=priv(),act=P.tithers.filter(function(t){return t.status!=="Inativo";}),sel=null;
+  function opts(){return act.map(function(t){return '<option value="'+esc(t.name)+'">Envelope '+esc(t.envelope||"—")+"</option>"+(t.envelope?'<option value="'+esc(t.envelope)+'">'+esc(t.name)+"</option>":"");}).join("")+state.users.filter(function(u){return u.name&&!act.some(function(t){return t.userId===u.id;});}).map(function(u){return '<option value="'+esc(u.name)+'">Membro (não dizimista)</option>';}).join("");}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✍️ Lançar contribuição</div>'+
+    '<div><label class="lbl" for="cm_who">Contribuinte (nome ou nº do envelope)</label><input class="fld" id="cm_who" list="cm_list" placeholder="Digite o nome ou o número do envelope" autocomplete="off"><datalist id="cm_list">'+opts()+'</datalist></div>'+
+    '<label class="vp-chip"><input type="checkbox" id="cm_anon"> Contribuição anônima (sem identificar)</label>'+
+    '<div data-cm-who class="card" style="padding:.55rem .7rem;display:none"></div>'+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="cm_date">Data</label><input class="fld" type="date" id="cm_date" value="'+todayISO()+'"></div>'+
+    '<div><label class="lbl" for="cm_val">Valor (R$)</label><input class="fld" id="cm_val" inputmode="decimal" placeholder="0,00" style="font-size:1.2rem;font-weight:800"></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="cm_type">Tipo de contribuição</label><div style="display:flex;gap:.35rem"><select class="fld" id="cm_type" style="flex:1">'+contribTypes().map(function(x){return "<option>"+esc(x)+"</option>";}).join("")+'</select><button type="button" class="btn-soft btn-sm" data-cm-edit>✏️</button></div></div>'+
+    '<div style="grid-column:1/-1;display:none" data-cm-ed><label class="lbl" for="cm_types">Tipos (um por linha)</label><textarea class="fld" id="cm_types" rows="5">'+esc(contribTypes().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-cm-savetypes style="margin-top:.3rem">Salvar lista</button></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="cm_pay">Forma de recebimento</label><select class="fld" id="cm_pay"><option>Dinheiro (envelope)</option><option>Pix</option><option>Cartão</option><option>Transferência</option><option>Outro</option></select></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="cm_note">Observação (opcional)</label><input class="fld" id="cm_note"></div></div>'+
+    '<button class="btn-main" data-cm-save>Salvar e gerar comprovante</button></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;
+    var who=d.querySelector("#cm_who"),box=d.querySelector("[data-cm-who]"),anon=d.querySelector("#cm_anon");
+    function resolve(){
+      var v=who.value.trim();sel=null;
+      if(anon.checked){box.style.display="";box.innerHTML="🙈 <b>Anônimo</b>";who.disabled=true;return;}
+      who.disabled=false;if(!v){box.style.display="none";return;}
+      var t=act.filter(function(x){return x.name===v;})[0]||act.filter(function(x){return String(x.envelope)===v||(/^\d+$/.test(v)&&parseInt(x.envelope,10)===parseInt(v,10));})[0];
+      if(t){sel={t:t};var u=t.userId?findUser(t.userId):null;box.style.display="";box.innerHTML='<div style="display:flex;gap:.55rem;align-items:center">'+avatar(u&&u.photo,t.name,38)+'<div><b>'+esc(t.name)+'</b><div class="help" style="margin:0">💰 Dizimista • envelope nº '+esc(t.envelope||"—")+"</div></div></div>";return;}
+      var m=findMemberByName(v);
+      if(m){sel={m:m};box.style.display="";box.innerHTML="👤 <b>"+esc(m.name)+'</b><div class="help" style="margin:0">Membro (não está no rol de dizimistas)</div>';return;}
+      sel={free:v};box.style.display="";box.innerHTML="✍️ <b>"+esc(v)+'</b><div class="help" style="margin:0">Contribuinte avulso (não cadastrado)</div>';
+    }
+    who.addEventListener("input",resolve);who.addEventListener("change",resolve);anon.addEventListener("change",resolve);
+    setTimeout(function(){try{who.focus();}catch(e){}},150);
+    d.querySelector("[data-cm-edit]").addEventListener("click",function(){var ed=d.querySelector("[data-cm-ed]");ed.style.display=ed.style.display==="none"?"":"none";});
+    d.querySelector("[data-cm-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cm_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cm_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cm-ed]").style.display="none";toast("Tipos salvos.","success");});
+    d.querySelector("[data-cm-save]").addEventListener("click",function(){
+      resolve();
+      if(!anon.checked&&!sel){toast("Informe o contribuinte ou marque anônimo.","error");return;}
+      var raw=d.querySelector("#cm_val").value.trim().replace(/^R\$\s*/i,""),n=/,/.test(raw)?offNum(raw):(parseFloat(raw)||0),dt=d.querySelector("#cm_date").value;
+      if(!dt){toast("Informe a data.","error");return;}if(!(n>0)){toast("Informe o valor.","error");return;}
+      var base={date:dt,value:Math.round(n*100)/100,type:d.querySelector("#cm_type").value,pay:d.querySelector("#cm_pay").value,note:d.querySelector("#cm_note").value.trim()};
+      if(anon.checked) Object.assign(base,{titherId:"",name:"Anônimo",envelope:""});
+      else if(sel.t) Object.assign(base,{titherId:sel.t.id,name:sel.t.name,envelope:sel.t.envelope||""});
+      else if(sel.m) Object.assign(base,{titherId:"",userId:sel.m.id,name:sel.m.name,envelope:""});
+      else Object.assign(base,{titherId:"",name:sel.free,envelope:""});
+      var c=newContrib(base);d._allowClose=true;d.close();render();
+      toast(c.type+" de "+money(c.value)+" lançado"+(c.name?" — "+c.name:"")+".","success");
+      setTimeout(function(){showReceipt(c,function(){
+        openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">✅</div><div style="font-weight:900">Lançamento salvo</div>'+collectTodayHtml()+'<div style="display:grid;gap:.45rem"><button class="btn-main" data-nx="man">✍️ Lançar outra manualmente</button><button class="btn-soft" data-nx="qr">📷 Ler QR de envelope</button><button class="btn-soft" data-close>Sair</button></div></div>',function(d3){
+          d3.addEventListener("click",function(e){var b=e.target.closest("[data-nx]");if(!b) return;d3.close();if(b.getAttribute("data-nx")==="man") setTimeout(openCollectManual,150);else setTimeout(A.tiScan,150);});});
+      });},200);
+    });
+  });
+}
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -6298,7 +6372,8 @@ function ebdHtml(){
   return areaButtonsPageHtml("ebd","Escola Bíblica Dominical","Revistas, materiais, chamada, inscrições e atendimento da EBD.");
 }
 function tesourariaHtml(){
-  return areaButtonsPageHtml("tesouraria","Tesouraria da Igreja","Atalhos contábeis, envio de comprovantes e serviços da tesouraria.");
+  var col=canCollect()?'<div class="card" style="display:flex;gap:.7rem;align-items:center;margin-bottom:.9rem;border:2px solid #86efac;background:#f0fdf4"><div style="font-size:1.8rem">💰</div><div style="flex:1;min-width:0"><b>Recolhimento de contribuições</b><div class="help" style="margin:0">Lançar dízimos e ofertas pelo QR do envelope ou manualmente, com comprovante.</div></div><button class="btn-main" data-act="tiCollect">Recolher</button></div>':"";
+  return col+areaButtonsPageHtml("tesouraria","Tesouraria da Igreja","Atalhos contábeis, envio de comprovantes e serviços da tesouraria.");
 }
 
 /* ---------- admin panel ---------- */
@@ -9256,7 +9331,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.8.2";var APP_BUILD=1795936390373;
+var APP_VERSION="4.8.3";var APP_BUILD=1795936953375;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -10146,4 +10221,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2109083-->
+<!--ADALEX_FIM:2118805-->
