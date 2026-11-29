@@ -6806,14 +6806,17 @@ function siglocCodeFix(){
 }
 function fichaFormHtml(u){
   var f=Object.assign({},u?fichas()[u.id]||{}:{},(ui.userForm&&ui.userForm.ficha)||{}),hist=(u&&fichas()[u.id]&&fichas()[u.id].historico)||[],mov=(u&&fichas()[u.id]&&fichas()[u.id].movimentacoes)||[];
-  var catv=f.categoria||"auto",autoC=u?MC_LABEL[memberCategory(Object.assign({},u,{_cat:""})).k]:"";
-  return '<details class="card" style="padding:.6rem;margin-top:.5rem"'+(ui.userForm&&ui.userForm.fichaOpen?" open":"")+' data-fi-box><summary style="font-weight:800;cursor:pointer">📇 Ficha completa (dados pessoais, residenciais e ministeriais)</summary><div class="safe-grid-sm" style="margin-top:.5rem">'+
-    '<div style="grid-column:1/-1"><label class="lbl">Categoria na carteira de membro</label><select class="fld" data-fi="categoria">'+[["auto","Automática"+(autoC&&catv==="auto"?" ("+autoC+")":"")],["membro","Membro"],["obreiro","Obreiro"],["congregado","Congregado"],["kids","Kids"]].map(function(o){return '<option value="'+o[0]+'"'+(catv===o[0]?" selected":"")+">"+esc(o[1])+"</option>";}).join("")+'</select></div>'+
-    FICHA_FIELDS.map(function(x){var v=f[x[0]]||"";return '<div'+(x[2]==="area"?' style="grid-column:1/-1"':"")+'><label class="lbl">'+esc(x[1])+'</label>'+(x[2]==="area"?'<textarea class="fld" rows="2" data-fi="'+x[0]+'">'+esc(v)+"</textarea>":'<input class="fld" data-fi="'+x[0]+'"'+(x[2]==="date"?' type="date"':"")+' value="'+esc(v)+'">')+"</div>";}).join("")+"</div>"+
-    (mov.length?'<div style="margin-top:.6rem"><b style="font-size:.85rem">Movimentações</b>'+mov.map(function(m){return '<div class="help" style="margin:0">'+fmtISO(m.data)+" • "+esc([m.operacao,m.origem&&("de "+m.origem),m.destino&&("para "+m.destino),m.descricao].filter(Boolean).join(" "))+"</div>";}).join("")+"</div>":"")+
-    (hist.length?'<div style="margin-top:.6rem"><b style="font-size:.85rem">Histórico do membro</b>'+hist.map(function(h){return '<div class="help" style="margin:0">'+fmtISO(h.data)+" • <b>"+esc(h.tipo)+"</b> "+esc(h.obs)+"</div>";}).join("")+"</div>":"")+"</details>";
+  var G=[["👤 Dados pessoais",["sexo","estadoCivil","naturalidade","profissao","escolaridade","curso","telefone"]],["🏠 Endereço e família",["rua","numero","complemento","bairro","cep","cidade","conjuge","dataCasamento"]],["⛪ Dados ministeriais",["igreja","cargoMinisterial","dataBatismo","dataConversao","comoConverteu","igrejaProcedencia","membroDesde","batizadoES","dizimista","tipoAdesao","observacoes"]]];
+  var byK={};FICHA_FIELDS.forEach(function(x){byK[x[0]]=x;});
+  function inp(x){var v=f[x[0]]||"";return '<div'+(x[2]==="area"?' style="grid-column:1/-1"':"")+'><label class="lbl">'+esc(x[1])+'</label>'+(x[2]==="area"?'<textarea class="fld" rows="2" data-fi="'+x[0]+'">'+esc(v)+"</textarea>":'<input class="fld" data-fi="'+x[0]+'"'+(x[2]==="date"?' type="date"':"")+' value="'+esc(v)+'">')+"</div>";}
+  var cat=u?memberCategory(u):null;
+  return '<div data-fi-box style="display:grid;gap:.7rem">'+
+    G.map(function(g){return '<div style="font-weight:800;font-size:.9rem;border-bottom:1px solid #e7e5e4;padding-bottom:.25rem;margin-top:.3rem">'+g[0]+'</div><div class="safe-grid-sm">'+g[1].map(function(k){return byK[k]?inp(byK[k]):"";}).join("")+"</div>";}).join("")+
+    (cat?'<div class="help" style="margin:0">🪪 Carteira de membro: <b>'+MC_LABEL[cat.k]+(cat.cargo?" · "+esc(cat.cargo):"")+'</b> — automático pela idade (data de nascimento) ou, sem ela, pelo cargo / nível de acesso.</div>':"")+
+    (mov.length?'<div><div style="font-weight:800;font-size:.9rem;border-bottom:1px solid #e7e5e4;padding-bottom:.25rem">🔁 Movimentações</div>'+mov.map(function(m){return '<div class="help" style="margin:.2rem 0 0">'+fmtISO(m.data)+" • "+esc([m.operacao,m.origem&&("de "+m.origem),m.destino&&("para "+m.destino),m.descricao].filter(Boolean).join(" "))+"</div>";}).join("")+"</div>":"")+
+    (hist.length?'<div><div style="font-weight:800;font-size:.9rem;border-bottom:1px solid #e7e5e4;padding-bottom:.25rem">🗂️ Histórico do membro</div>'+hist.map(function(h){return '<div class="help" style="margin:.2rem 0 0">'+fmtISO(h.data)+" • <b>"+esc(h.tipo)+"</b> "+esc(h.obs)+"</div>";}).join("")+"</div>":"")+"</div>";
 }
-function readFichaForm(){var box=document.querySelector("[data-fi-box]");if(!box) return null;var o={};box.querySelectorAll("[data-fi]").forEach(function(el){o[el.getAttribute("data-fi")]=el.value.trim();});o._open=box.open;return o;}
+function readFichaForm(){var box=document.querySelector("[data-fi-box]");if(!box) return null;var o={};box.querySelectorAll("[data-fi]").forEach(function(el){o[el.getAttribute("data-fi")]=el.value.trim();});return o;}
 function fichaReportHtml(u){
   var f=fichas()[u.id];if(!f) return "";
   var rows=FICHA_FIELDS.filter(function(x){return f[x[0]];}).map(function(x){return [x[1],x[2]==="date"?fmtISO(f[x[0]]):f[x[0]]];});
@@ -7021,7 +7024,7 @@ function mcCfg(){var P=priv();P.memberCard=P.memberCard||{};var d={title:"Assemb
   Object.keys(d).forEach(function(k){if(P.memberCard[k]===undefined) P.memberCard[k]=d[k];});return P.memberCard;}
 function memberCategory(u){
   if(u._cat) return {k:u._cat,cargo:""};
-  var f=fichas()[u.id]||{},man=String(f.categoria||"");
+  var f=fichas()[u.id]||{},man="";
   var b=memberBirth(u),ag=b?ageOf(b):"",kidsAge=Number(mcCfg().kidsAge)||9;
   var cargo=MC_OBREIRO.test(f.cargoMinisterial||"")?f.cargoMinisterial:((u.functions||[]).filter(function(x){return MC_OBREIRO.test(x);})[0]||"");
   if(man&&man!=="auto") return {k:man,cargo:man==="obreiro"?cargo:""};
@@ -7557,9 +7560,9 @@ function tabUsers(){
       field("E-mail","us_email",v.email,"","email")+
     '</div>'+
     field("Departamento principal","us_dept",v.department)+
+    fichaFormHtml(f)+
     '<div><label class="lbl">Foto (opcional)</label><div style="display:flex;gap:.6rem;align-items:center">'+avatar(currentPhoto,v.name||"P",48)+'<button type="button" class="btn-soft btn-sm" data-act="userPhotoForm">Foto do aparelho</button>'+(currentPhoto?'<button type="button" class="btn-danger btn-sm" data-act="userPhotoRemove">Remover</button>':"")+'</div></div>'+
     (f&&isUnder12(f)?'<div class="help" style="opacity:.8">🔒 Acessos individuais bloqueados (menor de 12 anos).</div>':accessBoxesHtml(v.role))+
-    fichaFormHtml(f)+
     '<div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.5rem"><button type="button" class="btn-soft" data-act="userCancel">Cancelar</button><button type="button" class="btn-main" style="flex:1" data-act="saveUser">Salvar pessoa</button></div>'+
   '</div>';
 
@@ -10249,7 +10252,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.14.2";var APP_BUILD=1795987552957;
+var APP_VERSION="4.14.3";var APP_BUILD=1795988371742;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
