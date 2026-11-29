@@ -6636,7 +6636,7 @@ function parseSiglocLines(lines){
 }
 
 /* ===================== IMPORTAR PDF DE MEMBROS (Ficha Cadastro Membro — Sigloc) ===================== */
-var FICHA_FIELDS=[["matricula","Matrícula (Sigloc)"],["sexo","Sexo"],["estadoCivil","Estado civil"],["naturalidade","Naturalidade"],["profissao","Profissão"],["escolaridade","Escolaridade"],["curso","Curso"],["telefone","Telefone fixo"],
+var FICHA_FIELDS=[["sexo","Sexo"],["estadoCivil","Estado civil"],["naturalidade","Naturalidade"],["profissao","Profissão"],["escolaridade","Escolaridade"],["curso","Curso"],["telefone","Telefone fixo"],
   ["rua","Rua"],["numero","Número"],["complemento","Complemento"],["bairro","Bairro"],["cep","CEP"],["cidade","Cidade - UF"],["dataCasamento","Data de casamento","date"],["conjuge","Cônjuge"],
   ["igreja","Igreja / congregação"],["cargoMinisterial","Cargo ministerial"],["dataBatismo","Data de batismo","date"],["dataConversao","Data de conversão","date"],["comoConverteu","Como se converteu"],["igrejaProcedencia","Igreja de procedência"],
   ["membroDesde","Membro desde","date"],["batizadoES","Batizado com o Espírito Santo"],["dizimista","Dizimista (ficha)"],["tipoAdesao","Tipo de adesão"],["observacoes","Observações","area"]];
@@ -6673,7 +6673,7 @@ function readPdfLines(file,onProg){
 function recCargo(r){if(r.cargoMinisterial) return r.cargoMinisterial;var h=(r.historico||[]).filter(function(x){return /cargo/i.test(x.tipo);});for(var i=0;i<h.length;i++){var m=String(h[i].obs).match(/para:\s*(.*)$/i);if(m&&m[1].trim()&&!/^nenhum$/i.test(m[1].trim())) return m[1].trim();if(m&&/^nenhum$/i.test(m[1].trim())) return "";}return "";}
 function recToData(r){
   var F={};FICHA_FIELDS.forEach(function(f){var v=r[f[0]];if(v==null) v="";v=String(v).trim();if(f[2]==="date") v=brDateISO(v);F[f[0]]=v;});
-  if(F.matricula==="-1"||F.matricula==="0") F.matricula="";
+  F.matricula=String(r.matricula||"").trim();if(!/^\d+$/.test(F.matricula)||F.matricula==="0") F.matricula="";
   ["naturalidade","rua","bairro","complemento","conjuge","igreja","igrejaProcedencia","profissao","comoConverteu"].forEach(function(k){F[k]=normCase(F[k]);});
   F.naturalidade=normCase(r.naturalidade,{uf:true});F.cidade=String(r.cidade||"").split(/\s*-\s*/).map(function(x,i,a){return i===a.length-1&&/^[A-Z]{2}$/.test(x.trim())?x.trim():normCase(x);}).join(" - ");
   F.cargoMinisterial=normCase(recCargo(r));
@@ -6684,7 +6684,7 @@ function recToData(r){
 }
 function matchUser(d){
   var pn=plainName(d.name),tk=nameTokens(d.name);
-  if(d.ficha.matricula){var bym=state.users.filter(function(u){var f=fichas()[u.id];return f&&f.matricula===d.ficha.matricula;})[0];if(bym) return bym;}
+  if(d.ficha.matricula){var bym=state.users.filter(function(u){var f=fichas()[u.id];return String(u.memberCode||"")===d.ficha.matricula||(f&&f.matricula===d.ficha.matricula);})[0];if(bym&&(plainName(bym.name)===pn||nameTokens(bym.name)[0]===tk[0])) return bym;}
   var ex=state.users.filter(function(u){return plainName(u.name)===pn;});if(ex.length===1) return ex[0];
   var sub=state.users.filter(function(u){var ut=nameTokens(u.name);return ut.length>=2&&ut[0]===tk[0]&&ut.every(function(t){return tk.indexOf(t)>=0;});});
   if(sub.length===1) return sub[0];
@@ -6724,10 +6724,11 @@ function applyImport(plan,opt){
     FICHA_FIELDS.forEach(function(f){if(d.ficha[f[0]]) nf[f[0]]=d.ficha[f[0]];});
     if(d.ficha.historico.length>=(cur.historico||[]).length) nf.historico=d.ficha.historico;
     if(d.ficha.movimentacoes.length>=(cur.movimentacoes||[]).length) nf.movimentacoes=d.ficha.movimentacoes;
-    nf.importedAt=new Date().toISOString();fichas()[u.id]=nf;
+    delete nf.matricula;nf.importedAt=new Date().toISOString();fichas()[u.id]=nf;
     it._uid=u.id;
     if(opt.diz&&/^sim$/i.test(d.ficha.dizimista)&&!P.tithers.some(function(t){return t.userId===u.id;})){P.tithers.push({id:"ti"+Date.now()+"_"+it.i,name:u.name,userId:u.id,envelope:nextEnvelope(),since:todayISO(),phone:u.whatsapp||"",status:"Ativo"});stats.diz++;}
   });
+  P.siglocCodesV1=true;
   if(opt.code){
     /* apaga todos os códigos anteriores e usa somente a matrícula do Sigloc */
     state.users.forEach(function(x){x.memberCode="";});var used={};stats.codes=0;
@@ -6758,7 +6759,7 @@ function importPreview(plan){
       var nN=plan.filter(function(x){return x.isNew;}).length,nU=plan.filter(function(x){return !x.isNew&&chg(x);}).length,nS=plan.filter(function(x){return !x.isNew&&!chg(x);}).length,sel=plan.filter(function(x){return x.on;}).length;
       var t=plainName(q),L=plan.filter(function(x){return (flt==="todos"||(flt==="novos"&&x.isNew)||(flt==="atual"&&!x.isNew&&chg(x))||(flt==="iguais"&&!x.isNew&&!chg(x)))&&(!t||plainName(x.d.name).indexOf(t)>=0);});
       box.innerHTML='<div class="grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem"><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nN+'</b><div class="help" style="margin:0">novos</div></div><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nU+'</b><div class="help" style="margin:0">a atualizar</div></div><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nS+'</b><div class="help" style="margin:0">sem mudança</div></div></div>'+
-        '<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-ipo="code"'+(box._code?" checked":"")+'> <b>Código de membro = matrícula do Sigloc</b> (apaga todos os códigos anteriores; quem não tem matrícula no PDF fica sem código)</label>'+
+        '<div class="help" style="margin:0;background:#eff6ff;border-radius:10px;padding:.5rem .6rem">🔢 O <b>código de membro</b> (usado no login) passa a ser a <b>matrícula do Sigloc</b>. Códigos antigos são apagados; quem não tem matrícula no PDF fica sem código.</div>'+
         '<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-ipo="diz"'+(box._diz?" checked":"")+'> Incluir no rol de dizimistas quem está como “Dizimista: Sim” (envelope automático)</label>'+
         '<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+[["todos","Todos"],["novos","Novos"],["atual","Atualizar"],["iguais","Sem mudança"]].map(function(f){return '<button type="button" class="'+(flt===f[0]?"btn-main":"btn-soft")+' btn-sm" data-ipf="'+f[0]+'">'+f[1]+"</button>";}).join("")+'</div>'+
         '<input class="fld" data-ipq placeholder="Buscar nome…" value="'+esc(q)+'">'+
@@ -6778,6 +6779,19 @@ function importPreview(plan){
   });
 }
 /* ---------- ficha completa dentro do cadastro do membro ---------- */
+/* unifica: o código de membro é a matrícula do Sigloc (uma vez só, feita por quem pode editar) */
+function siglocCodeFix(){
+  if(isReadOnly()||!isManager()) return false;
+  var P=priv(),F=fichas(),ids=Object.keys(F).filter(function(k){return F[k]&&F[k].matricula;});
+  if(!ids.length) return false;
+  var hadImport=true,used={},chg=0;
+  state.users.forEach(function(u){var f=F[u.id],m=f&&/^\d+$/.test(String(f.matricula||""))&&f.matricula!=="0"?String(f.matricula):"";
+    if(m&&!used[m]){if(String(u.memberCode||"")!==m){u.memberCode=m;chg++;}used[m]=1;}
+    else if(hadImport&&!P.siglocCodesV1&&u.memberCode){u.memberCode="";chg++;}
+    if(f&&f.matricula!==undefined) delete f.matricula;});
+  P.siglocCodesV1=true;try{fixEnrollNums();}catch(e){}
+  save();return chg;
+}
 function fichaFormHtml(u){
   var f=Object.assign({},u?fichas()[u.id]||{}:{},(ui.userForm&&ui.userForm.ficha)||{}),hist=(u&&fichas()[u.id]&&fichas()[u.id].historico)||[],mov=(u&&fichas()[u.id]&&fichas()[u.id].movimentacoes)||[];
   return '<details class="card" style="padding:.6rem;margin-top:.5rem"'+(ui.userForm&&ui.userForm.fichaOpen?" open":"")+' data-fi-box><summary style="font-weight:800;cursor:pointer">📇 Ficha completa (dados pessoais, residenciais e ministeriais)</summary><div class="safe-grid-sm" style="margin-top:.5rem">'+
@@ -7388,7 +7402,7 @@ function tabUsers(){
     '</div>'+
     '<div class="safe-grid-sm">'+
       field("CPF (somente números)","us_cpf",isHashed(v.cpf)?"":(v.cpf||""),isHashed(v.cpf)?"CPF já cadastrado (protegido). Deixe em branco para manter ou digite um novo.":"O membro entra no app digitando este CPF.","tel")+
-      field("Código de Membro (Número de Login)","us_code",v.memberCode,"Número que o membro digita para entrar no app.","tel")+
+      field("Código de membro (matrícula do Sigloc)","us_code",v.memberCode,"É o mesmo número do Sigloc e é usado para entrar no app.","tel")+
       field("Senha pessoal de acesso","us_pass",isHashed(v.accessPassword)?"":v.accessPassword,isHashed(v.accessPassword)?"Senha já cadastrada (protegida). Deixe em branco para manter ou digite uma nova.":"Obrigatória para entrar como Secretaria, Tesouraria, EBD, Liderança/Diretoria ou Administrador. Cada pessoa deve ter uma senha diferente.")+
     '</div>'+
     '<div class="safe-grid-sm">'+
@@ -7481,6 +7495,7 @@ function tabUsers(){
     '<button class="btn-main" style="width:100%" data-act="importCheck">Conferir lista antes de importar</button>'+
   '</div></details>';
 
+  if(!ui._sigFix){ui._sigFix=true;setTimeout(function(){var n=siglocCodeFix();if(n){render();toast("Códigos de membro unificados com a matrícula do Sigloc ("+n+" ajuste(s)).","success");}},50);}
   var modal=ui.userModal?'<div class="um-ov" data-um-ov role="dialog" aria-modal="true"><div class="um-box"><button type="button" class="um-x" data-act="userCancel" aria-label="Fechar">✕</button>'+form+'</div></div>':"";
   return hd("Usuários, Cargos & Funções","Cadastre pessoas, crie novos cargos e atribua múltiplas funções na igreja.")+modal+
     '<div class="card" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem"><button type="button" class="btn-main" data-act="userNew">➕ Cadastrar nova pessoa</button><button type="button" class="btn-soft" data-act="userPickEdit">✏️ Editar um membro</button><button type="button" class="btn-soft" data-act="importMembersPdf">📄 Importar PDF de membros</button><span class="help" style="margin:0">'+state.users.length+' pessoa(s) cadastrada(s)</span></div>'+
@@ -10086,7 +10101,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.12.1";var APP_BUILD=1795980863597;
+var APP_VERSION="4.12.2";var APP_BUILD=1795981504592;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
