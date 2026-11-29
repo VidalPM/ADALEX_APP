@@ -6154,7 +6154,7 @@ function tabRecords(){
 /* tab backup & PWA */
 function serverCardHtml(){
   if(IS_GAS) return "";
-  var u=state.church.serverUrl||"",ok=!!serverUrl();
+  var u=state.church.serverUrl||DEFAULT_SERVER_URL||"",ok=!!serverUrl();
   return '<div class="card" style="display:grid;gap:.55rem;margin-bottom:1rem;border:2px solid '+(ok?"#86efac":"#fde68a")+'">'+
     '<div style="font-weight:800">🌐 Atualizar todos os celulares (servidor de dados)</div>'+
     '<p class="help" style="margin:0">Com o servidor ligado, tudo o que um gestor cadastrar ou editar e tocar em <b>Publicar para todos</b> chega sozinho em todos os celulares que usam o app (GitHub/Vercel), sem precisar subir arquivo no GitHub. O servidor é o seu Google Apps Script (link que termina em <b>/exec</b>).</p>'+
@@ -8557,7 +8557,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.6.0";var APP_BUILD=1795916584462;
+var APP_VERSION="4.6.1";var APP_BUILD=1795920992668;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -9164,7 +9164,8 @@ function gasUrl(){return (GAS&&GAS.url)||"";}
    O mesmo Apps Script serve de "servidor": o gestor publica direto do
    celular e todos os outros celulares recebem as alterações sozinhos.
    ====================================================================== */
-function serverUrl(){var u=String((state&&state.church&&state.church.serverUrl)||"").trim();return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u)?u.split("?")[0]:"";}
+var DEFAULT_SERVER_URL="https://script.google.com/macros/s/AKfycbyik_sxW83vvSmK6Fpilgb1iSaEYZGE0rUikMHNGpvtmPtgAJerGEmo8OBD83FCee8F/exec";
+function serverUrl(){var u=String((state&&state.church&&state.church.serverUrl)||DEFAULT_SERVER_URL||"").trim();return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u)?u.split("?")[0]:"";}
 function HAS_SERVER(){return IS_GAS||!!serverUrl();}
 function serverPost(fn,args){
   return fetch(serverUrl(),{method:"POST",body:JSON.stringify({fn:fn,args:args||[]}),redirect:"follow"})
@@ -9446,4 +9447,3 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2022364-->
