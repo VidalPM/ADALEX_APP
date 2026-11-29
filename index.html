@@ -918,6 +918,13 @@ dialog.dz-dialog .adalex-panel{max-width:1100px;width:100%}
 body.skin-p4:not(.p4-light) .hl-tile,body.skin-p4:not(.p4-light) .hl-hero,body.skin-p4:not(.p4-light) .hl-back-bar{border-color:rgba(255,255,255,.08)}
 body.skin-p4:not(.p4-light) .hl-back{background:rgba(255,255,255,.08)}
 .area-top>.card{margin:0!important}
+.tools-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+@media(min-width:760px){.tools-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tool-tile{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;text-align:left;min-height:84px;padding:.7rem .75rem;border-radius:14px;border:1px solid #e7e5e4;background:#fff;cursor:pointer;font:inherit;color:inherit;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.tool-tile:active{transform:scale(.98)}
+.tool-ic{font-size:1.45rem;line-height:1}.tool-t{font-weight:800;font-size:.9rem;line-height:1.2}.tool-s{font-size:.72rem;color:#78716c;line-height:1.2}
+.mgr-bar{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;padding:.45rem .6rem;border:1px dashed #a8a29e;border-radius:14px;background:#fafaf9}
+.ar-list{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;margin-top:.35rem}[data-ar-body]{grid-template-columns:minmax(0,1fr)}[data-ar-body]>div{min-width:0}.ar-row{display:flex;gap:.3rem;align-items:center;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:.35rem .45rem}.ar-row.off{opacity:.5}.ar-lab{flex:1;min-width:0;font-size:.84rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ar-row button{flex:0 0 auto!important;width:36px!important;min-width:36px;padding:.25rem 0!important;margin:0!important}.mgr-bar .btn-sm{flex:0 0 auto;width:auto!important}
 .um-ov{position:fixed;inset:0;z-index:950;background:rgba(28,25,23,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px 10px;overflow:auto;-webkit-overflow-scrolling:touch}.um-box{position:relative;width:min(640px,100%);margin:auto 0;background:var(--p4-card,#fff);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}.um-box>.card{border:0;box-shadow:none}.um-x{position:absolute;top:.55rem;right:.55rem;z-index:2;width:36px;height:36px;border-radius:50%;border:1px solid #e7e5e4;background:#fff;font-size:1.1rem;cursor:pointer}body.um-open{overflow:hidden}
 #syncFab{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:900;display:none;align-items:center;gap:.45rem;padding:.75rem 1rem;border:0;border-radius:999px;background:#166534;color:#fff;font:800 .9rem/1.1 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;max-width:calc(100vw - 28px)}
 #syncFab.show{display:inline-flex;animation:syncPulse 2.2s ease-in-out infinite}
@@ -7240,6 +7247,67 @@ A.pageAccess=function(el){
   });
 };
 
+/* ===================== LAYOUT: ferramentas em grade + organizar a ordem de tudo ===================== */
+function toolsOrder(pg,keys){var o=((L().toolsOrder||{})[pg])||[];var out=o.filter(function(k){return keys.indexOf(k)>=0;});keys.forEach(function(k){if(out.indexOf(k)<0) out.push(k);});return out;}
+function toolsHidden(pg){return ((L().toolsHidden||{})[pg])||[];}
+/* tiles: [{k,ic,t,s,act,attrs}] — grade de 2 colunas no celular, 4 no computador */
+function toolsGridHtml(pg,title,tiles,accent){
+  if(!tiles.length) return "";
+  var ord=toolsOrder(pg,tiles.map(function(x){return x.k;})),hid=toolsHidden(pg),by={};tiles.forEach(function(x){by[x.k]=x;});
+  var list=ord.map(function(k){return by[k];}).filter(function(x){return x&&hid.indexOf(x.k)<0;});if(!list.length) return "";
+  return '<div class="card tools-card"'+(accent?' style="border:2px solid '+accent+'"':"")+'>'+(title?'<div style="font-weight:800;margin-bottom:.6rem">'+esc(title)+"</div>":"")+'<div class="tools-grid">'+
+    list.map(function(x){return '<button type="button" class="tool-tile" data-act="'+x.act+'"'+(x.attrs||"")+'><span class="tool-ic">'+x.ic+'</span><span class="tool-t">'+esc(x.t)+"</span>"+(x.s?'<span class="tool-s">'+esc(x.s)+"</span>":"")+"</button>";}).join("")+"</div></div>";
+}
+function tesToolsTiles(){var T1=[];if(canCollect()){T1.push({k:"collect",ic:"💰",t:"Recolher",s:"QR do envelope ou manual",act:"tiCollect"});T1.push({k:"reports",ic:"📊",t:"Relatórios",s:"Dizimistas, extrato, individual",act:"tesReports"});T1.push({k:"expense",ic:"📤",t:"Lançar saída",s:"Despesas por categoria",act:"tesExpense"});}
+  if(session&&session.userId&&session.identified!==false) T1.push({k:"mine",ic:"🙋",t:"Minhas contribuições",s:"Dízimos e ofertas em seu nome",act:"myContribs"});return T1;}
+function secToolsTiles(){if(!canSecretaria()) return [];return [{k:"reuniao",ic:"🙋",t:MEET_KINDS.reuniao.label(),s:"Lista de presença",act:"meetNew",attrs:' data-kind="reuniao"'},{k:"ceia",ic:"🍷",t:MEET_KINDS.ceia.label(),s:"Lista de presença",act:"meetNew",attrs:' data-kind="ceia"'},{k:"freq",ic:"📊",t:"Frequência",s:"Relatório por período",act:"meetFreq"},{k:"cards",ic:"🪪",t:"Carteiras de membro",s:"Individual ou em lote",act:"memberCardsBatch"}];}
+tesourariaHtml=function(){return areaButtonsPageHtml("tesouraria",toolsGridHtml("tesouraria",canCollect()?"Tesouraria — ferramentas":"",tesToolsTiles(),canCollect()?"#86efac":""));};
+meetingsCardHtml=function(){
+  var L2=meetings().slice().sort(function(a,b){return a.date<b.date?1:-1;}).slice(0,6);
+  return toolsGridHtml("secretaria","Secretaria — ferramentas",secToolsTiles(),"#bfdbfe")+
+    (L2.length?'<div class="card"><div style="font-weight:800;margin-bottom:.45rem">📋 Últimas listas de presença</div><div style="display:grid;gap:.3rem">'+L2.map(function(m){return '<div style="display:flex;gap:.4rem;align-items:center;background:#fafaf9;border-radius:10px;padding:.4rem .55rem"><span style="flex:1;min-width:0;font-size:.85rem"><b>'+MEET_KINDS[m.kind].icon+" "+esc(meetLabel(m))+'</b><span class="help" style="display:block;margin:0">'+fmtISO(m.date)+" • "+m.present.length+' presente(s)</span></span><button class="btn-soft btn-sm" data-act="meetOpen" data-id="'+m.id+'">✏️</button><button class="btn-soft btn-sm" data-act="meetRep" data-id="'+m.id+'">📄</button><button class="btn-danger btn-sm" data-act="meetDel" data-id="'+m.id+'">✕</button></div>';}).join("")+"</div></div>":"");
+};
+/* barra do gestor: quem vê o quê + organizar */
+pageAccessBar=function(pg){
+  if(!pageAccessCanEdit()) return "";
+  return '<div class="mgr-bar"><span class="help" style="margin:0;flex:1;min-width:0;white-space:nowrap">⚙️ Gestor</span><button class="btn-soft btn-sm" data-act="pageArrange" data-page="'+esc(pg)+'">✥ Organizar</button><button class="btn-soft btn-sm" data-act="pageAccess" data-page="'+esc(pg)+'">👁 Quem vê o quê</button></div>';
+};
+function arrMove(arr,i,dir){var j=i+dir;if(j<0||j>=arr.length) return false;var t=arr[i];arr[i]=arr[j];arr[j]=t;return true;}
+A.pageArrange=function(el){
+  var pg=el.getAttribute("data-page");if(!pageAccessCanEdit()) return;
+  var isDep=pg.indexOf("dep:")===0;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✥ Organizar a página</div><p class="help" style="margin:0">Use ▲ ▼ para mudar a posição e 👁 para mostrar/esconder. As mudanças aparecem na hora.</p><div data-ar-body style="display:grid;gap:.7rem;max-height:62vh;overflow:auto"></div><button class="btn-main" data-ar-done>Concluir</button></div>',function(d){
+    d.classList.add("dz-dialog");
+    var body=d.querySelector("[data-ar-body]");
+    function secs(){var lay=L();lay.pages=lay.pages||{};if(!lay.pages[pg]) lay.pages[pg]=clone(defaultLayout(pg));return lay.pages[pg];}
+    function btns(){return state.adminButtons.filter(function(b){return (b.area||"secretaria")===pg;});}
+    function tools(){var t=pg==="tesouraria"?tesToolsTiles():(pg==="secretaria"?secToolsTiles():[]);return toolsOrder(pg,t.map(function(x){return x.k;})).map(function(k){return t.filter(function(x){return x.k===k;})[0];}).filter(Boolean);}
+    function row(lab,on,key,i,n){return '<div class="ar-row'+(on?"":" off")+'"><span class="ar-lab">'+lab+'</span><button type="button" class="btn-soft btn-sm" data-ar="'+key+'" data-i="'+i+'" data-d="-1"'+(i===0?" disabled":"")+'>▲</button><button type="button" class="btn-soft btn-sm" data-ar="'+key+'" data-i="'+i+'" data-d="1"'+(i===n-1?" disabled":"")+'>▼</button><button type="button" class="btn-soft btn-sm" data-ar-vis="'+key+'" data-i="'+i+'" title="Mostrar/esconder">'+(on?"👁":"🚫")+"</button></div>";}
+    function draw(){
+      var h="";
+      if(!isDep){var S=secs();h+='<div><b style="font-size:.9rem">🧩 Partes da página</b><div class="ar-list">'+S.map(function(it,i){return row(esc(it.type==="sys"?((SYS[it.key]&&SYS[it.key].label)||it.key):("Bloco: "+String(it.title||it.text||it.type).slice(0,40))),it.show!==false,"sec",i,S.length);}).join("")+"</div></div>";}
+      var tl=tools();if(tl.length){var hid=toolsHidden(pg);h+='<div><b style="font-size:.9rem">🧰 Ferramentas</b><div class="ar-list">'+tl.map(function(x,i){return row(x.ic+" "+esc(x.t),hid.indexOf(x.k)<0,"tool",i,tl.length);}).join("")+"</div></div>";}
+      var B=btns();h+='<div><b style="font-size:.9rem">🔘 Botões</b><div class="ar-list">'+(B.map(function(b,i){return row(esc(b.title||"(sem título)"),b.active!==false,"btn",i,B.length);}).join("")||'<p class="help" style="margin:0">Nenhum botão nesta página.</p>')+"</div></div>";
+      body.innerHTML=h;
+    }
+    function apply(){save();render();draw();}
+    draw();
+    body.addEventListener("click",function(e){
+      var m=e.target.closest("[data-ar]");if(m&&!m.disabled){var k=m.getAttribute("data-ar"),i=+m.getAttribute("data-i"),dir=+m.getAttribute("data-d");
+        if(k==="sec"){arrMove(secs(),i,dir);}
+        if(k==="btn"){var B=btns(),a=B[i],b=B[i+dir];if(a&&b){var ia=state.adminButtons.indexOf(a),ib=state.adminButtons.indexOf(b);state.adminButtons[ia]=b;state.adminButtons[ib]=a;}}
+        if(k==="tool"){var lay=L();lay.toolsOrder=lay.toolsOrder||{};var ord=tools().map(function(x){return x.k;});arrMove(ord,i,dir);lay.toolsOrder[pg]=ord;}
+        apply();return;}
+      var v=e.target.closest("[data-ar-vis]");if(v){var kk=v.getAttribute("data-ar-vis"),ii=+v.getAttribute("data-i");
+        if(kk==="sec"){var it=secs()[ii];it.show=it.show===false;}
+        if(kk==="btn"){var bb=btns()[ii];bb.active=bb.active===false;}
+        if(kk==="tool"){var lay2=L();lay2.toolsHidden=lay2.toolsHidden||{};var hh=(lay2.toolsHidden[pg]||[]).slice(),key=tools()[ii].k,p=hh.indexOf(key);if(p>=0) hh.splice(p,1);else hh.push(key);lay2.toolsHidden[pg]=hh;}
+        apply();}
+    });
+    d.querySelector("[data-ar-done]").addEventListener("click",function(){d.close();toast("Página organizada.","success");});
+  });
+};
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -10355,7 +10423,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.15.1";var APP_BUILD=1795993890053;
+var APP_VERSION="4.16.0";var APP_BUILD=1795994484856;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
