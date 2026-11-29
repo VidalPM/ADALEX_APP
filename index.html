@@ -6172,7 +6172,7 @@ A.srvTest=function(){
   var u=v("srv_url").trim();if(u!==String(state.church.serverUrl||"")){A.srvSave();}
   if(!serverUrl()){toast("Informe o link do servidor.","error");return;}
   toast("Testando…");
-  serverGet("meta").then(function(t){var j=JSON.parse(t);if(j&&j.ok) toast("✅ Conectado! Última publicação no servidor: "+(Number(j.out.publishedAt)?fmtDateTime(Number(j.out.publishedAt)):"nenhuma ainda")+".","success");else toast("O servidor respondeu com erro: "+(j&&j.msg||"?"),"error");})
+  serverGet("meta").then(function(t){if(/<html|<!doctype/i.test(t)){toast("⚠️ O link responde, mas o Apps Script está com o Codigo.gs antigo. Cole o Codigo.gs novo e implante uma Nova versão.","error");return;}var j=JSON.parse(t);if(j&&j.ok) toast("✅ Conectado! Última publicação no servidor: "+(Number(j.out.publishedAt)?fmtDateTime(Number(j.out.publishedAt)):"nenhuma ainda")+".","success");else toast("O servidor respondeu com erro: "+(j&&j.msg||"?"),"error");})
     .catch(function(e){toast("Não foi possível conectar: "+(e&&e.message||e)+". Confira o link e se a implantação está como “Qualquer pessoa”.","error");});
 };
 function tabBackup(){
@@ -8557,7 +8557,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.6.1";var APP_BUILD=1795920992668;
+var APP_VERSION="4.6.2";var APP_BUILD=1795922041463;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -9169,7 +9169,7 @@ function serverUrl(){var u=String((state&&state.church&&state.church.serverUrl)|
 function HAS_SERVER(){return IS_GAS||!!serverUrl();}
 function serverPost(fn,args){
   return fetch(serverUrl(),{method:"POST",body:JSON.stringify({fn:fn,args:args||[]}),redirect:"follow"})
-    .then(function(r){return r.text();}).then(function(t){var j;try{j=JSON.parse(t);}catch(e){throw new Error("Resposta inválida do servidor.");}if(!j.ok) throw new Error(j.msg||"Erro no servidor.");return j.out;});
+    .then(function(r){return r.text();}).then(function(t){var j;try{j=JSON.parse(t);}catch(e){throw new Error(/<html|<!doctype/i.test(t)?"O Apps Script está com o Codigo.gs antigo. Cole o Codigo.gs novo e faça Implantar → Gerenciar implantações → editar → Nova versão.":"Resposta inválida do servidor.");}if(!j.ok) throw new Error(j.msg||"Erro no servidor.");return j.out;});
 }
 function serverGet(op){
   return fetch(serverUrl()+"?api="+op+"&t="+Date.now(),{redirect:"follow",cache:"no-store"}).then(function(r){return r.text();});
