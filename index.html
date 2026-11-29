@@ -3385,7 +3385,21 @@ function privTouch(){priv().updatedAt=Date.now();save();}
 function ebdOf(uid){return uid?priv().ebdEnroll.filter(function(e){return e.userId===uid&&e.status!=="Inativo"&&e.status!=="Transferido";})[0]||null:null;}
 function titherOf(uid){return uid?priv().tithers.filter(function(t){return t.userId===uid&&t.status!=="Inativo";})[0]||null:null;}
 function ebdClassName(id){var c=priv().ebdClasses.filter(function(x){return x.id===id;})[0];return c?c.name:"Sem classe";}
-function nextEnrollNum(){var m=0;priv().ebdEnroll.forEach(function(e){var n=parseInt(e.num,10);if(n>m) m=n;});return String(m+1).padStart(4,"0");}
+/* Nº de matrícula: o código de membro; quem não tem código ganha um código da EBD (EBD0001, EBD0002…) */
+function nextEbdCode(){var m=0;priv().ebdEnroll.forEach(function(e){var r=String(e.num||"").match(/^EBD(\d+)$/i);if(r){var n=parseInt(r[1],10);if(n>m) m=n;}});return "EBD"+String(m+1).padStart(4,"0");}
+function enrollNumFor(e){
+  var u=e&&e.userId?findUser(e.userId):null;
+  if(u&&String(u.memberCode||"").trim()) return String(u.memberCode).trim();
+  if(e&&/^EBD\d+$/i.test(String(e.num||""))) return String(e.num).toUpperCase();
+  return nextEbdCode();
+}
+function nextEnrollNum(e){return enrollNumFor(e||{});}
+function fixEnrollNums(){
+  var P=priv(),changed=false;
+  P.ebdEnroll.forEach(function(e){var n=enrollNumFor(e);if(n!==e.num){e.num=n;changed=true;}});
+  if(changed) P.updatedAt=Date.now();
+  return changed;
+}
 function memberDatalist(id){return '<datalist id="'+id+'">'+state.users.map(function(u){return '<option value="'+esc(u.name)+'">';}).join("")+"</datalist>";}
 function todayISO(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function fmtISO(s){var m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]:(s||"");}
@@ -3433,6 +3447,7 @@ function ebdRecentCallsHtml(){
 }
 A.ebdLessonReport=function(el){var c=priv().ebdCalls.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(c) reportLesson(c);};
 function tabEbd(){
+  if(fixEnrollNums()) save();
   var P=priv(),q=String(ui.ebdQ||"").toLowerCase(),cf=ui.ebdClass||"";
   var list=P.ebdEnroll.filter(function(e){return (!cf||e.classId===cf)&&(!q||(e.name+" "+e.num).toLowerCase().indexOf(q)>=0);})
     .sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
@@ -3441,7 +3456,7 @@ function tabEbd(){
     if(ui.ebdEdit===e.id) return '<div class="card" id="en_'+e.id+'" style="display:grid;gap:.6rem;margin-bottom:.6rem;border:2px solid var(--p4-primary,#4a5d78)"><b>Editar matrícula nº '+esc(e.num)+'</b>'+enrollFormHtml(e,"ene_")+'<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-main btn-sm" data-act="ebdSave" data-id="'+e.id+'">Salvar</button><button class="btn-soft btn-sm" data-act="ebdCancel">Cancelar</button></div></div>';
     var u=e.userId?findUser(e.userId):null,age=ageOf(e.birth);
     return '<div class="card" id="en_'+e.id+'" style="display:flex;gap:.6rem;align-items:center;margin-bottom:.45rem;padding:.65rem">'+avatar(u&&u.photo,e.name,42)+
-      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:.88rem">'+esc(e.name)+(u?' <span class="help" title="Ligado ao cadastro de membro">🔗</span>':"")+'</div><div class="help" style="margin:0">Nº '+esc(e.num)+" • "+esc(ebdClassName(e.classId))+(age!==""?" • "+age+" anos":"")+" • "+esc(e.status||"Ativo")+(titherOf(e.userId)?" • 💰 Dizimista":"")+"</div></div>"+
+      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:.88rem">'+esc(e.name)+(u?' <span class="help" title="Ligado ao cadastro de membro">🔗</span>':"")+'</div><div class="help" style="margin:0">Matrícula '+esc(e.num)+" • "+esc(ebdClassName(e.classId))+(age!==""?" • "+age+" anos":"")+" • "+esc(e.status||"Ativo")+(titherOf(e.userId)?" • 💰 Dizimista":"")+"</div></div>"+
       '<button class="btn-soft btn-sm" data-act="ebdCardOne" data-id="'+e.id+'" title="Gerar carteira">🪪</button><button class="btn-soft btn-sm" data-act="ebdEdit" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="ebdDel" data-id="'+e.id+'">✕</button></div>';
   }).join("");
   var classes=P.ebdClasses.map(function(c){
@@ -3467,7 +3482,7 @@ function tabEbd(){
 }
 A.ebdAdd=function(){var e=readEnrollForm("enn_");if(!e.name){toast("Informe o nome do aluno.","error");return;}
   if(e.userId&&ebdOf(e.userId)){toast(e.name+" já está matriculado(a).","error");return;}
-  e.id="en"+Date.now();e.num=nextEnrollNum();priv().ebdEnroll.push(e);ui.ebdNewOpen=false;syncMinorFromEnroll(e);privTouch();render();
+  e.id="en"+Date.now();e.num=nextEnrollNum(e);priv().ebdEnroll.push(e);ui.ebdNewOpen=false;syncMinorFromEnroll(e);privTouch();render();
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.75rem;text-align:center"><div style="font-size:2.2rem">✅</div><div style="font-weight:900;font-size:1.05rem">Matrícula nº '+esc(e.num)+' salva!</div><div class="help" style="margin:0">'+esc(e.name)+" • "+esc(ebdClassName(e.classId))+'</div>'+
     '<div style="display:grid;gap:.45rem;margin-top:.3rem"><button class="btn-main" data-en-more>➕ Cadastrar mais uma matrícula</button><button class="btn-soft" data-en-card>🪪 Gerar a carteira deste aluno</button><button class="btn-soft" data-en-exit>Sair</button></div></div>',function(d){
     d.querySelector("[data-en-more]").addEventListener("click",function(){d.close();ui.ebdNewOpen=true;ui.ebdLastClass=e.classId;render();
@@ -3478,7 +3493,7 @@ A.ebdAdd=function(){var e=readEnrollForm("enn_");if(!e.name){toast("Informe o no
 };
 A.ebdEdit=function(el){ui.ebdEdit=el.getAttribute("data-id");render();setTimeout(function(){var x=document.getElementById("en_"+ui.ebdEdit);if(x) x.scrollIntoView({block:"center"});},40);};
 A.ebdCancel=function(){ui.ebdEdit=null;render();};
-A.ebdSave=function(el){var id=el.getAttribute("data-id");var e=priv().ebdEnroll.filter(function(x){return x.id===id;})[0];if(!e) return;var n=readEnrollForm("ene_");if(!n.name){toast("Informe o nome.","error");return;}Object.assign(e,n);syncMinorFromEnroll(e);ui.ebdEdit=null;privTouch();render();toast("Matrícula salva.","success");};
+A.ebdSave=function(el){var id=el.getAttribute("data-id");var e=priv().ebdEnroll.filter(function(x){return x.id===id;})[0];if(!e) return;var n=readEnrollForm("ene_");if(!n.name){toast("Informe o nome.","error");return;}Object.assign(e,n);e.num=enrollNumFor(e);syncMinorFromEnroll(e);ui.ebdEdit=null;privTouch();render();toast("Matrícula salva.","success");};
 A.ebdDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta matrícula? (Para manter o histórico, prefira mudar a situação para Inativo.)",function(){priv().ebdEnroll=priv().ebdEnroll.filter(function(x){return x.id!==id;});privTouch();render();toast("Matrícula excluída.");});};
 A.ebdSearch=function(){ui.ebdQ=v("ebd_q");ui.ebdClass=v("ebd_cf");render();};
 A.ebdFilter=function(){ui.ebdClass=v("ebd_cf");render();};
@@ -3488,7 +3503,7 @@ A.ebdBatch=function(){
     var p=l.split(/;|\t|\|/).map(function(x){return x.trim();});var u=findMemberByName(p[0]);
     var cl=p[1]?P.ebdClasses.filter(function(c){return c.name.toLowerCase().indexOf(p[1].toLowerCase())===0;})[0]:null;
     if(u&&ebdOf(u.id)){dup++;return;}
-    P.ebdEnroll.push({id:"en"+(Date.now()+i),num:nextEnrollNum(),name:u?u.name:p[0],userId:u?u.id:"",classId:cl?cl.id:"",date:todayISO(),status:"Ativo"});n++;
+    var ne={id:"en"+(Date.now()+i),name:u?u.name:p[0],userId:u?u.id:"",classId:cl?cl.id:"",date:todayISO(),status:"Ativo"};ne.num=nextEnrollNum(ne);P.ebdEnroll.push(ne);n++;
   });
   privTouch();render();toast(n+" matriculado(s)"+(dup?", "+dup+" já estavam":"")+".","success");
 };
@@ -3587,7 +3602,7 @@ function applyMemberFlags(u){
   var eb=document.getElementById("us_ebd"),dz=document.getElementById("us_diz");if(!eb&&!dz) return;
   var P=priv(),changed=false;
   if(eb){var e=ebdOf(u.id);
-    if(eb.checked&&!e){var old=P.ebdEnroll.filter(function(x){return x.userId===u.id;})[0];if(old) old.status="Ativo";else P.ebdEnroll.push({id:"en"+Date.now(),num:nextEnrollNum(),name:u.name,userId:u.id,classId:"",date:todayISO(),status:"Ativo"});changed=true;}
+    if(eb.checked&&!e){var old=P.ebdEnroll.filter(function(x){return x.userId===u.id;})[0];if(old) old.status="Ativo";else P.ebdEnroll.push({id:"en"+Date.now(),num:nextEnrollNum({userId:u.id}),name:u.name,userId:u.id,classId:"",date:todayISO(),status:"Ativo"});changed=true;}
     if(!eb.checked&&e){e.status="Inativo";changed=true;}}
   if(dz){var t=titherOf(u.id);
     if(dz.checked&&!t){var o2=P.tithers.filter(function(x){return x.userId===u.id;})[0];if(o2) o2.status="Ativo";else P.tithers.push({id:"ti"+Date.now(),name:u.name,userId:u.id,since:todayISO(),status:"Ativo"});changed=true;}
@@ -6989,7 +7004,7 @@ A.saveUser=function(){
   var P0=priv();P0.memberBirth=P0.memberBirth||{};
   if(bIso) P0.memberBirth[target.id]=bIso;else delete P0.memberBirth[target.id];
   if(bIso){var ag=ageOf(bIso);if(ag!==""&&ag<12){data.accessPassword="";data.perms={};data.pages={};}}
-  if(editing){Object.assign(editing,data);applyMemberFlags(editing);}
+  if(editing){Object.assign(editing,data);applyMemberFlags(editing);fixEnrollNums();}
   else{Object.assign(target,data);state.users.push(target);}
   syncMinorFlag(target);if(!bIso&&target.minorUntil&&todayISO()>=target.minorUntil) delete target.minorUntil;
   P0.updatedAt=Date.now();
@@ -8525,7 +8540,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.5.0";var APP_BUILD=1795912879980;
+var APP_VERSION="4.5.1";var APP_BUILD=1795913892072;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -9359,4 +9374,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2014045-->
+<!--ADALEX_FIM:2014830-->
