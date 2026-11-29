@@ -3464,7 +3464,7 @@ function tabEbd(){
     var u=e.userId?findUser(e.userId):null,age=ageOf(e.birth);
     return '<div class="card" id="en_'+e.id+'" style="display:flex;gap:.6rem;align-items:center;margin-bottom:.45rem;padding:.65rem">'+avatar(u&&u.photo,e.name,42)+
       '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:.88rem">'+esc(e.name)+(u?' <span class="help" title="Ligado ao cadastro de membro">🔗</span>':"")+'</div><div class="help" style="margin:0">Matrícula '+esc(e.num)+" • "+esc(studentTypeOf(e))+" • "+esc(ebdClassName(e.classId))+(age!==""?" • "+age+" anos":"")+" • "+esc(e.status||"Ativo")+(titherOf(e.userId)?" • 💰 Dizimista":"")+"</div></div>"+
-      '<button class="btn-soft btn-sm" data-act="ebdCardOne" data-id="'+e.id+'" title="Gerar carteira">🪪</button><button class="btn-soft btn-sm" data-act="ebdEdit" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="ebdDel" data-id="'+e.id+'">✕</button></div>';
+      '<button class="btn-soft btn-sm" data-act="ebdBoletim" data-id="'+e.id+'" title="Boletim individual">📄</button><button class="btn-soft btn-sm" data-act="ebdCardOne" data-id="'+e.id+'" title="Gerar carteira">🪪</button><button class="btn-soft btn-sm" data-act="ebdEdit" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="ebdDel" data-id="'+e.id+'">✕</button></div>';
   }).join("");
   var classes=P.ebdClasses.map(function(c){
     var n=P.ebdEnroll.filter(function(e){return e.classId===c.id&&ebdActive(e);}).length;
@@ -3533,19 +3533,19 @@ function tabTithers(){
   var act=P.tithers.filter(function(t){return t.status!=="Inativo";}).length;
   var rows=list.map(function(t){
     var u=t.userId?findUser(t.userId):null;
-    if(ui.tiEdit===t.id) return '<div class="card" id="ti_'+t.id+'" style="display:grid;gap:.55rem;margin-bottom:.5rem;border:2px solid var(--p4-primary,#4a5d78)"><b>Editar dizimista</b><div class="safe-grid-sm">'+
+    if(false) return '<div class="card" id="ti_'+t.id+'" style="display:grid;gap:.55rem;margin-bottom:.5rem;border:2px solid var(--p4-primary,#4a5d78)"><b>Editar dizimista</b><div class="safe-grid-sm">'+
       '<div><label class="lbl">Nome</label><input class="fld" id="tie_name" list="ti_members2" value="'+esc(t.name)+'">'+memberDatalist("ti_members2")+'</div>'+field("Nº do envelope / cartão","tie_env",t.envelope||"")+
       '<div><label class="lbl">Dizimista desde</label><input class="fld" type="date" id="tie_since" value="'+esc(t.since||"")+'"></div><div><label class="lbl">Situação</label><select class="fld" id="tie_status"><option'+(t.status!=="Inativo"?" selected":"")+'>Ativo</option><option'+(t.status==="Inativo"?" selected":"")+'>Inativo</option></select></div></div>'+
       areaF("Observações","tie_notes",t.notes||"","",2)+'<div style="display:flex;gap:.4rem"><button class="btn-main btn-sm" data-act="tiSave" data-id="'+t.id+'">Salvar</button><button class="btn-soft btn-sm" data-act="tiCancel">Cancelar</button></div></div>';
     return '<div class="card" id="ti_'+t.id+'" style="display:flex;gap:.6rem;align-items:center;margin-bottom:.45rem;padding:.65rem">'+avatar(u&&u.photo,t.name,40)+
       '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:.88rem">'+esc(t.name)+(u?' <span class="help">🔗</span>':"")+'</div><div class="help" style="margin:0">'+[t.envelope?"Envelope "+t.envelope:"",t.since?"desde "+fmtISO(t.since):"",t.status||"Ativo",ebdOf(t.userId)?"📖 Aluno(a) EBD":""].filter(Boolean).map(esc).join(" • ")+"</div></div>"+
-      '<button class="btn-soft btn-sm" data-act="tiEdit" data-id="'+t.id+'">✏️</button><button class="btn-danger btn-sm" data-act="tiDel" data-id="'+t.id+'">✕</button></div>';
+      '<button class="btn-soft btn-sm" data-act="tiContrib" data-id="'+t.id+'" title="Lançar contribuição">💵</button><button class="btn-soft btn-sm" data-act="tiQrOne" data-id="'+t.id+'" title="QR do envelope">🔳</button><button class="btn-soft btn-sm" data-act="tiEdit" data-id="'+t.id+'">✏️</button><button class="btn-danger btn-sm" data-act="tiDel" data-id="'+t.id+'">✕</button></div>';
   }).join("");
   return hd("Tesouraria — Rol de Dizimistas","Lista ligada aos membros. Quem está aqui aparece como “Dizimista” na ficha do membro e nos documentos. Informação privada: não vai para o link público.")+
     privNoteHtml()+
     '<div class="card" style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:.7rem"><div><div style="font-size:1.4rem;font-weight:900">'+act+'</div><div class="help" style="margin:0">dizimistas ativos</div></div></div>'+
-    '<div class="card" style="display:grid;gap:.5rem;margin-bottom:.7rem"><b>Adicionar dizimista</b><div class="safe-grid-sm"><div><label class="lbl">Membro</label><input class="fld" id="tin_name" list="ti_members" placeholder="Digite ou escolha o nome">'+memberDatalist("ti_members")+'</div>'+field("Nº do envelope / cartão (opcional)","tin_env","")+
-    '<div><label class="lbl">Dizimista desde</label><input class="fld" type="date" id="tin_since" value="'+todayISO()+'"></div></div><button class="btn-main" data-act="tiAdd">Adicionar ao rol</button></div>'+
+    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="tiAdd">➕ Novo dizimista</button><button class="btn-main" data-act="tiScan">📷 Ler QR do envelope</button><button class="btn-soft" data-act="tiQrBatch">🔳 QR dos envelopes em lote</button></div>'+
+    contribsHtml()+
     '<details class="card" style="margin-bottom:.7rem"><summary style="font-weight:800;cursor:pointer">📋 Adicionar em lote</summary><div style="display:grid;gap:.5rem;margin-top:.6rem"><p class="help" style="margin:0">Um nome por linha (pode acrescentar ; nº do envelope).</p><textarea class="fld" id="ti_batch" rows="6"></textarea><button class="btn-main" data-act="tiBatch">Adicionar da lista</button></div></details>'+
     '<div class="card" style="display:flex;gap:.5rem;margin-bottom:.6rem"><input class="fld" id="ti_q" placeholder="Procurar dizimista ou envelope" value="'+esc(ui.tiQ||"")+'"><button class="btn-soft btn-sm" data-act="tiSearch">Procurar</button></div>'+
     (rows||'<p class="help">Nenhum dizimista no rol ainda.</p>');
@@ -3603,6 +3603,7 @@ function memberFlagsHtml(uid){
   return '<div class="card" style="display:grid;gap:.45rem;padding:.75rem;background:#f8fafc"><b style="font-size:.88rem">EBD e Tesouraria</b>'+
     '<label class="vp-chip'+(e?" on":"")+'"><input type="checkbox" id="us_ebd"'+(e?" checked":"")+'> 📖 Aluno(a) da EBD'+(e?" — "+esc(ebdClassName(e.classId))+" (nº "+esc(e.num)+")":"")+"</label>"+
     '<label class="vp-chip'+(t?" on":"")+'"><input type="checkbox" id="us_diz"'+(t?" checked":"")+'> 💰 Dizimista'+(t&&t.envelope?" — envelope "+esc(t.envelope):"")+"</label>"+
+    (e?'<button type="button" class="btn-soft btn-sm" data-act="ebdBoletim" data-id="'+e.id+'">📄 Boletim individual da EBD</button>':"")+
     '<p class="help" style="margin:0">Marcar aqui matricula na EBD / põe no rol de dizimistas (e vice-versa). Os detalhes ficam nas abas “EBD — Matrículas” e “Tesouraria — Dizimistas”.</p></div>';
 }
 function applyMemberFlags(u){
@@ -3875,7 +3876,7 @@ A.ebdCall=function(el){
         "</div>"+
         '<div class="card" style="display:grid;gap:.4rem;padding:.7rem"><div style="display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap"><b style="font-size:.88rem">Alunos ('+studs.length+') — marque quem veio</b><span style="display:flex;gap:.3rem;flex-wrap:wrap"><button type="button" class="btn-main btn-sm" data-qr-scan>📷 Ler QR das carteiras</button><button type="button" class="btn-soft btn-sm" data-all="1">Todos presentes</button><button type="button" class="btn-soft btn-sm" data-all="0">Limpar</button></span></div>'+
           '<p class="help" style="margin:0">Leia o QR da carteira com a câmera ou marque à mão. Quem não for marcado recebe <b>falta automaticamente</b>.</p>'+
-          (studs.length?studs.map(function(e){var on=call.present.indexOf(e.id)>=0,sc=call.scans&&call.scans[e.id];var hr=sc?new Date(sc).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";return '<div style="display:flex;gap:.35rem;align-items:center"><label class="vp-chip'+(on?" on":"")+'" style="justify-content:flex-start;border-radius:12px;flex:1"><input type="checkbox" data-st="'+e.id+'"'+(on?" checked":"")+'> '+esc(e.name)+(hr?' <small style="opacity:.75;margin-left:auto">📷 '+hr+'</small>':"")+"</label>"+(on?'<button type="button" class="btn-danger btn-sm" data-unpres="'+e.id+'" title="Excluir a presença">🗑️</button>':"")+"</div>";}).join(""):'<p class="help" style="margin:0">Nenhum aluno ativo matriculado nesta classe.</p>')+
+          (studs.length?studs.map(function(e){var on=call.present.indexOf(e.id)>=0,sc=call.scans&&call.scans[e.id];var hr=sc?new Date(sc).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";return '<div style="display:flex;gap:.35rem;align-items:center"><label class="vp-chip'+(on?" on":"")+'" style="justify-content:flex-start;border-radius:12px;flex:1"><input type="checkbox" data-st="'+e.id+'"'+(on?" checked":"")+'> '+esc(e.name)+(hr?' <small style="opacity:.75;margin-left:auto">📷 '+hr+'</small>':"")+"</label>"+(on?'<button type="button" class="btn-danger btn-sm" data-unpres="'+e.id+'" title="Excluir a presença">🗑️</button>':(function(){var j=call.justif&&call.justif[e.id];return '<label class="vp-chip'+(j?" on":"")+'" style="white-space:nowrap;font-size:.78rem;'+(j?"background:#dcfce7;border-color:#86efac":"")+'" title="Justificar a falta"><input type="checkbox" data-just="'+e.id+'"'+(j?" checked":"")+'> 📝 '+(j?esc(j.reason):"Justificar")+"</label>";})())+"</div>";}).join(""):'<p class="help" style="margin:0">Nenhum aluno ativo matriculado nesta classe.</p>')+
           '<div class="help" style="margin:0" data-cnt></div></div>'+
         '<div class="safe-grid-sm"><div><label class="lbl">Visitantes</label><input class="fld" type="number" min="0" data-c="visitors" value="'+esc(call.visitors)+'"></div>'+
           '<div><label class="lbl">Bíblias</label><input class="fld" type="number" min="0" data-c="bibles" value="'+esc(call.bibles)+'"></div>'+
@@ -3900,7 +3901,11 @@ A.ebdCall=function(el){
       if(t.matches('[data-c="classId"]')||t.matches('[data-c="date"]')){sync();if(t.matches('[data-c="classId"]')){call.present=[];call.scans={};call.teacher=classTeachers(cls()).filter(Boolean)[0]||"";}loadExisting();draw();return;}
       if(t.name==="cl_tp"){sync();draw();return;}
       if(t.matches("[data-sub-sel]")){var tx=body.querySelector("[data-sub-txt]");if(tx){tx.style.display=t.value==="__outro"?"":"none";if(t.value==="__outro") tx.focus();}return;}
-      if(t.matches("[data-st]")){if(!t.checked&&call.scans) delete call.scans[t.getAttribute("data-st")];sync();draw();}
+      if(t.matches("[data-st]")){var sid0=t.getAttribute("data-st");if(!t.checked&&call.scans) delete call.scans[sid0];if(t.checked&&call.justif) delete call.justif[sid0];sync();draw();}
+      if(t.matches("[data-just]")){var jid=t.getAttribute("data-just"),je=P.ebdEnroll.filter(function(x){return x.id===jid;})[0]||{name:""};sync();
+        if(t.checked){t.checked=false;openJustifPicker(je.name,call.justif&&call.justif[jid],function(j){if(!call.justif) call.justif={};call.justif[jid]=j;draw();toast("Falta justificada: "+je.name+" — "+j.reason,"success");});}
+        else{t.checked=true;openConfirm("Remover a justificativa de "+je.name+"?",function(){if(call.justif) delete call.justif[jid];draw();});}
+        return;}
     });
     body.addEventListener("click",function(e){
       if(e.target.closest("[data-qr-scan]")){
@@ -3928,6 +3933,7 @@ A.ebdCall=function(el){
       if(!call.date||!call.classId){toast("Escolha a data e a classe.","error");return;}
       if(call.teacherPresent==="nao"&&!call.substitute){toast("Informe quem substituiu o professor.","error");return;}
       if(call.scans) Object.keys(call.scans).forEach(function(k){if(call.present.indexOf(k)<0) delete call.scans[k];});
+      if(call.justif) Object.keys(call.justif).forEach(function(k){if(call.present.indexOf(k)>=0) delete call.justif[k];});
       call.enrolled=ebdStudentsOf(call.classId).length;
       call.absent=ebdStudentsOf(call.classId).filter(function(e){return call.present.indexOf(e.id)<0;}).map(function(e){return e.id;}); /* falta automática */
       ["visitors","bibles","mags"].forEach(function(k){call[k]=parseInt(call[k],10)||0;});
@@ -3946,7 +3952,7 @@ function money(n){return "R$ "+n.toFixed(2).replace(".",",");}
 function callStats(c){var pres=(c.present||[]).length,mat=c.enrolled||ebdStudentsOf(c.classId).length;return {mat:mat,pres:pres,aus:Math.max(0,mat-pres),vis:c.visitors||0,total:pres+(c.visitors||0),freq:mat?Math.round(pres*100/mat):0,off:offNum(c.offering)};}
 function reportShell(title,inner){
   /* A4 retrato: a página é ajustada (zoom) para caber numa única folha sempre que possível */
-  var css='@page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#e7e5e4}body{font-family:Arial,Helvetica,sans-serif;color:#1c1917;font-size:10.5px;line-height:1.25}'+
+  var css='@page{size:A4 portrait;margin:9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;padding:0;background:#e7e5e4}body{font-family:Arial,Helvetica,sans-serif;color:#1c1917;font-size:10.5px;line-height:1.25}'+
     '#pg{width:192mm;margin:8px auto;background:#fff;padding:0}#pg .in{padding:0}'+
     'h1{font-size:15px;margin:0}h2{font-size:12px;margin:9px 0 4px}h3{font-size:11px;margin:4px 0}.sub{color:#57534e;margin:2px 0 6px}'+
     'table{width:100%;border-collapse:collapse;margin:3px 0}th,td{border:1px solid #a8a29e;padding:2.5px 4px;text-align:left;vertical-align:top}th{background:#f5f5f4}td.n,th.n{text-align:right;white-space:nowrap}'+
@@ -5709,9 +5715,9 @@ function reportQuarter(q){
     "<tr><th colspan=3>TOTAL DO TRIMESTRE</th><th class=n>"+G.mat+"</th><th class=n>"+G.pres+"</th><th class=n>"+(G.mat-G.pres)+"</th><th class=n>"+G.vis+"</th><th class=n>"+(G.pres+G.vis)+"</th><th class=n>"+(G.mat?Math.round(G.pres*100/G.mat):0)+"%</th><th class=n>"+money(G.off)+"</th></tr></table>"+
     rankTwoCols("🏆 Ranking de presença entre classes (trimestre)",agg,"freq",RANK_FREQ,"Frequência")+
     rankTwoCols("🏆 Ranking de ofertas por classe (trimestre)",agg,"off",RANK_OFF,"Ofertas")+
-    "<h2>🎖️ Ranking de alunos por presença</h2><p class=sub>Nota de referência = 10 × (aulas assistidas ÷ aulas ministradas na classe). Certificado para nota "+numBR(certMin())+" ou mais.</p>"+
+    "<h2>🎖️ Ranking de alunos por presença</h2><p class=sub>Nota de referência = 10 × (aulas assistidas + metade das faltas justificadas por "+esc(halfLabels().join(", ").toLowerCase())+") ÷ aulas ministradas na classe. “+Nj” = faltas justificadas que valem 50%. Certificado para nota "+numBR(certMin())+" ou mais.</p>"+
     (function(){
-      function row(x,i,short){return "<tr"+(x.cert?"":' style="color:#78716c"')+"><td class=n>"+(i+1)+"º</td><td>"+esc(x.e.name)+"</td><td>"+esc(ebdClassName(x.e.classId))+"</td><td class=n>"+x.p+"/"+x.aulas+"</td>"+(short?"":"<td class=n>"+Math.round(x.pct*100)+"%</td>")+"<td class=n><b>"+numBR(x.nota)+"</b></td><td>"+(x.cert?"✅":"—")+"</td></tr>";}
+      function row(x,i,short){return "<tr"+(x.cert?"":' style="color:#78716c"')+"><td class=n>"+(i+1)+"º</td><td>"+esc(x.e.name)+"</td><td>"+esc(ebdClassName(x.e.classId))+"</td><td class=n>"+x.p+"/"+x.aulas+(x.jh?' <small style="color:#15803d">+'+x.jh+"j</small>":"")+"</td>"+(short?"":"<td class=n>"+Math.round(x.pct*100)+"%</td>")+"<td class=n><b>"+numBR(x.nota)+"</b></td><td>"+(x.cert?"✅":"—")+"</td></tr>";}
       function tb(L,off,short){return "<table><tr><th class=n>#</th><th>Aluno</th><th>Classe</th><th class=n>Pres./Aulas</th>"+(short?"":"<th class=n>%</th>")+"<th class=n>Nota</th><th>Cert.</th></tr>"+L.map(function(x,i){return row(x,i+off,short);}).join("")+"</table>";}
       if(st.length<=22) return tb(st,0,false);
       var h=Math.ceil(st.length/2);return '<div class="cols">'+tb(st.slice(0,h),0,true)+tb(st.slice(h),h,true)+"</div>";
@@ -5888,6 +5894,303 @@ A.ebdCertCfg=function(){
     });
   });
 };
+
+/* ===================== JUSTIFICATIVAS + BOLETIM INDIVIDUAL ===================== */
+function ebdJustifs(){var P=priv();if(!P.ebdJustifs||!P.ebdJustifs.length) P.ebdJustifs=[{label:"Enfermidade",half:true},{label:"Trabalho",half:true},{label:"Estudo",half:true},{label:"Viagem",half:false},{label:"Motivo familiar",half:false},{label:"Outro",half:false}];return P.ebdJustifs;}
+function justifHalf(label){var j=ebdJustifs().filter(function(x){return x.label===label;})[0];return j?!!j.half:/enferm|doen|sa[uú]de|trabalh|estud|escol|facul|prova/i.test(String(label||""));}
+function halfLabels(){return ebdJustifs().filter(function(x){return x.half;}).map(function(x){return x.label;});}
+/* desempenho de um aluno num intervalo de datas: assistida = 1 ponto-aula, justificada (enfermidade/trabalho/estudo) = 0,5 */
+function studentStats(e,from,to){
+  var calls=priv().ebdCalls.filter(function(c){return (!from||c.date>=from)&&(!to||c.date<=to);});
+  var dates={};calls.forEach(function(c){if(c.classId===e.classId) dates[c.date]=1;});
+  var ds=Object.keys(dates).sort(),rows=[],p=0,jh=0,jo=0;
+  ds.forEach(function(dt){
+    var same=calls.filter(function(c){return c.date===dt;}),cl=same.filter(function(c){return c.classId===e.classId;})[0]||{};
+    var pres=same.some(function(c){return (c.present||[]).indexOf(e.id)>=0;});
+    var js=null;same.forEach(function(c){if(c.justif&&c.justif[e.id]) js=c.justif[e.id];});
+    var st=pres?"P":(js?(justifHalf(js.reason)?"JH":"J"):"F");
+    if(st==="P") p++;else if(st==="JH") jh++;else if(st==="J") jo++;
+    rows.push({date:dt,lesson:cl.lesson||"",title:cl.title||"",st:st,j:js});
+  });
+  var aulas=ds.length,pts=p+jh*.5,nota=aulas?Math.min(10,Math.round(pts*10/aulas*10)/10):0;
+  return {aulas:aulas,p:p,jh:jh,jo:jo,f:aulas-p,pct:aulas?p/aulas:0,nota:nota,rows:rows,val:aulas?10/aulas:0};
+}
+quarterStudents=function(q){
+  var r=quarterRange(q);
+  return priv().ebdEnroll.filter(ebdActive).map(function(e){var s=studentStats(e,r.from,r.to);return {e:e,aulas:s.aulas,p:s.p,jh:s.jh,jo:s.jo,pct:s.pct,nota:s.nota,cert:s.aulas>0&&s.nota>=certMin()};})
+    .filter(function(x){return x.aulas;}).sort(function(a,b){return b.nota-a.nota||b.pct-a.pct||String(a.e.name).localeCompare(String(b.e.name),"pt-BR");});
+};
+/* popup para escolher a justificativa */
+function openJustifPicker(name,cur,cb){
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📝 Justificar falta</div><div class="help" style="margin:0"><b>'+esc(name)+'</b></div><div data-jp-body></div></div>',function(d){
+    var body=d.querySelector("[data-jp-body]"),editing=false,sel=cur&&cur.reason||"";
+    function draw(){
+      var L=ebdJustifs();
+      if(!editing){
+        body.innerHTML='<div style="display:grid;gap:.35rem">'+L.map(function(j,i){return '<label class="vp-chip'+(sel===j.label?" on":"")+'" style="justify-content:flex-start;border-radius:12px"><input type="radio" name="jp_r" value="'+i+'"'+(sel===j.label?" checked":"")+"> "+esc(j.label)+(j.half?' <small style="margin-left:auto;color:#15803d;font-weight:800">vale 50%</small>':"")+"</label>";}).join("")+"</div>"+
+          '<div><label class="lbl" for="jp_note">Observação (opcional)</label><input class="fld" id="jp_note" value="'+esc(cur&&cur.note||"")+'" placeholder="Ex.: atestado médico"></div>'+
+          '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-main" data-jp="ok" style="flex:1">Justificar</button><button class="btn-soft" data-jp="edit">✏️ Editar lista</button></div>';
+      }else{
+        body.innerHTML='<p class="help" style="margin:0">Marque “vale 50%” nas justificativas que somam metade do valor da aula na média (ex.: enfermidade, trabalho, estudo).</p>'+
+          '<div style="display:grid;gap:.35rem" data-jp-list>'+L.map(function(j,i){return '<div style="display:flex;gap:.35rem;align-items:center"><input class="fld" data-jl="'+i+'" value="'+esc(j.label)+'" style="flex:1"><label class="vp-chip'+(j.half?" on":"")+'" style="white-space:nowrap"><input type="checkbox" data-jh="'+i+'"'+(j.half?" checked":"")+'> vale 50%</label><button type="button" class="btn-danger btn-sm" data-jdel="'+i+'">✕</button></div>';}).join("")+"</div>"+
+          '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-soft" data-jp="add">+ Adicionar</button><button class="btn-main" data-jp="savelist" style="flex:1">Salvar lista</button></div>';
+      }
+    }
+    function readList(){var L=[];body.querySelectorAll("[data-jl]").forEach(function(inp){var i=inp.getAttribute("data-jl"),t=inp.value.trim();if(t) L.push({label:t,half:!!body.querySelector('[data-jh="'+i+'"]').checked});});return L;}
+    draw();
+    body.addEventListener("change",function(e){if(e.target.name==="jp_r"){sel=ebdJustifs()[+e.target.value].label;body.querySelectorAll('input[name="jp_r"]').forEach(function(r){r.closest(".vp-chip").classList.toggle("on",r.checked);});}if(e.target.matches("[data-jh]")) e.target.closest(".vp-chip").classList.toggle("on",e.target.checked);});
+    body.addEventListener("click",function(e){var b=e.target.closest("[data-jp],[data-jdel]");if(!b) return;
+      if(b.hasAttribute("data-jdel")){var L=readList();L.splice(+b.getAttribute("data-jdel"),1);priv().ebdJustifs=L.length?L:[{label:"Outro",half:false}];draw();return;}
+      var a=b.getAttribute("data-jp");
+      if(a==="edit"){editing=true;draw();return;}
+      if(a==="add"){var L2=readList();L2.push({label:"Nova justificativa",half:false});priv().ebdJustifs=L2;draw();var ins=body.querySelectorAll("[data-jl]");if(ins.length){ins[ins.length-1].focus();ins[ins.length-1].select();}return;}
+      if(a==="savelist"){var L3=readList();if(!L3.length){toast("A lista precisa ter ao menos uma opção.","error");return;}priv().ebdJustifs=L3;privTouch();editing=false;draw();toast("Lista de justificativas salva.","success");return;}
+      if(a==="ok"){if(!sel){toast("Escolha a justificativa.","error");return;}var note=(body.querySelector("#jp_note")||{}).value||"";d._allowClose=true;d.close();cb({reason:sel,half:justifHalf(sel),note:note.trim(),at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""});}
+    });
+  });
+}
+/* ---------- BOLETIM ---------- */
+function boletimHtml(e){
+  var P=priv(),cl=P.ebdClasses.filter(function(c){return c.id===e.classId;})[0]||{},u=e.userId?findUser(e.userId):null,ch=state.church||{};
+  var calls=P.ebdCalls.filter(function(c){return c.classId===e.classId;});
+  var qs=calls.map(function(c){return quarterOf(c.date);}).filter(function(x,i,a){return x&&a.indexOf(x)===i;}).sort();
+  var ph=ebdPhotoSrc(e),birth=enrollBirth(e);
+  var h='<table><tr><th colspan=4 style="background:#1e3a5f;color:#fff">IGREJA</th></tr><tr><th>Igreja</th><td colspan=3>'+esc(ch.name||"")+"</td></tr>"+
+    (ch.address?"<tr><th>Endereço</th><td colspan=3>"+esc(ch.address)+"</td></tr>":"")+(ch.cnpj?"<tr><th>CNPJ</th><td>"+esc(ch.cnpj)+"</td><th>Superintendente</th><td>"+esc(cardCfg().superintendent||"—")+"</td></tr>":"")+
+    "<tr><th>Classe</th><td>"+esc(cl.name||"—")+"</td><th>Professor(es)</th><td>"+esc(classTeachers(cl).filter(Boolean).join(", ")||"—")+"</td></tr></table>";
+  h+='<table style="margin-top:6px"><tr><th colspan=5 style="background:#1e3a5f;color:#fff">ALUNO(A)</th></tr><tr>'+(ph?'<td rowspan=4 style="width:26mm;text-align:center"><img src="'+esc(ph)+'" style="width:24mm;height:32mm;object-fit:contain"></td>':"")+
+    "<th>Nome</th><td colspan=3><b>"+esc(e.name)+"</b></td></tr><tr><th>Matrícula nº</th><td>"+esc(e.num||"")+"</td><th>Tipo</th><td>"+esc(studentTypeOf(e))+"</td></tr>"+
+    "<tr><th>Data da matrícula</th><td>"+fmtISO(e.date)+"</td><th>Situação</th><td>"+esc(e.status||"Ativo")+"</td></tr>"+
+    "<tr><th>Nascimento</th><td>"+(birth?fmtISO(birth):"—")+"</td><th>Telefone</th><td>"+esc(e.phone||(u&&u.phone)||"—")+"</td></tr></table>";
+  /* notas por trimestre */
+  var allJ=[];
+  h+="<h2>📊 Notas e frequência por trimestre</h2><table><tr><th>Trimestre</th><th class=n>Aulas</th><th class=n>Presenças</th><th class=n>Faltas</th><th class=n>Justif. (50%)</th><th class=n>Outras justif.</th><th class=n>% presença</th><th class=n>Valor/aula</th><th class=n>Nota</th></tr>";
+  var last=null,tot={a:0,p:0,jh:0,jo:0};
+  qs.forEach(function(q){var r=quarterRange(q),s=studentStats(e,r.from,r.to);if(!s.aulas) return;last={q:q,s:s};tot.a+=s.aulas;tot.p+=s.p;tot.jh+=s.jh;tot.jo+=s.jo;
+    h+="<tr><td>"+esc(quarterLabel(q))+"</td><td class=n>"+s.aulas+"</td><td class=n>"+s.p+"</td><td class=n>"+s.f+"</td><td class=n>"+s.jh+"</td><td class=n>"+s.jo+"</td><td class=n>"+Math.round(s.pct*100)+"%</td><td class=n>"+numBR(s.val,2)+"</td><td class=n><b>"+numBR(s.nota)+"</b></td></tr>";});
+  if(!last) h+='<tr><td colspan=9 class="sub">Ainda não há chamadas registradas para a classe deste aluno.</td></tr>';
+  else h+="<tr><th>TOTAL</th><th class=n>"+tot.a+"</th><th class=n>"+tot.p+"</th><th class=n>"+(tot.a-tot.p)+"</th><th class=n>"+tot.jh+"</th><th class=n>"+tot.jo+"</th><th class=n>"+(tot.a?Math.round(tot.p*100/tot.a):0)+"%</th><th></th><th class=n>"+(tot.a?numBR(Math.min(10,(tot.p+tot.jh*.5)*10/tot.a)):"—")+"</th></tr>";
+  h+="</table>";
+  /* legenda */
+  if(last){var v=last.s.val;h+='<div style="margin:5px 0;background:#f8fafc;border:1px solid #d6d3d1;border-radius:5px;padding:5px 7px"><b>Legenda — '+esc(quarterLabel(last.q))+':</b> '+last.s.aulas+" aulas ministradas. Cada <b>aula assistida</b> vale <b>"+numBR(v,2)+"</b> ponto (10 ÷ "+last.s.aulas+"). Cada <b>falta justificada</b> por "+esc(halfLabels().join(", ").toLowerCase()||"—")+" vale <b>"+numBR(v/2,2)+"</b> ponto (50%). Demais faltas e justificativas: 0 ponto. Nota máxima: 10,0.</div>";}
+  /* aulas do trimestre atual */
+  if(last){var nm={P:"✅ Presente",F:"❌ Falta",JH:"📝 Falta justificada (50%)",J:"📝 Falta justificada"};
+    h+="<h2>🗓️ Aulas do "+esc(quarterLabel(last.q))+"</h2><table><tr><th class=n>Aula</th><th>Data</th><th>Lição</th><th>Situação</th><th>Justificativa</th><th class=n>Pontos</th></tr>"+
+      last.s.rows.map(function(r,i){var pt=r.st==="P"?last.s.val:(r.st==="JH"?last.s.val/2:0);return "<tr"+(r.st==="F"?' style="color:#b91c1c"':"")+"><td class=n>"+(i+1)+"ª</td><td>"+fmtISO(r.date)+"</td><td>"+esc((r.lesson?"nº "+r.lesson:"")+(r.title?" — "+r.title:""))+"</td><td>"+nm[r.st]+"</td><td>"+esc(r.j?r.j.reason+(r.j.note?" ("+r.j.note+")":""):"")+"</td><td class=n>"+numBR(pt,2)+"</td></tr>";}).join("")+"</table>";}
+  /* histórico de justificativas (todas as datas) */
+  P.ebdCalls.forEach(function(c){if(c.justif&&c.justif[e.id]) allJ.push({date:c.date,cls:c.classId,j:c.justif[e.id]});});
+  allJ.sort(function(a,b){return a.date<b.date?1:-1;});
+  h+="<h2>📝 Histórico de justificativas ("+allJ.length+")</h2>"+(allJ.length?"<table><tr><th>Data da aula</th><th>Classe</th><th>Justificativa</th><th>Observação</th><th>Vale 50%</th><th>Registrado por</th></tr>"+allJ.map(function(x){return "<tr><td>"+fmtISO(x.date)+"</td><td>"+esc(ebdClassName(x.cls))+"</td><td>"+esc(x.j.reason)+"</td><td>"+esc(x.j.note||"")+"</td><td>"+(justifHalf(x.j.reason)?"Sim":"Não")+"</td><td>"+esc(x.j.by||"")+"</td></tr>";}).join("")+"</table>":'<p class="sub">Nenhuma falta justificada.</p>');
+  return h;
+}
+A.ebdBoletim=function(el){var id=el.getAttribute("data-id"),e=priv().ebdEnroll.filter(function(x){return x.id===id;})[0];if(!e){toast("Matrícula não encontrada.","error");return;}openReport("Boletim individual — "+e.name,boletimHtml(e));};
+
+/* ===================== DIZIMISTAS: cadastro em popup, QR 3x3 cm e lançamento de contribuições ===================== */
+function contribTypes(){var P=priv();if(!P.contribTypes||!P.contribTypes.length) P.contribTypes=["Dízimo","Oferta","Oferta missionária","Voto","Construção"];return P.contribTypes;}
+function contribs(){var P=priv();P.contribs=P.contribs||[];return P.contribs;}
+function nextEnvelope(){var m=0;priv().tithers.forEach(function(t){var n=parseInt(String(t.envelope||"").replace(/\D/g,""),10);if(n>m) m=n;});return String(m+1).padStart(3,"0");}
+function titherQrPayload(t){var u=t.userId?findUser(t.userId):null;return ["ADXDIZ",t.id,t.envelope||"",String(t.name||"").replace(/\|/g," "),u&&u.memberCode?u.memberCode:""].join("|");}
+function parseTitherQr(s){var p=String(s||"").trim().split("|");if(p[0]!=="ADXDIZ"||!p[1]) return null;return {id:p[1],env:p[2]||"",name:p[3]||""};}
+function findTitherFromQr(q){var L=priv().tithers;return L.filter(function(t){return t.id===q.id;})[0]||L.filter(function(t){return q.name&&t.name===q.name;})[0]||L.filter(function(t){return q.env&&String(t.envelope)===q.env;})[0]||null;}
+function titherFormHtml(t){
+  return '<div class="safe-grid-sm"><div style="grid-column:1/-1"><label class="lbl" for="tf_name">Membro</label><input class="fld" id="tf_name" list="tf_members" value="'+esc(t.name||"")+'" placeholder="Digite ou escolha o nome">'+memberDatalist("tf_members")+'</div>'+
+    '<div><label class="lbl" for="tf_env">Nº do envelope</label><input class="fld" id="tf_env" value="'+esc(t.envelope||"")+'" inputmode="numeric"></div>'+
+    '<div><label class="lbl" for="tf_since">Dizimista desde</label><input class="fld" type="date" id="tf_since" value="'+esc(t.since||todayISO())+'"></div>'+
+    '<div><label class="lbl" for="tf_phone">Telefone / WhatsApp</label><input class="fld" id="tf_phone" inputmode="tel" value="'+esc(t.phone||"")+'"></div>'+
+    '<div><label class="lbl" for="tf_status">Situação</label><select class="fld" id="tf_status"><option'+(t.status!=="Inativo"?" selected":"")+'>Ativo</option><option'+(t.status==="Inativo"?" selected":"")+'>Inativo</option></select></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="tf_notes">Observações</label><textarea class="fld" id="tf_notes" rows="2">'+esc(t.notes||"")+'</textarea></div></div>';
+}
+function openTitherForm(t){
+  var isNew=!t;t=t||{envelope:nextEnvelope(),since:todayISO(),status:"Ativo"};
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">💰 '+(isNew?"Novo dizimista":"Editar dizimista")+'</div>'+titherFormHtml(t)+'<button class="btn-main" data-tf-save>Salvar</button></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;
+    var nm=d.querySelector("#tf_name");
+    nm.addEventListener("change",function(){var u=findMemberByName(nm.value.trim()),ph=d.querySelector("#tf_phone");if(u&&ph&&!ph.value) ph.value=u.phone||u.whatsapp||"";});
+    d.querySelector("[data-tf-save]").addEventListener("click",function(){
+      function g(id){var el=d.querySelector("#"+id);return el?el.value.trim():"";}
+      var name=g("tf_name");if(!name){toast("Informe o nome.","error");return;}
+      var u=findMemberByName(name),P=priv();
+      if(u){var other=P.tithers.filter(function(x){return x.userId===u.id&&x.id!==t.id&&x.status!=="Inativo";})[0];if(other){toast(u.name+" já está no rol (envelope "+(other.envelope||"—")+").","error");return;}}
+      var env=g("tf_env");if(env){var dupE=P.tithers.filter(function(x){return String(x.envelope)===env&&x.id!==t.id;})[0];if(dupE){toast("O envelope "+env+" já é de "+dupE.name+".","error");return;}}
+      var o={name:u?u.name:name,userId:u?u.id:"",envelope:env,since:g("tf_since"),phone:g("tf_phone"),status:g("tf_status")||"Ativo",notes:g("tf_notes")};
+      if(isNew){o.id="ti"+Date.now();P.tithers.push(o);}else Object.assign(t,o);
+      privTouch();d._allowClose=true;d.close();render();
+      if(!isNew){toast("Dizimista salvo.","success");return;}
+      var saved=isNew?o:t;
+      openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">✅</div><div style="font-weight:900;font-size:1.05rem">'+esc(saved.name)+' cadastrado(a)</div><div class="help" style="margin:0">Envelope nº '+esc(saved.envelope||"—")+'</div>'+
+        '<div style="display:grid;gap:.45rem;margin-top:.3rem"><button class="btn-main" data-ti-more>➕ Cadastrar novo dizimista</button><button class="btn-soft" data-ti-qr>🔳 Gerar o QR deste envelope</button><button class="btn-soft" data-ti-exit>Sair</button></div></div>',function(d2){
+        d2.querySelector("[data-ti-more]").addEventListener("click",function(){d2.close();openTitherForm(null);});
+        d2.querySelector("[data-ti-qr]").addEventListener("click",function(){d2.close();titherQrAction([saved]);});
+        d2.querySelector("[data-ti-exit]").addEventListener("click",function(){d2.close();});
+      });
+    });
+  });
+}
+A.tiAdd=function(){openTitherForm(null);};
+A.tiEdit=function(el){var t=priv().tithers.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(t) openTitherForm(t);};
+/* ---------- etiquetas QR 3 x 3 cm ---------- */
+var TQ={mm:30,gap:2,dpi:250};
+function drawTitherLabel(ctx,ox,oy,k,t){
+  function X(mm){return ox+mm*k;}function Y(mm){return oy+mm*k;}
+  ctx.fillStyle="#fff";ctx.fillRect(X(0),Y(0),30*k,30*k);
+  ctx.strokeStyle="#bbb";ctx.lineWidth=Math.max(1,.15*k);ctx.setLineDash([.8*k,.8*k]);ctx.strokeRect(X(0),Y(0),30*k,30*k);ctx.setLineDash([]);
+  drawQr(ctx,titherQrPayload(t),X(4.5),Y(1),21*k);
+  ctx.fillStyle="#000";ctx.textAlign="center";ctx.textBaseline="top";
+  ctx.font="bold "+(2.6*k)+"px Arial, Helvetica, sans-serif";ctx.fillText("Envelope "+(t.envelope||"—"),X(15),Y(22.2));
+  ctx.font=(1.8*k)+"px Arial, Helvetica, sans-serif";txtFit(ctx,t.name||"",28*k,2).forEach(function(l,i){ctx.fillText(l,X(15),Y(25.2+i*2.1));});
+  ctx.textAlign="left";
+}
+function titherLabelPages(list){
+  var k=TQ.dpi/25.4,pw=Math.round(210*k),ph=Math.round(297*k),cols=6,rows=8,n=cols*rows;
+  var gw=cols*TQ.mm+(cols-1)*TQ.gap,gh=rows*TQ.mm+(rows-1)*TQ.gap,mx=(210-gw)/2,my=(297-gh)/2,pages=[];
+  for(var p=0;p<list.length;p+=n){var cv=document.createElement("canvas");cv.width=pw;cv.height=ph;var ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,pw,ph);
+    list.slice(p,p+n).forEach(function(t,i){var c=i%cols,r=Math.floor(i/cols);drawTitherLabel(ctx,(mx+c*(TQ.mm+TQ.gap))*k,(my+r*(TQ.mm+TQ.gap))*k,k,t);});
+    pages.push({url:cv.toDataURL("image/jpeg",.92),w:pw,h:ph});}
+  return {pages:pages,per:n};
+}
+function titherQrAction(list){
+  list=list.filter(Boolean);if(!list.length){toast("Nenhum dizimista selecionado.","error");return;}
+  var one=list.length===1,res=null;
+  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">🔳</div><div style="font-weight:900;font-size:1.05rem">'+(one?"QR do envelope de "+esc(list[0].name):list.length+" etiquetas QR")+'</div>'+
+    '<div class="help" style="margin:0">Etiquetas de 3 x 3 cm • 48 por folha A4 • linhas tracejadas para recortar</div><div data-tq-view style="display:grid;gap:.4rem;justify-items:center"></div>'+
+    '<div style="display:grid;gap:.45rem"><button class="btn-soft" data-tq="view">👁 Visualizar</button><button class="btn-main" data-tq="pdf">⬇️ Gerar PDF para impressão</button></div></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-tq]");if(!b) return;var a=b.getAttribute("data-tq");
+      if(!res) res=titherLabelPages(list);
+      if(a==="view"){var box=d.querySelector("[data-tq-view]");
+        if(one){var k=12,cv=document.createElement("canvas");cv.width=30*k;cv.height=30*k;drawTitherLabel(cv.getContext("2d"),0,0,k,list[0]);cv.style.cssText="width:180px;height:180px;box-shadow:0 4px 14px rgba(0,0,0,.18)";box.innerHTML="";box.appendChild(cv);box.insertAdjacentHTML("beforeend",'<div class="help" style="margin:0">Na impressão sai com 3 x 3 cm.</div>');}
+        else box.innerHTML=res.pages.map(function(p,i){return '<div class="help" style="margin:0">Folha '+(i+1)+" de "+res.pages.length+'</div><img src="'+p.url+'" style="width:100%;max-width:520px;border:1px solid #e7e5e4">';}).join("");return;}
+      if(a==="pdf"){var blob=pdfFromPages(res.pages),x=document.createElement("a");x.href=URL.createObjectURL(blob);x.download=one?"qr-envelope-"+(list[0].envelope||"dizimista")+".pdf":"qr-envelopes-dizimistas.pdf";document.body.appendChild(x);x.click();setTimeout(function(){x.remove();},1500);toast(list.length+" etiqueta(s) em "+res.pages.length+" folha(s) A4.","success");}
+    });
+  });
+}
+A.tiQrOne=function(el){var t=priv().tithers.filter(function(x){return x.id===el.getAttribute("data-id");})[0];titherQrAction([t]);};
+A.tiQrBatch=function(){var L=priv().tithers.filter(function(t){return t.status!=="Inativo";}).sort(function(a,b){return (parseInt(a.envelope,10)||9e9)-(parseInt(b.envelope,10)||9e9)||String(a.name).localeCompare(String(b.name),"pt-BR");});titherQrAction(L);};
+/* ---------- lançamento de contribuição ---------- */
+function openContribForm(t,after){
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">💵 Lançar contribuição</div>'+
+    '<div class="card" style="padding:.6rem .7rem;display:flex;gap:.6rem;align-items:center">'+avatar((findUser(t.userId)||{}).photo,t.name,42)+'<div><b>'+esc(t.name)+'</b><div class="help" style="margin:0">Envelope nº '+esc(t.envelope||"—")+'</div></div></div>'+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="cf_date">Data</label><input class="fld" type="date" id="cf_date" value="'+todayISO()+'"></div>'+
+    '<div><label class="lbl" for="cf_val">Valor (R$)</label><input class="fld" id="cf_val" inputmode="decimal" placeholder="0,00" style="font-size:1.2rem;font-weight:800"></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="cf_type">Tipo de contribuição</label><div style="display:flex;gap:.35rem"><select class="fld" id="cf_type" style="flex:1">'+contribTypes().map(function(x){return "<option>"+esc(x)+"</option>";}).join("")+'</select><button type="button" class="btn-soft btn-sm" data-cf-edit>✏️</button></div></div>'+
+    '<div style="grid-column:1/-1;display:none" data-cf-ed><label class="lbl" for="cf_types">Tipos (um por linha)</label><textarea class="fld" id="cf_types" rows="5">'+esc(contribTypes().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-cf-savetypes style="margin-top:.3rem">Salvar lista</button></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="cf_note">Observação (opcional)</label><input class="fld" id="cf_note"></div></div>'+
+    '<button class="btn-main" data-cf-save>Salvar lançamento</button></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;
+    setTimeout(function(){try{d.querySelector("#cf_val").focus();}catch(e){}},150);
+    d.querySelector("[data-cf-edit]").addEventListener("click",function(){var ed=d.querySelector("[data-cf-ed]");ed.style.display=ed.style.display==="none"?"":"none";});
+    d.querySelector("[data-cf-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cf_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cf_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cf-ed]").style.display="none";toast("Tipos salvos.","success");});
+    d.querySelector("[data-cf-save]").addEventListener("click",function(){
+      var raw=d.querySelector("#cf_val").value.trim().replace(/^R\$\s*/i,""),n=/,/.test(raw)?offNum(raw):(parseFloat(raw)||0),dt=d.querySelector("#cf_date").value;
+      if(!dt){toast("Informe a data.","error");return;}if(!(n>0)){toast("Informe o valor.","error");return;}
+      var PP=priv();PP.contribSeq=Math.max(Number(PP.contribSeq)||0,contribs().reduce(function(m,x){return Math.max(m,Number(x.num)||0);},0))+1;
+      var c={id:"ct"+Date.now(),num:PP.contribSeq,titherId:t.id,name:t.name,envelope:t.envelope||"",date:dt,value:Math.round(n*100)/100,type:d.querySelector("#cf_type").value,note:d.querySelector("#cf_note").value.trim(),at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};
+      contribs().push(c);privTouch();d._allowClose=true;d.close();render();
+      toast(c.type+" de "+money(c.value)+" lançado para "+t.name+".","success");
+      setTimeout(function(){showReceipt(c,function(){if(after) after(c);});},200);
+    });
+  });
+}
+A.tiContrib=function(el){var t=priv().tithers.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(t) openContribForm(t);};
+A.tiScan=function(){
+  var found=null;ui.qrContinuous=false;
+  var sd=openQrScanner(function(code){
+    var q=parseTitherQr(code);if(!q) return {ok:false,msg:"Este QR não é de um envelope de dízimo."};
+    var t=findTitherFromQr(q);if(!t) return {ok:false,msg:"Dizimista não encontrado neste aparelho"+(q.name?" ("+q.name+")":"")+"."};
+    found=t;var u=t.userId?findUser(t.userId):null;
+    return {ok:true,name:t.name,photo:u&&u.photo?imgSrc(u.photo):"",msg:"Envelope nº "+(t.envelope||"—")+" — toque OK para lançar"};
+  });
+  if(sd) sd.addEventListener("close",function(){if(!found) return;var t=found;found=null;setTimeout(function(){openContribForm(t,function(){
+    openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">✅</div><div style="font-weight:900">Lançamento salvo</div><div style="display:grid;gap:.45rem"><button class="btn-main" data-nx>📷 Ler o próximo envelope</button><button class="btn-soft" data-close>Sair</button></div></div>',function(d3){d3.querySelector("[data-nx]").addEventListener("click",function(){d3.close();A.tiScan();});});
+  });},250);});
+};
+A.contribDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir este lançamento?",function(){priv().contribs=contribs().filter(function(c){return c.id!==id;});privTouch();render();});};
+function contribsHtml(){
+  var L=contribs().slice().sort(function(a,b){return a.date<b.date?1:(a.date>b.date?-1:(a.at<b.at?1:-1));});
+  var ym=todayISO().slice(0,7),mo=L.filter(function(c){return String(c.date).slice(0,7)===ym;}),byT={},tot=0;
+  mo.forEach(function(c){byT[c.type]=(byT[c.type]||0)+c.value;tot+=c.value;});
+  return '<details class="card" style="margin-bottom:.7rem"'+(L.length?" open":"")+'><summary style="font-weight:800;cursor:pointer">💵 Lançamentos de contribuições</summary><div style="display:grid;gap:.45rem;margin-top:.6rem">'+
+    '<div class="help" style="margin:0"><b>Este mês:</b> '+money(tot)+(Object.keys(byT).length?" — "+Object.keys(byT).map(function(k){return esc(k)+": "+money(byT[k]);}).join(" • "):"")+'</div>'+
+    (L.slice(0,40).map(function(c){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(c.name)+'</b><div class="help" style="margin:0">'+fmtISO(c.date)+" • "+esc(c.type)+" • env. "+esc(c.envelope||"—")+(c.note?" • "+esc(c.note):"")+'</div></div><b style="white-space:nowrap">'+money(c.value)+'</b><button class="btn-soft btn-sm" data-act="contribReceipt" data-id="'+c.id+'" title="Comprovante">🧾</button><button class="btn-danger btn-sm" data-act="contribDel" data-id="'+c.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhum lançamento ainda. Leia o QR de um envelope ou toque em 💵 ao lado do dizimista.</p>')+
+    "</div></details>";
+}
+
+/* ===================== COMPROVANTE TÉRMICO (58/80 mm) ===================== */
+function numExtenso(v){
+  v=Math.round((Number(v)||0)*100)/100;var re=Math.floor(v),ce=Math.round((v-re)*100);
+  var U=["","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","onze","doze","treze","quatorze","quinze","dezesseis","dezessete","dezoito","dezenove"],D=["","","vinte","trinta","quarenta","cinquenta","sessenta","setenta","oitenta","noventa"],C=["","cento","duzentos","trezentos","quatrocentos","quinhentos","seiscentos","setecentos","oitocentos","novecentos"];
+  function ate999(n){if(n===0) return "";if(n===100) return "cem";var c=Math.floor(n/100),r=n%100,p=[];if(c) p.push(C[c]);if(r){if(r<20) p.push(U[r]);else{var d=Math.floor(r/10),u=r%10;p.push(D[d]+(u?" e "+U[u]:""));}}return p.join(" e ");}
+  function inteiro(n){if(n===0) return "zero";var mi=Math.floor(n/1e6),mil=Math.floor((n%1e6)/1000),r=n%1000,p=[];
+    if(mi) p.push(mi===1?"um milhão":ate999(mi)+" milhões");if(mil) p.push(mil===1?"mil":ate999(mil)+" mil");if(r) p.push(ate999(r));
+    var s=p.length>1&&(r&&(r<100||r%100===0))?p.slice(0,-1).join(" ")+" e "+p[p.length-1]:p.join(" ");return s;}
+  var out=[];if(re) out.push(inteiro(re)+(re===1?" real":(re%1e6===0?" de reais":" reais")));if(ce) out.push(ate999(ce)+(ce===1?" centavo":" centavos"));
+  return out.join(" e ")||"zero real";
+}
+function receiptW(){var w=Number(priv().receiptW)||58;return w===80?80:58;}
+function drawReceipt(c,mmW){
+  var dpmm=8,W=mmW*dpmm,pad=(mmW===80?4:2)*dpmm,cw=W-2*pad,cv=document.createElement("canvas");cv.width=W;cv.height=4000;
+  var ctx=cv.getContext("2d"),y=pad,ch=state.church||{},t=priv().tithers.filter(function(x){return x.id===c.titherId;})[0]||{},u=t.userId?findUser(t.userId):null;
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,cv.height);ctx.fillStyle="#000";ctx.textBaseline="top";
+  var base=mmW===80?24:20;
+  function font(sz,b){ctx.font=(b?"bold ":"")+sz+"px 'DejaVu Sans Mono','Courier New',monospace";}
+  function center(txt,sz,b){font(sz,b);txtFit(ctx,txt,cw,4).forEach(function(l){ctx.textAlign="center";ctx.fillText(l,W/2,y);y+=sz*1.25;});ctx.textAlign="left";}
+  function left(txt,sz,b){font(sz,b);txtFit(ctx,txt,cw,6).forEach(function(l){ctx.fillText(l,pad,y);y+=sz*1.25;});}
+  function kv(k,v,b){font(base,false);var kw=ctx.measureText(k+" ").width;ctx.fillText(k,pad,y);font(base,b);var lines=txtFit(ctx,String(v||"—"),cw-kw,4);lines.forEach(function(l,i){ctx.textAlign="right";ctx.fillText(l,W-pad,y);ctx.textAlign="left";y+=base*1.25;});}
+  function sep(ch2){font(base,false);var s=ch2||"-",n=Math.floor(cw/ctx.measureText(s).width);ctx.fillText(new Array(n+1).join(s),pad,y);y+=base*1.2;}
+  center(ch.name||"Igreja",base+2,true);
+  if(ch.cnpj) center("CNPJ "+ch.cnpj,base-4);
+  if(ch.address) center(ch.address,base-4);
+  y+=4;sep("=");
+  center("COMPROVANTE DE CONTRIBUIÇÃO",base+1,true);
+  center("Nº "+String(c.num||"").padStart(6,"0"),base,true);
+  sep("=");
+  kv("Data:",fmtISO(c.date));
+  kv("Tipo:",c.type,true);
+  sep();
+  left("Contribuinte:",base);left(c.name||"",base,true);
+  kv("Envelope nº:",c.envelope||"—");
+  if(u&&u.memberCode) kv("Cód. membro:",u.memberCode);
+  sep();
+  center("VALOR",base,true);
+  center(money(c.value),base*2,true);
+  font(base-3,false);center("("+numExtenso(c.value)+")",base-3);
+  sep();
+  if(c.note) left("Obs.: "+c.note,base-2);
+  kv("Lançado em:",new Date(c.at||Date.now()).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}));
+  if(c.by) left("Por: "+c.by,base-2);
+  y+=6;
+  var qs=Math.round(Math.min(cw*.42,30*dpmm));drawQr(ctx,["ADXREC",c.id,c.num||"",c.value,c.date].join("|"),Math.round((W-qs)/2),Math.round(y),qs);y+=qs+6;
+  y+=base*1.6;font(base,false);ctx.fillRect(pad+cw*.12,y,cw*.76,2);y+=6;center("Tesouraria",base-2);
+  y+=6;sep("=");
+  center(String(priv().receiptMsg||"Deus ama a quem dá com alegria. 2 Co 9:7"),base-3);
+  y+=pad*1.5;
+  var out=document.createElement("canvas");out.width=W;out.height=Math.ceil(y);out.getContext("2d").drawImage(cv,0,0);
+  return out;
+}
+function printReceiptImage(url,mmW){
+  var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Comprovante</title><style>@page{size:'+mmW+'mm auto;margin:0}html,body{margin:0;padding:0;background:#fff}img{width:'+mmW+'mm;display:block}</style></head><body><img src="'+url+'" onload="setTimeout(function(){window.focus();window.print();},150)"></body></html>';
+  var fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(fr);
+  try{var w=fr.contentWindow;w.document.open();w.document.write(html);w.document.close();setTimeout(function(){try{fr.remove();}catch(e){}},60000);}
+  catch(e){try{fr.remove();}catch(x){}var nw=window.open("","_blank");if(nw){nw.document.open();nw.document.write(html);nw.document.close();}else toast("Não foi possível abrir a impressão.","error");}
+}
+function showReceipt(c,onExit){
+  var mm=receiptW(),cv=drawReceipt(c,mm),url=cv.toDataURL("image/png");
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🧾 Comprovante</div>'+
+    '<div style="background:#e7e5e4;border-radius:10px;padding:.7rem;display:flex;justify-content:center;max-height:55vh;overflow:auto"><img data-rc-img src="'+url+'" alt="Comprovante" style="width:'+(mm===80?260:210)+'px;height:auto;box-shadow:0 4px 14px rgba(0,0,0,.18);background:#fff"></div>'+
+    '<div class="vp-chips" style="justify-content:center"><label class="vp-chip'+(mm===58?" on":"")+'"><input type="radio" name="rc_w" value="58"'+(mm===58?" checked":"")+'> Bobina 58 mm</label><label class="vp-chip'+(mm===80?" on":"")+'"><input type="radio" name="rc_w" value="80"'+(mm===80?" checked":"")+'> Bobina 80 mm</label></div>'+
+    '<div style="display:grid;gap:.45rem"><button class="btn-main" data-rc="print">🖨️ Imprimir</button>'+(navigator.share?'<button class="btn-soft" data-rc="share">📤 Enviar para app da impressora</button>':"")+'<button class="btn-soft" data-rc="exit">Sair</button></div>'+
+    '<p class="help" style="margin:0;text-align:center">Impressora térmica Bluetooth: escolha-a na tela de impressão do celular. Se ela usa um app próprio (ex.: RawBT), use “Enviar para app da impressora”.</p></div>',function(d){
+    var done=false;function exit(){if(done) return;done=true;if(onExit) setTimeout(onExit,200);}
+    d.addEventListener("close",exit);
+    d.addEventListener("change",function(e){if(e.target.name==="rc_w"){mm=+e.target.value;priv().receiptW=mm;privTouch();cv=drawReceipt(c,mm);url=cv.toDataURL("image/png");var im=d.querySelector("[data-rc-img]");im.src=url;im.style.width=(mm===80?260:210)+"px";d.querySelectorAll('input[name="rc_w"]').forEach(function(r){r.closest(".vp-chip").classList.toggle("on",r.checked);});}});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-rc]");if(!b) return;var a=b.getAttribute("data-rc");
+      if(a==="print") printReceiptImage(url,mm);
+      if(a==="share"){cv.toBlob(function(bl){var f=new File([bl],"comprovante-"+String(c.num||"").padStart(6,"0")+".png",{type:"image/png"});var data={files:[f],title:"Comprovante"};
+        if(navigator.canShare&&navigator.canShare(data)) navigator.share(data).catch(function(){});else toast("Este celular não permite enviar a imagem. Use Imprimir.","error");});}
+      if(a==="exit"){d.close();}
+    });
+  });
+}
+A.contribReceipt=function(el){var c=contribs().filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(c) showReceipt(c);};
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -7721,7 +8024,7 @@ function safeUrl(u){u=String(u||"").trim();if(/^\s*(javascript|vbscript):/i.test
 var WA_DEFAULT_MSG="Olá, Paz do Senhor! Meu nome é {nome}. Vim pelo app da igreja. Assunto: {assunto}.";
 var WA_TEAM_MSG="Olá, {contato}! Paz do Senhor! Meu nome é {nome}. Vim pelo app da igreja ({assunto}) e gostaria de falar com você.";
 var WA_PIX_MSG="Olá, Paz do Senhor! Meu nome é {nome}. Segue o comprovante do Pix para {assunto}.";
-var WA_VARS_HELP="Use {nome} para o nome de quem está enviando, {assunto} para o assunto do botão, {contato} para quem vai receber e {igreja} para o nome da igreja.";
+var WA_VARS_HELP="Use {nome} para o nome completo de quem está enviando, {primeironome} para só o primeiro nome, {assunto} para o assunto do botão, {contato} para quem vai receber ({primeirocontato} só o primeiro nome) e {igreja} para o nome da igreja.";
 function waSenderName(){
   if(session.userId){var u=findUser(session.userId);if(u&&u.name) return u.name;}
   if(session.visitorName) return session.visitorName;
@@ -7731,8 +8034,9 @@ function waFill(tpl,ctx){
   ctx=ctx||{};
   var nome=waSenderName();
   var t=String(tpl||"");
-  if(!nome) t=t.replace(/\s*Meu nome é \{nome\}[.,!]?/gi,"").replace(/\s*Sou \{nome\}[.,!]?/gi,"");
-  t=t.replace(/\{nome\}/gi,nome).replace(/\{assunto\}/gi,ctx.assunto||"").replace(/\{contato\}/gi,ctx.contato||"")
+  if(!nome) t=t.replace(/\s*Meu nome é \{(nome|primeironome)\}[.,!]?/gi,"").replace(/\s*Sou (o|a|o\(a\))? ?\{(nome|primeironome)\}[.,!]?/gi,"").replace(/[ ,]*\{primeironome\}/gi,"");
+  var prim=String(nome||"").trim().split(/\s+/)[0]||"",cprim=String(ctx.contato||"").trim().split(/\s+/)[0]||"";
+  t=t.replace(/\{primeironome\}/gi,prim).replace(/\{primeirocontato\}/gi,cprim).replace(/\{nome\}/gi,nome).replace(/\{assunto\}/gi,ctx.assunto||"").replace(/\{contato\}/gi,ctx.contato||"")
      .replace(/\{igreja\}/gi,state.church.name||"").replace(/\{data\}/gi,new Date().toLocaleDateString("pt-BR"));
   return t.replace(/[ \t]{2,}/g," ").replace(/\s+([.,!?:])/g,"$1").trim();
 }
@@ -8952,7 +9256,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.7.2";var APP_BUILD=1795931845092;
+var APP_VERSION="4.8.2";var APP_BUILD=1795936390373;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -9842,4 +10146,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2072395-->
+<!--ADALEX_FIM:2109083-->
