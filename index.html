@@ -916,6 +916,7 @@ dialog.dz-dialog .adalex-panel{max-width:1100px;width:100%}
 .hl-back-title{font-weight:800;font-size:1rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.skin-p4:not(.p4-light) .hl-tile,body.skin-p4:not(.p4-light) .hl-hero,body.skin-p4:not(.p4-light) .hl-back-bar{border-color:rgba(255,255,255,.08)}
 body.skin-p4:not(.p4-light) .hl-back{background:rgba(255,255,255,.08)}
+.area-top>.card{margin:0!important}
 .um-ov{position:fixed;inset:0;z-index:950;background:rgba(28,25,23,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px 10px;overflow:auto;-webkit-overflow-scrolling:touch}.um-box{position:relative;width:min(640px,100%);margin:auto 0;background:var(--p4-card,#fff);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}.um-box>.card{border:0;box-shadow:none}.um-x{position:absolute;top:.55rem;right:.55rem;z-index:2;width:36px;height:36px;border-radius:50%;border:1px solid #e7e5e4;background:#fff;font-size:1.1rem;cursor:pointer}body.um-open{overflow:hidden}
 #syncFab{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:900;display:none;align-items:center;gap:.45rem;padding:.75rem 1rem;border:0;border-radius:999px;background:#166534;color:#fff;font:800 .9rem/1.1 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;max-width:calc(100vw - 28px)}
 #syncFab.show{display:inline-flex;animation:syncPulse 2.2s ease-in-out infinite}
@@ -1829,6 +1830,7 @@ function publishableState(){
   });
   var c=st.church;
   if(c.masterAdminPin&&!isHashed(c.masterAdminPin)) c.masterAdminPin=passHash(c.masterAdminPin);
+  if(c.deptPins) Object.keys(c.deptPins).forEach(function(k){if(c.deptPins[k]&&!isHashed(c.deptPins[k])) c.deptPins[k]=passHash(c.deptPins[k]);});
   ["secretariaPin","tesourariaPin","ebdPin"].forEach(function(k){if(k in c) c[k]="";});
   st.submissions=[];
   delete st.priv; /* matrículas e dizimistas: privados */
@@ -2602,7 +2604,11 @@ function renderSys(sec,pg){
     var def=AREA_DEF[pg]||["",""];
     var title=T||def[0];
     var ab=state.adminButtons.filter(function(b){return b.active&&(b.area||"secretaria")===pg&&visible(b.visibility,session.role);});
-    if(!ab.length&&sec.showEmpty===false) return '<div class="card">'+pageHeadHtml(pg,title,S||def[1])+"</div>";
+    var topH=areaTopTake(pg);
+    if(!ab.length&&sec.showEmpty===false) return '<div class="card">'+pageHeadHtml(pg,title,S||def[1])+"</div>"+topH;
+    if(topH) return '<div class="card">'+pageHeadHtml(pg,title,S||def[1])+"</div>"+topH+'<div class="card"><div style="display:flex;flex-direction:column;gap:.6rem">'+
+      (ab.length?ab.map(function(b){return '<a '+btnAttrs(b)+' style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;min-height:48px;padding:.75rem .9rem;border-radius:14px;border:1px solid '+t.hex+";background:"+t.hexLight+";color:"+t.hex+';text-decoration:none;font-weight:800;font-size:.86rem"><span>'+esc(b.title)+"</span>"+pill(b.badge||title,"b-white")+"</a>";}).join(""):'<p class="help">Nenhum serviço disponível para o seu nível de acesso. Entre com seu CPF de membro ou senha pessoal para liberar.</p>')+
+      "</div></div>";
     return '<div class="card">'+pageHeadHtml(pg,title,S||def[1])+'<div style="display:flex;flex-direction:column;gap:.6rem">'+
       (ab.length?ab.map(function(b){return '<a '+btnAttrs(b)+' style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;min-height:48px;padding:.75rem .9rem;border-radius:14px;border:1px solid '+t.hex+";background:"+t.hexLight+";color:"+t.hex+';text-decoration:none;font-weight:800;font-size:.86rem"><span>'+esc(b.title)+"</span>"+pill(b.badge||title,"b-white")+"</a>";}).join(""):'<p class="help">Nenhum serviço disponível para o seu nível de acesso. Entre com seu CPF de membro ou senha pessoal para liberar.</p>')+
     "</div></div>";
@@ -7098,9 +7104,13 @@ function linksHtml(){
 /* ---------- prayer page ---------- */
 function prayerHtml(){return renderLayoutPage("prayer");}
 
-function areaButtonsPageHtml(area){return renderLayoutPage(area);}
+/* cartões especiais da página (recolhimento, listas de presença…) ficam logo ABAIXO do título e da logo */
+var AREA_TOP={};
+function areaTopTake(pg){var h=AREA_TOP[pg]||"";AREA_TOP[pg]="";return h?'<div class="area-top" style="display:flex;flex-direction:column;gap:.9rem">'+h+"</div>":"";}
+function areaButtonsPageHtml(area,top){AREA_TOP[area]=top||"";var html=renderLayoutPage(area);var left=areaTopTake(area);
+  if(left) html=html.replace(/(<section[^>]*>)/,"$1"+left);return html;}
 function secretariaHtml(){
-  return (canSecretaria()?meetingsCardHtml():"")+areaButtonsPageHtml("secretaria","Secretaria da Igreja","Solicitação de cartas, apresentação de crianças e atendimento da secretaria.");
+  return areaButtonsPageHtml("secretaria",canSecretaria()?meetingsCardHtml():"");
 }
 function ebdHtml(){
   return areaButtonsPageHtml("ebd","Escola Bíblica Dominical","Revistas, materiais, chamada, inscrições e atendimento da EBD.");
@@ -7109,7 +7119,7 @@ function tesourariaHtml(){
   var col=canCollect()?'<div class="card" style="display:flex;gap:.7rem;align-items:center;margin-bottom:.9rem;border:2px solid #86efac;background:#f0fdf4"><div style="font-size:1.8rem">💰</div><div style="flex:1;min-width:0"><b>Recolhimento de contribuições</b><div class="help" style="margin:0">Lançar dízimos e ofertas pelo QR do envelope ou manualmente, com comprovante.</div></div><button class="btn-main" data-act="tiCollect">Recolher</button></div>'+
     '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.9rem"><button class="btn-soft" data-act="tesReports">📊 Relatórios</button><button class="btn-soft" data-act="tesExpense">📤 Lançar saída</button></div>':"";
   if(session&&session.userId&&session.identified!==false) col+='<div class="card" style="display:flex;gap:.7rem;align-items:center;margin-bottom:.9rem"><div style="font-size:1.6rem">🙋</div><div style="flex:1;min-width:0"><b>Minhas contribuições</b><div class="help" style="margin:0">Confira os dízimos e ofertas especiais lançados em seu nome.</div></div><button class="btn-soft" data-act="myContribs">Ver</button></div>';
-  return col+areaButtonsPageHtml("tesouraria","Tesouraria da Igreja","Atalhos contábeis, envio de comprovantes e serviços da tesouraria.");
+  return areaButtonsPageHtml("tesouraria",col);
 }
 
 /* ---------- admin panel ---------- */
@@ -7509,7 +7519,7 @@ function tabUsers(){
         fl+list+
       '</div>'+
     '</div>'+
-    manageBox+importCard;
+    deptPinsCardHtml()+manageBox+importCard;
 }
 
 /* tab 4: dynamic permissions for all roles including custom ones */
@@ -8151,7 +8161,7 @@ A.confirmEnterApp=function(){
   if(!wp) return;
   var u=wp.user||{};
   ui.forceGate=false;
-  session={role:wp.targetRole,userId:u.id||null,realRole:wp.readOnly?wp.targetRole:(wp.realRole||wp.targetRole),visitorName:(u.id?"":u.name),identified:true,authBy:wp.authBy||"cpf",readOnly:!!wp.readOnly};
+  session={role:wp.targetRole,userId:u.id||null,realRole:(wp.readOnly||wp.authBy==="cpf"||wp.authBy==="code")?wp.targetRole:(wp.realRole||wp.targetRole),visitorName:(u.id?"":u.name),identified:true,authBy:wp.authBy||"cpf",readOnly:!!wp.readOnly};
   saveSession();
   if(wp.readOnly){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
   ui.welcomePreview=null;
@@ -10101,7 +10111,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.12.2";var APP_BUILD=1795981504592;
+var APP_VERSION="4.13.1";var APP_BUILD=1795984508854;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -10351,10 +10361,10 @@ function loginPopupHtml(){
     logo+
     '<div><div style="font-weight:900;font-size:1.12rem;line-height:1.25">Bem-vindo(a) à '+esc(c.name)+'</div><p class="help" style="margin:.25rem 0 0">Identifique-se para entrar no aplicativo.</p></div>'+
     '<div style="background:'+t.hexLight+';border:1px solid '+t.hex+'33;border-radius:14px;padding:.8rem .9rem;text-align:left;font-size:.88rem;line-height:1.6">'+
-      '👤 Se for <b>membro</b>, digite seu <b>CPF</b>.<br>🙋 Se for <b>visitante</b>, digite seu <b>nome completo</b>.'+
+      '👤 Se for <b>membro</b>, digite seu <b>CPF</b> ou seu <b>código de membro</b>.<br>🔐 <b>Departamentos</b> (Secretaria, Tesouraria, EBD, Liderança, Diretoria): digite a <b>senha do departamento</b>.<br>🙋 Se for <b>visitante</b>, digite seu <b>nome completo</b>.'+
     "</div>"+
     '<div id="lg_main_box" style="display:grid;gap:.55rem">'+
-      '<input class="fld" id="lg_main" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="CPF ou nome completo" aria-label="CPF (membro) ou nome completo (visitante)" style="font-size:1.05rem;text-align:center;min-height:54px">'+
+      '<input class="fld" id="lg_main" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="CPF, código, senha ou nome" aria-label="CPF ou código de membro, senha do departamento ou nome completo (visitante)" style="font-size:1.05rem;text-align:center;min-height:54px">'+
       '<div id="lg_hint" class="help" style="margin:0;min-height:1.2em"></div>'+
       '<div id="lg_err" hidden style="background:#fff1f2;color:#9f1239;padding:.6rem;border-radius:10px;font-size:.8rem;text-align:left"></div>'+
       '<button type="button" class="btn-main" id="lg_go" style="'+btn+'">Entrar</button>'+
@@ -10417,13 +10427,65 @@ function openLoginPopup(){
 function singleLoginSubmit(raw){
   var val=String(raw||"").trim();
   var letters=/[A-Za-zÀ-ÿ]/.test(val),digits=val.replace(/\D/g,"");
-  if(!val) return failLogin("Digite seu CPF (membro) ou seu nome completo (visitante).");
+  if(!val) return failLogin("Digite seu CPF ou código de membro, a senha do departamento, ou seu nome completo (visitante).");
+  var dr=deptRoleForPass(val);if(dr) return loginDept(dr,val);
   /* senha master ou senha pessoal digitada no campo principal: entra como equipe/administrador */
   var tries=letters?[val]:[val,digits];
   for(var ti=0;ti<tries.length;ti++){var tv=tries[ti];if(tv&&(passMatches(state.church.masterAdminPin,tv)||state.users.some(function(u){return u.accessPassword&&passMatches(u.accessPassword,tv);}))) return loginStaff(tv);}
   if(letters) return enterVisitor(val);
   if(digits.length>=9) return loginByCpf(digits);
-  return failLogin("CPF incompleto. Digite os 11 números do seu CPF.");
+  if(digits.length>=1&&/^[\d.\-\s\/]+$/.test(val)) return loginByCode(digits);
+  return failLogin("Não encontrei. Digite seu CPF (11 números) ou seu código de membro.");
+}
+/* ===== senhas dos departamentos ===== */
+var DEPT_ROLES=["secretaria","tesouraria","ebd","lideranca","diretoria"];
+function deptPins(){state.church.deptPins=state.church.deptPins||{};return state.church.deptPins;}
+function deptRoleForPass(pw){var p=normalizePass(pw);if(!p) return "";var D=deptPins();for(var k in D){if(D[k]&&passMatches(D[k],p)&&state.roles.some(function(r){return r.id===k;})) return k;}return "";}
+/* membro entrando pelo código de membro (matrícula do Sigloc) */
+function loginByCode(digits){
+  var usr=state.users.find(function(u){var c=String(u.memberCode||"").replace(/\D/g,"");return c&&(c===digits||parseInt(c,10)===parseInt(digits,10));});
+  if(!usr) return failLogin("Código de membro não encontrado. Confira o número ou procure a secretaria.");
+  if(isUnder12(usr)) return failLogin(MINOR_MSG);
+  var target=roleLevel(usr.role)<=1?usr.role:"membro";
+  return previewLogin(usr,target,false,"code");
+}
+/* senha do departamento: identifica a pessoa pelo código de membro e entra com o acesso do departamento */
+function loginDept(role,pass){
+  closeLoginDialog();
+  var rl=roleObj(role).label;
+  openDialog('<div style="padding:1.25rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:1.8rem">🔐</div><div style="font-weight:900;font-size:1.05rem">Acesso: '+esc(rl)+'</div><p class="help" style="margin:0">Senha do departamento correta. Agora digite <b>seu código de membro</b> (ou CPF) para sabermos quem está acessando.</p>'+
+    '<input class="fld" id="dp_code" inputmode="numeric" autocomplete="off" placeholder="Código de membro ou CPF" style="text-align:center;font-size:1.1rem;min-height:52px"><button class="btn-main" id="dp_go">Continuar</button></div>',function(d){
+    var inp=d.querySelector("#dp_code");setTimeout(function(){try{inp.focus();}catch(e){}},120);
+    function go(){var dg=inp.value.replace(/\D/g,"");if(!dg){toast("Digite seu código de membro.","error");return;}
+      var usr=dg.length>=9?state.users.find(function(u){return cpfMatches(u.cpf,dg);}):state.users.find(function(u){var c=String(u.memberCode||"").replace(/\D/g,"");return c&&(c===dg||parseInt(c,10)===parseInt(dg,10));});
+      if(!usr){toast("Código não encontrado no cadastro de membros.","error");return;}
+      if(isUnder12(usr)){toast(MINOR_MSG,"error");return;}
+      d._allowClose=true;d.close();
+      try{if(HAS_SERVER()){setSyncCred(pass);setTimeout(function(){privSyncPull();},400);}}catch(e){}
+      previewLogin(usr,role,roleLevel(role)>=2&&canRoleAdmin(role),"dept");
+      if(ui.welcomePreview){ui.welcomePreview.realRole=role;ui.welcomePreview.dept=role;}render();}
+    d.querySelector("#dp_go").addEventListener("click",go);inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}});
+  });
+  return true;
+}
+function canRoleAdmin(role){try{var p=state.permissions&&state.permissions.verDiretoriaAdmin;return !!(p&&p[role]);}catch(e){return false;}}
+A.saveDeptPins=function(){
+  var D=deptPins(),err="",seen={},changed=0;
+  DEPT_ROLES.forEach(function(k){var inp=document.getElementById("dpin_"+k),rm=document.getElementById("dpin_rm_"+k);if(!inp) return;var v=normalizePass(inp.value);
+    if(rm&&rm.checked){if(D[k]){delete D[k];changed++;}return;}
+    if(!v) return;
+    if(v.length<4){err="A senha de "+roleObj(k).label+" precisa ter ao menos 4 caracteres.";return;}
+    if(seen[v]||passMatches(state.church.masterAdminPin,v)||state.users.some(function(u){return u.accessPassword&&passMatches(u.accessPassword,v);})||Object.keys(D).some(function(o){return o!==k&&D[o]&&passMatches(D[o],v);})){err="A senha de "+roleObj(k).label+" já é usada por outro acesso. Escolha outra.";return;}
+    seen[v]=1;D[k]=passHash(v);changed++;});
+  if(err){toast(err,"error");return;}
+  if(!changed){toast("Nenhuma senha alterada.");return;}
+  save();render();toast("Senhas dos departamentos salvas.","success");
+};
+function deptPinsCardHtml(){
+  var D=deptPins();
+  return '<div class="card" style="margin-top:1rem;display:grid;gap:.55rem"><b>🔐 Senhas dos departamentos</b><p class="help" style="margin:0">Cada departamento tem uma senha própria. Quem digita a senha do departamento informa o seu código de membro e entra com o acesso daquele departamento. Pelo código de membro (ou CPF) sozinho, a pessoa entra como <b>membro</b>.</p>'+
+    DEPT_ROLES.filter(function(k){return state.roles.some(function(r){return r.id===k;});}).map(function(k){return '<div style="display:grid;grid-template-columns:1fr 1.3fr auto;gap:.4rem;align-items:center"><span style="font-weight:800;font-size:.88rem">'+esc(roleObj(k).label)+'<br><small class="help" style="margin:0">'+(D[k]?"✅ senha definida":"— sem senha")+'</small></span><input class="fld" id="dpin_'+k+'" type="password" autocomplete="new-password" placeholder="'+(D[k]?"Nova senha (em branco = manter)":"Criar senha")+'">'+(D[k]?'<label class="help" style="margin:0;white-space:nowrap"><input type="checkbox" id="dpin_rm_'+k+'"> remover</label>':"<span></span>")+"</div>";}).join("")+
+    '<button type="button" class="btn-main" data-act="saveDeptPins" style="justify-self:start">Salvar senhas</button></div>';
 }
 function enterVisitor(raw){
   var nm=String(raw||"").trim().replace(/\s+/g," ");
@@ -10442,6 +10504,7 @@ function enterVisitor(raw){
 function loginStaff(raw){
   var pass=normalizePass(raw);
   if(!pass) return failLogin("Digite sua senha pessoal.");
+  var drs=deptRoleForPass(pass);if(drs) return loginDept(drs,pass);
   if(HAS_SERVER()&&(passMatches(state.church.masterAdminPin,pass)||state.users.some(function(u){return passMatches(u.accessPassword,pass)&&roleLevel(u.role)>=2;}))){setSyncCred(pass);setTimeout(function(){privSyncPull();},400);}
   else if(HAS_SERVER()&&state.users.some(function(u){return passMatches(u.accessPassword,pass);})) setTimeout(function(){privPull(pass,true);},400);
   if(passMatches(state.church.masterAdminPin,pass)){
@@ -10995,3 +11058,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
+<!--ADALEX_FIM:2220549-->
