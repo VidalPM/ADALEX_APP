@@ -7488,6 +7488,40 @@ function openVisAsk(items){
   });
 }
 
+/* ===================== SECRETARIA: membros e documentos direto na página ===================== */
+function canEditMembers(){return !!(session&&canAccessAdminPanel()&&!isReadOnly()&&(session.role==="admin_geral"||roleLevel(session.role)>=4||can("gerenciarUsuarios")));}
+function memberPick(title,cb){
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">'+title+'</div><input class="fld" data-mp-q placeholder="Buscar por nome, código ou cargo..." autocomplete="off"><div data-mp-list style="display:grid;gap:.35rem;max-height:55vh;overflow:auto"></div></div>',function(d){
+    d.classList.add("dz-dialog");var q=d.querySelector("[data-mp-q]"),box=d.querySelector("[data-mp-list]");
+    function draw(){var t=q.value.trim().toLowerCase();
+      var Lu=state.users.filter(function(u){return !t||(String(u.name||"")+" "+(u.memberCode||"")+" "+roleObj(u.role).label).toLowerCase().indexOf(t)>=0;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}).slice(0,80);
+      box.innerHTML=Lu.map(function(u){return '<button type="button" class="card" data-mp-id="'+u.id+'" style="display:flex;gap:.6rem;align-items:center;padding:.5rem .65rem;text-align:left;cursor:pointer;width:100%">'+avatar(u.photo,u.name,36)+'<span style="flex:1;min-width:0"><b style="font-size:.9rem">'+esc(u.name)+'</b><span class="help" style="display:block;margin:0">'+esc(roleObj(u.role).label)+(u.memberCode?" • cód. "+esc(u.memberCode):"")+"</span></span>›</button>";}).join("")||'<p class="help">Ninguém encontrado.</p>';}
+    draw();q.addEventListener("input",draw);setTimeout(function(){try{q.focus();}catch(e){}},120);
+    box.addEventListener("click",function(e){var b=e.target.closest("[data-mp-id]");if(!b) return;d._allowClose=true;d.close();var id=b.getAttribute("data-mp-id");setTimeout(function(){cb(id);},60);});
+  });
+}
+A.secMemberReports=function(){memberPick("📊 Relatórios de membro",function(id){A.userReports({getAttribute:function(){return id;}});});};
+A.secMemberList=function(){openInline("users");};
+A.secDocs=function(){
+  var T=(state.docTemplates||[]).slice();
+  if(!T.length){openConfirm("Ainda não há modelos de documento. Deseja criar um agora?",function(){openInline("doctpl");});return;}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📄 Emitir documento</div><p class="help" style="margin:0">Escolha o modelo. Em seguida, escolha a pessoa e confira os dados.</p><div style="display:grid;gap:.35rem;max-height:55vh;overflow:auto">'+
+    T.map(function(t){return '<button type="button" class="card" data-sd="'+esc(t.id)+'" style="display:flex;gap:.6rem;align-items:center;padding:.6rem .7rem;text-align:left;cursor:pointer;width:100%"><span style="font-size:1.3rem">📄</span><span style="flex:1;min-width:0;font-weight:800;font-size:.9rem">'+esc(t.name||t.docName||"Documento")+"</span>›</button>";}).join("")+
+    '</div>'+(canEditMembers()?'<button type="button" class="btn-soft" data-sd-edit>📝 Criar ou editar modelos</button>':"")+"</div>",function(d){
+    d.classList.add("dz-dialog");
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-sd]");if(b){var id=b.getAttribute("data-sd");d._allowClose=true;d.close();setTimeout(function(){A.docGenerate({getAttribute:function(){return id;}});},60);return;}
+      if(e.target.closest("[data-sd-edit]")){d._allowClose=true;d.close();setTimeout(function(){openInline("doctpl");},60);}});
+  });
+};
+var _secToolsTilesBase=secToolsTiles;
+secToolsTiles=function(){
+  var T=[];
+  if(canEditMembers()){T.push({k:"m_add",ic:"➕",t:"Adicionar membro",s:"Cadastro com ficha completa",act:"userNew"});T.push({k:"m_edit",ic:"✏️",t:"Editar membro",s:"Buscar e editar o cadastro",act:"userPickEdit"});}
+  if(canSecretaria()){T.push({k:"docs",ic:"📄",t:"Emitir documento",s:"Cartas, declarações, certificados",act:"secDocs"});T.push({k:"m_rep",ic:"📊",t:"Relatórios de membro",s:"Ficha, EBD, dízimos, presenças",act:"secMemberReports"});}
+  if(canEditMembers()){T.push({k:"m_list",ic:"👥",t:"Lista de membros",s:"Todos os cadastros",act:"secMemberList"});T.push({k:"m_imp",ic:"📥",t:"Importar PDF Sigloc",s:"Atualizar membros pelo PDF",act:"importMembersPdf"});}
+  return T.concat(_secToolsTilesBase());
+};
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -7994,7 +8028,7 @@ function tabUsers(){
   '</div></details>';
 
   if(!ui._sigFix){ui._sigFix=true;setTimeout(function(){var n=siglocCodeFix();if(n){render();toast("Códigos de membro unificados com a matrícula do Sigloc ("+n+" ajuste(s)).","success");}},50);}
-  var modal=ui.userModal?'<div class="um-ov" data-um-ov role="dialog" aria-modal="true"><div class="um-box"><button type="button" class="um-x" data-act="userCancel" aria-label="Fechar">✕</button>'+form+'</div></div>':"";
+  var modal=ui.userModal?'<div class="um-ov" data-um-ov role="dialog" aria-modal="true"><div class="um-box"><button type="button" class="um-x" data-act="userCancel" aria-label="Fechar">✕</button>'+form+'</div></div>':"";ui._umHtml=modal;
   return hd("Usuários, Cargos & Funções","Cadastre pessoas, crie novos cargos e atribua múltiplas funções na igreja.")+modal+
     '<div class="card" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem"><button type="button" class="btn-main" data-act="userNew">➕ Cadastrar nova pessoa</button><button type="button" class="btn-soft" data-act="userPickEdit">✏️ Editar um membro</button><button type="button" class="btn-soft" data-act="importMembersPdf">📄 Importar PDF de membros</button><span class="help" style="margin:0">'+state.users.length+' pessoa(s) cadastrada(s)</span></div>'+
     '<div>'+
@@ -8597,6 +8631,7 @@ function render(){
     var _umo=document.querySelector("[data-um-ov]");if(_umo) ui.umScroll=_umo.scrollTop;
     var _ieo=document.querySelector("[data-ie-ov]");if(_ieo) ui.ieScroll=_ieo.scrollTop;
     if(!ui.welcomePreview&&!gateNow&&ui.page!=="admin-panel"&&ui.inlineTab){try{html+=inlineOverlayHtml();}catch(e){}}
+    else if(!ui.welcomePreview&&!gateNow&&ui.page!=="admin-panel"&&ui.userModal&&canAccessAdminPanel()){try{ui._umHtml="";tabUsers();html+=ui._umHtml||"";}catch(e){}}
     app.innerHTML=html;
     var _umn=document.querySelector("[data-um-ov]");if(_umn&&ui.umScroll) _umn.scrollTop=ui.umScroll;
     var _ien=document.querySelector("[data-ie-ov]");if(_ien&&ui.ieScroll) _ien.scrollTop=ui.ieScroll;
@@ -10606,7 +10641,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.18.0";var APP_BUILD=1795996573293;
+var APP_VERSION="4.18.1";var APP_BUILD=1795999072988;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -11553,3 +11588,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
+<!--ADALEX_FIM:2288546-->
