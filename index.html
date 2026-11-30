@@ -7278,12 +7278,12 @@ function arrMove(arr,i,dir){var j=i+dir;if(j<0||j>=arr.length) return false;var 
 A.pageArrange=function(el){
   var pg=el.getAttribute("data-page");if(!pageAccessCanEdit()) return;
   var isDep=pg.indexOf("dep:")===0;
-  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✥ Organizar a página</div><p class="help" style="margin:0">Use ▲ ▼ para mudar a posição e 👁 para mostrar/esconder. As mudanças aparecem na hora.</p><div data-ar-body style="display:grid;gap:.7rem;max-height:62vh;overflow:auto"></div><button class="btn-main" data-ar-done>Concluir</button></div>',function(d){
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✥ Organizar a página</div><p class="help" style="margin:0">Use ▲ ▼ para mudar a posição e 👁 para mostrar/esconder. As mudanças aparecem na hora.</p><button type="button" class="btn-soft" data-ar-tools>🧰 Acrescentar ou retirar ferramentas do app</button><div data-ar-body style="display:grid;gap:.7rem;max-height:62vh;overflow:auto"></div><button class="btn-main" data-ar-done>Concluir</button></div>',function(d){
     d.classList.add("dz-dialog");
     var body=d.querySelector("[data-ar-body]");
     function secs(){var lay=L();lay.pages=lay.pages||{};if(!lay.pages[pg]) lay.pages[pg]=clone(defaultLayout(pg));return lay.pages[pg];}
     function btns(){return state.adminButtons.filter(function(b){return (b.area||"secretaria")===pg;});}
-    function tools(){var t=pg==="tesouraria"?tesToolsTiles():(pg==="secretaria"?secToolsTiles():[]);return toolsOrder(pg,t.map(function(x){return x.k;})).map(function(k){return t.filter(function(x){return x.k===k;})[0];}).filter(Boolean);}
+    function tools(){var t=pageTiles(pg);return toolsOrder(pg,t.map(function(x){return x.k;})).map(function(k){return t.filter(function(x){return x.k===k;})[0];}).filter(Boolean);}
     function row(lab,on,key,i,n){return '<div class="ar-row'+(on?"":" off")+'"><span class="ar-lab">'+lab+'</span><button type="button" class="btn-soft btn-sm" data-ar="'+key+'" data-i="'+i+'" data-d="-1"'+(i===0?" disabled":"")+'>▲</button><button type="button" class="btn-soft btn-sm" data-ar="'+key+'" data-i="'+i+'" data-d="1"'+(i===n-1?" disabled":"")+'>▼</button><button type="button" class="btn-soft btn-sm" data-ar-vis="'+key+'" data-i="'+i+'" title="Mostrar/esconder">'+(on?"👁":"🚫")+"</button></div>";}
     function draw(){
       var h="";
@@ -7307,6 +7307,7 @@ A.pageArrange=function(el){
         apply();}
     });
     d.querySelector("[data-ar-done]").addEventListener("click",function(){d.close();toast("Página organizada.","success");});
+    d.querySelector("[data-ar-tools]").addEventListener("click",function(){d._allowClose=true;d.close();setTimeout(function(){A.pageTools({getAttribute:function(){return pg;}});},60);});
   });
 };
 
@@ -7521,6 +7522,78 @@ secToolsTiles=function(){
   if(canEditMembers()){T.push({k:"m_list",ic:"👥",t:"Lista de membros",s:"Todos os cadastros",act:"secMemberList"});T.push({k:"m_imp",ic:"📥",t:"Importar PDF Sigloc",s:"Atualizar membros pelo PDF",act:"importMembersPdf"});}
   return T.concat(_secToolsTilesBase());
 };
+
+/* ===================== CATÁLOGO DE FERRAMENTAS: colocar qualquer ferramenta em qualquer página ===================== */
+function canEbdTools(){return !!(session&&session.identified!==false&&!isReadOnly()&&(isManager()||["ebd","diretoria","admin_geral"].indexOf(session.role)>=0||roleLevel(session.role)>=3));}
+function canGestorTools(){return !!(session&&canAccessAdminPanel()&&!isReadOnly());}
+function isIdent(){return !!(session&&session.userId&&session.identified!==false);}
+A.toolInline=function(el){var tab=el.getAttribute("data-tab");openInline(tab);};
+var TOOL_GROUPS=[["membros","👤 Membros"],["secretaria","📋 Secretaria"],["tesouraria","💰 Tesouraria"],["ebd","📚 EBD"],["gestor","⚙️ Gestão do app"]];
+var TOOL_CATALOG=[
+  {k:"m_list",g:"membros",ic:"👥",t:"Lista de membros",s:"Ver, editar e acrescentar",act:"secMemberList",ok:canEditMembers},
+  {k:"m_add",g:"membros",ic:"➕",t:"Adicionar membro",s:"Cadastro com ficha completa",act:"userNew",ok:canEditMembers},
+  {k:"m_edit",g:"membros",ic:"✏️",t:"Editar membro",s:"Buscar e editar o cadastro",act:"userPickEdit",ok:canEditMembers},
+  {k:"m_rep",g:"membros",ic:"📊",t:"Relatórios de membro",s:"Ficha, EBD, dízimos, presenças",act:"secMemberReports",ok:canSecretaria},
+  {k:"m_imp",g:"membros",ic:"📥",t:"Importar PDF Sigloc",s:"Atualizar membros pelo PDF",act:"importMembersPdf",ok:canEditMembers},
+  {k:"cards",g:"membros",ic:"🪪",t:"Carteiras de membro",s:"Individual ou em lote",act:"memberCardsBatch",ok:canSecretaria},
+  {k:"docs",g:"secretaria",ic:"📄",t:"Emitir documento",s:"Cartas, declarações, certificados",act:"secDocs",ok:canSecretaria},
+  {k:"reuniao",g:"secretaria",ic:"🙋",t:function(){return MEET_KINDS.reuniao.label();},s:"Lista de presença",act:"meetNew",attrs:' data-kind="reuniao"',ok:canSecretaria},
+  {k:"ceia",g:"secretaria",ic:"🍷",t:function(){return MEET_KINDS.ceia.label();},s:"Lista de presença",act:"meetNew",attrs:' data-kind="ceia"',ok:canSecretaria},
+  {k:"freq",g:"secretaria",ic:"📊",t:"Frequência",s:"Relatório por período",act:"meetFreq",ok:canSecretaria},
+  {k:"doctpl",g:"secretaria",ic:"📝",t:"Modelos de documentos",s:"Criar e editar modelos",act:"toolInline",attrs:' data-tab="doctpl"',ok:canGestorTools},
+  {k:"collect",g:"tesouraria",ic:"💰",t:"Recolher",s:"QR do envelope ou manual",act:"tiCollect",ok:canCollect},
+  {k:"reports",g:"tesouraria",ic:"📊",t:"Relatórios da tesouraria",s:"Dizimistas, extrato, individual",act:"tesReports",ok:canCollect},
+  {k:"expense",g:"tesouraria",ic:"📤",t:"Lançar saída",s:"Despesas por categoria",act:"tesExpense",ok:canCollect},
+  {k:"tiscan",g:"tesouraria",ic:"📷",t:"Ler QR do dizimista",s:"Lançar contribuição",act:"tiScan",ok:canCollect},
+  {k:"tithers",g:"tesouraria",ic:"🧾",t:"Rol de dizimistas",s:"Cadastro e etiquetas QR",act:"toolInline",attrs:' data-tab="tithers"',ok:function(){return canCollect()&&canGestorTools();}},
+  {k:"mine",g:"tesouraria",ic:"🙋",t:"Minhas contribuições",s:"Dízimos e ofertas em seu nome",act:"myContribs",ok:isIdent},
+  {k:"ebd_qr",g:"ebd",ic:"📷",t:"Chamada por QR",s:"Todas as classes",act:"ebdQrCall",ok:canEbdTools},
+  {k:"ebd_off",g:"ebd",ic:"💰",t:"Coletar ofertas",s:"Por classe",act:"ebdOffer",ok:canEbdTools},
+  {k:"ebd_rep",g:"ebd",ic:"📊",t:"Relatórios da EBD",s:"Aula, dia, trimestre, certificados",act:"ebdReports",ok:canEbdTools},
+  {k:"ebd_cards",g:"ebd",ic:"🪪",t:"Carteiras de aluno",s:"Impressão em lote",act:"ebdCardsBatch",ok:canEbdTools},
+  {k:"ebd_mat",g:"ebd",ic:"📚",t:"Matrículas e classes",s:"Alunos, classes, professores",act:"toolInline",attrs:' data-tab="ebd_mat"',ok:function(){return canEbdTools()&&canGestorTools();}},
+  {k:"g_notices",g:"gestor",ic:"📢",t:"Avisos e links",s:"Mural e links úteis",act:"toolInline",attrs:' data-tab="notices"',ok:canGestorTools},
+  {k:"g_services",g:"gestor",ic:"🗓️",t:"Cultos",s:"Dias e horários",act:"toolInline",attrs:' data-tab="services"',ok:canGestorTools},
+  {k:"g_depts",g:"gestor",ic:"💠",t:"Departamentos e Pix",s:"Cadastro e chaves Pix",act:"toolInline",attrs:' data-tab="depts"',ok:canGestorTools},
+  {k:"g_dir",g:"gestor",ic:"👥",t:"Diretoria e equipes",s:"Pessoas e cargos exibidos",act:"toolInline",attrs:' data-tab="directorate"',ok:canGestorTools},
+  {k:"g_pages",g:"gestor",ic:"📄",t:"Páginas personalizadas",s:"Criar e editar páginas",act:"toolInline",attrs:' data-tab="pages"',ok:canGestorTools},
+  {k:"g_roles",g:"gestor",ic:"🎖️",t:"Cargos e funções",s:"Níveis de acesso",act:"toolInline",attrs:' data-tab="rolesfuncs"',ok:canGestorTools},
+  {k:"g_church",g:"gestor",ic:"⛪",t:"Igreja e aparência",s:"Nome, logo, cores, textos",act:"toolInline",attrs:' data-tab="church"',ok:canGestorTools}
+];
+var TOOL_DEFAULTS={secretaria:["m_add","m_edit","docs","m_rep","m_list","m_imp","reuniao","ceia","freq","cards"],tesouraria:["collect","reports","expense","mine"]};
+function toolByK(k){return TOOL_CATALOG.filter(function(x){return x.k===k;})[0];}
+function pageToolKeys(pg){var P=L().pageTools||{};return (P[pg]||TOOL_DEFAULTS[pg]||[]).filter(toolByK);}
+function pageTiles(pg){return pageToolKeys(pg).map(toolByK).filter(function(x){try{return x.ok();}catch(e){return false;}}).map(function(x){return {k:x.k,ic:x.ic,t:typeof x.t==="function"?x.t():x.t,s:x.s,act:x.act,attrs:x.attrs};});}
+function pageToolsTitle(pg){return pg==="secretaria"?"Secretaria — ferramentas":(pg==="tesouraria"?"Tesouraria — ferramentas":"Ferramentas");}
+function pageToolsGrid(pg){var T=pageTiles(pg);return T.length?toolsGridHtml(pg,pageToolsTitle(pg),T,pg==="tesouraria"?"#86efac":(pg==="secretaria"?"#bfdbfe":"")):"";}
+secToolsTiles=function(){return pageTiles("secretaria");};
+tesToolsTiles=function(){return pageTiles("tesouraria");};
+tesourariaHtml=function(){return areaButtonsPageHtml("tesouraria",pageToolsGrid("tesouraria"));};
+var _abph=areaButtonsPageHtml;
+areaButtonsPageHtml=function(area,top){if(area!=="secretaria"&&area!=="tesouraria") top=pageToolsGrid(area)+(typeof top==="string"&&top.indexOf("<")===0?top:"");return _abph(area,top);};
+var _dph=deptPageHtml;deptPageHtml=function(id){var pg="dep:"+id,g=pageToolsGrid(pg);if(g) AREA_TOP[pg]=g+(AREA_TOP[pg]||"");return _dph(id);};
+function injectTools(pg,html){var g=pageToolsGrid(pg);if(!g) return html;return html.replace(/(<section[^>]*>)/,"$1"+'<div style="margin-bottom:.9rem">'+g+"</div>");}
+var _hh=homeHtml;homeHtml=function(){return injectTools("home",_hh());};
+var _ph=prayerHtml;prayerHtml=function(){return injectTools("prayer",_ph());};
+/* escolher ferramentas da página */
+A.pageTools=function(el){
+  var pg=el.getAttribute("data-page");if(!pageAccessCanEdit()) return;var sel=pageToolKeys(pg).slice();
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.65rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🧰 Ferramentas desta página</div><p class="help" style="margin:0">Marque as ferramentas do app que devem aparecer aqui. Cada pessoa só vê as que o cargo dela permite usar.</p><div style="display:grid;gap:.7rem;max-height:58vh;overflow:auto">'+
+    TOOL_GROUPS.map(function(g){var it=TOOL_CATALOG.filter(function(x){return x.g===g[0];});return '<div><b style="font-size:.9rem">'+g[1]+'</b><div style="display:grid;gap:.3rem;margin-top:.35rem">'+it.map(function(x){return '<label class="ar-row" style="cursor:pointer"><input type="checkbox" data-tc="'+x.k+'"'+(sel.indexOf(x.k)>=0?" checked":"")+' style="width:20px;height:20px;flex:0 0 auto"><span style="font-size:1.2rem">'+x.ic+'</span><span class="ar-lab" style="white-space:normal">'+esc(typeof x.t==="function"?x.t():x.t)+'<span class="help" style="display:block;margin:0;font-weight:400">'+esc(x.s)+"</span></span></label>";}).join("")+"</div></div>";}).join("")+
+    '</div><button class="btn-main" data-tc-save>Salvar ferramentas</button></div>',function(d){
+    d.classList.add("dz-dialog");
+    d.querySelector("[data-tc-save]").addEventListener("click",function(){
+      var on=[];d.querySelectorAll("[data-tc]").forEach(function(c){if(c.checked) on.push(c.getAttribute("data-tc"));});
+      var keep=sel.filter(function(k){return on.indexOf(k)>=0;});on.forEach(function(k){if(keep.indexOf(k)<0) keep.push(k);});
+      var lay=L();lay.pageTools=lay.pageTools||{};lay.pageTools[pg]=keep;
+      lay.toolsHidden=lay.toolsHidden||{};if(lay.toolsHidden[pg]) lay.toolsHidden[pg]=lay.toolsHidden[pg].filter(function(k){return on.indexOf(k)<0;});
+      save();d._allowClose=true;d.close();render();toast("Ferramentas da página atualizadas.","success");
+    });
+  });
+};
+/* menu Editar: ferramentas em 1º lugar */
+var _pet=pageEditTiles;
+pageEditTiles=function(pg){var T=_pet(pg);T.unshift({ic:"🧰",t:"Ferramentas do app",s:"Lista de membros, documentos, chamada…",run:function(){A.pageTools({getAttribute:function(){return pg;}});}});return T;};
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -10641,7 +10714,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.18.1";var APP_BUILD=1795999072988;
+var APP_VERSION="4.19.0";var APP_BUILD=1796000044074;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -11588,4 +11661,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2288546-->
+<!--ADALEX_FIM:2297555-->
