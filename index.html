@@ -928,7 +928,10 @@ body.skin-p4:not(.p4-light) .hl-back{background:rgba(255,255,255,.08)}
 dialog.has-home .adalex-panel>div:not(.sheet-handle)>div:first-child{padding-right:5.8rem!important}
 .um-home{right:3.2rem!important}
 .back-bar{display:flex;margin-bottom:.6rem}.back-bar .btn-sm{width:auto}
-.dash{display:grid;gap:.7rem}.dash-h{display:flex;gap:.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.dash{display:grid;gap:.7rem}.dash-h{display:flex;gap:.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap;position:relative;padding-right:2.6rem}
+.dash-tg{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left;width:auto}
+.dash-x{position:absolute;top:-.15rem;right:-.1rem;width:36px;height:36px;border-radius:999px;border:1px solid #e7e5e4;background:#fafaf9;font-size:1.05rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.dash-closed{padding-top:.65rem!important;padding-bottom:.65rem!important}
 .dnav{display:flex;gap:.35rem;align-items:center;font-size:.85rem}.dnav .btn-sm{width:34px;padding:.25rem 0}
 .dash-g{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem}@media(min-width:760px){.dash-g{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-w,.dk-g{grid-column:1/-1}}
 .dk-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}@media(min-width:760px){.dk-g{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -7664,7 +7667,9 @@ function sbar(parts){var tot=parts.reduce(function(s,p){return s+p.v;},0);if(!to
   return '<div class="ds">'+parts.filter(function(p){return p.v>0;}).map(function(p){return '<i style="flex:'+p.v+";background:"+p.c+'" title="'+esc(p.l+": "+p.v+" ("+Math.round(p.v*100/tot)+"%)")+'"></i>';}).join("")+'</div><div class="dl">'+parts.map(function(p){return '<span><i style="background:'+p.c+'"></i>'+esc(p.l)+" <b>"+p.v+"</b> ("+Math.round(p.v*100/tot)+"%)</span>";}).join("")+"</div>";}
 function dashMonthNav(key){var ym=(ui.dashYm||{})[key]||ymOf(todayISO());return '<div class="dnav"><button type="button" class="btn-soft btn-sm" data-dash-m="'+key+'" data-d="-1">‹</button><b>'+esc(ymLabel(ym,true))+'</b><button type="button" class="btn-soft btn-sm" data-dash-m="'+key+'" data-d="1"'+(ym>=ymOf(todayISO())?" disabled":"")+">›</button></div>";}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-dash-m]");if(!b||b.disabled) return;var k=b.getAttribute("data-dash-m");ui.dashYm=ui.dashYm||{};ui.dashYm[k]=ymAdd(ui.dashYm[k]||ymOf(todayISO()),+b.getAttribute("data-d"));render();});
-function dashWrap(title,nav,body){return '<div class="card dash"><div class="dash-h"><div style="font-weight:900;font-size:1rem">'+title+"</div>"+nav+'</div><div class="dash-g">'+body+"</div></div>";}
+function dashWrap(title,nav,body,key){var closed=!!(ui.dashClosed&&ui.dashClosed[key]);
+  return '<div class="card dash'+(closed?" dash-closed":"")+'"><div class="dash-h"><button type="button" class="dash-tg" data-dash-tg="'+key+'" aria-expanded="'+(!closed)+'"><span style="font-weight:900;font-size:1rem">'+title+'</span>'+(closed?'<span class="help" style="margin:0">toque para abrir</span>':"")+'</button>'+(closed?"":nav)+'<button type="button" class="dash-x" data-dash-tg="'+key+'" title="'+(closed?"Abrir painel":"Recolher painel")+'" aria-label="'+(closed?"Abrir painel":"Recolher painel")+'">'+(closed?"▾":"▴")+"</button></div>"+(closed?"":'<div class="dash-g">'+body+"</div>")+"</div>";}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-dash-tg]");if(!b) return;var k=b.getAttribute("data-dash-tg");ui.dashClosed=ui.dashClosed||{};ui.dashClosed[k]=!ui.dashClosed[k];render();});
 /* ---------- Tesouraria ---------- */
 function tesDashboardHtml(){
   if(!canCollect()) return "";
@@ -7689,7 +7694,7 @@ function tesDashboardHtml(){
     dashCard("Formas de recebimento",hbars(grp(inM,function(c){return c.pay||"Não informado";}),DV.c1,money,5))+
     dashCard("Saldo em caixa",'<div class="dk-v" style="font-size:1.5rem;color:'+(cash<0?DV.bad:DV.ink)+'">'+(cash<0?"− ":"")+money(Math.abs(cash))+'</div><p class="help" style="margin:.2rem 0 0">Acumulado até o fim de '+esc(ymLabel(ym,true))+(P.cashOpening?" (inclui saldo inicial)":"")+".</p>")+
     dashCard("Últimos lançamentos do mês",last.length?'<div class="dlist">'+last.map(function(x){return '<div><span class="dl-d">'+fmtISO(x.d).slice(0,5)+'</span><span class="dl-t">'+esc(x.l)+'</span><b style="color:'+(x.t==="in"?DV.good:DV.bad)+'">'+(x.t==="in"?"+ ":"− ")+money(+x.v||0)+"</b></div>";}).join("")+"</div>":'<p class="help" style="margin:.2rem 0">Nenhum lançamento neste mês.</p>',true);
-  return dashWrap("📊 Painel da Tesouraria",dashMonthNav("tes"),body);
+  return dashWrap("📊 Painel da Tesouraria",dashMonthNav("tes"),body,"tes");
 }
 /* ---------- Secretaria ---------- */
 function secDashboardHtml(){
@@ -7714,7 +7719,7 @@ function secDashboardHtml(){
     dashCard("Sexo",sbar([{l:"Masculino",v:sx.m,c:DV.c1},{l:"Feminino",v:sx.f,c:DV.c2},{l:"Não informado",v:sx.n,c:"#a8a29e"}]))+
     dashCard("Aniversariantes de "+ymLabel(ymOf(todayISO()),true).split(" de ")[0],bdM.length?'<div class="dlist">'+bdM.slice(0,12).map(function(x){return '<div class="'+(x.week?"bd-w":(x.past?"bd-p":""))+'"><span class="dl-d">'+String(x.d).padStart(2,"0")+'</span><span class="dl-t">'+esc(x.u.name)+"</span>"+(x.week?"<b>🎂 semana</b>":"")+"</div>";}).join("")+(bdM.length>12?'<p class="help" style="margin:.2rem 0 0">+ '+(bdM.length-12)+" outro(s)</p>":"")+"</div>":'<p class="help" style="margin:.2rem 0">Nenhum aniversariante com data cadastrada.</p>')+
     dashCard("Pendências de cadastro",'<div class="dlist">'+[["Sem data de nascimento",noBirth],["Sem telefone / WhatsApp",noPhone],["Sem foto",noPhoto],["Sem ficha preenchida",noFicha]].map(function(r){return '<div><span class="dl-t">'+(r[1]?"⚠️ ":"✔ ")+esc(r[0])+'</span><b style="color:'+(r[1]?DV.bad:DV.good)+'">'+r[1]+"</b></div>";}).join("")+"</div>"+(canEditMembers()?'<button type="button" class="btn-soft btn-sm" data-act="secMemberList" style="margin-top:.5rem;width:auto">👥 Abrir lista de membros</button>':""));
-  return dashWrap("📊 Painel da Secretaria","",body);
+  return dashWrap("📊 Painel da Secretaria","",body,"sec");
 }
 /* posição: depois do cabeçalho, antes das ferramentas */
 var _pTG=pageToolsGrid;
@@ -10844,7 +10849,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.20.0";var APP_BUILD=1796000998606;
+var APP_VERSION="4.20.1";var APP_BUILD=1796002934140;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -11791,4 +11796,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2316996-->
+<!--ADALEX_FIM:2318281-->
