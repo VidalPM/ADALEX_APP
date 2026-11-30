@@ -924,6 +924,8 @@ body.skin-p4:not(.p4-light) .hl-back{background:rgba(255,255,255,.08)}
 .tool-tile:active{transform:scale(.98)}
 .tool-ic{font-size:1.45rem;line-height:1}.tool-t{font-weight:800;font-size:.9rem;line-height:1.2}.tool-s{font-size:.72rem;color:#78716c;line-height:1.2}
 .mgr-bar{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;padding:.45rem .6rem;border:1px dashed #a8a29e;border-radius:14px;background:#fafaf9}
+.ie-ov{z-index:940}.ie-head{position:sticky;top:0;z-index:3;display:flex;gap:.5rem;align-items:center;padding:.7rem .85rem;background:var(--p4-card,#fff);border-bottom:1px solid #e7e5e4;border-radius:18px 18px 0 0}.ie-head .btn-sm{flex:0 0 auto;width:auto}
+.va-roles{display:flex;flex-wrap:wrap;gap:.35rem}.va-chip{display:inline-flex;gap:.3rem;align-items:center;padding:.3rem .55rem;border:1px solid #e7e5e4;border-radius:999px;font-size:.8rem;background:#fafaf9;cursor:pointer}
 .ar-list{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;margin-top:.35rem}[data-ar-body]{grid-template-columns:minmax(0,1fr)}[data-ar-body]>div{min-width:0}.ar-row{display:flex;gap:.3rem;align-items:center;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:.35rem .45rem}.ar-row.off{opacity:.5}.ar-lab{flex:1;min-width:0;font-size:.84rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ar-row button{flex:0 0 auto!important;width:36px!important;min-width:36px;padding:.25rem 0!important;margin:0!important}.mgr-bar .btn-sm{flex:0 0 auto;width:auto!important}
 .um-ov{position:fixed;inset:0;z-index:950;background:rgba(28,25,23,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px 10px;overflow:auto;-webkit-overflow-scrolling:touch}.um-box{position:relative;width:min(640px,100%);margin:auto 0;background:var(--p4-card,#fff);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}.um-box>.card{border:0;box-shadow:none}.um-x{position:absolute;top:.55rem;right:.55rem;z-index:2;width:36px;height:36px;border-radius:50%;border:1px solid #e7e5e4;background:#fff;font-size:1.1rem;cursor:pointer}body.um-open{overflow:hidden}
 #syncFab{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:900;display:none;align-items:center;gap:.45rem;padding:.75rem 1rem;border:0;border-radius:999px;background:#166534;color:#fff;font:800 .9rem/1.1 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;max-width:calc(100vw - 28px)}
@@ -7359,6 +7361,133 @@ document.addEventListener("change",function(e){var s=e.target;if(!s||!s.matches|
   if(s.value==="__edit__"){s.value=s.getAttribute("data-prev")||"";fichaEditList(k);return;}s.setAttribute("data-prev",s.value);});
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-fi-edit]");if(!b) return;e.preventDefault();var k=b.getAttribute("data-fi-edit"),s=document.querySelector('select[data-fi-sel="'+k+'"]');if(s) s.setAttribute("data-prev",s.value);fichaEditList(k);});
 
+/* ===================== EDIÇÃO NA PRÓPRIA PÁGINA + "QUEM VÊ" AO SALVAR ===================== */
+function openInline(tab,prep,targetId){
+  if(!canAccessAdminPanel()||isReadOnly()) return;
+  if(!ui.inlineTab) ui.inlinePrevTab=ui.adminTab;
+  ui.adminTab=tab;ui.inlineTab=tab;ui.ieScroll=0;if(prep) prep();
+  render();
+  setTimeout(function(){var ov=document.querySelector("[data-ie-ov]");if(!ov) return;var el=targetId&&document.getElementById(targetId);if(!el){ov.scrollTop=0;return;}
+    var det=el.closest("details");if(det) det.open=true;var card=el.closest(".card")||el;
+    try{card.scrollIntoView({block:"center",behavior:"smooth"});}catch(e){card.scrollIntoView();}
+    card.classList.add("edit-flash");setTimeout(function(){card.classList.remove("edit-flash");},2200);try{el.focus({preventScroll:true});}catch(e){}},80);
+}
+A.inlineClose=function(){ui.inlineTab=null;ui.userModal=false;if(ui.inlinePrevTab) ui.adminTab=ui.inlinePrevTab;render();};
+var _gotoAdminEditOrig=gotoAdminEdit;
+gotoAdminEdit=function(tab,targetId,prep){if(ui.page!=="admin-panel"&&canAccessAdminPanel()&&!isReadOnly()){openInline(tab,prep,targetId);return;}_gotoAdminEditOrig(tab,targetId,prep);};
+function inlineOverlayHtml(){
+  if(!ui.inlineTab||ui.page==="admin-panel"||!canAccessAdminPanel()) return "";
+  var body="";try{body=adminTabBody(ui.inlineTab);}catch(e){body=errorBox("Erro ao carregar: "+e.message);}
+  return '<div class="um-ov ie-ov" data-ie-ov data-novars role="dialog" aria-modal="true"><div class="um-box"><div class="ie-head"><span style="flex:1;min-width:0;font-weight:900">✏️ '+esc(((ADMIN_TABS.filter(function(t){return t[0]===ui.inlineTab;})[0]||[])[1]||"Editar").replace(/^[\d.]+\s*/,""))+'</span><button type="button" class="btn-main btn-sm" data-act="inlineClose">✔ Concluir</button></div><div style="padding:.85rem">'+body+"</div></div></div>";
+}
+function areaBtnTab(pg){if(pg.indexOf("dep:")===0) return "btn_deps";return ({secretaria:"btn_secretaria",tesouraria:"btn_tesouraria",ebd:"btn_ebd",diretoria:"btn_diretoria"})[pg]||"";}
+function pageHasButtons(pg){return !!areaBtnTab(pg);}
+/* novo botão direto na página */
+A.pageAddBtn=function(el){
+  var pg=el.getAttribute("data-page");if(!pageHasButtons(pg)) return;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.65rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">➕ Novo botão nesta página</div>'+
+    field("Nome do botão","nb_t","")+field("Selo (etiqueta pequena)","nb_b","")+selectF("Ao tocar no botão","nb_ty",BTN_TYPES,"link")+field("Link ou WhatsApp","nb_l","https://")+waMsgField("nb_m",WA_DEFAULT_MSG,"Mensagem do WhatsApp")+
+    '<button class="btn-main" data-nb-save>Salvar botão</button></div>',function(d){
+    d.classList.add("dz-dialog");
+    d.querySelector("[data-nb-save]").addEventListener("click",function(){
+      var t=d.querySelector("#nb_t").value.trim();if(!t){toast("Informe o nome do botão.","error");return;}
+      var lnk=d.querySelector("#nb_l").value.trim(),ty=d.querySelector("#nb_ty").value,b={id:"b"+Date.now(),area:pg,title:t,type:(ty==="form"?"form":(isWaLink(lnk)?"whatsapp":"link")),link:lnk,msg:d.querySelector("#nb_m").value,visibility:"todos",icon:"link",badge:d.querySelector("#nb_b").value.trim()||(pg.indexOf("dep:")===0?deptShortName((state.departments||[]).find(function(x){return "dep:"+x.id===pg;})||{name:""}):(AREA_NAMES[pg]||"")),isGabinetePastoral:false,active:true};
+      if(b.type==="form") b.form=defaultReqForm(b);
+      state.adminButtons.push(b);save();d._allowClose=true;d.close();render();toast("Botão adicionado.","success");
+      if(b.type==="form") setTimeout(function(){A.editReqForm({getAttribute:function(){return b.id;}});},700);
+    });
+  });
+};
+/* menu ✏️ Editar / ➕ Adicionar */
+function pageEditTiles(pg){
+  var T=[],dep=pg.indexOf("dep:")===0?pg.slice(4):null;
+  if(pageHasButtons(pg)){T.push({ic:"➕",t:"Novo botão",s:"Criar um botão nesta página",run:function(){A.pageAddBtn({getAttribute:function(){return pg;}});}});
+    T.push({ic:"🔘",t:"Editar botões",s:"Links, WhatsApp e formulários",run:function(){openInline(areaBtnTab(pg),function(){if(dep) ui.btnDep=dep;});}});}
+  if(pg==="home"){
+    T.push({ic:"📢",t:"Avisos e links",s:"Mural de avisos e links úteis",run:function(){openInline("notices");}});
+    T.push({ic:"🗓️",t:"Cultos",s:"Dias e horários",run:function(){openInline("services");}});
+    T.push({ic:"💠",t:"Departamentos e Pix",s:"Cadastro e chaves Pix",run:function(){openInline("depts");}});
+    T.push({ic:"📄",t:"Páginas personalizadas",s:"Criar e editar páginas",run:function(){openInline("pages");}});
+    T.push({ic:"⛪",t:"Igreja e aparência",s:"Nome, logo, cores, textos",run:function(){openInline("church");}});}
+  if(dep) T.push({ic:"💠",t:"Dados do departamento",s:"Nome, logo, Pix, quem vê",run:function(){openInline("depts",function(){ui.depEditId=dep;ui.depForm={};},"dp_name");}});
+  if(pg!=="prayer") T.push({ic:"👥",t:"Equipe / Diretoria",s:"Pessoas e cargos exibidos",run:function(){openInline("directorate");}});
+  if(pg==="secretaria"){T.push({ic:"👤",t:"Membros",s:"Cadastrar e editar membros",run:function(){openInline("users");}});T.push({ic:"📝",t:"Modelos de documentos",s:"Cartas e declarações",run:function(){openInline("doctpl");}});}
+  if(pg==="tesouraria") T.push({ic:"💰",t:"Rol de dizimistas",s:"Cadastro e etiquetas QR",run:function(){openInline("tithers");}});
+  if(pg==="ebd") T.push({ic:"📚",t:"Matrículas e classes",s:"Alunos, classes, professores",run:function(){openInline("ebd_mat");}});
+  if(!dep) T.push({ic:"🧩",t:"Blocos e textos",s:"Partes, títulos e textos da página",run:function(){openInline("layout",function(){ui.layoutPage=pg;});}});
+  T.push({ic:"✥",t:"Organizar",s:"Mudar a ordem e esconder",run:function(){A.pageArrange({getAttribute:function(){return pg;}});}});
+  T.push({ic:"👁",t:"Quem vê o quê",s:"Acesso por cargo",run:function(){A.pageAccess({getAttribute:function(){return pg;}});}});
+  return T;
+}
+A.pageEditMenu=function(el){
+  var pg=el.getAttribute("data-page");if(!pageAccessCanEdit()) return;var T=pageEditTiles(pg),ask=state.church.askVisOnSave!==false;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✏️ Editar esta página</div><p class="help" style="margin:0">Tudo abre aqui mesmo, sem sair da página.</p><div class="tools-grid">'+
+    T.map(function(x,i){return '<button type="button" class="tool-tile" data-pe="'+i+'"><span class="tool-ic">'+x.ic+'</span><span class="tool-t">'+esc(x.t)+'</span><span class="tool-s">'+esc(x.s)+"</span></button>";}).join("")+
+    '</div><label style="display:flex;gap:.5rem;align-items:center;font-size:.85rem"><input type="checkbox" data-pe-ask'+(ask?" checked":"")+'> Ao salvar algo novo ou alterado, perguntar quem pode ver</label></div>',function(d){
+    d.classList.add("dz-dialog");
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-pe]");if(!b) return;var x=T[+b.getAttribute("data-pe")];d._allowClose=true;d.close();setTimeout(x.run,60);});
+    d.querySelector("[data-pe-ask]").addEventListener("change",function(e){state.church.askVisOnSave=e.target.checked;save();});
+  });
+};
+pageAccessBar=function(pg){
+  if(!pageAccessCanEdit()) return "";
+  return '<div class="mgr-bar"><button class="btn-main btn-sm" data-act="pageEditMenu" data-page="'+esc(pg)+'">✏️ Editar / ➕ Adicionar</button><button class="btn-soft btn-sm" data-act="pageArrange" data-page="'+esc(pg)+'">✥ Organizar</button><button class="btn-soft btn-sm" data-act="pageAccess" data-page="'+esc(pg)+'">👁 Quem vê</button></div>';
+};
+/* ---------- perguntar "quem vê" ao salvar ---------- */
+function visItems(){
+  var out=[];function add(col,lab,arr,tf){(arr||[]).forEach(function(x){if(x&&x.id) out.push({key:col+"|"+x.id,lab:lab,obj:x,title:tf(x)});});}
+  add("btn","Botão",state.adminButtons,function(x){return x.title;});
+  add("nt","Aviso",state.notices,function(x){return x.title;});
+  add("lk","Link",state.quickLinks,function(x){return x.title||x.label||x.url;});
+  add("sv","Culto",state.services,function(x){return x.title;});
+  add("dp","Departamento",state.departments,function(x){return x.name;});
+  add("cp","Página",state.customPages,function(x){return x.title||x.name;});
+  var P=(L().pages)||{};Object.keys(P).forEach(function(pg){(P[pg]||[]).forEach(function(it){var id=it.id||it.key;if(!id) return;out.push({key:"ly|"+pg+"|"+id,lab:"Parte da página",obj:it,title:it.type==="sys"?((SYS[it.key]&&SYS[it.key].label)||it.key):(it.title||String(it.text||"").slice(0,40)||"Bloco")});});});
+  return out;
+}
+function visSig(o){var c={};Object.keys(o).forEach(function(k){if(k!=="visibility") c[k]=o[k];});try{return JSON.stringify(c);}catch(e){return String(Math.random());}}
+function visSnap(){var m={};visItems().forEach(function(x){m[x.key]=visSig(x.obj);});return m;}
+var visIntent=null;
+document.addEventListener("click",function(e){
+  if(!session||!canAccessAdminPanel()||isReadOnly()||state.church.askVisOnSave===false) return;
+  var t=e.target.closest&&e.target.closest("button,[data-act]");if(!t||t.closest("[data-vis-ask]")) return;
+  if(t.closest("[data-ar-body]")||t.hasAttribute("data-pa-save")||t.closest("[data-fo-list]")) return;
+  var act=t.getAttribute("data-act")||"",txt=(t.textContent||"").trim();
+  if(/(Save|Add|Create|New|AddSys)$|^save|^pageNew/.test(act)&&!/^(saveUser|savePerms|saveProfilePerms|saveDeptPins|savePublishOptions|saveChrome|textsSave|roleSave|funcSave|roleCreate|funcCreate|userNew|meetNew|docNew|tiSave|tiAdd|ebdSave|ebdAdd|ebdClassSave|ebdClassAdd|ebdTeacherAdd|updSave)$/.test(act)||(!act&&/^[^\wÀ-ú]{0,3}\s*(Salvar|Adicionar|Criar|Publicar|Incluir)/i.test(txt)))
+    visIntent={at:Date.now(),snap:visSnap()};
+},true);
+var _saveBeforeVis=save;
+save=function(){
+  var r=_saveBeforeVis.apply(this,arguments);
+  try{if(visIntent&&Date.now()-visIntent.at<3000&&!isReadOnly()&&state.church.askVisOnSave!==false){var snap=visIntent.snap;visIntent=null;
+    var pgs={};Object.keys(snap).forEach(function(k){if(k.indexOf("ly|")===0) pgs[k.split("|")[1]]=1;});
+    var ch=visItems().filter(function(x){if(snap[x.key]===visSig(x.obj)) return false;if(x.key.indexOf("ly|")===0&&!pgs[x.key.split("|")[1]]&&x.obj.type==="sys") return false;return true;}).map(function(x){x.isNew=!(x.key in snap);return x;});
+    if(ch.length) setTimeout(function(){openVisAsk(ch.slice(0,4));},250);}}catch(e){}
+  return r;
+};
+function openVisAsk(items){
+  var R=accRoles();
+  var sets=items.map(function(x){return visToSet(x.obj.visibility||"todos",x.obj);});
+  openDialog('<div data-vis-ask style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">👁 Quem pode ver?</div><p class="help" style="margin:0">Escolha quem pode ver '+(items.length>1?"estes itens":"este item")+'. O gestor (ADM) sempre vê.</p>'+
+    items.map(function(x,i){return '<div class="card" style="display:grid;gap:.45rem;padding:.7rem"><div style="font-weight:800;font-size:.9rem">'+(x.isNew?'<span class="pill" style="background:#dcfce7;color:#166534;margin-right:.3rem">novo</span>':'<span class="pill" style="background:#e0e7ff;color:#3730a3;margin-right:.3rem">alterado</span>')+esc(x.lab)+": "+esc(x.title||"")+'</div><div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-va-all="'+i+'" style="width:auto">Todos</button><button type="button" class="btn-soft btn-sm" data-va-mem="'+i+'" style="width:auto">Membros e acima</button><button type="button" class="btn-soft btn-sm" data-va-none="'+i+'" style="width:auto">Só gestores</button></div><div class="va-roles">'+
+      R.map(function(r){return '<label class="va-chip"><input type="checkbox" data-va="'+i+'" data-role="'+esc(r.id)+'"'+(sets[i][r.id]?" checked":"")+"> "+esc(r.label)+"</label>";}).join("")+"</div></div>";}).join("")+
+    '<div style="display:flex;gap:.45rem;flex-wrap:wrap"><button type="button" class="btn-main" data-va-save style="flex:1">Salvar quem vê</button><button type="button" class="btn-soft" data-va-keep style="flex:0 0 auto;width:auto">Manter como está</button></div><label style="display:flex;gap:.45rem;align-items:center;font-size:.8rem;color:#78716c"><input type="checkbox" data-va-off> Não perguntar mais (dá para religar em ✏️ Editar)</label></div>',function(d){
+    d.classList.add("dz-dialog");
+    function setAll(i,fn){d.querySelectorAll('[data-va="'+i+'"]').forEach(function(c){var r=R.filter(function(x){return x.id===c.getAttribute("data-role");})[0];c.checked=fn(r);});}
+    d.addEventListener("click",function(e){var b;
+      if((b=e.target.closest("[data-va-all]"))) setAll(b.getAttribute("data-va-all"),function(){return true;});
+      if((b=e.target.closest("[data-va-mem]"))) setAll(b.getAttribute("data-va-mem"),function(r){return (r.level||0)>=1&&r.id!=="visitante"&&!isChildRole(r.id);});
+      if((b=e.target.closest("[data-va-none]"))) setAll(b.getAttribute("data-va-none"),function(){return false;});
+    });
+    function off(){if(d.querySelector("[data-va-off]").checked){state.church.askVisOnSave=false;}}
+    d.querySelector("[data-va-keep]").addEventListener("click",function(){off();if(state.church.askVisOnSave===false){visIntent=null;_saveBeforeVis();}d._allowClose=true;d.close();});
+    d.querySelector("[data-va-save]").addEventListener("click",function(){
+      items.forEach(function(x,i){var s={};d.querySelectorAll('[data-va="'+i+'"]').forEach(function(c){s[c.getAttribute("data-role")]=c.checked;});x.obj.visibility=setToVis(s);});
+      off();visIntent=null;_saveBeforeVis();d._allowClose=true;d.close();render();toast("Quem vê: atualizado.","success");
+    });
+  });
+}
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -8466,11 +8595,14 @@ function render(){
     else html=headerHtml()+homeHtml();
     if(!ui.welcomePreview&&!gateNow&&ui.page!=="admin-panel"&&/^(home|prayer|secretaria|tesouraria|ebd|diretoria|dep:.+)$/.test(String(ui.page||"home"))&&pageAccessCanEdit()){var _pab=pageAccessBar(String(ui.page||"home"));html=html.replace(/(<section[^>]*>)/,"$1"+_pab);}
     var _umo=document.querySelector("[data-um-ov]");if(_umo) ui.umScroll=_umo.scrollTop;
+    var _ieo=document.querySelector("[data-ie-ov]");if(_ieo) ui.ieScroll=_ieo.scrollTop;
+    if(!ui.welcomePreview&&!gateNow&&ui.page!=="admin-panel"&&ui.inlineTab){try{html+=inlineOverlayHtml();}catch(e){}}
     app.innerHTML=html;
     var _umn=document.querySelector("[data-um-ov]");if(_umn&&ui.umScroll) _umn.scrollTop=ui.umScroll;
-    document.body.classList.toggle("um-open",!!_umn);
+    var _ien=document.querySelector("[data-ie-ov]");if(_ien&&ui.ieScroll) _ien.scrollTop=ui.ieScroll;
+    document.body.classList.toggle("um-open",!!(_umn||_ien));
     try{updateSyncFab();}catch(e){}
-    if(ui.page!=="admin-panel"){applyVarsIn(app);decorateEditPens(app);}
+    if(ui.page!=="admin-panel"){applyVarsIn(app);decorateEditPens(app);app.querySelectorAll("[data-ie-ov] .edit-pen").forEach(function(x){x.remove();});}
     document.getElementById("footName").textContent=state.church.name;
     document.getElementById("footInfo").textContent=state.church.address+(can("verCnpj")&&state.church.cnpj?" • CNPJ "+state.church.cnpj:"");
     document.getElementById("footName").hidden=(L().footer.showName===false);
@@ -10474,7 +10606,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.17.0";var APP_BUILD=1795995917878;
+var APP_VERSION="4.18.0";var APP_BUILD=1795996573293;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -11421,4 +11553,3 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2269385-->
