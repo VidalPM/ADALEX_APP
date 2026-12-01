@@ -967,6 +967,7 @@ body.lock-mode .app-root{padding-bottom:0!important}
 .lk-fields{display:grid;gap:.4rem;text-align:left;background:#fff;border:1px solid rgba(255,255,255,.4);border-radius:20px;padding:1rem;box-shadow:0 14px 36px rgba(0,0,0,.22)}
 .lk-lbl{font-size:.78rem;font-weight:800;color:#57534e;margin-top:.2rem}.lk-in{min-height:52px;font-size:1.02rem!important}
 .lk-pw{position:relative}.lk-pw .lk-in{padding-right:3rem;width:100%}.lk-eye{position:absolute;right:.35rem;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;font-size:1.1rem;cursor:pointer}
+.lk-hint{min-height:1.1em;font-size:.78rem;color:rgba(255,255,255,.85);text-align:center}
 .lk-err{background:#fff1f2;color:#9f1239;padding:.6rem .7rem;border-radius:10px;font-size:.82rem}
 .lk-go{width:100%;min-height:52px;font-size:1rem!important;margin-top:.4rem}
 .lk-help{font-size:.8rem;color:#57534e;text-align:left}.lk-help summary{cursor:pointer;text-align:center;font-weight:700;color:rgba(255,255,255,.85)}.lk-help>div{margin-top:.5rem;line-height:1.6;background:#fff;border-radius:12px;padding:.7rem .8rem;border:1px solid #e7e5e4}
@@ -8015,6 +8016,9 @@ function payReport(ym){
 var _tesExDelBase=A.tesExpenseDel;A.tesExpenseDel=function(el){var id=el.getAttribute("data-id"),x=expenses().filter(function(e){return e.id===id;})[0];if(x&&x.payRecId){toast("Esta saída veio de Contas a pagar. Para excluir, desfaça o pagamento lá (↩).","error");return;}_tesExDelBase(el);};
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-copy-pix]");if(!b) return;e.preventDefault();e.stopPropagation();var p=payById(b.getAttribute("data-copy-pix"));if(!p||!p.pixKey){toast("Esta conta não tem chave Pix cadastrada.","error");return;}
   copyText(p.pixKey,function(ok){toast(ok?"Chave Pix copiada: "+p.pixKey:"Não foi possível copiar. Chave: "+p.pixKey,ok?"success":"error");if(ok){var o=b.textContent;b.textContent="✔ Copiada";setTimeout(function(){b.textContent=o;},1600);}});},true);
+function sortUsersAlpha(){try{state.users.sort(function(a,b){return String(a.name||"").localeCompare(String(b.name||""),"pt-BR",{sensitivity:"base"});});}catch(e){}}
+var _saveBeforeSort=save;save=function(){sortUsersAlpha();return _saveBeforeSort.apply(this,arguments);};
+sortUsersAlpha();
 /* ---------- integração: ferramentas, alerta e painel ---------- */
 TOOL_CATALOG.splice(TOOL_CATALOG.map(function(x){return x.k;}).indexOf("expense")+1,0,{k:"payables",g:"tesouraria",ic:"📅",t:"Contas a pagar",s:"Recorrentes, parceladas e vencimentos",act:"payables",ok:canCollect});
 TOOL_DEFAULTS.tesouraria=["collect","payables","reports","expense","mine"];
@@ -8054,17 +8058,22 @@ identificationGateHtml=function(){
     lockLogoHtml(150)+
     '<div><div class="lk-app">'+esc(T("lock_app","ADALEX DIGITAL"))+'</div><div class="lk-name">'+esc(c.name)+'</div></div>'+
     '<div class="lk-fields">'+
-      '<label class="lk-lbl" for="lk_login">Login</label><input class="fld lk-in" id="lk_login" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="CPF, código de membro ou nome completo">'+
-      '<label class="lk-lbl" for="lk_pass">Senha</label><div class="lk-pw"><input class="fld lk-in" id="lk_pass" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Senha (equipe e departamentos)"><button type="button" class="lk-eye" data-lk-eye aria-label="Mostrar senha">👁</button></div>'+
+      '<label class="lk-lbl" for="lk_login">Entrar</label><input class="fld lk-in" id="lk_login" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="CPF, código de membro ou nome completo" style="text-align:center">'+
+      '<div id="lk_hint" class="lk-hint"></div>'+
       '<div id="lg_err" hidden class="lk-err"></div>'+
       '<button type="button" class="btn-main lk-go" data-lock-go style="'+LOGO_BLUE+'">Entrar</button>'+
     "</div>"+
-    '<details class="lk-help"><summary>Como entrar?</summary><div>👤 <b>Membro:</b> CPF ou código de membro no Login. A senha fica em branco.<br>🔐 <b>Departamentos</b> (Secretaria, Tesouraria, EBD, Liderança, Diretoria): seu código de membro no Login e a senha do departamento.<br>🛡️ <b>Equipe / administrador:</b> sua senha pessoal.<br>🙋 <b>Visitante:</b> nome completo no Login.</div></details>'+
+    '<details class="lk-help"><summary>Como entrar?</summary><div>👤 <b>Membro:</b> digite seu CPF ou seu código de membro.<br>🙋 <b>Visitante:</b> digite seu nome completo.<br>🔐 <b>Departamentos e equipe:</b> digite a senha do departamento ou a sua senha pessoal no mesmo campo.</div></details>'+
   "</form></section>";
 };
 function lockFindUser(lg){var dg=String(lg||"").replace(/\D/g,"");if(!dg) return null;
   return dg.length>=9?(state.users.find(function(u){return cpfMatches(u.cpf,dg);})||null):(state.users.find(function(u){var c=String(u.memberCode||"").replace(/\D/g,"");return c&&(c===dg||parseInt(c,10)===parseInt(dg,10));})||null);}
 function lockSubmit(){
+  var li0=document.getElementById("lk_login");if(!li0) return;showLoginError("");var v0=li0.value.trim();
+  if(!v0) return failLogin("Digite seu CPF, seu código de membro ou, se for visitante, seu nome completo.");
+  return singleLoginSubmit(v0);
+}
+function lockSubmitOld(){
   var li=document.getElementById("lk_login"),pi=document.getElementById("lk_pass");if(!li) return;
   var lg=li.value.trim(),pw=pi?pi.value:"",np=normalizePass(pw);showLoginError("");
   if(np){
@@ -8085,7 +8094,13 @@ document.addEventListener("click",function(e){
 document.addEventListener("keydown",function(e){if(e.key!=="Enter") return;var t=e.target;if(!t||!t.id) return;
   if(t.id==="lk_login"){e.preventDefault();var p=document.getElementById("lk_pass");if(p&&!p.value&&/^[\d.\-\s\/]+$/.test(t.value.trim())&&t.value.trim().length<9&&false) p.focus();else lockSubmit();}
   if(t.id==="lk_pass"){e.preventDefault();lockSubmit();}});
-document.addEventListener("input",function(e){if(e.target&&(e.target.id==="lk_login"||e.target.id==="lk_pass")) showLoginError("");});
+document.addEventListener("input",function(e){if(!e.target||e.target.id!=="lk_login") return;showLoginError("");
+  var inp=e.target,val=inp.value,h=document.getElementById("lk_hint");if(!h) return;var letters=/[A-Za-zÀ-ÿ]/.test(val),dg=val.replace(/\D/g,"");
+  if(!val.trim()){h.textContent="";return;}
+  if(!letters&&dg.length>=9){var f=formatCpf(val);if(f!==val) inp.value=f;h.textContent=dg.length>=11?"✓ CPF de membro":"CPF de membro ("+dg.length+"/11 números)";}
+  else if(!letters&&/^[\d.\-\s\/]+$/.test(val)) h.textContent="Código de membro (ou continue digitando o CPF)";
+  else if(letters){var w=val.trim().split(/\s+/).length;h.textContent=w>=2?"Visitante: entrar com o nome completo":"Visitante: digite nome e sobrenome";}
+  else h.textContent="";});
 openLoginPopup=function(){var f=document.getElementById("lk_login");if(f){try{f.focus();}catch(e){}return null;}openLogin();return null;};
 /* boas-vindas */
 function welcomeWord(u){var s="";try{var F=fichas();s=String(((F||{})[u.id]||{}).sexo||u.sexo||"");}catch(e){}return /^f/i.test(s)?"bem-vinda":(/^m/i.test(s)?"bem-vindo":"bem-vindo(a)");}
@@ -8921,7 +8936,7 @@ function tabUsers(){
   }).join("");
 
   var qTerm=plain(ui.userSearch);
-  var users=state.users.filter(function(u){
+  sortUsersAlpha();var users=state.users.filter(function(u){
     if(filt!=="todos"&&u.role!==filt) return false;
     if(ui.funcFilter!=="todas"&&(!u.functions||u.functions.indexOf(ui.funcFilter)<0)) return false;
     if(qTerm){
@@ -11605,7 +11620,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.23.1";var APP_BUILD=1796103315141;
+var APP_VERSION="4.24.0";var APP_BUILD=1796104009106;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
