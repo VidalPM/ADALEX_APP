@@ -985,6 +985,7 @@ body .lk input.fld.lk-in:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-b
 .pix-line{display:flex;gap:.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#ecfeff;border:1px solid #a5f3fc;border-radius:10px;padding:.45rem .55rem;font-size:.85rem;margin-top:.3rem}.pix-line span{min-width:0;overflow-wrap:anywhere}.pix-line .btn-sm{width:auto}
 .ct-box{border-radius:12px;padding:.55rem .7rem;font-size:.82rem;margin-top:.4rem}.ct-box ul{margin:.25rem 0 0;padding-left:1.1rem}.ct-box.bad{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}.ct-box.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}.ct-box.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
 .ct-steps{display:grid;gap:.4rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:.6rem .7rem;font-size:.84rem}.ct-steps>div{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}.ct-steps b{display:inline-flex;width:22px;height:22px;border-radius:999px;background:#0a6fae;color:#fff;align-items:center;justify-content:center;font-size:.75rem;flex:0 0 auto}.ct-steps .btn-sm{width:auto}
+.qf-row{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.45rem}.qf-chip{display:inline-flex;gap:.35rem;align-items:center;padding:.35rem .65rem;border:1px solid #e7e5e4;border-radius:999px;background:#fafaf9;font-size:.82rem;font-weight:700;cursor:pointer;user-select:none;min-height:36px}.qf-chip input{width:18px;height:18px;margin:0}.qf-chip.on{background:#dcfce7;border-color:#86efac;color:#166534}.qf-chip small{font-weight:600;opacity:.8}
 .ie-ov{z-index:940}.ie-head{position:sticky;top:0;z-index:3;display:flex;gap:.5rem;align-items:center;padding:.7rem .85rem;background:var(--p4-card,#fff);border-bottom:1px solid #e7e5e4;border-radius:18px 18px 0 0}.ie-head .btn-sm{flex:0 0 auto;width:auto}
 .va-roles{display:flex;flex-wrap:wrap;gap:.35rem}.va-chip{display:inline-flex;gap:.3rem;align-items:center;padding:.3rem .55rem;border:1px solid #e7e5e4;border-radius:999px;font-size:.8rem;background:#fafaf9;cursor:pointer}
 .ar-list{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;margin-top:.35rem}[data-ar-body]{grid-template-columns:minmax(0,1fr)}[data-ar-body]>div{min-width:0}.ar-row{display:flex;gap:.3rem;align-items:center;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:.35rem .45rem}.ar-row.off{opacity:.5}.ar-lab{flex:1;min-width:0;font-size:.84rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ar-row button{flex:0 0 auto!important;width:36px!important;min-width:36px;padding:.25rem 0!important;margin:0!important}.mgr-bar .btn-sm{flex:0 0 auto;width:auto!important}
@@ -8445,6 +8446,43 @@ var _pTG3=pageToolsGrid;
 pageToolsGrid=function(pg){if(pg==="tesouraria"||pg==="secretaria"){try{ctToolMigrate();}catch(e){}return ctAlertHtml()+_pTG3(pg);}return _pTG3(pg);};
 var _mch=meetingsCardHtml;meetingsCardHtml=function(){try{ctToolMigrate();}catch(e){}return ctAlertHtml()+_mch();};
 
+/* ===================== LISTA DE MEMBROS: marcar Dizimista / Aluno EBD sem abrir a ficha ===================== */
+function quickFlagsHtml(u){
+  if(!u||!u.id||u.role==="visitante") return "";var t=titherOf(u.id),e=ebdOf(u.id);
+  return '<div class="qf-row"><label class="qf-chip'+(t?" on":"")+'"><input type="checkbox" data-qf="diz" data-id="'+u.id+'"'+(t?" checked":"")+(isReadOnly()?" disabled":"")+'> 💰 Dizimista'+(t&&t.envelope?' <small>env. '+esc(t.envelope)+"</small>":"")+'</label>'+
+    '<label class="qf-chip'+(e?" on":"")+'"><input type="checkbox" data-qf="ebd" data-id="'+u.id+'"'+(e?" checked":"")+(isReadOnly()?" disabled":"")+'> 📖 Aluno(a) EBD'+(e?' <small>'+esc(ebdClassName(e.classId))+"</small>":"")+"</label></div>";
+}
+function qfSetDiz(u,on){var P=priv(),t=titherOf(u.id),F=fichas();
+  if(on&&!t){var o=P.tithers.filter(function(x){return x.userId===u.id;})[0];if(o){o.status="Ativo";o.name=u.name;}else P.tithers.push({id:"ti"+Date.now(),name:u.name,userId:u.id,since:todayISO(),status:"Ativo"});}
+  if(!on&&t) t.status="Inativo";
+  if(F[u.id]&&F[u.id].dizimista!=null) F[u.id].dizimista=on?"Sim":"Não";
+  privTouch();toast(on?u.name.split(" ")[0]+" incluído(a) no rol de dizimistas.":u.name.split(" ")[0]+" retirado(a) do rol (histórico mantido).","success");}
+function qfSetEbd(u,on,classId){var P=priv(),e=ebdOf(u.id);
+  if(on&&!e){var old=P.ebdEnroll.filter(function(x){return x.userId===u.id;})[0];
+    if(old){old.status="Ativo";old.name=u.name;if(classId!=null) old.classId=classId;}
+    else{var ne={id:"en"+Date.now(),studentType:defaultStudentType(u),name:u.name,userId:u.id,classId:classId||"",date:todayISO(),status:"Ativo"};ne.num=nextEnrollNum(ne);P.ebdEnroll.push(ne);}}
+  if(!on&&e) e.status="Inativo";
+  privTouch();toast(on?u.name.split(" ")[0]+" matriculado(a) na EBD"+(classId?" — "+ebdClassName(classId):"")+".":"Matrícula de "+u.name.split(" ")[0]+" inativada (histórico mantido).","success");}
+function qfRefreshChip(cb,u){var lab=cb.closest(".qf-chip");if(!lab) return;var row=lab.parentNode;var tmp=document.createElement("div");tmp.innerHTML=quickFlagsHtml(u);if(tmp.firstChild) row.parentNode.replaceChild(tmp.firstChild,row);}
+document.addEventListener("change",function(ev){var cb=ev.target;if(!cb||!cb.matches||!cb.matches("[data-qf]")) return;
+  var u=findUser(cb.getAttribute("data-id"));if(!u) return;
+  if(isReadOnly()||!canAccessAdminPanel()){cb.checked=!cb.checked;toast("Acesso só de visualização.","error");return;}
+  var k=cb.getAttribute("data-qf"),on=cb.checked;
+  if(k==="diz"){qfSetDiz(u,on);qfRefreshChip(cb,u);return;}
+  if(k==="ebd"){
+    if(!on){qfSetEbd(u,false);qfRefreshChip(cb,u);return;}
+    var C=priv().ebdClasses||[];var old=priv().ebdEnroll.filter(function(x){return x.userId===u.id&&x.classId;})[0];
+    if(!C.length){qfSetEbd(u,true,"");qfRefreshChip(cb,u);return;}
+    var done=false;
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📖 Matricular na EBD</div><p class="help" style="margin:0">'+esc(u.name)+' — escolha a classe:</p><div style="display:grid;gap:.35rem;max-height:55vh;overflow:auto">'+
+      C.map(function(c){return '<button type="button" class="btn-soft" data-qfc="'+c.id+'" style="text-align:left'+(old&&old.classId===c.id?";outline:2px solid #15803d":"")+'">'+esc(c.name)+(old&&old.classId===c.id?" (classe anterior)":"")+"</button>";}).join("")+
+      '<button type="button" class="btn-soft" data-qfc="" style="text-align:left;opacity:.8">Sem classe por enquanto</button></div></div>',function(d){
+      d.addEventListener("click",function(e2){var b=e2.target.closest("[data-qfc]");if(!b) return;done=true;qfSetEbd(u,true,b.getAttribute("data-qfc"));d._allowClose=true;d.close();qfRefreshChip(cb,u);});
+      d.addEventListener("close",function(){if(!done){cb.checked=false;}},{once:true});
+    });
+  }
+});
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -8919,7 +8957,7 @@ function tabUsers(){
         '<button class="btn-soft btn-sm" data-act="userReports" data-id="'+u.id+'" title="Relatórios do membro">📊 Relatórios</button>'+
         '<button class="btn-soft btn-sm" data-act="memberCardOne" data-id="'+u.id+'" title="Carteira de membro">🪪 Carteira</button>'+
         '<button class="btn-danger btn-sm" data-act="userDelete" data-id="'+u.id+'">Excluir</button>'+
-      '</div>'+
+      '</div>'+quickFlagsHtml(u)+
     '</div>';
   }).join(""):'<div class="card"><p class="help">Nenhuma pessoa encontrada com os filtros atuais.</p><button class="btn-soft" style="margin-top:.5rem" data-act="userFilterAll">Limpar filtros</button></div>';
 
@@ -11567,7 +11605,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.23.0";var APP_BUILD=1796099452508;
+var APP_VERSION="4.23.1";var APP_BUILD=1796103315141;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -12514,4 +12552,3 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2439883-->
