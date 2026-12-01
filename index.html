@@ -983,6 +983,8 @@ body .lk input.fld.lk-in:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-b
 .lk .lk-err{background:rgba(254,226,226,.95)}
 .lk .lk-help>div{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
 .pix-line{display:flex;gap:.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#ecfeff;border:1px solid #a5f3fc;border-radius:10px;padding:.45rem .55rem;font-size:.85rem;margin-top:.3rem}.pix-line span{min-width:0;overflow-wrap:anywhere}.pix-line .btn-sm{width:auto}
+.ct-box{border-radius:12px;padding:.55rem .7rem;font-size:.82rem;margin-top:.4rem}.ct-box ul{margin:.25rem 0 0;padding-left:1.1rem}.ct-box.bad{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}.ct-box.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}.ct-box.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+.ct-steps{display:grid;gap:.4rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:.6rem .7rem;font-size:.84rem}.ct-steps>div{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}.ct-steps b{display:inline-flex;width:22px;height:22px;border-radius:999px;background:#0a6fae;color:#fff;align-items:center;justify-content:center;font-size:.75rem;flex:0 0 auto}.ct-steps .btn-sm{width:auto}
 .ie-ov{z-index:940}.ie-head{position:sticky;top:0;z-index:3;display:flex;gap:.5rem;align-items:center;padding:.7rem .85rem;background:var(--p4-card,#fff);border-bottom:1px solid #e7e5e4;border-radius:18px 18px 0 0}.ie-head .btn-sm{flex:0 0 auto;width:auto}
 .va-roles{display:flex;flex-wrap:wrap;gap:.35rem}.va-chip{display:inline-flex;gap:.3rem;align-items:center;padding:.3rem .55rem;border:1px solid #e7e5e4;border-radius:999px;font-size:.8rem;background:#fafaf9;cursor:pointer}
 .ar-list{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;margin-top:.35rem}[data-ar-body]{grid-template-columns:minmax(0,1fr)}[data-ar-body]>div{min-width:0}.ar-row{display:flex;gap:.3rem;align-items:center;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:.35rem .45rem}.ar-row.off{opacity:.5}.ar-lab{flex:1;min-width:0;font-size:.84rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ar-row button{flex:0 0 auto!important;width:36px!important;min-width:36px;padding:.25rem 0!important;margin:0!important}.mgr-bar .btn-sm{flex:0 0 auto;width:auto!important}
@@ -7835,7 +7837,7 @@ function paySummary(ym){var M=payMonthOccs(ym),today=todayISO(),prev=0,paid=0,op
   return {M:M,prev:r2(prev),paid:r2(paid),open:r2(open),over:r2(over+obV),overM:r2(over),nOver:nOver+ob.length,ob:ob};}
 /* ---------- formulário de cadastro ---------- */
 function payForm(p,onSaved){
-  var isNew=!p;p=p?clone(p):{kind:"recorrente",freq:"mensal",start:todayISO().slice(0,8)+"10",value:"",cat:expenseCats()[0],method:"Boleto",alertDays:5,autoExpense:true,nParc:12,paidBefore:0};
+  var isNew=!p||!p.id;var pdef={kind:"recorrente",freq:"mensal",start:todayISO().slice(0,8)+"10",value:"",cat:expenseCats()[0],method:"Boleto",alertDays:5,autoExpense:true,nParc:12,paidBefore:0};p=p?Object.assign(pdef,clone(p)):pdef;
   var hasPays=!isNew&&payRecs().some(function(r){return r.payableId===p.id;});
   var opt=function(o,v){return Object.keys(o).map(function(k){return '<option value="'+k+'"'+(k===v?" selected":"")+">"+esc(Array.isArray(o[k])?o[k][0]:o[k])+"</option>";}).join("");};
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📅 '+(isNew?"Nova conta a pagar":"Editar conta a pagar")+'</div>'+
@@ -8106,6 +8108,342 @@ enterVisitor=function(raw){
 };
 /* botão 🏠: volta à tela de entrada e pede a senha de novo */
 A.lockApp=function(){openLogin();ui.page="home";render();window.scrollTo(0,0);};
+
+/* ===================== CONTRATOS com MEI (prestação de serviços) + assinatura gov.br ===================== */
+var CT_TYPES={
+  geral:{l:"Prestação de serviços (geral)"},
+  eletrica:{l:"Instalação e manutenção elétrica",cpp:1,x:"A CONTRATADA observará a NBR 5410 (ABNT) e a Norma Regulamentadora NR-10 (segurança em instalações elétricas), desligando e sinalizando circuitos antes das intervenções, e apresentará ART/RRT de profissional habilitado quando o serviço a exigir."},
+  hidraulica:{l:"Instalação e manutenção hidráulica",cpp:1,x:"A CONTRATADA observará as normas técnicas aplicáveis (ABNT NBR 5626 e correlatas), garantindo estanqueidade das instalações executadas."},
+  pintura:{l:"Pintura",cpp:1,x:"Em serviços acima de 2 (dois) metros de altura, a CONTRATADA cumprirá a NR-35 (trabalho em altura), utilizando EPIs e equipamentos adequados, sob sua exclusiva responsabilidade."},
+  alvenaria:{l:"Alvenaria e pequenas reformas",cpp:1,x:"A CONTRATADA cumprirá as normas de segurança aplicáveis (NR-18 e, quando houver trabalho em altura, NR-35), responsabilizando-se pela limpeza e remoção de entulho, e responderá pela solidez e segurança do trabalho nos termos da lei civil, inclusive do art. 618 do Código Civil quando aplicável."},
+  carpintaria:{l:"Carpintaria e marcenaria",cpp:1,x:"A CONTRATADA responde pela qualidade dos materiais que fornecer e pelo acabamento e fixação das peças executadas."},
+  veiculos:{l:"Manutenção ou reparo de veículos",cpp:1,x:"A CONTRATADA fornecerá orçamento prévio discriminando peças e mão de obra, empregará peças novas e originais ou equivalentes (salvo autorização escrita) e devolverá as peças substituídas, se solicitado."},
+  limpeza:{l:"Limpeza e conservação",w:"Serviço contínuo de limpeza com horário fixo e subordinação pode caracterizar vínculo de emprego. Contrate por tarefas/resultados, sem controle de jornada, e consulte seu contador."},
+  som:{l:"Sonorização, iluminação e técnico de áudio",x:"A CONTRATADA responde pela guarda e pelo bom uso dos equipamentos da CONTRATANTE que operar, indenizando danos causados por culpa, e pelos equipamentos próprios que trouxer."},
+  foto:{l:"Fotografia e filmagem",x:"A CONTRATADA cede à CONTRATANTE, em caráter não exclusivo, gratuito e por prazo indeterminado, os direitos patrimoniais de uso do material produzido para fins institucionais e de divulgação da igreja (Lei nº 9.610/1998, art. 49), mantidos os créditos de autoria. O uso de imagem de pessoas observará a autorização dos retratados e a LGPD."},
+  buffet:{l:"Alimentação e buffet",x:"A CONTRATADA cumprirá as normas sanitárias aplicáveis, inclusive as boas práticas de manipulação de alimentos (RDC ANVISA nº 216/2004), mantendo licença sanitária quando exigida pelo município, e responde pela qualidade e procedência dos alimentos."},
+  ti:{l:"Informática, sites e sistemas",x:"Os códigos, layouts, senhas e acessos produzidos ou configurados para a CONTRATANTE serão a ela entregues ao final, sendo vedado à CONTRATADA reter acessos ou dados. A CONTRATADA adotará medidas de segurança da informação compatíveis com a LGPD."},
+  design:{l:"Design gráfico e comunicação",x:"A CONTRATADA cede à CONTRATANTE os direitos patrimoniais sobre as peças aprovadas, para uso institucional por prazo indeterminado (Lei nº 9.610/1998, art. 49), entregando os arquivos abertos ao final."},
+  jardim:{l:"Jardinagem e paisagismo"},
+  aulas:{l:"Aulas e instrução (música, cursos)",x:"As aulas serão ministradas com autonomia didática pela CONTRATADA, segundo cronograma ajustado entre as partes, sem controle de jornada."}
+};
+var CT_STATUS={rascunho:["Rascunho","#57534e","#f5f5f4"],assinatura:["Aguardando assinaturas gov.br","#b45309","#fef3c7"],vigente:["Vigente","#15803d","#dcfce7"],encerrado:["Encerrado","#57534e","#e7e5e4"],rescindido:["Rescindido","#b91c1c","#fee2e2"]};
+var GOV_SIGN="https://assinador.iti.br",GOV_VALID="https://validar.iti.gov.br";
+function contracts(){var P=priv();P.contracts=P.contracts||[];return P.contracts;}
+function ctById(id){return contracts().filter(function(c){return c.id===id;})[0];}
+function ctDefaults(){var P=priv();P.contractDefaults=P.contractDefaults||{};return P.contractDefaults;}
+function canContracts(){return !!(session&&session.identified!==false&&(canSecretaria()||canCollect()));}
+function ctGuard(){if(isReadOnly()){toast("Acesso só de visualização: entre como ADM, Secretaria ou Tesouraria para alterar.","error");return false;}if(!canContracts()){toast("Sem permissão.","error");return false;}return true;}
+function onlyDig(v){return String(v||"").replace(/\D/g,"");}
+function cpfOk(v){var c=onlyDig(v);if(c.length!==11||/^(\d)\1+$/.test(c)) return false;for(var t=9;t<11;t++){var s=0;for(var i=0;i<t;i++) s+=+c[i]*(t+1-i);var d=(s*10)%11%10;if(d!==+c[t]) return false;}return true;}
+function cnpjOk(v){var c=onlyDig(v);if(c.length!==14||/^(\d)\1+$/.test(c)) return false;var w=[6,5,4,3,2,9,8,7,6,5,4,3,2];for(var t=12;t<14;t++){var s=0;for(var i=0;i<t;i++) s+=+c[i]*w[i+(13-t)];var r=s%11,d=r<2?0:11-r;if(d!==+c[t]) return false;}return true;}
+function fmtCpf(v){var c=onlyDig(v);return c.length===11?c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,"$1.$2.$3-$4"):v;}
+function fmtCnpj(v){var c=onlyDig(v);return c.length===14?c.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,"$1.$2.$3/$4-$5"):v;}
+function ctEnd(c){if(!c.start||!(+c.termN>0)) return "";var d=dOf(c.start);if(c.termU==="dias"){d.setDate(d.getDate()+(+c.termN)-1);return isoD(d);}var y=d.getFullYear(),m=d.getMonth()+(+c.termN),day=d.getDate();var last=new Date(y,m+1,0).getDate();if(day>last) return isoD(new Date(y,m,last));var e=new Date(y,m,day);e.setDate(e.getDate()-1);return isoD(e);}
+function ctEffEnd(c){var e=c.endOverride||ctEnd(c);return e;}
+function ctMonths(a,b){return (dOf(b)-dOf(a))/864e5/30.4375;}
+function ctNum(){var P=priv(),y=String(new Date().getFullYear());P.contractSeq=P.contractSeq||{};P.contractSeq[y]=(P.contractSeq[y]||0)+1;return String(P.contractSeq[y]).padStart(3,"0")+"/"+y;}
+function ctLog(c,what){c.log=c.log||[];c.log.push({at:new Date().toISOString(),by:(findUser(session&&session.userId)||{}).name||(session&&session.role)||"",what:what});if(c.log.length>80) c.log=c.log.slice(-80);}
+function ctStatus(c){var s=c.status||"rascunho";if(s==="vigente"&&ctEffEnd(c)&&ctEffEnd(c)<todayISO()) return {k:"vencido",l:"Prazo terminado — encerrar ou aditar",c:"#b91c1c",bg:"#fee2e2"};var x=CT_STATUS[s]||CT_STATUS.rascunho;return {k:s,l:x[0],c:x[1],bg:x[2]};}
+function churchCity(){var a=String(state.church.address||"");var m=a.split(" - ");return (m.length>1?m[m.length-1]:a.split(",").pop()||"").trim();}
+function ctSigners(c){var L=[{k:"contratante",role:"CONTRATANTE",name:c.repName,cpf:c.repCpf},{k:"contratada",role:"CONTRATADA",name:c.meiTitular,cpf:c.meiCpf}];(c.witnesses||[]).forEach(function(w,i){if(w&&w.name) L.push({k:"t"+i,role:"Testemunha "+(i+1),name:w.name,cpf:w.cpf,opt:true});});return L;}
+function ctSigOk(c){var S=c.sigs||{};return ["contratante","contratada"].every(function(k){return S[k]&&S[k].ok;});}
+/* ---------- texto do contrato ---------- */
+function ctValueText(c){var v=+c.value||0;return money(v)+" ("+numExtenso(v)+")";}
+function ctPayText(c){
+  var m=c.payMethod||"Pix",acct=c.meiPix?" (chave Pix: "+c.meiPix+")":(c.meiBank?" ("+c.meiBank+")":"");
+  if(c.valueKind==="mensal") return "a CONTRATANTE pagará à CONTRATADA o valor mensal de "+ctValueText(c)+", até o dia "+(c.payDay||10)+" do mês subsequente ao da prestação dos serviços, por "+m+", em conta de titularidade da CONTRATADA"+acct;
+  if(c.valueKind==="evento") return "a CONTRATANTE pagará à CONTRATADA o valor de "+ctValueText(c)+" por evento/serviço realizado, em até "+(c.payDays||5)+" dias após cada realização, por "+m+", em conta de titularidade da CONTRATADA"+acct;
+  var n=Math.max(1,+c.parcelas||1);
+  return "a CONTRATANTE pagará à CONTRATADA o valor total de "+ctValueText(c)+(n>1?", em "+n+" parcelas de "+money(r2(c.value/n))+", sendo a primeira em "+fmtISO(c.firstPay||c.start)+" e as demais a cada 30 dias":", em "+fmtISO(c.firstPay||ctEffEnd(c)||c.start)+(c.payOnDelivery?", após a conclusão e aceite dos serviços":""))+", por "+m+", em conta de titularidade da CONTRATADA"+acct;
+}
+function ctMaterials(c){return {contratada:"Todos os materiais, ferramentas e equipamentos necessários serão fornecidos pela CONTRATADA e estão incluídos no preço.",contratante:"Os materiais serão fornecidos pela CONTRATANTE, cabendo à CONTRATADA as ferramentas e equipamentos de trabalho e a indicação prévia, por escrito, dos materiais necessários.",misto:"Os materiais serão fornecidos conforme discriminado no escopo acima; ferramentas e equipamentos de trabalho são de responsabilidade da CONTRATADA."}[c.materials||"contratada"];}
+function ctDocHtml(c){
+  var T=CT_TYPES[c.type]||CT_TYPES.geral,ch=state.church,end=ctEffEnd(c),cl=0;function C(t){cl++;return '<h3 class="ct-h">CLÁUSULA '+cl+'ª – '+t+"</h3>";}
+  var h='<style>.ct{font-family:Georgia,"Times New Roman",serif;font-size:11.5pt;line-height:1.55;text-align:justify;color:#111}.ct p{margin:.35em 0}.ct-h{font-size:11pt;margin:1em 0 .3em;text-transform:uppercase;letter-spacing:.02em}.ct-t{text-align:center;font-size:13pt;margin:.2em 0 1em}.ct-sig{display:grid;grid-template-columns:1fr 1fr;gap:2.2em 2em;margin-top:2.6em;font-size:10pt;text-align:center}.ct-sig div{border-top:1px solid #333;padding-top:.3em}.ct-gov{margin-top:1.4em;border:1px solid #999;border-radius:6px;padding:.5em .7em;font-size:9pt;font-family:Arial,sans-serif;text-align:left}</style><div class="ct">';
+  h+='<h2 class="ct-t">CONTRATO DE PRESTAÇÃO DE SERVIÇOS Nº '+esc(c.num||"(rascunho)")+"</h2>";
+  h+="<p><b>CONTRATANTE:</b> "+esc(ch.name)+", organização religiosa, pessoa jurídica de direito privado (art. 44, IV, do Código Civil), inscrita no CNPJ sob o nº "+esc(ch.cnpj||"")+", com sede em "+esc(ch.address||"")+", neste ato representada por seu(sua) "+esc(c.repRole||"Presidente")+", <b>"+esc(c.repName||"")+"</b>, inscrito(a) no CPF sob o nº "+esc(fmtCpf(c.repCpf||""))+", na forma de seu Estatuto Social.</p>";
+  h+="<p><b>CONTRATADA:</b> <b>"+esc(c.meiName||"")+"</b>"+(c.meiFantasia?" (nome fantasia “"+esc(c.meiFantasia)+"”)":"")+", Microempreendedor Individual – MEI, optante pelo SIMEI, inscrito(a) no CNPJ sob o nº "+esc(fmtCnpj(c.meiCnpj||""))+", com sede em "+esc(c.meiAddress||"")+", neste ato representado(a) por seu(sua) titular, <b>"+esc(c.meiTitular||"")+"</b>, inscrito(a) no CPF sob o nº "+esc(fmtCpf(c.meiCpf||""))+(c.meiEmail?", e-mail "+esc(c.meiEmail):"")+(c.meiPhone?", telefone "+esc(c.meiPhone):"")+".</p>";
+  h+="<p>As partes acima qualificadas, capazes e de comum acordo, celebram o presente Contrato de Prestação de Serviços, regido pelos arts. 593 a 609 do Código Civil (Lei nº 10.406/2002), pela Lei Complementar nº 123/2006 e pelas demais normas aplicáveis, mediante as cláusulas e condições seguintes:</p>";
+  h+=C("DO OBJETO")+"<p>O presente contrato tem por objeto a prestação, pela CONTRATADA, de serviços de <b>"+esc(T.l.toLowerCase())+"</b>, consistentes em: "+esc(c.objDesc||"")+".</p>"+
+    (c.objPlace?"<p><b>§ 1º</b> Os serviços serão executados em: "+esc(c.objPlace)+".</p>":"")+
+    (c.objScope?"<p><b>§ "+(c.objPlace?2:1)+"º</b> Escopo, etapas e entregas: "+esc(c.objScope)+".</p>":"")+
+    (c.objSchedule?"<p><b>§ "+(1+(c.objPlace?1:0)+(c.objScope?1:0))+"º</b> Periodicidade e datas: "+esc(c.objSchedule)+", em horários ajustados entre as partes, sem controle de jornada.</p>":"")+
+    "<p><b>Parágrafo – Materiais.</b> "+ctMaterials(c)+"</p>"+
+    "<p><b>Parágrafo – Enquadramento.</b> A CONTRATADA declara que os serviços contratados correspondem a atividade permitida ao MEI e registrada em seu Certificado da Condição de Microempreendedor Individual (CCMEI), e que seu CNPJ se encontra ativo.</p>";
+  h+=C("DO PRAZO")+"<p>O presente contrato vigorará por <b>"+esc(c.termN)+" "+esc(c.termU||"meses")+"</b>, de <b>"+fmtISO(c.start)+"</b> a <b>"+fmtISO(end)+"</b>"+(c.endOverride?" (prazo alterado por termo aditivo)":"")+".</p><p><b>§ 1º</b> A prorrogação somente ocorrerá mediante termo aditivo assinado pelas partes, não havendo renovação automática, observado o limite de 4 (quatro) anos previsto no art. 598 do Código Civil.</p>";
+  h+=C("DO PREÇO E DA FORMA DE PAGAMENTO")+"<p>Pelos serviços prestados, "+esc(ctPayText(c))+".</p>"+
+    "<p><b>§ 1º</b> Cada pagamento fica condicionado à emissão, pela CONTRATADA, da Nota Fiscal de Serviços eletrônica no padrão nacional (NFS-e), obrigatória ao MEI que presta serviços a pessoa jurídica (Resolução CGSN nº 169/2022), e à atestação dos serviços pela CONTRATANTE.</p>"+
+    "<p><b>§ 2º</b> O preço inclui todos os custos, encargos e tributos de responsabilidade da CONTRATADA, recolhidos por meio do Documento de Arrecadação do Simples Nacional (DAS-MEI). Não haverá retenção de ISS pela CONTRATANTE, por vedação legal enquanto a CONTRATADA for optante pelo SIMEI (art. 21, § 4º, da LC nº 123/2006).</p>"+
+    (T.cpp?"<p><b>§ 3º</b> Por se tratar de serviço de "+esc(T.l.toLowerCase())+", a CONTRATANTE recolherá, às suas expensas e sem desconto do preço, a Contribuição Previdenciária Patronal de 20% (vinte por cento) sobre o valor dos serviços, nos termos do art. 18-B, § 1º, da LC nº 123/2006 c/c o art. 22, III, da Lei nº 8.212/1991, prestando as informações exigidas nas obrigações acessórias previdenciárias.</p>":"")+
+    "<p><b>§ "+(T.cpp?4:3)+"º</b> O atraso no pagamento sujeitará a CONTRATANTE a multa moratória de "+esc(c.lateFine==null?2:c.lateFine)+"% e juros de mora de 1% (um por cento) ao mês, pro rata die, sobre o valor em atraso.</p>"+
+    (ctMonths(c.start,end)>12?"<p><b>§ "+(T.cpp?5:4)+"º</b> Os valores serão reajustados a cada 12 (doze) meses, contados da data de início, pela variação acumulada do IPCA/IBGE, vedado reajuste em periodicidade inferior a um ano (Lei nº 10.192/2001).</p>":"");
+  h+=C("DAS OBRIGAÇÕES DA CONTRATADA")+"<p>São obrigações da CONTRATADA: (a) executar os serviços com zelo, boa técnica e observância das normas técnicas e de segurança aplicáveis; (b) fornecer e exigir o uso de equipamentos de proteção individual, respondendo integralmente por si e por eventual auxiliar que empregar; (c) responder pelos danos que, por dolo ou culpa, causar à CONTRATANTE ou a terceiros (arts. 186 e 927 do Código Civil); (d) manter seu CNPJ ativo e em dia com o recolhimento do DAS-MEI, apresentando comprovantes quando solicitado; (e) emitir a NFS-e correspondente a cada pagamento; (f) não subcontratar o objeto sem autorização escrita da CONTRATANTE; (g) zelar pelo patrimônio, pelo ambiente e pelas atividades religiosas da CONTRATANTE durante a execução.</p>"+(T.x?"<p><b>Parágrafo único.</b> "+esc(T.x)+"</p>":"");
+  h+=C("DAS OBRIGAÇÕES DA CONTRATANTE")+"<p>São obrigações da CONTRATANTE: (a) permitir o acesso da CONTRATADA aos locais de execução; (b) prestar as informações necessárias; (c) efetuar os pagamentos nos prazos ajustados; (d) designar "+(c.fiscal?"<b>"+esc(c.fiscal)+"</b>":"um responsável")+" para acompanhar, atestar e receber os serviços.</p>";
+  h+=C("DA AUTONOMIA E DA INEXISTÊNCIA DE VÍNCULO EMPREGATÍCIO")+"<p>A CONTRATADA executará os serviços com autonomia técnica e organizacional, por meios próprios, sem subordinação jurídica, sem exclusividade e sem controle de jornada, podendo prestar serviços a terceiros. O presente contrato não gera vínculo empregatício entre a CONTRATANTE e a CONTRATADA, seu titular ou eventual auxiliar (art. 442-B da CLT), nem caracteriza cessão de mão de obra.</p>";
+  h+=C("DA GARANTIA")+"<p>A CONTRATADA garante os serviços executados pelo prazo de "+esc(c.warranty==null?90:c.warranty)+" dias contados da sua conclusão, obrigando-se a refazer, sem ônus, o que apresentar defeito decorrente da execução, sem prejuízo das garantias legais.</p>";
+  h+=C("DA RESCISÃO")+"<p><b>§ 1º</b> Qualquer das partes poderá rescindir este contrato, sem justa causa, mediante aviso prévio escrito de "+esc(c.notice==null?30:c.notice)+" dias (art. 599 do Código Civil), sendo devidos apenas os serviços efetivamente prestados até a data do término.</p><p><b>§ 2º</b> O descumprimento de qualquer cláusula, não sanado em até 5 (cinco) dias após notificação, autoriza a rescisão imediata pela parte inocente, com aplicação de multa compensatória de "+esc(c.penalty==null?10:c.penalty)+"% sobre o valor remanescente do contrato, limitada ao valor da obrigação principal (art. 412 do Código Civil), sem prejuízo de perdas e danos comprovados.</p><p><b>§ 3º</b> O contrato poderá ainda ser rescindido de pleno direito em caso de baixa, inaptidão ou suspensão do CNPJ da CONTRATADA, ou de caso fortuito ou força maior que impeça sua execução (art. 393 do Código Civil).</p>";
+  h+=C("DA PROTEÇÃO DE DADOS E DA CONFIDENCIALIDADE")+"<p>A CONTRATADA tratará dados pessoais a que tiver acesso exclusivamente para a execução deste contrato, observando a Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018), inclusive quanto aos dados referentes a convicção religiosa, considerados sensíveis (arts. 5º, II, e 11), mantendo sigilo sobre informações da CONTRATANTE e de seus membros, mesmo após o término do contrato.</p>";
+  if(c.extra) h+=C("DISPOSIÇÕES ESPECÍFICAS")+"<p>"+esc(c.extra).replace(/\n/g,"<br>")+"</p>";
+  h+=C("DISPOSIÇÕES GERAIS")+"<p><b>§ 1º</b> Qualquer alteração deste contrato somente terá validade se formalizada por termo aditivo assinado pelas partes. <b>§ 2º</b> A tolerância de uma parte quanto ao descumprimento de obrigação pela outra não implica novação ou renúncia. <b>§ 3º</b> As comunicações entre as partes serão feitas por escrito, inclusive por e-mail ou aplicativo de mensagens informados neste instrumento.</p>";
+  h+=C("DA ASSINATURA ELETRÔNICA")+"<p>As partes reconhecem como válida, para todos os fins, a assinatura deste instrumento por meio da assinatura eletrônica avançada da plataforma gov.br (art. 10, § 2º, da Medida Provisória nº 2.200-2/2001 e art. 4º, II, da Lei nº 14.063/2020), cuja integridade pode ser verificada no serviço oficial VALIDAR do ITI ("+GOV_VALID+"). Nos termos do art. 784, § 4º, do Código de Processo Civil, fica dispensada a assinatura de testemunhas, valendo este instrumento como título executivo extrajudicial.</p>";
+  h+=C("DO FORO")+"<p>Fica eleito o foro da Comarca de "+esc(c.forum||churchCity())+", para dirimir quaisquer questões oriundas deste contrato, com renúncia a qualquer outro, por mais privilegiado que seja.</p>";
+  h+="<p>E, por estarem justas e contratadas, as partes assinam o presente instrumento eletronicamente, por meio da plataforma gov.br.</p><p style=\"text-align:right\">"+esc(churchCity())+", "+esc(dateLong(c.signDate||c.start||todayISO()))+".</p>";
+  h+='<div class="ct-sig"><div><b>CONTRATANTE</b><br>'+esc(ch.name)+"<br>"+esc(c.repName||"")+" – "+esc(c.repRole||"")+"<br>CPF "+esc(fmtCpf(c.repCpf||""))+'</div><div><b>CONTRATADA</b><br>'+esc(c.meiName||"")+"<br>"+esc(c.meiTitular||"")+" – titular<br>CPF "+esc(fmtCpf(c.meiCpf||""))+"</div>"+
+    (c.witnesses||[]).filter(function(w){return w&&w.name;}).map(function(w,i){return "<div><b>TESTEMUNHA "+(i+1)+"</b><br>"+esc(w.name)+"<br>CPF "+esc(fmtCpf(w.cpf||""))+"</div>";}).join("")+"</div>";
+  h+='<div class="ct-gov">🔏 <b>Assinatura obrigatória via gov.br</b> (conta prata ou ouro) em '+GOV_SIGN+'. Ordem: CONTRATANTE assina primeiro e envia o arquivo à CONTRATADA, que assina no mesmo arquivo. Conferência das assinaturas: '+GOV_VALID+".</div></div>";
+  return h;
+}
+function dateLong(iso){if(!iso) return "";var M=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"],d=dOf(iso);return d.getDate()+" de "+M[d.getMonth()]+" de "+d.getFullYear();}
+function ctOpenDoc(c){openReport("Contrato "+(c.num||"rascunho")+" — "+(c.meiName||""),ctDocHtml(c),"secretaria");}
+/* ---------- validação jurídica / checklist ---------- */
+function ctIssues(c){
+  var E=[],W=[],T=CT_TYPES[c.type]||CT_TYPES.geral,end=ctEffEnd(c);
+  if(!c.meiName) E.push("Razão social / nome empresarial do MEI.");if(!cnpjOk(c.meiCnpj)) E.push("CNPJ do MEI inválido (confira os números).");
+  if(!c.meiTitular) E.push("Nome do titular do MEI.");if(!cpfOk(c.meiCpf)) E.push("CPF do titular do MEI inválido.");if(!c.meiAddress) E.push("Endereço da sede do MEI.");
+  if(!c.repName) E.push("Nome do representante legal da igreja.");if(!cpfOk(c.repCpf)) E.push("CPF do representante da igreja inválido.");
+  if(!state.church.cnpj||!cnpjOk(state.church.cnpj)) E.push("CNPJ da igreja ausente ou inválido (Gestor → Personalização & Igreja).");
+  if(!c.objDesc||String(c.objDesc).length<15) E.push("Descreva o objeto (o que será feito) com detalhes.");
+  if(!c.start) E.push("Data de início.");if(!(+c.termN>0)) E.push("Prazo do contrato.");
+  if(!(+c.value>0)) E.push("Valor do contrato.");
+  if(c.start&&end&&ctMonths(c.start,end)>48) E.push("Prazo total acima de 4 anos: o art. 598 do Código Civil limita a prestação de serviços a 4 anos.");
+  if(c.valueKind==="mensal"&&!(+c.payDay>=1&&+c.payDay<=31)) E.push("Dia de pagamento (1 a 31).");
+  if(+c.penalty>100) E.push("Multa rescisória acima de 100%: o art. 412 do CC limita ao valor da obrigação principal.");
+  if(+c.lateFine>2) W.push("Multa por atraso acima de 2%: aceitável entre empresas, mas evite valores abusivos.");
+  if(T.cpp) W.push("Serviço de "+T.l.toLowerCase()+": a igreja deve recolher 20% de INSS patronal sobre o valor (art. 18-B, § 1º, LC 123/2006). Combine com o contador antes de assinar.");
+  if(T.w) W.push(T.w);
+  if(c.valueKind==="mensal"&&!T.cpp&&ctMonths(c.start,end)>6) W.push("Contrato mensal e longo: mantenha autonomia do MEI (sem horário fixo, sem ordens diretas, sem exclusividade) para não caracterizar vínculo de emprego.");
+  if(!c.meiEmail&&!c.meiPhone) W.push("Informe e-mail ou telefone do MEI para as comunicações.");
+  return {E:E,W:W};
+}
+var CT_CHECKS=[["cnpjAtivo","Conferi o CNPJ do MEI na Receita Federal: situação ATIVA e optante pelo SIMEI."],["ccmei","Conferi no CCMEI/cartão CNPJ que a atividade contratada consta no registro do MEI."],["poderes","O representante da igreja tem poderes para assinar, conforme o Estatuto/ata de eleição."],["govbr","Os dois signatários têm conta gov.br nível prata ou ouro (necessária para assinar)."]];
+/* ---------- formulário ---------- */
+function ctForm(c0,onSaved){
+  var isNew=!c0,D=ctDefaults(),c=c0?clone(c0):{type:"geral",start:todayISO(),termN:12,termU:"meses",valueKind:"mensal",payDay:10,payMethod:"Pix",materials:"contratada",warranty:90,notice:30,penalty:10,lateFine:2,parcelas:1,repName:D.repName||"",repCpf:D.repCpf||"",repRole:D.repRole||"Presidente",forum:D.forum||churchCity(),witnesses:[{},{}],checks:{}};
+  c.witnesses=c.witnesses&&c.witnesses.length?c.witnesses:[{},{}];
+  var F=function(id,lab,val,ph,extra,full){return '<div'+(full?' style="grid-column:1/-1"':"")+'><label class="lbl" for="'+id+'">'+lab+'</label><input class="fld" id="'+id+'" value="'+esc(val==null?"":val)+'"'+(ph?' placeholder="'+esc(ph)+'"':"")+(extra||"")+"></div>";};
+  var S=function(id,lab,opts,val,full){return '<div'+(full?' style="grid-column:1/-1"':"")+'><label class="lbl" for="'+id+'">'+lab+'</label><select class="fld" id="'+id+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(o[0])===String(val)?" selected":"")+">"+esc(o[1])+"</option>";}).join("")+"</select></div>";};
+  var A=function(id,lab,val,ph){return '<div style="grid-column:1/-1"><label class="lbl" for="'+id+'">'+lab+'</label><textarea class="fld" id="'+id+'" rows="3"'+(ph?' placeholder="'+esc(ph)+'"':"")+">"+esc(val||"")+"</textarea></div>";};
+  var H=function(t){return '<div style="grid-column:1/-1;font-weight:900;font-size:.95rem;margin-top:.6rem;border-bottom:2px solid #e7e5e4;padding-bottom:.25rem">'+t+"</div>";};
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📝 '+(isNew?"Novo contrato com MEI":"Editar contrato "+esc(c.num||""))+'</div><p class="help" style="margin:0">Contrato de prestação de serviços (arts. 593 a 609 do Código Civil) com Microempreendedor Individual. As cláusulas legais são incluídas automaticamente conforme o tipo de serviço.</p><div class="safe-grid-sm">'+
+    H("1. Contratante (igreja)")+'<div style="grid-column:1/-1" class="help">'+esc(state.church.name)+" • CNPJ "+esc(state.church.cnpj||"—")+" • "+esc(state.church.address||"")+"</div>"+
+    F("ct_rn","Representante legal *",c.repName,"Nome completo")+F("ct_rr","Cargo *",c.repRole,"Presidente / Pastor presidente")+F("ct_rc","CPF do representante *",c.repCpf,"000.000.000-00",' inputmode="numeric"')+F("ct_fi","Responsável por acompanhar (fiscal)",c.fiscal,"Ex.: Diácono Fulano")+
+    H("2. Contratada (MEI)")+F("ct_mn","Nome empresarial (razão social) *",c.meiName,"Como no cartão CNPJ","",true)+F("ct_mf","Nome fantasia",c.meiFantasia,"")+F("ct_mc","CNPJ *",c.meiCnpj,"00.000.000/0000-00",' inputmode="numeric"')+
+    F("ct_mt","Titular do MEI *",c.meiTitular,"Nome completo")+F("ct_mcp","CPF do titular *",c.meiCpf,"000.000.000-00",' inputmode="numeric"')+F("ct_ma","Endereço da sede *",c.meiAddress,"Rua, nº, bairro, cidade/UF","",true)+
+    F("ct_me","E-mail",c.meiEmail,"")+F("ct_mp","WhatsApp / telefone",c.meiPhone,"(41) 9 0000-0000",' inputmode="tel"')+F("ct_mx","Chave Pix (do CNPJ do MEI)",c.meiPix,"")+F("ct_mb","Banco / agência / conta",c.meiBank,"")+
+    '<div style="grid-column:1/-1"><a class="help" href="https://solucoes.receita.fazenda.gov.br/servicos/cnpjreva/cnpj_solicitacao.asp" target="_blank" rel="noopener">🔎 Consultar CNPJ na Receita Federal</a> • <a class="help" href="https://www.gov.br/mei" target="_blank" rel="noopener">Portal do Empreendedor (CCMEI)</a></div>'+
+    H("3. Objeto")+S("ct_ty","Tipo de serviço *",Object.keys(CT_TYPES).map(function(k){return [k,CT_TYPES[k].l+(CT_TYPES[k].cpp?" ⚠️ INSS 20%":"")];}),c.type,true)+
+    A("ct_od","Descrição do serviço *",c.objDesc,"Ex.: manutenção preventiva e corretiva das instalações elétricas do templo e anexos")+F("ct_ol","Local de execução",c.objPlace,"Endereço do templo / congregação","",true)+
+    A("ct_os","Escopo, etapas e entregas",c.objScope,"Liste o que está incluído (e o que não está)")+F("ct_oh","Periodicidade / datas",c.objSchedule,"Ex.: visitas quinzenais; cultos de domingo; até 30 dias","",true)+
+    S("ct_mat","Materiais",[["contratada","Fornecidos pela contratada (incluídos no preço)"],["contratante","Fornecidos pela igreja"],["misto","Conforme o escopo"]],c.materials,true)+
+    H("4. Prazo e valores")+F("ct_st","Data de início *",c.start,"",' type="date"')+'<div><label class="lbl" for="ct_tn">Prazo *</label><div style="display:flex;gap:.3rem"><input class="fld" id="ct_tn" type="number" min="1" value="'+esc(c.termN)+'" style="flex:1"><select class="fld" id="ct_tu" style="flex:1"><option value="meses"'+(c.termU!=="dias"?" selected":"")+'>meses</option><option value="dias"'+(c.termU==="dias"?" selected":"")+">dias</option></select></div></div>"+
+    S("ct_vk","Forma do valor *",[["mensal","Valor mensal"],["total","Valor total (à vista ou parcelado)"],["evento","Valor por evento/serviço"]],c.valueKind)+F("ct_v","Valor (R$) *",c.value?numBR(c.value,2):"","0,00",' inputmode="decimal" style="font-weight:800"')+
+    '<div data-ctk="mensal">'+F("ct_pd","Dia do pagamento (mês seguinte)",c.payDay,"10",' type="number" min="1" max="31"').replace(/^<div>|<\/div>$/g,"")+"</div>"+
+    '<div data-ctk="total">'+F("ct_np","Nº de parcelas",c.parcelas||1,"1",' type="number" min="1" max="60"').replace(/^<div>|<\/div>$/g,"")+"</div>"+
+    '<div data-ctk="total">'+F("ct_fp","1º pagamento em",c.firstPay||"","",' type="date"').replace(/^<div>|<\/div>$/g,"")+"</div>"+
+    '<div data-ctk="evento">'+F("ct_pe","Pagar em até (dias após o evento)",c.payDays||5,"5",' type="number" min="0" max="60"').replace(/^<div>|<\/div>$/g,"")+"</div>"+
+    S("ct_pm","Forma de pagamento",[["Pix","Pix"],["Transferência bancária","Transferência bancária"],["Boleto","Boleto"],["Dinheiro, mediante recibo","Dinheiro (com recibo)"]],c.payMethod)+
+    H("5. Garantias, multas e rescisão")+F("ct_wa","Garantia dos serviços (dias)",c.warranty,"90",' type="number" min="0"')+F("ct_no","Aviso prévio para rescindir (dias)",c.notice,"30",' type="number" min="0"')+
+    F("ct_pn","Multa rescisória (% do restante)",c.penalty,"10",' type="number" min="0" max="100"')+F("ct_lf","Multa por atraso no pagamento (%)",c.lateFine,"2",' type="number" min="0" max="10" step="0.5"')+F("ct_fo","Foro (comarca)",c.forum,"Paranaguá/PR","",true)+
+    A("ct_ex","Cláusulas específicas (opcional)",c.extra,"Condições particulares combinadas com o MEI")+
+    H("6. Testemunhas (opcional)")+'<p class="help" style="grid-column:1/-1;margin:0">Com assinatura gov.br as testemunhas são dispensáveis (art. 784, § 4º, do CPC), mas podem ser incluídas.</p>'+
+    F("ct_w1n","Testemunha 1 — nome",c.witnesses[0].name)+F("ct_w1c","Testemunha 1 — CPF",c.witnesses[0].cpf,"",' inputmode="numeric"')+F("ct_w2n","Testemunha 2 — nome",c.witnesses[1].name)+F("ct_w2c","Testemunha 2 — CPF",c.witnesses[1].cpf,"",' inputmode="numeric"')+
+    '</div><div data-ct-iss></div><div style="display:flex;gap:.45rem;flex-wrap:wrap"><button class="btn-soft" data-ct-prev style="flex:0 0 auto;width:auto">👁 Ver documento</button><button class="btn-main" data-ct-save style="flex:1">Salvar contrato</button></div></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");var $=function(s){return d.querySelector(s);};
+    function read(){var o=clone(c);
+      o.repName=$("#ct_rn").value.trim();o.repRole=$("#ct_rr").value.trim();o.repCpf=fmtCpf($("#ct_rc").value.trim());o.fiscal=$("#ct_fi").value.trim();
+      o.meiName=$("#ct_mn").value.trim();o.meiFantasia=$("#ct_mf").value.trim();o.meiCnpj=fmtCnpj($("#ct_mc").value.trim());o.meiTitular=$("#ct_mt").value.trim();o.meiCpf=fmtCpf($("#ct_mcp").value.trim());o.meiAddress=$("#ct_ma").value.trim();o.meiEmail=$("#ct_me").value.trim();o.meiPhone=$("#ct_mp").value.trim();o.meiPix=$("#ct_mx").value.trim();o.meiBank=$("#ct_mb").value.trim();
+      o.type=$("#ct_ty").value;o.objDesc=$("#ct_od").value.trim().replace(/\.$/,"");o.objPlace=$("#ct_ol").value.trim();o.objScope=$("#ct_os").value.trim().replace(/\.$/,"");o.objSchedule=$("#ct_oh").value.trim();o.materials=$("#ct_mat").value;
+      o.start=$("#ct_st").value;o.termN=parseInt($("#ct_tn").value,10)||0;o.termU=$("#ct_tu").value;o.valueKind=$("#ct_vk").value;o.value=r2(parseMoneyIn($("#ct_v").value));o.payDay=parseInt($("#ct_pd").value,10)||10;o.parcelas=Math.max(1,parseInt($("#ct_np").value,10)||1);o.firstPay=$("#ct_fp").value;o.payDays=parseInt($("#ct_pe").value,10)||0;o.payMethod=$("#ct_pm").value;
+      o.warranty=parseInt($("#ct_wa").value,10)||0;o.notice=parseInt($("#ct_no").value,10)||0;o.penalty=parseFloat(String($("#ct_pn").value).replace(",","."))||0;o.lateFine=parseFloat(String($("#ct_lf").value).replace(",","."))||0;o.forum=$("#ct_fo").value.trim();o.extra=$("#ct_ex").value.trim();
+      o.witnesses=[{name:$("#ct_w1n").value.trim(),cpf:fmtCpf($("#ct_w1c").value.trim())},{name:$("#ct_w2n").value.trim(),cpf:fmtCpf($("#ct_w2c").value.trim())}];return o;}
+    function sync(){var o=read();d.querySelectorAll("[data-ctk]").forEach(function(el){el.style.display=el.getAttribute("data-ctk")===o.valueKind?"":"none";});
+      var I=ctIssues(o),end=ctEnd(o);
+      $("[data-ct-iss]").innerHTML=(end?'<div class="help" style="margin:0 0 .4rem">📆 Vigência: <b>'+fmtISO(o.start)+"</b> a <b>"+fmtISO(end)+"</b></div>":"")+
+        (I.E.length?'<div class="ct-box bad"><b>Falta para o contrato ficar válido:</b><ul>'+I.E.map(function(x){return "<li>"+esc(x)+"</li>";}).join("")+"</ul></div>":'<div class="ct-box ok">✔ Dados obrigatórios completos.</div>')+
+        (I.W.length?'<div class="ct-box warn"><b>Atenção:</b><ul>'+I.W.map(function(x){return "<li>"+esc(x)+"</li>";}).join("")+"</ul></div>":"");}
+    d.addEventListener("input",sync);d.addEventListener("change",sync);sync();
+    $("[data-ct-prev]").addEventListener("click",function(){ctOpenDoc(read());});
+    $("[data-ct-save]").addEventListener("click",function(){
+      if(!ctGuard()) return;var o=read();if(!o.meiName||!o.objDesc){toast("Preencha ao menos o MEI e a descrição do serviço.","error");return;}
+      var D2=ctDefaults();D2.repName=o.repName;D2.repCpf=o.repCpf;D2.repRole=o.repRole;D2.forum=o.forum;
+      var t;if(isNew){t=Object.assign(o,{id:"ct"+Date.now(),status:"rascunho",createdAt:new Date().toISOString(),sigs:{},checks:{}});ctLog(t,"Rascunho criado");contracts().push(t);}
+      else{t=ctById(c.id);Object.assign(t,o);ctLog(t,"Rascunho editado");}
+      privTouch();d._allowClose=true;d.close();render();toast("Contrato salvo como rascunho.","success");if(onSaved) onSaved(t);
+    });
+  });
+}
+/* ---------- enviar para assinatura / registrar assinaturas gov.br ---------- */
+function ctSendToSign(c,done){
+  if(!ctGuard()) return;var I=ctIssues(c);if(I.E.length){toast("Complete os dados obrigatórios antes (editar contrato).","error");ctForm(c,done);return;}
+  c.checks=c.checks||{};
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✅ Conferência antes da assinatura</div><p class="help" style="margin:0">Marque cada item depois de conferir. Sem esta conferência o contrato não segue para assinatura.</p>'+
+    CT_CHECKS.map(function(k){return '<label class="ar-row" style="cursor:pointer;align-items:flex-start"><input type="checkbox" data-ck="'+k[0]+'"'+(c.checks[k[0]]?" checked":"")+' style="width:20px;height:20px;flex:0 0 auto;margin-top:.1rem"><span style="font-size:.86rem">'+esc(k[1])+"</span></label>";}).join("")+
+    (I.W.length?'<div class="ct-box warn"><b>Atenção:</b><ul>'+I.W.map(function(x){return "<li>"+esc(x)+"</li>";}).join("")+"</ul></div>":"")+
+    '<button class="btn-main" data-ck-go>Gerar nº e enviar para assinatura gov.br</button></div>',function(d){
+    d.querySelector("[data-ck-go]").addEventListener("click",function(){
+      var all=true;d.querySelectorAll("[data-ck]").forEach(function(x){c.checks[x.getAttribute("data-ck")]=x.checked;if(!x.checked) all=false;});
+      if(!all){toast("Confira e marque todos os itens.","error");return;}
+      if(!c.num) c.num=ctNum();c.status="assinatura";c.signDate=todayISO();c.sigs=c.sigs||{};ctLog(c,"Conferido e enviado para assinatura gov.br (nº "+c.num+")");
+      privTouch();d._allowClose=true;d.close();render();if(done) done();setTimeout(function(){ctSignPanel(c,done);},120);
+    });
+  });
+}
+function ctSignPanel(c,done){
+  var draw;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.65rem" data-sp></div>',function(d){
+    d.classList.add("dz-dialog");var box=d.querySelector("[data-sp]");
+    draw=function(){c=ctById(c.id)||c;var S=c.sigs||{},L=ctSigners(c),okAll=ctSigOk(c),st=ctStatus(c);
+      var first=String(c.meiTitular||"").split(" ")[0],wa=onlyDig(c.meiPhone);if(wa&&wa.length<=11) wa="55"+wa;
+      var msg="Olá "+first+", tudo bem? Segue o *Contrato de Prestação de Serviços nº "+c.num+"* com a "+state.church.name+".\n\nPara assinar com validade jurídica:\n1️⃣ Baixe o PDF que enviei aqui (já assinado pela igreja).\n2️⃣ Acesse "+GOV_SIGN+" e entre com sua conta gov.br (prata ou ouro).\n3️⃣ Envie o PDF, posicione a assinatura e confirme o código recebido no app gov.br.\n4️⃣ Baixe o arquivo assinado e me devolva por aqui.\n\nObrigado!";
+      box.innerHTML='<div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🔏 Assinatura gov.br — Contrato '+esc(c.num||"")+"</div>"+
+        '<div class="help" style="margin:0">'+esc(c.meiName||"")+' • <span class="pq-st" style="color:'+st.c+";background:"+st.bg+'">'+esc(st.l)+"</span></div>"+
+        '<div class="ct-steps"><div><b>1</b> Gere o PDF do contrato <button type="button" class="btn-soft btn-sm" data-sp="doc">📄 Abrir contrato (salvar PDF)</button></div>'+
+        '<div><b>2</b> O representante da igreja assina primeiro no <a href="'+GOV_SIGN+'" target="_blank" rel="noopener">Assinador gov.br</a> (conta prata/ouro) e baixa o arquivo assinado.</div>'+
+        '<div><b>3</b> Envie o arquivo ao MEI para assinar no mesmo PDF '+(wa?'<a class="btn-soft btn-sm" style="display:inline-block;text-decoration:none" href="https://wa.me/'+wa+"?text="+encodeURIComponent(msg)+'" target="_blank" rel="noopener">💬 Instruções por WhatsApp</a>':"")+'</div>'+
+        '<div><b>4</b> Confira as assinaturas do arquivo final no <a href="'+GOV_VALID+'" target="_blank" rel="noopener">VALIDAR (ITI)</a> e registre abaixo.</div></div>'+
+        '<div class="pq-list">'+L.map(function(s){var g=S[s.k];return '<div class="pq-card"><div style="display:flex;gap:.5rem;align-items:center"><div style="flex:1;min-width:0"><b>'+esc(s.role)+(s.opt?" (opcional)":"")+'</b><div class="help" style="margin:0">'+esc(s.name||"")+" • CPF "+esc(fmtCpf(s.cpf||""))+"</div>"+
+          (g&&g.ok?'<div class="help" style="margin:0;color:#15803d">✔ Assinado via gov.br em '+fmtISO(g.date)+(g.level?" • conta "+esc(g.level):"")+" • conferido no VALIDAR"+(g.code?" • "+esc(g.code):"")+"</div>":'<div class="help" style="margin:0;color:#b45309">⏳ Pendente</div>')+"</div>"+
+          (c.status==="assinatura"&&!isReadOnly()?(g&&g.ok?'<button type="button" class="btn-soft btn-sm" data-sp="unsig" data-k="'+s.k+'" style="width:auto">↩</button>':'<button type="button" class="btn-main btn-sm" data-sp="sig" data-k="'+s.k+'" style="width:auto">Registrar</button>'):"")+"</div></div>";}).join("")+"</div>"+
+        (c.status==="assinatura"?'<div><label class="lbl" for="sp_url">Link do PDF final assinado (Google Drive, etc.) *</label><input class="fld" id="sp_url" value="'+esc(c.signedUrl||"")+'" placeholder="https://drive.google.com/..."><p class="help" style="margin:.2rem 0 0">Guarde o arquivo assinado numa pasta da igreja e cole aqui o link de acesso.</p></div>'+
+          '<button class="btn-main" data-sp="act"'+(okAll?"":" disabled")+'>'+(okAll?"✅ Ativar contrato (vigente)":"Registre as assinaturas da CONTRATANTE e da CONTRATADA")+"</button>":(c.signedUrl?'<a class="btn-soft" style="text-align:center;text-decoration:none" href="'+esc(safeUrl(c.signedUrl))+'" target="_blank" rel="noopener">📎 Abrir PDF assinado</a>':""));
+    };
+    draw();
+    box.addEventListener("click",function(e){var b=e.target.closest("[data-sp]");if(!b||b.disabled||b.tagName==="DIV") return;var a=b.getAttribute("data-sp"),k=b.getAttribute("data-k");
+      if(a==="doc") ctOpenDoc(c);
+      if(a==="sig") ctSigForm(c,k,draw);
+      if(a==="unsig"){if(!ctGuard()) return;openConfirm("Desfazer o registro desta assinatura?",function(){delete c.sigs[k];ctLog(c,"Registro de assinatura desfeito: "+k);privTouch();draw();render();});}
+      if(a==="act"){if(!ctGuard()) return;var u=(d.querySelector("#sp_url")||{}).value||"";u=u.trim();if(!/^https?:\/\/\S+\.\S+/.test(u)){toast("Cole o link do PDF final assinado (começando com https://).","error");return;}
+        if(!ctSigOk(c)){toast("Faltam assinaturas obrigatórias.","error");return;}
+        c.signedUrl=u;c.status="vigente";c.activatedAt=todayISO();ctLog(c,"Contrato ativado: assinaturas gov.br conferidas no VALIDAR");privTouch();render();draw();if(done) done();toast("Contrato "+c.num+" vigente.","success");
+        if(!c.payableId&&typeof payForm==="function") setTimeout(function(){openConfirm("Deseja lançar os pagamentos deste contrato em Contas a pagar?",function(){ctToPayable(c,done);});},400);}
+    });
+  });
+}
+function ctSigForm(c,k,done){
+  var s=ctSigners(c).filter(function(x){return x.k===k;})[0];if(!s) return;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✍️ Registrar assinatura gov.br</div><div class="card" style="padding:.6rem .7rem"><b>'+esc(s.role)+"</b><br>"+esc(s.name||"")+" • CPF "+esc(fmtCpf(s.cpf||""))+'</div>'+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="sg_d">Data da assinatura</label><input class="fld" id="sg_d" type="date" value="'+todayISO()+'"></div><div><label class="lbl" for="sg_l">Nível da conta gov.br</label><select class="fld" id="sg_l"><option>ouro</option><option>prata</option></select></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="sg_c">Observação do VALIDAR (opcional)</label><input class="fld" id="sg_c" placeholder="Ex.: Assinatura aprovada • relatório de conformidade"></div></div>'+
+    '<label class="ar-row" style="cursor:pointer;align-items:flex-start"><input type="checkbox" id="sg_ok" style="width:20px;height:20px;flex:0 0 auto;margin-top:.1rem"><span style="font-size:.86rem">Conferi no <a href="'+GOV_VALID+'" target="_blank" rel="noopener">VALIDAR (validar.iti.gov.br)</a> que o arquivo contém a <b>assinatura eletrônica avançada gov.br</b> válida de <b>'+esc(s.name||"")+"</b>, CPF "+esc(fmtCpf(s.cpf||""))+".</span></label>"+
+    '<button class="btn-main" data-sg>Confirmar assinatura</button></div>',function(d){
+    d.querySelector("[data-sg]").addEventListener("click",function(){if(!ctGuard()) return;
+      if(!d.querySelector("#sg_ok").checked){toast("A assinatura gov.br precisa ser conferida no VALIDAR.","error");return;}
+      c.sigs=c.sigs||{};c.sigs[k]={ok:true,date:d.querySelector("#sg_d").value||todayISO(),level:d.querySelector("#sg_l").value,code:d.querySelector("#sg_c").value.trim(),by:(findUser(session.userId)||{}).name||session.role,at:new Date().toISOString()};
+      ctLog(c,"Assinatura gov.br registrada: "+s.role+" ("+s.name+")");privTouch();d._allowClose=true;d.close();render();if(done) done();});
+  });
+}
+/* ---------- aditivo, rescisão, contas a pagar ---------- */
+function ctTermDoc(c,title,body){return '<style>.ct{font-family:Georgia,serif;font-size:11.5pt;line-height:1.55;text-align:justify}.ct-sig{display:grid;grid-template-columns:1fr 1fr;gap:2em;margin-top:2.6em;font-size:10pt;text-align:center}.ct-sig div{border-top:1px solid #333;padding-top:.3em}</style><div class="ct"><h2 style="text-align:center;font-size:13pt">'+esc(title)+"</h2><p>Pelo presente instrumento, <b>"+esc(state.church.name)+"</b>, CNPJ "+esc(state.church.cnpj||"")+", representada por "+esc(c.repName||"")+" ("+esc(c.repRole||"")+"), CPF "+esc(fmtCpf(c.repCpf||""))+", CONTRATANTE, e <b>"+esc(c.meiName||"")+"</b>, MEI, CNPJ "+esc(fmtCnpj(c.meiCnpj||""))+", representada por seu titular "+esc(c.meiTitular||"")+", CPF "+esc(fmtCpf(c.meiCpf||""))+", CONTRATADA, partes no Contrato de Prestação de Serviços nº "+esc(c.num||"")+", firmado em "+fmtISO(c.signDate||c.start)+", ajustam o seguinte:</p>"+body+"<p>As partes assinam eletronicamente por meio da assinatura avançada gov.br (MP nº 2.200-2/2001, art. 10, § 2º; Lei nº 14.063/2020), verificável em "+GOV_VALID+".</p><p style=\"text-align:right\">"+esc(churchCity())+", "+esc(dateLong(todayISO()))+'.</p><div class="ct-sig"><div><b>CONTRATANTE</b><br>'+esc(c.repName||"")+'</div><div><b>CONTRATADA</b><br>'+esc(c.meiTitular||"")+"</div></div></div>";}
+function ctAditivo(c,done){
+  if(!ctGuard()) return;var n=(c.aditivos||[]).length+1,end=ctEffEnd(c);
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">➕ '+n+'º Termo aditivo — Contrato '+esc(c.num)+'</div><div class="safe-grid-sm">'+
+    '<div><label class="lbl" for="ad_e">Nova data de término</label><input class="fld" id="ad_e" type="date" value="'+esc(end)+'"></div><div><label class="lbl" for="ad_v">Novo valor (R$)</label><input class="fld" id="ad_v" inputmode="decimal" value="'+numBR(c.value||0,2)+'"></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="ad_t">Outras alterações (escopo, condições)</label><textarea class="fld" id="ad_t" rows="3"></textarea></div></div><p class="help" style="margin:0">Limite legal: 4 anos contados do início ('+fmtISO(c.start)+'). As demais cláusulas permanecem inalteradas.</p>'+
+    '<label class="ar-row" style="cursor:pointer;align-items:flex-start"><input type="checkbox" id="ad_ok" style="width:20px;height:20px;flex:0 0 auto"><span style="font-size:.86rem">O termo aditivo foi assinado pelas duas partes via gov.br e conferido no VALIDAR.</span></label><div><label class="lbl" for="ad_u">Link do aditivo assinado</label><input class="fld" id="ad_u" placeholder="https://..."></div>'+
+    '<div style="display:flex;gap:.45rem;flex-wrap:wrap"><button class="btn-soft" data-ad="doc" style="flex:0 0 auto;width:auto">📄 Gerar aditivo (PDF)</button><button class="btn-main" data-ad="save" style="flex:1">Aplicar aditivo assinado</button></div></div>',function(d){
+    var $=function(s){return d.querySelector(s);};
+    function body(){var ne=$("#ad_e").value,nv=r2(parseMoneyIn($("#ad_v").value)),t=$("#ad_t").value.trim(),L=[];if(ne&&ne!==end) L.push("<p><b>CLÁUSULA "+(L.length+1)+"ª</b> – Fica prorrogado/alterado o prazo de vigência, que passa a terminar em <b>"+fmtISO(ne)+"</b>.</p>");if(nv&&nv!==+c.value) L.push("<p><b>CLÁUSULA "+(L.length+1)+"ª</b> – O valor do contrato passa a ser de <b>"+money(nv)+" ("+numExtenso(nv)+")</b>"+(c.valueKind==="mensal"?" mensais":"")+", a partir desta data.</p>");if(t) L.push("<p><b>CLÁUSULA "+(L.length+1)+"ª</b> – "+esc(t)+"</p>");L.push("<p><b>CLÁUSULA "+(L.length+1)+"ª</b> – Permanecem inalteradas as demais cláusulas e condições do contrato original.</p>");return {h:L.join(""),ne:ne,nv:nv,t:t,changed:L.length>1};}
+    $("[data-ad=doc]").addEventListener("click",function(){var b=body();if(!b.changed){toast("Informe ao menos uma alteração.","error");return;}openReport(n+"º Termo aditivo — Contrato "+c.num,ctTermDoc(c,n+"º TERMO ADITIVO AO CONTRATO DE PRESTAÇÃO DE SERVIÇOS Nº "+c.num,b.h),"secretaria");});
+    $("[data-ad=save]").addEventListener("click",function(){if(!ctGuard()) return;var b=body();if(!b.changed){toast("Informe ao menos uma alteração.","error");return;}
+      if(b.ne&&ctMonths(c.start,b.ne)>48){toast("O prazo total ultrapassaria 4 anos (art. 598 do Código Civil).","error");return;}
+      if(!$("#ad_ok").checked){toast("Confirme que o aditivo foi assinado via gov.br pelas duas partes.","error");return;}
+      c.aditivos=c.aditivos||[];c.aditivos.push({n:n,date:todayISO(),newEnd:b.ne,newValue:b.nv,text:b.t,url:$("#ad_u").value.trim()});if(b.ne&&b.ne!==end) c.endOverride=b.ne;if(b.nv) c.value=b.nv;if(c.status==="encerrado") c.status="vigente";
+      ctLog(c,n+"º aditivo aplicado"+(b.ne?" • término "+fmtISO(b.ne):"")+(b.nv?" • valor "+money(b.nv):""));privTouch();d._allowClose=true;d.close();render();if(done) done();toast("Aditivo aplicado.","success");});
+  });
+}
+function ctRescind(c,done){
+  if(!ctGuard()) return;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⏹ Rescisão — Contrato '+esc(c.num)+'</div><div class="safe-grid-sm">'+
+    '<div><label class="lbl" for="rs_d">Data de término</label><input class="fld" id="rs_d" type="date" value="'+todayISO()+'"></div><div><label class="lbl" for="rs_k">Tipo</label><select class="fld" id="rs_k"><option value="comum">Comum acordo (distrato)</option><option value="contratante">Pela igreja, com aviso prévio</option><option value="contratada">Pelo MEI, com aviso prévio</option><option value="justa">Por descumprimento (justa causa)</option></select></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="rs_m">Motivo / condições (valores devidos, devolução de materiais etc.)</label><textarea class="fld" id="rs_m" rows="3"></textarea></div></div>'+
+    '<label class="ar-row" style="cursor:pointer;align-items:flex-start"><input type="checkbox" id="rs_ok" style="width:20px;height:20px;flex:0 0 auto"><span style="font-size:.86rem">O termo de rescisão/notificação foi assinado via gov.br (no distrato, pelas duas partes) e conferido no VALIDAR.</span></label><div><label class="lbl" for="rs_u">Link do termo assinado</label><input class="fld" id="rs_u" placeholder="https://..."></div>'+
+    '<div style="display:flex;gap:.45rem;flex-wrap:wrap"><button class="btn-soft" data-rs="doc" style="flex:0 0 auto;width:auto">📄 Gerar termo (PDF)</button><button class="btn-main" data-rs="save" style="flex:1;background:#b91c1c">Registrar rescisão</button></div></div>',function(d){
+    var $=function(s){return d.querySelector(s);};
+    function body(){var k=$("#rs_k").value,dt=$("#rs_d").value,m=$("#rs_m").value.trim();var K={comum:"de comum acordo, nos termos do art. 472 do Código Civil (distrato)",contratante:"por iniciativa da CONTRATANTE, mediante aviso prévio de "+(c.notice||30)+" dias, nos termos do art. 599 do Código Civil e da cláusula de rescisão",contratada:"por iniciativa da CONTRATADA, mediante aviso prévio de "+(c.notice||30)+" dias, nos termos do art. 599 do Código Civil e da cláusula de rescisão",justa:"por descumprimento contratual não sanado após notificação, nos termos da cláusula de rescisão"}[k];
+      return "<p><b>CLÁUSULA 1ª</b> – O contrato fica rescindido "+K+", com término em <b>"+fmtISO(dt)+"</b>.</p>"+(m?"<p><b>CLÁUSULA 2ª</b> – "+esc(m)+"</p>":"")+"<p><b>CLÁUSULA "+(m?3:2)+"ª</b> – "+(k==="comum"?"Cumpridas as condições acima, as partes dão-se mútua e plena quitação quanto ao objeto do contrato, ressalvadas as garantias legais e contratuais sobre os serviços já executados.":"Permanecem devidos os valores dos serviços efetivamente prestados até o término, ressalvadas as garantias e as penalidades contratuais cabíveis.")+"</p>";}
+    $("[data-rs=doc]").addEventListener("click",function(){var k=$("#rs_k").value;openReport("Rescisão — Contrato "+c.num,ctTermDoc(c,(k==="comum"?"TERMO DE DISTRATO":"TERMO DE RESCISÃO")+" DO CONTRATO DE PRESTAÇÃO DE SERVIÇOS Nº "+c.num,body()),"secretaria");});
+    $("[data-rs=save]").addEventListener("click",function(){if(!ctGuard()) return;if(!$("#rs_ok").checked){toast("Confirme que o termo foi assinado via gov.br.","error");return;}
+      c.status="rescindido";c.rescission={date:$("#rs_d").value,kind:$("#rs_k").value,reason:$("#rs_m").value.trim(),url:$("#rs_u").value.trim()};ctLog(c,"Rescindido em "+fmtISO(c.rescission.date)+" ("+c.rescission.kind+")");
+      if(c.payableId){var p=payById(c.payableId);if(p&&!p.closedAt){p.closedAt=c.rescission.date;payLog(p,"Encerrada pela rescisão do contrato "+c.num);}}
+      privTouch();d._allowClose=true;d.close();render();if(done) done();toast("Rescisão registrada.","success");});
+  });
+}
+function ctToPayable(c,done){
+  if(!ctGuard()) return;if(c.payableId&&payById(c.payableId)){toast("Este contrato já está em Contas a pagar.","error");return;}
+  var end=ctEffEnd(c),tpl={desc:"Contrato "+c.num+" — "+(c.meiFantasia||c.meiName),creditor:c.meiName,cat:(c.type==="eletrica"||c.type==="hidraulica"||c.type==="pintura"||c.type==="alvenaria"||c.type==="carpintaria")?"Manutenção e reformas":expenseCats()[expenseCats().length-1],method:/Pix/.test(c.payMethod)?"Pix":(/Boleto/.test(c.payMethod)?"Boleto":(/Dinheiro/.test(c.payMethod)?"Dinheiro":"Transferência")),pixKey:c.meiPix||"",payData:c.meiBank||"",contract:c.num,alertDays:5,autoExpense:true,value:c.value};
+  if(tpl.cat&&expenseCats().indexOf(tpl.cat)<0) tpl.cat=expenseCats()[0];
+  if(c.valueKind==="mensal"){var s=dOf(c.start);var y=s.getFullYear(),m=s.getMonth()+1,last=new Date(y,m+1,0).getDate();tpl.kind="recorrente";tpl.freq="mensal";tpl.start=isoD(new Date(y,m,Math.min(+c.payDay||10,last)));tpl.end=isoD(new Date(dOf(end).getFullYear(),dOf(end).getMonth()+1,Math.min(+c.payDay||10,28)));}
+  else if(c.valueKind==="total"&&+c.parcelas>1){tpl.kind="parcelada";tpl.nParc=+c.parcelas;tpl.value=r2(c.value/c.parcelas);tpl.freq="mensal";tpl.start=c.firstPay||c.start;}
+  else if(c.valueKind==="total"){tpl.kind="unica";tpl.start=c.firstPay||end||c.start;}
+  else{tpl.kind="variavel";tpl.freq="mensal";tpl.start=c.start;tpl.end=end;}
+  payForm(tpl,function(p){c.payableId=p.id;ctLog(c,"Lançado em Contas a pagar");privTouch();if(done) done();});
+}
+/* ---------- tela principal ---------- */
+A.contracts=function(){
+  if(!canContracts()){toast("Sem permissão.","error");return;}
+  var V={tab:"vig"};
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.1rem;padding-right:2.2rem">📝 Contratos</div><div class="pq-tabs"><button type="button" data-ctt="vig">✅ Vigentes</button><button type="button" data-ctt="and">✍️ Em andamento</button><button type="button" data-ctt="fim">🗄 Encerrados</button></div><div data-ct-body style="display:grid;gap:.6rem"></div></div>',function(d){
+    d.classList.add("dz-dialog");var body=d.querySelector("[data-ct-body]");
+    function draw(){
+      d.querySelectorAll("[data-ctt]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-ctt")===V.tab);});
+      var L=contracts().filter(function(c){var s=c.status||"rascunho";return V.tab==="vig"?s==="vigente":(V.tab==="and"?(s==="rascunho"||s==="assinatura"):(s==="encerrado"||s==="rescindido"));}).sort(function(a,b){return String(b.num||"z").localeCompare(String(a.num||"z"));});
+      var vig=contracts().filter(function(c){return c.status==="vigente";}),monthly=vig.filter(function(c){return c.valueKind==="mensal";}).reduce(function(s,c){return s+(+c.value||0);},0),soon=vig.filter(function(c){var e=ctEffEnd(c);return e&&e>=todayISO()&&(dOf(e)-dOf(todayISO()))/864e5<=30;}).length;
+      var h='<div style="display:flex;gap:.4rem;flex-wrap:wrap">'+(isReadOnly()?"":'<button type="button" class="btn-main btn-sm" data-ct="new" style="width:auto">➕ Novo contrato</button>')+'<button type="button" class="btn-soft btn-sm" data-ct="guide" style="width:auto">📘 Requisitos legais</button></div>'+
+        '<div class="dk-g">'+dashKpi("Vigentes",String(vig.length),"","")+dashKpi("Compromisso mensal",money(monthly),"contratos mensais","")+dashKpi("Vencem em 30 dias",String(soon),"",soon?"#b45309":DV.good)+dashKpi("Aguardando assinatura",String(contracts().filter(function(c){return c.status==="assinatura";}).length),"","")+"</div>";
+      h+=L.length?'<div class="pq-list">'+L.map(function(c){var st=ctStatus(c),end=ctEffEnd(c),T=CT_TYPES[c.type]||CT_TYPES.geral,left=end?Math.round((dOf(end)-dOf(todayISO()))/864e5):null,s=c.status||"rascunho";
+        return '<div class="pq-card"><div style="display:flex;gap:.5rem;align-items:flex-start"><div style="flex:1;min-width:0"><b>'+(c.num?"Nº "+esc(c.num)+" • ":"")+esc(c.meiFantasia||c.meiName||"(sem nome)")+'</b><div class="help" style="margin:0">'+esc(T.l)+" • "+esc(String(c.objDesc||"").slice(0,90))+'</div><span class="pq-st" style="color:'+st.c+";background:"+st.bg+'">'+esc(st.l)+"</span></div><b style=\"white-space:nowrap\">"+money(c.value)+'<span class="help" style="display:block;margin:0;text-align:right">'+({mensal:"/mês",total:"total",evento:"/evento"}[c.valueKind]||"")+"</span></b></div>"+
+          '<div class="help" style="margin:0">📆 '+fmtISO(c.start)+" a "+fmtISO(end)+(s==="vigente"&&left!=null?(left>=0?" • faltam "+left+" dia(s)":" • prazo terminou"):"")+(c.aditivos&&c.aditivos.length?" • "+c.aditivos.length+" aditivo(s)":"")+(c.payableId?" • 📅 em Contas a pagar":"")+"</div>"+
+          '<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+
+          '<button type="button" class="btn-soft btn-sm" data-ct="doc" data-id="'+c.id+'" style="width:auto">📄 Documento</button>'+
+          (s!=="rascunho"?'<button type="button" class="btn-soft btn-sm" data-ct="sign" data-id="'+c.id+'" style="width:auto">🔏 Assinaturas gov.br</button>':"")+
+          (isReadOnly()?"":(s==="rascunho"?'<button type="button" class="btn-soft btn-sm" data-ct="edit" data-id="'+c.id+'" style="width:auto">✏️ Editar</button><button type="button" class="btn-main btn-sm" data-ct="send" data-id="'+c.id+'" style="width:auto">✍️ Enviar para assinatura</button><button type="button" class="btn-danger btn-sm" data-ct="del" data-id="'+c.id+'" style="width:auto">🗑</button>':"")+
+            (s==="assinatura"?'<button type="button" class="btn-soft btn-sm" data-ct="back" data-id="'+c.id+'" style="width:auto">↩ Voltar a rascunho</button>':"")+
+            (s==="vigente"?(c.payableId?"":'<button type="button" class="btn-soft btn-sm" data-ct="pay" data-id="'+c.id+'" style="width:auto">📅 Contas a pagar</button>')+'<button type="button" class="btn-soft btn-sm" data-ct="adit" data-id="'+c.id+'" style="width:auto">➕ Aditivo</button><button type="button" class="btn-soft btn-sm" data-ct="end" data-id="'+c.id+'" style="width:auto">🗄 Encerrar</button><button type="button" class="btn-danger btn-sm" data-ct="resc" data-id="'+c.id+'" style="width:auto">⏹ Rescindir</button>':""))+
+          '<button type="button" class="btn-soft btn-sm" data-ct="hist" data-id="'+c.id+'" style="width:auto">📜</button></div></div>';}).join("")+"</div>":'<p class="help">Nenhum contrato nesta lista.</p>';
+      body.innerHTML=h;
+    }
+    draw();
+    d.addEventListener("click",function(e){var t=e.target.closest("[data-ctt]");if(t){V.tab=t.getAttribute("data-ctt");draw();return;}
+      var b=e.target.closest("[data-ct]");if(!b) return;var a=b.getAttribute("data-ct"),c=ctById(b.getAttribute("data-id")||"");
+      if(a==="new") ctForm(null,function(){V.tab="and";draw();});
+      if(a==="guide") ctGuide();
+      if(!c) return;
+      if(a==="doc") ctOpenDoc(c);
+      if(a==="edit") ctForm(c,draw);
+      if(a==="send") ctSendToSign(c,function(){V.tab="and";draw();});
+      if(a==="sign") ctSignPanel(c,draw);
+      if(a==="back"){if(!ctGuard()) return;openConfirm("Voltar o contrato a rascunho para corrigir? Os registros de assinatura serão apagados, e o PDF deverá ser assinado de novo.",function(){c.status="rascunho";c.sigs={};c.signedUrl="";ctLog(c,"Voltou a rascunho");privTouch();render();draw();});}
+      if(a==="del"){if(!ctGuard()) return;openConfirm("Excluir este rascunho?",function(){priv().contracts=contracts().filter(function(x){return x!==c;});privTouch();render();draw();});}
+      if(a==="pay") ctToPayable(c,draw);
+      if(a==="adit") ctAditivo(c,draw);
+      if(a==="resc") ctRescind(c,function(){V.tab="fim";draw();});
+      if(a==="end"){if(!ctGuard()) return;openConfirm("Encerrar o contrato "+c.num+" (cumprido / prazo terminado)?",function(){c.status="encerrado";c.closedAt=todayISO();ctLog(c,"Encerrado");if(c.payableId){var p=payById(c.payableId);if(p&&!p.closedAt){p.closedAt=todayISO();payLog(p,"Encerrada com o contrato "+c.num);}}privTouch();render();V.tab="fim";draw();});}
+      if(a==="hist") ctHistory(c);
+    });
+  });
+};
+function ctHistory(c){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📜 Contrato '+esc(c.num||"(rascunho)")+"</div>"+
+  (c.signedUrl?'<a class="help" href="'+esc(safeUrl(c.signedUrl))+'" target="_blank" rel="noopener">📎 PDF assinado</a>':"")+((c.aditivos||[]).map(function(a){return '<div class="help" style="margin:0">➕ '+a.n+"º aditivo em "+fmtISO(a.date)+(a.url?' — <a href="'+esc(safeUrl(a.url))+'" target="_blank" rel="noopener">arquivo</a>':"")+"</div>";}).join(""))+
+  (c.rescission&&c.rescission.url?'<a class="help" href="'+esc(safeUrl(c.rescission.url))+'" target="_blank" rel="noopener">📎 Termo de rescisão</a>':"")+
+  ((c.log||[]).slice().reverse().map(function(l){return '<div class="help" style="margin:0">'+esc(new Date(l.at).toLocaleString("pt-BR"))+" • "+esc(l.by||"")+" — "+esc(l.what)+"</div>";}).join("")||'<p class="help">Sem registros.</p>')+"</div>",function(){});}
+function ctGuide(){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem;font-size:.88rem;line-height:1.55"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📘 Requisitos legais do contrato com MEI</div>'+
+  "<div><b>Validade do negócio (art. 104 do Código Civil):</b> partes capazes (a igreja assina pelo representante com poderes no Estatuto), objeto lícito e determinado, e forma não proibida. O app exige a qualificação completa das partes, o objeto, o prazo e o preço.</div>"+
+  "<div><b>Prazo:</b> a prestação de serviços não pode passar de 4 anos (art. 598). Prorrogação só por termo aditivo.</div>"+
+  "<div><b>MEI:</b> confira o CNPJ ativo e se a atividade consta no CCMEI. O MEI que presta serviço a pessoa jurídica deve emitir NFS-e no padrão nacional. Não há retenção de ISS.</div>"+
+  "<div><b>INSS patronal de 20%:</b> devido pela igreja quando o MEI presta serviços de hidráulica, eletricidade, pintura, alvenaria, carpintaria ou manutenção/reparo de veículos (art. 18-B, § 1º, LC 123/2006). Nos demais serviços, não há essa contribuição.</div>"+
+  "<div><b>Sem vínculo de emprego:</b> evite horário fixo, ordens diretas, exclusividade e pessoalidade. Contrate pelo resultado.</div>"+
+  "<div><b>Assinatura gov.br:</b> é assinatura eletrônica avançada, válida entre particulares quando aceita pelas partes (MP 2.200-2/2001, art. 10, § 2º), o que está previsto em cláusula. Com ela, as testemunhas são dispensadas para o contrato valer como título executivo (art. 784, § 4º, do CPC). Assine em <a href=\""+GOV_SIGN+"\" target=\"_blank\" rel=\"noopener\">assinador.iti.br</a> e confira em <a href=\""+GOV_VALID+"\" target=\"_blank\" rel=\"noopener\">validar.iti.gov.br</a>. O app só ativa o contrato depois de registradas as assinaturas conferidas das duas partes e o link do PDF assinado.</div>"+
+  '<div class="ct-box warn">Este modelo segue a legislação vigente, mas não substitui a revisão de um advogado ou contador, especialmente em contratos de valor alto ou serviços contínuos.</div></div>',function(d){d.classList.add("dz-dialog");});}
+/* ---------- integração ---------- */
+TOOL_CATALOG.push({k:"contracts",g:"secretaria",ic:"📝",t:"Contratos",s:"Contratos com MEI e assinatura gov.br",act:"contracts",ok:function(){return canContracts();}});
+TOOL_DEFAULTS.secretaria=(TOOL_DEFAULTS.secretaria||[]).concat(["contracts"]);TOOL_DEFAULTS.tesouraria=(TOOL_DEFAULTS.tesouraria||[]).concat(["contracts"]);
+function ctToolMigrate(){var lay=L();if(lay._ctToolV1) return;lay._ctToolV1=1;["secretaria","tesouraria"].forEach(function(pg){if(lay.pageTools&&lay.pageTools[pg]&&lay.pageTools[pg].indexOf("contracts")<0) lay.pageTools[pg].push("contracts");if(lay.toolsOrder&&lay.toolsOrder[pg]&&lay.toolsOrder[pg].indexOf("contracts")<0) lay.toolsOrder[pg].push("contracts");});}
+function ctAlertHtml(){if(!canContracts()) return "";var t=todayISO(),L=contracts().filter(function(c){if(c.status!=="vigente") return false;var e=ctEffEnd(c);return e&&(dOf(e)-dOf(t))/864e5<=30;});var w=contracts().filter(function(c){return c.status==="assinatura";});
+  if(!L.length&&!w.length) return "";return '<button type="button" class="pay-alert" data-act="contracts"><span style="font-size:1.4rem">📝</span><span style="flex:1;min-width:0;text-align:left"><b>'+(L.length?L.length+" contrato(s) vencendo ou com prazo terminado":"")+(L.length&&w.length?"<br>":"")+(w.length?w.length+" contrato(s) aguardando assinatura gov.br":"")+'</b><span style="display:block;font-size:.75rem;opacity:.85">Toque para abrir Contratos</span></span>›</button>';}
+var _pTG3=pageToolsGrid;
+pageToolsGrid=function(pg){if(pg==="tesouraria"||pg==="secretaria"){try{ctToolMigrate();}catch(e){}return ctAlertHtml()+_pTG3(pg);}return _pTG3(pg);};
+var _mch=meetingsCardHtml;meetingsCardHtml=function(){try{ctToolMigrate();}catch(e){}return ctAlertHtml()+_mch();};
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -11229,7 +11567,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.22.3";var APP_BUILD=1796097855622;
+var APP_VERSION="4.23.0";var APP_BUILD=1796099452508;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -12176,4 +12514,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2375775-->
+<!--ADALEX_FIM:2439883-->
