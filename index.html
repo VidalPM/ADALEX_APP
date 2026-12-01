@@ -972,6 +972,16 @@ body.lock-mode .app-root{padding-bottom:0!important}
 .lk-help{font-size:.8rem;color:#57534e;text-align:left}.lk-help summary{cursor:pointer;text-align:center;font-weight:700;color:rgba(255,255,255,.85)}.lk-help>div{margin-top:.5rem;line-height:1.6;background:#fff;border-radius:12px;padding:.7rem .8rem;border:1px solid #e7e5e4}
 .lk-photo{width:150px;height:150px;border-radius:999px;object-fit:cover;border:5px solid #fff!important;box-shadow:0 12px 32px rgba(0,0,0,.16);margin:0 auto}
 .lk-hi{font-size:1.05rem;font-weight:800}.lk-full{font-weight:900;font-size:1.45rem;line-height:1.25;margin-top:.2rem}
+.lk .lk-logo{background:transparent!important;box-shadow:none!important;padding:0!important;border-radius:0!important;filter:drop-shadow(0 10px 22px rgba(0,0,0,.25))}
+.lk .lk-fields{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+.lk .lk-lbl{color:rgba(255,255,255,.85)!important}
+body .lk input.fld.lk-in{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.38)!important;color:#fff!important;box-shadow:none!important;caret-color:#fff}
+body .lk input.fld.lk-in::placeholder{color:rgba(255,255,255,.62)!important}
+body .lk input.fld.lk-in:focus{background:rgba(255,255,255,.2)!important;border-color:#fff!important;outline:none!important;box-shadow:0 0 0 3px rgba(255,255,255,.18)!important}
+body .lk input.fld.lk-in:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-box-shadow:0 0 0 1000px rgba(255,255,255,.12) inset;transition:background-color 9999s}
+.lk .lk-eye{color:#fff;filter:grayscale(1) brightness(2)}
+.lk .lk-err{background:rgba(254,226,226,.95)}
+.lk .lk-help>div{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
 .ie-ov{z-index:940}.ie-head{position:sticky;top:0;z-index:3;display:flex;gap:.5rem;align-items:center;padding:.7rem .85rem;background:var(--p4-card,#fff);border-bottom:1px solid #e7e5e4;border-radius:18px 18px 0 0}.ie-head .btn-sm{flex:0 0 auto;width:auto}
 .va-roles{display:flex;flex-wrap:wrap;gap:.35rem}.va-chip{display:inline-flex;gap:.3rem;align-items:center;padding:.3rem .55rem;border:1px solid #e7e5e4;border-radius:999px;font-size:.8rem;background:#fafaf9;cursor:pointer}
 .ar-list{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;margin-top:.35rem}[data-ar-body]{grid-template-columns:minmax(0,1fr)}[data-ar-body]>div{min-width:0}.ar-row{display:flex;gap:.3rem;align-items:center;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:.35rem .45rem}.ar-row.off{opacity:.5}.ar-lab{flex:1;min-width:0;font-size:.84rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ar-row button{flex:0 0 auto!important;width:36px!important;min-width:36px;padding:.25rem 0!important;margin:0!important}.mgr-bar .btn-sm{flex:0 0 auto;width:auto!important}
@@ -11215,7 +11225,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.22.1";var APP_BUILD=1796096563720;
+var APP_VERSION="4.22.2";var APP_BUILD=1796096801548;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -12162,3 +12172,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
+<!--ADALEX_FIM:2373931-->
