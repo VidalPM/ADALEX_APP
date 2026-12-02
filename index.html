@@ -8664,7 +8664,8 @@ var LT_ELS=[
   {k:"emissao",n:"Data de emissão",labels:[["lab","Rótulo (recomendação)","Emissão:"]]},
   {k:"sign",n:"Assinaturas",gap:true},
   {k:"obs",n:"Observações",labels:[["lab","Rótulo","Observações:"]],height:true},
-  {k:"contato",n:"Contato da secretaria",labels:[["lab","Rótulo","Contato Secretaria Local:"]]}
+  {k:"contato",n:"Contato da secretaria",labels:[["lab","Rótulo","Contato Secretaria Local:"]],contact:true},
+  {k:"logo",n:"Logo da secretaria (livre em qualquer lugar)",logo:true,nofont:true,hide:true}
 ];
 function ltE(k){var c=ltCfg();c.els=c.els||{};var o=c.els[k]||{},def=LT_ELS.filter(function(x){return x.k===k;})[0]||{};
   var r={show:o.show==null?!def.hide:o.show!==false,dy:+o.dy||0,dx:+o.dx||0,size:+o.size||1,color:o.color||"",bold:o.bold,sp:+o.sp||1,ind:o.ind==null?null:+o.ind,gap:+o.gap||1,h:+o.h||1,t:{}};
@@ -8674,9 +8675,11 @@ function ltE(k){var c=ltCfg();c.els=c.els||{};var o=c.els[k]||{},def=LT_ELS.filt
   return r;}
 function ltRender(L){
   var c=ltCfg(),t=ltTpl(),W=t?(t.bgW||1240):1240,H=t?(t.bgH||1754):1754;
-  return Promise.all([loadImg(t&&t.bg),loadImg(L.photo),loadImg(c.showSeal&&c.seal?c.seal:"")]).then(function(r){
+  return Promise.all([loadImg(t&&t.bg),loadImg(L.photo),loadImg(c.showSeal&&c.seal?c.seal:""),loadImg(c.secLogo||"")]).then(function(r){var lgImg=r[3],lgE=ltE("logo");
     var bg=r[0],ph=r[1],seal=r[2],cv=document.createElement("canvas"),SC=+L.sc||2;cv.width=Math.round(W*SC);cv.height=Math.round(H*SC);var x=cv.getContext("2d");x.scale(SC,SC);x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
-    x.fillStyle="#fff";x.fillRect(0,0,W,H);if(bg) x.drawImage(bg,0,0,W,H);x.textBaseline="top";
+    x.fillStyle="#fff";x.fillRect(0,0,W,H);if(bg) x.drawImage(bg,0,0,W,H);
+    function drawLogo(){if(!lgImg||!lgE.show) return;var o=(c.els&&c.els.logo)||{},lw=(o.lw==null?.14:+o.lw)*W,lh=lw*lgImg.naturalHeight/lgImg.naturalWidth,cx=(o.lx==null?.8:+o.lx)*W,cy=(o.ly==null?.8:+o.ly)*H;x.save();x.globalAlpha=o.lo==null?1:Math.max(.05,Math.min(1,+o.lo));x.drawImage(lgImg,cx-lw/2,cy-lh/2,lw,lh);x.restore();}
+    if(((c.els&&c.els.logo)||{}).lb) drawLogo();x.textBaseline="top";
     var X0=c.left*W,X1=c.right*W,CW=X1-X0,S=+c.scale||1,base=W*0.0168*S,oy=(+c.offY||0)*H;
     var F=function(k,b){return (b?"bold ":"")+(base*k)+"px Arial, Helvetica, sans-serif";};
     function P(e){return {Y:function(f){return f*H+oy+e.dy*H;},DX:e.dx*W,k:e.size};}
@@ -8712,7 +8715,8 @@ function ltRender(L){
       if(c.showObsBox!==false){x.save();ltRound(x,bx,bt,bw,bh,base*.6);x.strokeStyle="#9ca3af";x.lineWidth=Math.max(1,W/700);x.stroke();x.restore();}
       var sealW=seal?Math.min(bh*1.05,bw*.24):0;if(seal){var sk=sealW/Math.max(seal.naturalWidth,seal.naturalHeight);x.drawImage(seal,bx+bw-sealW-base*.4,bt+(bh-seal.naturalHeight*sk)/2,seal.naturalWidth*sk,seal.naturalHeight*sk);}
       if(L.obs){var ofs=base*.86*p.k,olh=ofs*1.45*e.sp;x.save();x.beginPath();x.rect(bx,bt,bw-sealW-base*.6,bh);x.clip();ltRich(x,[{t:L.obs}],bx+base*.7,bt+base*.7,bw-sealW-base*2,ofs,olh,{align:"justify",color:e.color||"#27272a"});x.restore();}}
-    e=ltE("contato");if(e.show&&c.contact){p=P(e);var cy=bt+bh+base*.9+e.dy*H;x.font=F(.85*p.k,true);x.fillStyle=e.color||"#27272a";var lab=(e.t.lab||"")+" ";x.fillText(lab,lx+lw*.04+p.DX,cy);var lw2=x.measureText(lab).width;x.font=F(.85*p.k,B(e,false));x.fillStyle="#1d4ed8";x.fillText(c.contact,lx+lw*.04+lw2+p.DX,cy);}
+    var ctTxt=ltContactOf(L,c);if(!ctTxt&&L.sc===1) ctTxt="(digite o contato em ⚙️ Ajustar → Contato da secretaria)";e=ltE("contato");if(e.show&&ctTxt){p=P(e);var cy=bt+bh+base*.9+e.dy*H;x.font=F(.85*p.k,true);x.fillStyle=e.color||"#27272a";var lab=(e.t.lab||"")+" ";x.fillText(lab,lx+lw*.04+p.DX,cy);var lw2=x.measureText(lab).width;x.font=F(.85*p.k,B(e,false));x.fillStyle=e.color||"#1d4ed8";x.fillText(ctTxt,lx+lw*.04+lw2+p.DX,cy);}
+    if(!(((c.els&&c.els.logo)||{}).lb)) drawLogo();
     return cv;
   });
 }
@@ -8741,6 +8745,7 @@ A.letters=function(pre){
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_ob">Observações — cargos e funções (automático da ficha)</label><textarea class="fld" id="lt_ob" rows="3">'+esc(ltAutoObs(u))+'</textarea></div>'+
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_cp">Complemento (entra depois dos cargos e funções)</label><textarea class="fld" id="lt_cp" rows="2" placeholder="Ex.: É REPRESENTANTE DO MECRI."></textarea></div>'+
         '<div><label class="lbl" for="lt_dt">Data de emissão</label><input class="fld" type="date" id="lt_dt" value="'+todayISO()+'"></div><div><label class="lbl" for="lt_ci">Cidade</label><input class="fld" id="lt_ci" value="'+esc(c.city)+'"></div>'+
+        '<div style="grid-column:1/-1"><label class="lbl" for="lt_co">Contato da secretaria (sai no rodapé da carta)</label><input class="fld" id="lt_co" value="'+esc(c.contact||ltContactDef())+'" placeholder="Telefone / e-mail"></div>'+
         '<div style="grid-column:1/-1;font-weight:900;margin-top:.3rem">✍️ Assinaturas</div>'+
         ["dir","sec"].map(function(k){var v=sgDefault(k),D=sgData(v);return '<div style="grid-column:1/-1;display:grid;gap:.3rem;border:1px solid #e7e5e4;border-radius:12px;padding:.55rem"><label class="lbl" for="lt_'+k+'">'+(k==="dir"?"Assina como dirigente (diretoria da igreja)":"Assina como secretário(a) (diretoria da igreja)")+'</label><select class="fld" id="lt_'+k+'" data-lt-sig="'+k+'">'+sgOptions(k,v)+'</select><div class="safe-grid-sm"><div style="grid-column:1/-1"><input class="fld" id="lt_'+k+'n" placeholder="Nome como sai na carta" value="'+esc(D.name)+'"></div><div><input class="fld" id="lt_'+k+'f" placeholder="Função na diretoria" value="'+esc(D.func)+'"></div><div><input class="fld" id="lt_'+k+'p" placeholder="Telefone" value="'+esc(D.phone)+'"></div></div></div>';}).join("")+
         '</div><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft" data-lt="prev" style="flex:0 0 auto;width:auto">👁 Prévia</button><button type="button" class="btn-main" data-lt="pdf" style="flex:1">📄 Gerar carta (PDF)</button></div><div data-lt-prev></div>':"")+
@@ -8753,7 +8758,7 @@ A.letters=function(pre){
       if(d.querySelector("#lt_b2").checked) B.push(ltG(u,"O referido irmão é aluno frequente","A referida irmã é aluna frequente","O(a) referido(a) irmão(ã) é aluno(a) frequente")+" na Escola Bíblica Dominical.");
       g("#lt_ex").split(/\n+/).map(function(x){return x.trim();}).filter(Boolean).forEach(function(x){B.push(x);});
       var ob=g("#lt_ob"),cp=g("#lt_cp");ob=[ob,cp].filter(Boolean).map(function(s){s=s.replace(/\s+/g," ").trim();return /[.!?]$/.test(s)?s:s+".";}).join(" ").toUpperCase();
-      return {kind:st.kind,body:g("#lt_bd")||LT_BODY_DEF,u:u,photo:ltPhotoOf(u),treat:g("#lt_tr").toUpperCase(),code:g("#lt_cd"),origem:g("#lt_or"),validade:ltValText(d),apresentacao:ltApText(d),destino:g("#lt_de"),prezado:g("#lt_pz").toUpperCase(),bullets:B,obs:ob,date:g("#lt_dt")||todayISO(),city:g("#lt_ci"),dir:sigFrom("dir"),sec:sigFrom("sec"),num:withNum?ltNextNum(st.kind,g("#lt_dt")||todayISO()):"PRÉVIA"};}
+      return {kind:st.kind,body:g("#lt_bd")||LT_BODY_DEF,u:u,photo:ltPhotoOf(u),treat:g("#lt_tr").toUpperCase(),code:g("#lt_cd"),origem:g("#lt_or"),validade:ltValText(d),apresentacao:ltApText(d),destino:g("#lt_de"),prezado:g("#lt_pz").toUpperCase(),bullets:B,obs:ob,date:g("#lt_dt")||todayISO(),city:g("#lt_ci"),contact:g("#lt_co"),dir:sigFrom("dir"),sec:sigFrom("sec"),num:withNum?ltNextNum(st.kind,g("#lt_dt")||todayISO()):"PRÉVIA"};}
     draw();
     d.addEventListener("change",function(e){if(e.target.closest("[data-lt-dsel]")){ltDestApply(d,st.kind,c,true);return;}if(e.target.closest("[data-lt-ap]")){var vt=d.querySelector("#lt_vt");if(e.target.value==="esp"){vt.value="data";ltValSync(d);var vd=d.querySelector("#lt_vd");if(vd) try{vd.focus();}catch(_){}}else{if(vt.value==="data") vt.value="15";ltValSync(d);}return;}if(e.target.closest("[data-lt-vt]")||e.target.id==="lt_dt"){ltValSync(d);if(e.target.value==="data"){var v2=d.querySelector("#lt_vd");if(v2) try{v2.focus();}catch(_){}}}});
     d.addEventListener("change",function(e){var s=e.target.closest("[data-lt-sig]");if(!s) return;var k=s.getAttribute("data-lt-sig");var D=s.value&&s.value!=="__manual"?sgData(s.value):{name:"",func:"",phone:""};
@@ -8770,7 +8775,7 @@ A.letters=function(pre){
       if(a==="prev"||a==="pdf"){var D0=data(false);var dErr=(st.kind!=="mudanca"&&ltValCheck(d))||ltDestCheck(d);if(dErr){toast(dErr,"error");var fz=d.querySelector("#lt_dsel");if(fz) try{fz.scrollIntoView({block:"center"});}catch(_){}return;}if(!D0.dir.name||!D0.sec.name){toast("Escolha quem assina como dirigente e como secretário(a).","error");return;}
         var D=a==="pdf"?data(true):D0;
         ltRender(D).then(function(cv){var jpg=cv.toDataURL("image/jpeg",0.95),pv=d.querySelector("[data-lt-prev]");
-          if(a==="pdf"){ltDestSaveTyped(d);ltValRemember(d,c);var blob=jpegPdfBlob(jpg,cv.width,cv.height),url=URL.createObjectURL(blob),fname=(st.kind==="mudanca"?"Carta de mudança":"Carta de recomendação")+" - "+D.u.name.replace(/[\\/:*?"<>|]+/g,"")+".pdf";
+          if(a==="pdf"){ltDestSaveTyped(d);ltValRemember(d,c);if(D0.contact&&D0.contact!==ltContactDef()) c.contact=D0.contact;var blob=jpegPdfBlob(jpg,cv.width,cv.height),url=URL.createObjectURL(blob),fname=(st.kind==="mudanca"?"Carta de mudança":"Carta de recomendação")+" - "+D.u.name.replace(/[\\/:*?"<>|]+/g,"")+".pdf";
             var aEl=document.createElement("a");aEl.href=url;aEl.download=fname;document.body.appendChild(aEl);aEl.click();setTimeout(function(){aEl.remove();},1500);
             var P=priv();if(D.body&&D.body!==LT_BODY_DEF) c.bodyText=D.body;else delete c.bodyText;P.letters=P.letters||[];P.letters.push({id:"lt"+Date.now(),num:D.num,kind:st.kind,uid:D.u.id,name:D.u.name,destino:D.destino,date:D.date,dir:D.dir.name,sec:D.sec.name,by:(findUser(session.userId)||{}).name||session.role,at:new Date().toISOString()});privTouch();
             if(pv) pv.innerHTML='<img src="'+jpg+'" alt="Carta" style="width:100%;border:1px solid #e7e5e4;border-radius:8px"><a class="btn-soft btn-sm" style="margin-top:.4rem;display:inline-flex" href="'+url+'" download="'+esc(fname)+'">⬇️ Baixar de novo</a>';toast("Carta nº "+D.num+" gerada.","success");}
@@ -8788,6 +8793,13 @@ function ltConfig(){
   var R=function(id,lab,min,max,step,val,attr){return '<div><label class="lbl" for="'+id+'">'+lab+' <b data-v="'+id+'">'+val+'</b></label><input type="range" id="'+id+'" '+(attr||"")+' min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'" style="width:100%"></div>';};
   var C=function(id,lab,on,attr){return '<label style="display:flex;gap:.4rem;align-items:center;font-size:.84rem"><input type="checkbox" '+(id?'id="'+id+'"':"")+' '+(attr||"")+(on?" checked":"")+"> "+lab+"</label>";};
   function elBox(d){var o=tmp.els[d.k]||{},E=ltE(d.k),A=function(f){return 'data-le="'+d.k+'" data-f="'+f+'"';};
+    if(d.logo) return '<details class="dc lc-el"><summary style="cursor:pointer;font-weight:800;font-size:.9rem">'+esc(d.n)+(E.show&&tmp.secLogo?"":" <span class=\"help\" style=\"margin:0\">("+(tmp.secLogo?"oculta":"sem imagem")+")</span>")+'</summary><div style="display:grid;gap:.45rem;margin-top:.5rem">'+
+      '<div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center">'+(tmp.secLogo?'<img src="'+tmp.secLogo+'" alt="Logo" style="height:42px;max-width:90px;object-fit:contain;border:1px solid #e7e5e4;border-radius:6px;background:#fff">':"")+'<button type="button" class="btn-soft btn-sm" data-lc="logo" style="width:auto">🖼️ '+(tmp.secLogo?"Trocar":"Enviar")+' logo</button>'+(tmp.secLogo?'<button type="button" class="btn-soft btn-sm" data-lc="nologo" style="width:auto">Remover</button>':"")+"</div>"+
+      C("","Mostrar na carta",E.show,A("show"))+C("","Atrás do texto (marca d’água)",!!o.lb,A("lb"))+
+      '<div class="safe-grid-sm">'+R("le_logo_lx","Posição horizontal (%)",0,100,.5,((o.lx==null?.8:+o.lx)*100).toFixed(1),A("lx"))+R("le_logo_ly","Posição vertical (%)",0,100,.5,((o.ly==null?.8:+o.ly)*100).toFixed(1),A("ly"))+
+      R("le_logo_lw","Largura (% da página)",2,70,.5,((o.lw==null?.14:+o.lw)*100).toFixed(1),A("lw"))+R("le_logo_lo","Opacidade (%)",5,100,1,Math.round((o.lo==null?1:+o.lo)*100),A("lo"))+"</div>"+
+      '<div class="help" style="margin:0">A posição é o centro da logo: 0% = borda esquerda/topo, 100% = borda direita/rodapé.</div>'+
+      '<button type="button" class="btn-soft btn-sm" data-lreset="logo" style="width:auto">↺ Padrão deste item</button></div></details>';
     return '<details class="dc lc-el"><summary style="cursor:pointer;font-weight:800;font-size:.9rem">'+esc(d.n)+(E.show?"":" <span class=\"help\" style=\"margin:0\">(oculto)</span>")+'</summary><div style="display:grid;gap:.45rem;margin-top:.5rem">'+
       C("","Mostrar",E.show,A("show"))+
       '<div class="safe-grid-sm">'+R("le_"+d.k+"_dy","Subir / descer (%)",-12,12,.25,(+o.dy||0)*100,A("dy"))+R("le_"+d.k+"_dx","Esquerda / direita (%)",-12,12,.25,(+o.dx||0)*100,A("dx"))+
@@ -8798,6 +8810,7 @@ function ltConfig(){
       (d.height?R("le_"+d.k+"_h","Altura da moldura",.4,1.6,.02,(+o.h||1).toFixed(2),A("h")):"")+"</div>"+
       (d.nofont?"":'<div class="safe-grid-sm"><div><label class="lbl">Negrito</label><select class="fld" '+A("bold")+'><option value=""'+(o.bold==null?" selected":"")+'>Padrão</option><option value="1"'+(o.bold===true?" selected":"")+'>Sim</option><option value="0"'+(o.bold===false?" selected":"")+'>Não</option></select></div><div><label class="lbl">Cor</label><div style="display:flex;gap:.3rem;align-items:center"><input type="color" '+A("color")+' value="'+esc(o.color||"#333333")+'" style="width:52px;height:38px;border:1px solid #e7e5e4;border-radius:8px;padding:2px">'+C("","Padrão",!o.color,A("colordef"))+"</div></div></div>")+
       (d.box?C("","Caixa cinza atrás do título",tmp.showTitleBox!==false,'data-lg="showTitleBox"'):"")+
+      (d.contact?'<div><label class="lbl" for="lc_co">Contato (telefone, e-mail…)</label><input class="fld" id="lc_co" value="'+esc(tmp.contact||"")+'" placeholder="'+esc(ltContactDef()||"Ex.: (41) 99999-0000 • secretaria@email.com")+'"><div class="help" style="margin:.2rem 0 0">Vazio = usa o telefone do 1º secretário'+(state.church.email?" e o e-mail da igreja":"")+'.</div></div>':"")+
       (d.k==="obs"?C("","Moldura das observações",tmp.showObsBox!==false,'data-lg="showObsBox"')+C("","Selo da secretaria",tmp.showSeal!==false,'data-lg="showSeal"'):"")+
       (d.labels||[]).map(function(l){return '<div><label class="lbl">'+esc(l[1])+'</label><input class="fld" '+A("t:"+l[0])+' value="'+esc(E.t[l[0]])+'" placeholder="'+esc(l[2])+'"></div>';}).join("")+
       '<button type="button" class="btn-soft btn-sm" data-lreset="'+d.k+'" style="width:auto">↺ Padrão deste item</button></div></details>';}
@@ -8806,18 +8819,20 @@ function ltConfig(){
     '<details class="dc" open><summary style="cursor:pointer;font-weight:800">📄 Página e margens</summary><div style="display:grid;gap:.5rem;margin-top:.5rem">'+
     '<div><label class="lbl" for="lc_t">Papel timbrado</label><select class="fld" id="lc_t">'+T.map(function(t){return '<option value="'+t.id+'"'+((ltTpl()||{}).id===t.id?" selected":"")+">"+esc(t.name)+"</option>";}).join("")+"</select></div>"+
     '<div class="safe-grid-sm">'+R("lc_l","Margem esquerda (%)",15,45,.5,(c.left*100).toFixed(1))+R("lc_r","Margem direita (%)",80,100,.5,(c.right*100).toFixed(1))+R("lc_y","Subir / descer tudo (%)",-10,10,.25,((+c.offY||0)*100).toFixed(2))+R("lc_s","Tamanho geral das letras",.7,1.4,.01,(+c.scale||1).toFixed(2))+"</div></div></details>"+
-    '<details class="dc"><summary style="cursor:pointer;font-weight:800">🏷️ Textos padrão</summary><div class="safe-grid-sm" style="margin-top:.5rem"><div style="grid-column:1/-1"><label class="lbl" for="lc_or">Origem</label><input class="fld" id="lc_or" value="'+esc(c.origem)+'"></div><div><label class="lbl" for="lc_ci">Cidade</label><input class="fld" id="lc_ci" value="'+esc(c.city)+'"></div><div><label class="lbl" for="lc_va">Validade</label><input class="fld" id="lc_va" value="'+esc(c.validade)+'"></div><div style="grid-column:1/-1"><label class="lbl" for="lc_de">Destino padrão (recomendação)</label><input class="fld" id="lc_de" value="'+esc(c.destRec)+'"></div><div style="grid-column:1/-1"><label class="lbl" for="lc_co">E-mail de contato da secretaria</label><input class="fld" id="lc_co" value="'+esc(c.contact)+'"></div><div style="grid-column:1/-1"><label class="lbl" for="lc_bd">Texto da carta ({MEMBRO} = nome em destaque)</label><textarea class="fld" id="lc_bd" rows="4">'+esc(c.bodyText||LT_BODY_DEF)+'</textarea></div></div></details>'+
+    '<details class="dc"><summary style="cursor:pointer;font-weight:800">🏷️ Textos padrão</summary><div class="safe-grid-sm" style="margin-top:.5rem"><div style="grid-column:1/-1"><label class="lbl" for="lc_or">Origem</label><input class="fld" id="lc_or" value="'+esc(c.origem)+'"></div><div><label class="lbl" for="lc_ci">Cidade</label><input class="fld" id="lc_ci" value="'+esc(c.city)+'"></div><div><label class="lbl" for="lc_va">Validade</label><input class="fld" id="lc_va" value="'+esc(c.validade)+'"></div><div style="grid-column:1/-1"><label class="lbl" for="lc_de">Destino padrão (recomendação)</label><input class="fld" id="lc_de" value="'+esc(c.destRec)+'"></div><div style="grid-column:1/-1"><label class="lbl" for="lc_bd">Texto da carta ({MEMBRO} = nome em destaque)</label><textarea class="fld" id="lc_bd" rows="4">'+esc(c.bodyText||LT_BODY_DEF)+'</textarea></div></div></details>'+
     '<div style="font-weight:900;margin-top:.2rem">🧩 Itens da carta</div><p class="help" style="margin:0">Toque em cada item para mover, mudar o tamanho, a cor, o negrito e os textos.</p>'+LT_ELS.map(elBox).join("")+
     '<div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center"><button type="button" class="btn-soft btn-sm" data-lc="seal" style="width:auto">🔏 '+(c.seal?"Trocar":"Enviar")+' imagem do selo</button>'+(c.seal?'<button type="button" class="btn-soft btn-sm" data-lc="nosl" style="width:auto">Remover selo</button>':"")+'<button type="button" class="btn-soft btn-sm" data-lc="resetall" style="width:auto">↺ Restaurar tudo</button></div>'+
     '<button class="btn-main" data-lc="save">Salvar ajustes</button><div class="lc-mini" data-lc-mini title="Toque para ampliar"></div></div>',function(d){
     d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");var $=function(s){return d.querySelector(s);},timer=null,lastUrl="";
     function setEl(k,f,v){var o=tmp.els[k]=tmp.els[k]||{};if(f.indexOf("t:")===0){o.t=o.t||{};o.t[f.slice(2)]=v;return;}o[f]=v;}
     function read(){tmp.tplId=$("#lc_t").value;tmp.left=+$("#lc_l").value/100;tmp.right=+$("#lc_r").value/100;tmp.offY=+$("#lc_y").value/100;tmp.scale=+$("#lc_s").value;
-      tmp.origem=$("#lc_or").value.trim();tmp.city=$("#lc_ci").value.trim();tmp.validade=$("#lc_va").value.trim();tmp.destRec=$("#lc_de").value.trim();tmp.contact=$("#lc_co").value.trim();var bd=$("#lc_bd").value.trim();if(bd&&bd!==LT_BODY_DEF) tmp.bodyText=bd;else delete tmp.bodyText;
+      tmp.origem=$("#lc_or").value.trim();tmp.city=$("#lc_ci").value.trim();tmp.validade=$("#lc_va").value.trim();tmp.destRec=$("#lc_de").value.trim();var lcco=$("#lc_co");if(lcco) tmp.contact=lcco.value.trim();var bd=$("#lc_bd").value.trim();if(bd&&bd!==LT_BODY_DEF) tmp.bodyText=bd;else delete tmp.bodyText;
       ["showHeader","showTitle","showPhoto","showCode","showContact"].forEach(function(k){delete tmp[k];});
       d.querySelectorAll("[data-lg]").forEach(function(i){tmp[i.getAttribute("data-lg")]=i.checked;});
       d.querySelectorAll("[data-le]").forEach(function(i){var k=i.getAttribute("data-le"),f=i.getAttribute("data-f");
         if(f==="show") setEl(k,"show",i.checked);
+        else if(f==="lb") setEl(k,"lb",i.checked);
+        else if(f==="lx"||f==="ly"||f==="lw"||f==="lo") setEl(k,f,+i.value/100);
         else if(f==="dy"||f==="dx") setEl(k,f,+i.value/100);
         else if(f==="size"||f==="sp"||f==="gap"||f==="h"||f==="ind") setEl(k,f,+i.value);
         else if(f==="bold") setEl(k,"bold",i.value===""?null:i.value==="1");
@@ -8834,6 +8849,9 @@ function ltConfig(){
       var a=b.getAttribute("data-lc");
       if(a==="seal"){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;compressFile(f,"logo",function(url){if(!url){toast("Imagem inválida.","error");return;}tmp.seal=url;tmp.showSeal=true;prev();toast("Selo carregado.","success");});};inp.click();}
       if(a==="nosl"){tmp.seal="";prev();}
+      if(a==="logo"||a==="nologo"){var lbox=b.closest(".lc-el"),redo=function(){var bak2=priv().letterCfg;priv().letterCfg=tmp;var te=document.createElement("div");te.innerHTML=elBox(LT_ELS.filter(function(x){return x.k==="logo";})[0]);priv().letterCfg=bak2;var nb2=te.firstChild;nb2.open=true;lbox.parentNode.replaceChild(nb2,lbox);prev();};
+        if(a==="nologo"){delete tmp.secLogo;redo();return;}
+        var inp2=document.createElement("input");inp2.type="file";inp2.accept="image/*";inp2.onchange=function(){var f=inp2.files&&inp2.files[0];if(!f) return;compressFile(f,"logo",function(url){if(!url){toast("Imagem inválida.","error");return;}tmp.secLogo=url;var lo=tmp.els.logo=tmp.els.logo||{};lo.show=true;redo();toast("Logo carregada. Ajuste a posição e o tamanho.","success");});};inp2.click();}
       if(a==="resetall"){openConfirm("Voltar todos os itens da carta ao padrão?",function(){tmp.els={};tmp.left=.322;tmp.right=.968;tmp.offY=0;tmp.scale=1;delete tmp.showTitleBox;delete tmp.showObsBox;priv().letterCfg=tmp;privTouch();d._allowClose=true;d.close();setTimeout(function(){ltConfig();},150);});}
       if(a==="save"){read();if(isReadOnly()){toast("Acesso só de visualização.","error");return;}priv().letterCfg=tmp;privTouch();d._allowClose=true;d.close();toast("Ajustes salvos.","success");}
     });
@@ -9021,6 +9039,9 @@ function ltPhotoCanvas(ph,sx,sy,sw,sh,ow,oh){
   return out;
 }
 
+/* ===== v4.31 — contato da secretaria sempre ajustável + logo livre na carta ===== */
+function ltContactDef(){var e=(state.directorate||[]).filter(function(x){return x.id==="sec_1"&&x.phone;})[0];return [e?String(e.phone).trim():"",state.church.email||""].filter(Boolean).join(" • ");}
+function ltContactOf(L,c){var v=L&&L.contact!=null?String(L.contact).trim():"";return v||String(c.contact||"").trim()||ltContactDef();}
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -12143,7 +12164,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.30.0";var APP_BUILD=1796189810888;
+var APP_VERSION="4.31.0";var APP_BUILD=1796190529162;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -13090,3 +13111,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
+<!--ADALEX_FIM:2528414-->
