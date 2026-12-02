@@ -462,7 +462,12 @@ function pinGravar_(uid, pin) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { const p = pinsLer_(); if (pin === null) delete p[uid]; else p[uid] = { h: pinHash_(uid, pin), at: Date.now() }; gravarTxt_(ARQ_PINS, JSON.stringify(p)); } finally { lock.releaseLock(); }
 }
-function pinStatus(uid) { if (!uid) return { ok: false }; return { ok: true, has: !!pinsLer_()[uid] }; }
+function pinStatus(uid) {
+  if (!uid) return { ok: false };
+  let ebd = false;
+  try { const p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; ebd = (p.ebdEnroll || []).some(function (e) { return e.userId === uid && e.status !== 'Inativo' && e.status !== 'Transferido'; }); } catch (err) {}
+  return { ok: true, has: !!pinsLer_()[uid], ebd: ebd };
+}
 function pinCriar(uid, cred, pin) {
   if (!pinValido_(pin)) return { ok: false, msg: 'A senha precisa ter 4 números.' };
   const u = pinUsuario_(uid);
@@ -509,6 +514,33 @@ function minhaCarteira(userId, cred) {
   return { ok: true, cfg: p.memberCard || {}, ficha: ficha, birth: birth, tither: tither, ebd: enr, ebdLogo: (p.ebdCard || {}).logo || '' };
 }
 
+/* Boletim da EBD do proprio aluno: so as chamadas da classe dele, com a presenca e as justificativas DELE. */
+function meuBoletim(userId, cred) {
+  const u = pinUsuario_(userId);
+  if (!u || !normalizePass_(cred)) return { ok: false, msg: '❌ Dados de acesso incorretos.' };
+  const okPass = u.accessPassword && confere_(u.accessPassword, cred, passHash_(cred));
+  const okPin = pinValido_(cred) && pinConfere_(u.id, String(cred));
+  if (!okPass && !okPin) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
+  let p = {};
+  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
+  const enr = (p.ebdEnroll || []).filter(function (e) { return e.userId === u.id; });
+  if (!enr.length) return { ok: false, semMatricula: true, msg: 'Você não está matriculado(a) na EBD.' };
+  const ids = enr.map(function (e) { return e.id; });
+  const cls = enr.map(function (e) { return e.classId; });
+  const calls = (p.ebdCalls || []).filter(function (c) {
+    if (cls.indexOf(c.classId) >= 0) return true;
+    return (c.present || []).some(function (x) { return ids.indexOf(x) >= 0; }) || Object.keys(c.justif || {}).some(function (x) { return ids.indexOf(x) >= 0; });
+  }).map(function (c) {
+    const j = {};
+    Object.keys(c.justif || {}).forEach(function (k) { if (ids.indexOf(k) >= 0) j[k] = c.justif[k]; });
+    return { id: c.id, classId: c.classId, date: c.date, lesson: c.lesson || '', title: c.title || '', teacher: c.teacher || '', teacherPresent: c.teacherPresent || '', substitute: c.substitute || '',
+      enrolled: c.enrolled || 0, present: (c.present || []).filter(function (x) { return ids.indexOf(x) >= 0; }), justif: j };
+  });
+  const classes = (p.ebdClasses || []).filter(function (c) { return cls.indexOf(c.id) >= 0 || calls.some(function (x) { return x.classId === c.id; }); })
+    .map(function (c) { return { id: c.id, name: c.name, teachers: c.teachers || (c.teacher ? [c.teacher] : []), teacher: c.teacher || '' }; });
+  return { ok: true, enroll: enr, calls: calls, classes: classes, form: p.ebdForm || null, justifs: p.ebdJustifs || null, card: { superintendent: ((p.ebdCard || {}).superintendent) || '' } };
+}
+
 /* ===================== API (app hospedado fora do Google: GitHub / Vercel) =====================
    GET  ?api=meta   -> { publishedAt, appVersion }
    GET  ?api=dados  -> dados publicos do app (JSON)
@@ -528,7 +560,7 @@ function apiGet_(op) {
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
 }
-function apiFns_() { return { minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
