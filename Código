@@ -1,0 +1,508 @@
+/**
+ * ADALEX DIGITAL - servidor do Web App (Google Apps Script)
+ * Igreja Evangelica Assembleia de Deus - Alexandra
+ *
+ * Como funciona
+ * - Todos os dados do app ficam em UM arquivo JSON no Google Drive de quem publicou,
+ *   dentro da pasta PASTA_DADOS. Quem abre o link recebe sempre a versao mais recente.
+ * - "Publicar para todos" (Painel Gestor) grava nesse arquivo. O servidor confere a senha:
+ *   so a senha master ou a senha pessoal de quem tem acesso ao Painel Gestor podem publicar.
+ * - CPFs e senhas ficam guardados protegidos (codigo irreversivel), como no GitHub.
+ * - Pedidos de oracao e decisoes enviados pelo app vao para um arquivo PRIVADO
+ *   (ARQ_REGISTROS), que so o administrador carrega, com senha, na aba Registros.
+ *
+ * Programacao e design: Claude AI - Creditos: Cooperador Edson Vidal
+ */
+
+/* ===================== CONFIGURACOES ===================== */
+const PASTA_DADOS   = 'ADALEX_DIGITAL_DADOS';   // pasta criada no seu Google Drive
+const ARQ_DADOS     = 'adalex_dados.json';      // dados publicos do app (CPFs/senhas protegidos)
+const ARQ_REGISTROS = 'adalex_registros.json';  // pedidos de oracao e decisoes (privado)
+const ARQ_APP       = 'Index.html';
+const ARQ_PRIVADO   = 'adalex_privado.json';     // matriculas da EBD e rol de dizimistas (privado)             // o aplicativo, enviado para a pasta do Drive
+const DIAS_BACKUP   = 30;                       // copias diarias mantidas na pasta
+const MAX_REGISTROS = 3000;
+
+
+/* Opcional: e-mail que recebe um aviso a cada pedido de oracao/decisao (deixe '' para nao enviar). */
+const EMAIL_AVISO = '';
+
+/* Recuperacao: se esquecer a senha master, escreva uma nova aqui, execute a funcao
+   redefinirSenhaMaster() pelo editor (\u25b6 Executar) e depois apague a senha daqui. */
+const NOVA_SENHA_MASTER = '';
+
+/* Nao altere: precisa ser igual ao do aplicativo (protecao de CPFs e senhas). */
+const HASH_SALT = 'adalex-ad-alexandra-v1';
+const HASH_ROUNDS = 3000;
+
+/* ===================== PAGINA ===================== */
+/* O link abre uma pagina leve que busca o app e os dados pelo google.script.run
+   e monta tudo no navegador. Assim o Google n\u00e3o precisa servir um HTML gigante. */
+const RX_BLOCO = /\/\*__CUSTOM_STATE_START__\*\/[\s\S]*?\/\*__CUSTOM_STATE_END__\*\//;
+const RX_FIM = /<!--ADALEX_FIM:(\d+)-->\s*$/;
+
+/* Le o aplicativo: de preferencia o Index.html enviado para a pasta do Drive
+   (upload n\u00e3o corta nada); se n\u00e3o houver, o arquivo Index colado no projeto. */
+function lerIndex_() {
+  let t = null, origem = '';
+  const f = arquivo_(ARQ_APP);
+  if (f) {
+    if (String(f.getMimeType()).indexOf('google-apps') >= 0) {
+      return { erro: 'O arquivo <b>' + ARQ_APP + '</b> da pasta ' + PASTA_DADOS + ' foi convertido para Documento Google. Apague-o e envie de novo (sem converter).' };
+    }
+    t = f.getBlob().getDataAsString('UTF-8'); origem = 'Drive';
+  } else {
+    try { t = HtmlService.createHtmlOutputFromFile('Index').getContent(); origem = 'projeto'; } catch (err) {}
+  }
+  if (!t) return { erro: 'Envie o arquivo <b>' + ARQ_APP + '</b> para a pasta <b>' + PASTA_DADOS + '</b> do seu Google Drive (Novo \u2192 Upload de arquivo).' };
+  const m = t.match(RX_FIM);
+  if (!m) return { erro: 'O arquivo <b>' + ARQ_APP + '</b> (' + origem + ', ' + t.length + ' caracteres) est\u00e1 incompleto ou \u00e9 uma vers\u00e3o antiga. ' +
+    (origem === 'projeto' ? 'Em vez de colar no editor, envie o Index.html para a pasta <b>' + PASTA_DADOS + '</b> do Drive.' : 'Apague-o da pasta e envie de novo.') };
+  const corpo = t.slice(0, m.index).replace(/\r\n?/g, '\n');
+  const esperado = Number(m[1]);
+  if (Math.abs(corpo.length - esperado) > 2) {
+    return { erro: 'O arquivo <b>' + ARQ_APP + '</b> (' + origem + ') est\u00e1 com partes faltando (' + corpo.length + ' de ' + esperado + ' caracteres). Envie de novo.' };
+  }
+  if (!RX_BLOCO.test(corpo)) return { erro: 'O arquivo <b>' + ARQ_APP + '</b> n\u00e3o \u00e9 o do ADALEX.' };
+  return { html: corpo, origem: origem };
+}
+
+/* Dados da igreja: arquivo do Drive; na primeira vez, copia os que vieram no Index. */
+function lerDadosTxt_(indexHtml) {
+  let txt = lerTxt_(ARQ_DADOS);
+  if (txt) return txt;
+  const m = (indexHtml || '').match(/\/\*__CUSTOM_STATE_START__\*\/var EMBEDDED_STATE=([\s\S]*?);\/\*__CUSTOM_STATE_END__\*\//);
+  if (!m || m[1].trim() === 'null') return null;
+  try {
+    const o = JSON.parse(m[1]);
+    o.submissions = [];
+    txt = JSON.stringify(o);
+    gravarTxt_(ARQ_DADOS, txt);
+    return txt;
+  } catch (err) { return null; }
+}
+
+function paginaAviso_(titulo, linhas) {
+  const h = '<!DOCTYPE html><html><head><meta charset="utf-8"></head>' +
+    '<body style="font:16px/1.5 system-ui,sans-serif;background:#f3f6f8;color:#1d2b36;padding:24px">' +
+    '<div style="max-width:640px;margin:auto;background:#fff;border:1px solid #d8e1e8;border-radius:14px;padding:22px">' +
+    '<h2 style="margin-top:0">\u26a0\ufe0f ' + titulo + '</h2><ul>' + linhas.map(function (l) { return '<li>' + l + '</li>'; }).join('') +
+    '</ul><p style="opacity:.7">Depois de corrigir, salve e atualize esta p\u00e1gina.</p></div></body></html>';
+  return HtmlService.createHtmlOutput(h).setTitle('ADALEX Digital').addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.api) return apiGet_(e.parameter.api);
+  const ix = lerIndex_();
+  if (ix.erro) return paginaAviso_('O aplicativo ainda n\u00e3o est\u00e1 completo no Apps Script', [ix.erro]);
+  const txt = lerDadosTxt_(ix.html);
+  if (!txt) return paginaAviso_('Faltam os dados da igreja', ['O Index.html colado n\u00e3o tem os dados embutidos e n\u00e3o h\u00e1 <b>' + ARQ_DADOS + '</b> na pasta <b>' + PASTA_DADOS + '</b> do Drive.']);
+
+  let titulo = 'ADALEX Digital';
+  try { const o = JSON.parse(txt); if (o && o.church && o.church.name) titulo = o.church.name; } catch (err) {
+    return paginaAviso_('Arquivo de dados danificado', ['Apague o arquivo <b>' + ARQ_DADOS + '</b> da pasta ' + PASTA_DADOS + ' e abra o link de novo.']);
+  }
+  const cfg = {
+    url: ScriptApp.getService().getUrl() || '',
+    page: String((e && e.parameter && e.parameter.pagina) || '').replace(/[^\w-]/g, '')
+  };
+  const t = HtmlService.createTemplate(CARREGADOR_);
+  t.cfg = JSON.stringify(cfg).replace(/</g, '\\u003c');
+  return t.evaluate()
+    .setTitle(titulo)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/* Chamadas feitas pela pagina leve. */
+function appCodigo() {
+  const ix = lerIndex_();
+  if (ix.erro) throw new Error(ix.erro.replace(/<[^>]+>/g, ''));
+  return ix.html.replace(RX_BLOCO, '/*__CUSTOM_STATE_START__*/var EMBEDDED_STATE=null;/*__CUSTOM_STATE_END__*/');
+}
+function appDados() {
+  return lerTxt_(ARQ_DADOS) || 'null';
+}
+
+const CARREGADOR_ = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><base target="_top">' +
+  '<style>body{margin:0;background:#eef3f6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#24323d}' +
+  '#adxLoad{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}' +
+  '#adxLoad .sp{width:42px;height:42px;border-radius:50%;border:4px solid #c9d6df;border-top-color:#4a7a96;animation:r 1s linear infinite}' +
+  '@keyframes r{to{transform:rotate(360deg)}}#adxLoad button{padding:10px 18px;border-radius:10px;border:1px solid #9fb4c2;background:#fff;font-size:15px}</style></head>' +
+  '<body><div id="adxLoad"><div class="sp"></div><div><b>ADALEX Digital</b><br><small>Carregando o aplicativo\u2026</small></div></div>' +
+  '<script>(function(){' +
+  'var CFG=<?!= cfg ?>;var codigo=null,dados=null,parou=false;' +
+  'function erro(m){if(parou)return;parou=true;var d=document.getElementById("adxLoad")||document.body.appendChild(document.createElement("div"));d.id="adxLoad";' +
+  'd.innerHTML="<div><b>N\\u00e3o foi poss\\u00edvel abrir o aplicativo.</b><br><small></small></div><button>Tentar de novo</button>";' +
+  'd.querySelector("small").textContent=String(m&&m.message||m||"");d.querySelector("button").onclick=function(){location.reload();};}' +
+  'function pronto(){if(codigo===null||dados===null||parou)return;try{montar();}catch(e){erro(e);}}' +
+  'function montar(){var doc=new DOMParser().parseFromString(codigo,"text/html");' +
+  'Array.prototype.forEach.call(doc.documentElement.attributes,function(a){document.documentElement.setAttribute(a.name,a.value);});' +
+  'Array.prototype.forEach.call(doc.head.querySelectorAll("style,link"),function(n){document.head.appendChild(document.importNode(n,true));});' +
+  'var exec=[];Array.prototype.forEach.call(doc.body.querySelectorAll("script"),function(s){var tp=(s.getAttribute("type")||"").toLowerCase();if(!tp||tp==="text/javascript"){exec.push(s.textContent);s.parentNode.removeChild(s);}});' +
+  'Array.prototype.forEach.call(doc.body.attributes,function(a){document.body.setAttribute(a.name,a.value);});' +
+  'window.__ADX_STATE=JSON.parse(dados);window.__ADX_CFG=CFG;document.body.innerHTML=doc.body.innerHTML;' +
+  'exec.forEach(function(t){t=t.replace(/\\/\\*__CUSTOM_STATE_START__\\*\\/[\\s\\S]*?\\/\\*__CUSTOM_STATE_END__\\*\\//,"var EMBEDDED_STATE=window.__ADX_STATE;var GAS_CONFIG=window.__ADX_CFG;");' +
+  'var el=document.createElement("script");el.text=t;document.body.appendChild(el);});' +
+  'setTimeout(function(){if(!window.__adalexBooted)erro("O c\\u00f3digo do aplicativo n\\u00e3o iniciou. Cole o Index.html de novo.");},1500);}' +
+  'google.script.run.withSuccessHandler(function(t){codigo=t;pronto();}).withFailureHandler(erro).appCodigo();' +
+  'google.script.run.withSuccessHandler(function(t){dados=t;pronto();}).withFailureHandler(erro).appDados();' +
+  'setTimeout(function(){if(codigo===null||dados===null)erro("O servidor demorou demais para responder. Verifique a internet e tente de novo.");},90000);' +
+  '})();<\/script></body></html>';
+
+/* ===================== ARQUIVOS NO DRIVE ===================== */
+function props_() { return PropertiesService.getScriptProperties(); }
+
+function pasta_() {
+  const p = props_();
+  const id = p.getProperty('PASTA_ID');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (err) {} }
+  const it = DriveApp.getFoldersByName(PASTA_DADOS);
+  const f = it.hasNext() ? it.next() : DriveApp.createFolder(PASTA_DADOS);
+  p.setProperty('PASTA_ID', f.getId());
+  return f;
+}
+
+function arquivo_(nome) {
+  const p = props_(), chave = 'ARQ_' + nome;
+  const id = p.getProperty(chave);
+  if (id) { try { const f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (err) {} }
+  const it = pasta_().getFilesByName(nome);
+  let melhor = null;
+  while (it.hasNext()) { const f = it.next(); if (!melhor || f.getLastUpdated() > melhor.getLastUpdated()) melhor = f; }
+  if (melhor) p.setProperty(chave, melhor.getId());
+  return melhor;
+}
+
+function lerTxt_(nome) {
+  const f = arquivo_(nome);
+  if (!f) return null;
+  const t = f.getBlob().getDataAsString('UTF-8');
+  return t && t.trim() ? t : null;
+}
+
+function lerJson_(nome) { const t = lerTxt_(nome); return t ? JSON.parse(t) : null; }
+
+function gravarTxt_(nome, txt) {
+  let f = arquivo_(nome);
+  if (!f) {
+    f = pasta_().createFile(nome, txt, 'application/json');
+    props_().setProperty('ARQ_' + nome, f.getId());
+  } else {
+    f.setContent(txt);
+  }
+}
+
+/* Uma copia por dia na mesma pasta, apagando as mais antigas que DIAS_BACKUP. */
+function backupDiario_(txt) {
+  const hoje = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'America/Sao_Paulo', 'yyyy-MM-dd');
+  if (props_().getProperty('ULT_BACKUP') === hoje) return;
+  const pasta = pasta_();
+  pasta.createFile('backup_' + hoje + '_' + ARQ_DADOS, txt, 'application/json');
+  props_().setProperty('ULT_BACKUP', hoje);
+  const limite = Date.now() - DIAS_BACKUP * 86400000;
+  const it = pasta.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.getName().indexOf('backup_') === 0 && f.getDateCreated().getTime() < limite) f.setTrashed(true);
+  }
+}
+
+/* ===================== PROTECAO DE SENHAS (igual ao app) ===================== */
+function sha256hex_(s) {
+  const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
+  return b.map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
+}
+function secretHash_(v) {
+  let h = sha256hex_(HASH_SALT + '|' + v);
+  for (let i = 0; i < HASH_ROUNDS; i++) h = sha256hex_(h + HASH_SALT);
+  return 'h1:' + h;
+}
+function isHashed_(v) { return /^h1:[0-9a-f]{64}$/.test(String(v || '')); }
+function normalizePass_(s) { return String(s == null ? '' : s).replace(/[\u200b\u200d\ufeff\u00a0]/g, '').trim(); }
+function passHash_(p) { return secretHash_('pw:' + normalizePass_(p)); }
+function cpfHash_(v) { return secretHash_('cpf:' + String(v || '').replace(/\D/g, '').replace(/^0+/, '')); }
+
+function confere_(guardada, digitada, hashDigitada) {
+  if (!guardada || !normalizePass_(digitada)) return false;
+  return isHashed_(guardada) ? guardada === hashDigitada : normalizePass_(guardada) === normalizePass_(digitada);
+}
+
+/* Quem pode publicar: senha master, ou senha pessoal de quem acessa o Painel Gestor. */
+function podePublicar_(st, u) {
+  const r = (st.roles || []).filter(function (x) { return x.id === u.role; })[0];
+  const nivel = r ? Number(r.level) || 0 : 0;
+  if (u.role === 'admin_geral' || nivel >= 4) return true;
+  if (u.perms && u.perms.verDiretoriaAdmin === true) return true;
+  if (u.perms && u.perms.verDiretoriaAdmin === false) return false;
+  const p = st.permissions && st.permissions.verDiretoriaAdmin;
+  return !!(p && p[u.role]);
+}
+function autorizadoEm_(st, senha) {
+  if (!st || !normalizePass_(senha)) return null;
+  const h = passHash_(senha);
+  const c = st.church || {};
+  if (confere_(c.masterAdminPin, senha, h)) return { name: 'Administrador Master' };
+  const us = st.users || [];
+  for (let i = 0; i < us.length; i++) {
+    if (us[i].accessPassword && confere_(us[i].accessPassword, senha, h) && podePublicar_(st, us[i])) return us[i];
+  }
+  /* senha propria de cada departamento (Secretaria, Tesouraria, EBD, Lideranca, Diretoria) */
+  const dp = c.deptPins || {};
+  const ks = Object.keys(dp);
+  for (let j = 0; j < ks.length; j++) {
+    if (dp[ks[j]] && confere_(dp[ks[j]], senha, h) && podePublicar_(st, { role: ks[j] })) return { name: 'Departamento ' + ks[j], role: ks[j] };
+  }
+  /* contas de acesso (uma senha por area: Secretaria, Tesouraria, EBD, departamentos...) */
+  const ac = c.accounts || [];
+  for (let k = 0; k < ac.length; k++) {
+    const a = ac[k] || {};
+    if (a.active !== false && a.pass && confere_(a.pass, senha, h) && podePublicar_(st, { role: a.role || 'membro' })) return { name: 'Conta ' + (a.name || a.id), role: a.role };
+  }
+  return null;
+}
+
+/* Confere a senha nos dados publicados e, se nao achar, nos dados que vieram no Index.html
+   (o arquivo que s\u00f3 o dono do Drive envia). */
+function autorizado_(st, senha) {
+  const a = autorizadoEm_(st, senha);
+  if (a) return a;
+  try {
+    const ix = lerIndex_();
+    const m = ix.html && ix.html.match(/\/\*__CUSTOM_STATE_START__\*\/var EMBEDDED_STATE=([\s\S]*?);\/\*__CUSTOM_STATE_END__\*\//);
+    if (m && m[1].trim() !== 'null') return autorizadoEm_(JSON.parse(m[1]), senha);
+  } catch (err) {}
+  return null;
+}
+
+/* ===================== FUNCOES CHAMADAS PELO APP ===================== */
+
+/* Versao publicada (para o aviso "Nova atualizacao disponivel"). */
+function getMeta() {
+  const cache = CacheService.getScriptCache();
+  const c = cache.get('meta');
+  if (c) return JSON.parse(c);
+  const st = lerJson_(ARQ_DADOS) || {};
+  let av = cache.get('appv');
+  if (!av) {
+    const html = lerIndex_().html || '';
+    av = (html.match(/var APP_VERSION="([^"]+)"/) || [])[1] || '';
+    cache.put('appv', av, 600);
+  }
+  const meta = { publishedAt: String(st.publishedAt || ''), appVersion: av, updateInfo: st.updateInfo || null };
+  cache.put('meta', JSON.stringify(meta), 300);
+  return meta;
+}
+
+/* Grava os dados enviados pelo Painel Gestor ("Publicar para todos"). */
+function publicar(senha, txt, publicadoBase, forcar) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const atual = lerJson_(ARQ_DADOS);
+    let autor = autorizado_(atual, senha);
+    /* primeira publicacao (ainda nao ha dados nem Index no Drive): vale a senha master dos dados enviados */
+    if (!autor && !atual) { try { const ini = JSON.parse(txt); autor = autorizadoEm_(ini, senha); } catch (err) {} }
+    if (!autor) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o para publicar.' };
+    if (!forcar && atual && String(atual.publishedAt || '') !== String(publicadoBase || '')) {
+      return { ok: false, conflito: true, publishedAt: atual.publishedAt };
+    }
+    const novo = JSON.parse(txt);
+    if (!novo || !novo.church || !Array.isArray(novo.users)) return { ok: false, msg: 'Dados inv\u00e1lidos.' };
+    // garantia extra: nada sensivel legivel no arquivo publicado
+    novo.users.forEach(function (u) {
+      if (u.cpf && !isHashed_(u.cpf)) u.cpf = cpfHash_(u.cpf);
+      if (u.accessPassword && !isHashed_(u.accessPassword)) u.accessPassword = passHash_(u.accessPassword);
+    });
+    if (novo.church.masterAdminPin && !isHashed_(novo.church.masterAdminPin)) novo.church.masterAdminPin = passHash_(novo.church.masterAdminPin);
+    if (!novo.church.masterAdminPin && atual && atual.church) novo.church.masterAdminPin = atual.church.masterAdminPin;
+    novo.submissions = [];
+    novo.publishedAt = Date.now();
+    novo.lastEditAt = novo.publishedAt;
+    const t = JSON.stringify(novo);
+    gravarTxt_(ARQ_DADOS, t);
+    backupDiario_(t);
+    CacheService.getScriptCache().remove('meta');
+    return { ok: true, publishedAt: novo.publishedAt, autor: autor.name || '' };
+  } finally { lock.releaseLock(); }
+}
+
+/* Pedido de oracao / decisao por Cristo enviados por qualquer pessoa. */
+function registrar(txt) {
+  if (!txt || String(txt).length > 40000) return { ok: false };
+  let o;
+  try { o = JSON.parse(txt); } catch (err) { return { ok: false }; }
+  const reg = {
+    id: String(o.id || ('s' + Date.now())).slice(0, 40),
+    type: String(o.type || 'Registro').slice(0, 60),
+    name: String(o.name || '').slice(0, 120),
+    message: String(o.message || '').slice(0, 4000),
+    date: String(o.date || '').slice(0, 40),
+    recebidoEm: new Date().toISOString()
+  };
+  /* dados do formulario (para gerar documentos) */
+  if (o.docType) reg.docType = String(o.docType).slice(0, 120);
+  if (o.data && typeof o.data === 'object') {
+    reg.data = {};
+    Object.keys(o.data).slice(0, 40).forEach(function (k) { reg.data[String(k).slice(0, 80)] = String(o.data[k] == null ? '' : o.data[k]).slice(0, 1000); });
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    let lista = lerJson_(ARQ_REGISTROS) || [];
+    if (lista.some(function (x) { return x.id === reg.id; })) return { ok: true };
+    lista.unshift(reg);
+    if (lista.length > MAX_REGISTROS) lista = lista.slice(0, MAX_REGISTROS);
+    gravarTxt_(ARQ_REGISTROS, JSON.stringify(lista));
+  } finally { lock.releaseLock(); }
+  if (EMAIL_AVISO) {
+    try {
+      MailApp.sendEmail(EMAIL_AVISO, 'ADALEX \u2022 ' + reg.type + (reg.name ? ' \u2014 ' + reg.name : ''),
+        reg.type + '\nNome: ' + (reg.name || 'An\u00f4nimo') + '\nData: ' + reg.date + '\n\n' + reg.message);
+    } catch (err) {}
+  }
+  return { ok: true };
+}
+
+function listarRegistros(senha) {
+  const st = lerJson_(ARQ_DADOS);
+  if (!autorizado_(st, senha)) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o.' };
+  return { ok: true, registros: lerJson_(ARQ_REGISTROS) || [] };
+}
+
+function limparRegistros(senha) {
+  const st = lerJson_(ARQ_DADOS);
+  if (!autorizado_(st, senha)) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const atual = lerTxt_(ARQ_REGISTROS);
+    if (atual) pasta_().createFile('backup_registros_' + Date.now() + '.json', atual, 'application/json');
+    gravarTxt_(ARQ_REGISTROS, '[]');
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+
+
+/* Dados privados (matriculas da EBD e rol de dizimistas): nunca vao para o link publico. */
+function salvarPrivado(senha, txt) {
+  const st = lerJson_(ARQ_DADOS);
+  if (!autorizado_(st, senha)) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o.' };
+  if (!txt || String(txt).length > 3000000) return { ok: false, msg: 'Dados inv\u00e1lidos.' };
+  try { JSON.parse(txt); } catch (err) { return { ok: false, msg: 'Dados inv\u00e1lidos.' }; }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try { gravarTxt_(ARQ_PRIVADO, txt); } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function lerPrivado(senha) {
+  const st = lerJson_(ARQ_DADOS);
+  if (!autorizado_(st, senha)) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o.' };
+  return { ok: true, txt: lerTxt_(ARQ_PRIVADO) || '' };
+}
+
+
+/* Membro consulta as proprias contribuicoes (dizimos e ofertas) com a senha pessoal ou o CPF.
+   Devolve somente os lancamentos dele; nada mais dos dados privados sai do servidor. */
+function minhasContribuicoes(userId, cred) {
+  const st = lerJson_(ARQ_DADOS) || {};
+  const us = st.users || [];
+  const u = us.filter(function (x) { return x.id === userId; })[0];
+  if (!u || !normalizePass_(cred)) return { ok: false, msg: '\u274c Dados de acesso incorretos.' };
+  const h = passHash_(cred);
+  const dig = String(cred).replace(/\D/g, '');
+  const okPass = u.accessPassword && confere_(u.accessPassword, cred, h);
+  const okCpf = dig.length >= 11 && u.cpf && (isHashed_(u.cpf) ? u.cpf === cpfHash_(dig) : String(u.cpf).replace(/\D/g, '') === dig);
+  if (!okPass && !okCpf) return { ok: false, msg: '\u274c Senha ou CPF incorretos.' };
+  let p = {};
+  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
+  const tithers = (p.tithers || []).filter(function (t) { return t.userId === u.id; });
+  const tids = tithers.map(function (t) { return t.id; });
+  const list = (p.contribs || []).filter(function (c) { return c.userId === u.id || (c.titherId && tids.indexOf(c.titherId) >= 0); })
+    .map(function (c) { return { date: c.date, value: c.value, type: c.type, pay: c.pay || '', num: c.num || '', envelope: c.envelope || '' }; });
+  const t0 = tithers[0] || {};
+  return { ok: true, list: list, envelope: t0.envelope || '', since: t0.since || '' };
+}
+
+/* ===================== API (app hospedado fora do Google: GitHub / Vercel) =====================
+   GET  ?api=meta   -> { publishedAt, appVersion }
+   GET  ?api=dados  -> dados publicos do app (JSON)
+   POST {fn, args}  -> publicar, registrar, listarRegistros, limparRegistros, salvarPrivado, lerPrivado, minhasContribuicoes
+   As funcoes que alteram dados continuam exigindo a senha master ou de gestor. */
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+function apiGet_(op) {
+  try {
+    if (op === 'meta') { const m = getMeta(); return json_({ ok: true, out: { publishedAt: m.publishedAt, appVersion: m.appVersion } }); }
+    if (op === 'dados') {
+      let txt = lerTxt_(ARQ_DADOS);
+      if (!txt) { const ix = lerIndex_(); if (ix.html) txt = lerDadosTxt_(ix.html); }
+      return ContentService.createTextOutput(txt || 'null').setMimeType(ContentService.MimeType.JSON);
+    }
+    return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
+  } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
+}
+function apiFns_() { return { publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function doPost(e) {
+  try {
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const fns = apiFns_();
+    if (!fns[body.fn]) return json_({ ok: false, msg: 'Fun\u00e7\u00e3o n\u00e3o permitida.' });
+    const out = fns[body.fn].apply(null, body.args || []);
+    return json_({ ok: true, out: out });
+  } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
+}
+
+/* ===================== EXECUTAR PELO EDITOR ===================== */
+
+/* > Execute uma vez para autorizar o acesso ao Drive e conferir se esta tudo certo. */
+function configurarPrimeiraVez() {
+  const f = pasta_();
+  Logger.log('Pasta de dados: ' + f.getName() + ' \u2192 ' + f.getUrl());
+  const ix = lerIndex_();
+  if (ix.erro) { Logger.log('\u26a0\ufe0f ' + ix.erro.replace(/<[^>]+>/g, '')); return; }
+  Logger.log('\u2705 Aplicativo completo (' + ix.origem + ', ' + ix.html.length + ' caracteres).');
+  const txt = lerDadosTxt_(ix.html);
+  const a = arquivo_(ARQ_DADOS);
+  Logger.log(txt && a ? '\u2705 Dados da igreja prontos: ' + a.getUrl() : '\u26a0\ufe0f Dados da igreja n\u00e3o encontrados.');
+  if (txt) { try { const o = JSON.parse(txt); Logger.log('   ' + (o.users || []).length + ' cadastros \u2022 ' + Math.round(txt.length / 1024) + ' KB \u2022 publicado em ' + new Date(Number(o.publishedAt) || 0).toLocaleString('pt-BR')); } catch (err) {} }
+}
+
+/* > Volta os dados do Drive para os que vieram dentro do Index.html (guarda uma copia dos atuais antes). */
+function restaurarDadosDoIndex() {
+  const ix = lerIndex_();
+  if (ix.erro) throw new Error(ix.erro.replace(/<[^>]+>/g, ''));
+  const m = ix.html.match(/\/\*__CUSTOM_STATE_START__\*\/var EMBEDDED_STATE=([\s\S]*?);\/\*__CUSTOM_STATE_END__\*\//);
+  if (!m || m[1].trim() === 'null') throw new Error('Este Index.html n\u00e3o tem dados embutidos.');
+  const o = JSON.parse(m[1]);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const atual = lerTxt_(ARQ_DADOS);
+    if (atual) pasta_().createFile('backup_antes_de_restaurar_' + Date.now() + '.json', atual, 'application/json');
+    o.submissions = [];
+    o.publishedAt = Date.now();
+    gravarTxt_(ARQ_DADOS, JSON.stringify(o));
+    CacheService.getScriptCache().remove('meta');
+  } finally { lock.releaseLock(); }
+  Logger.log('\u2705 Dados restaurados do Index.html: ' + (o.users || []).length + ' cadastros. Abra o app de novo.');
+}
+
+/* > Recuperacao da senha master (veja NOVA_SENHA_MASTER no topo). */
+function redefinirSenhaMaster() {
+  if (!normalizePass_(NOVA_SENHA_MASTER)) throw new Error('Escreva a nova senha em NOVA_SENHA_MASTER (no topo) antes de executar.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const st = lerJson_(ARQ_DADOS);
+    if (!st) throw new Error('Arquivo de dados n\u00e3o encontrado. Execute configurarPrimeiraVez().');
+    st.church = st.church || {};
+    st.church.masterAdminPin = passHash_(NOVA_SENHA_MASTER);
+    st.publishedAt = Date.now();
+    gravarTxt_(ARQ_DADOS, JSON.stringify(st));
+    CacheService.getScriptCache().remove('meta');
+  } finally { lock.releaseLock(); }
+  Logger.log('Senha master redefinida. Agora apague a senha de NOVA_SENHA_MASTER e salve o projeto.');
+}
