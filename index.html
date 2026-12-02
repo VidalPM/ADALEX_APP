@@ -8597,6 +8597,10 @@ function fcToolMigrate(){var lay=L();if(lay._fcToolV1) return;lay._fcToolV1=1;if
 var _pTG4=pageToolsGrid;pageToolsGrid=function(pg){if(pg==="tesouraria"){try{finCatsMigrate();fcToolMigrate();}catch(e){}}return _pTG4(pg);};
 
 /* ===================== CARTAS DE RECOMENDAÇÃO E MUDANÇA (no papel timbrado) ===================== */
+var LT_BODY_DEF="Servimo-nos por meio desta, para apresentar e recomendar a Vossa Senhoria, o(a) {MEMBRO}, pertencente à nossa igreja há tempos, e por se encontrar em plena comunhão, pedimos que o(a) recebais no Senhor, como usam fazer os Santos.";
+function ltBodySegs(L){var txt=String(L.body||LT_BODY_DEF),name={t:(L.treat+" "+String(L.u.name||"").toUpperCase()+(L.code?" - CÓD SIGLOC Nº - "+L.code:"")),b:true,c:"#b91c1c"};
+  var g=ltG(L.u,"o","a","o(a)");txt=txt.replace(/\bo\(a\)(?=\s+\{MEMBRO\})/,g).replace(/que o\(a\) recebais/,"que "+g+" recebais");
+  var parts=txt.split("{MEMBRO}"),out=[];parts.forEach(function(p,i){if(p) out.push({t:p});if(i<parts.length-1) out.push(name);});if(parts.length===1) out.push({t:" "},name);return out;}
 function ltCfg(){var P=priv();P.letterCfg=P.letterCfg||{};var c=P.letterCfg;
   var D={tplId:"",left:.322,right:.968,offY:0,scale:1,showHeader:true,showTitle:true,showPhoto:true,showCode:true,showObsBox:true,showContact:true,showSeal:true,seal:"",origem:"Assembleia de Deus - Alexandra",city:String(churchCity()||"Paranaguá").replace(/\s*\/\s*[A-Za-z]{2}$/,""),contact:state.church.email||"",validade:"30 dias a partir da sua emissão.",destRec:"POR ONDE PASSAR"};
   Object.keys(D).forEach(function(k){if(c[k]==null) c[k]=D[k];});return c;}
@@ -8661,7 +8665,7 @@ function ltRender(L){
     if(L.kind!=="mudanca"&&L.validade) field("Validade da Carta:",L.validade,.255,.95,false);
     field("Destino:",L.destino||"",.275,.95,false);
     field("Prezado Dirigente:",L.prezado||"",.295,.95,false);
-    var fs=base*.98,lh=fs*1.62,segs=[{t:"Servimo-nos por meio desta, para apresentar e recomendar a Vossa Senhoria, "+ltG(L.u,"o","a","o(a)")+" "},{t:(L.treat+" "+String(L.u.name||"").toUpperCase()+(L.code?" - CÓD SIGLOC Nº - "+L.code:"")),b:true,c:"#b91c1c"},{t:", pertencente à nossa igreja há tempos, e por se encontrar em plena comunhão, pedimos que "+ltG(L.u,"o","a","o(a)")+" recebais no Senhor, como usam fazer os Santos."}];
+    var fs=base*.98,lh=fs*1.62,segs=ltBodySegs(L);
     var by=Y(.385);by+=ltRich(x,segs,lx,by,lw,fs,lh,{align:"justify",indent:lw*.3});
     by+=lh*.35;(L.bullets||[]).forEach(function(b){x.font=F(.98);x.fillStyle="#333";x.fillText("-",lx+lw*.04,by);by+=ltRich(x,[{t:b}],lx+lw*.1,by,lw*.9,fs,lh,{});});
     var ey=Math.max(by+lh*.6,Y(.535));x.font=F(.98);x.fillStyle="#333";var es=(L.kind==="mudanca"?"":"Emissão: ")+String(L.city||c.city||"").replace(/\s*\/\s*[A-Za-z]{2}$/,"")+", "+ltDateLong(L.date)+".";x.fillText(es,X1-0.01*CW-x.measureText(es).width,ey);
@@ -8696,6 +8700,8 @@ A.letters=function(pre){
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_pz">Prezado Dirigente</label><input class="fld" id="lt_pz" placeholder="Ex.: EVANGELISTA FULANO DE TAL (opcional)"></div>'+
         '<label class="ar-row" style="grid-column:1/-1;cursor:pointer"><input type="checkbox" id="lt_b1"'+(isT?" checked":"")+' style="width:20px;height:20px;flex:0 0 auto"><span style="font-size:.85rem">'+ltG(u,"O referido irmão","A referida irmã","O(a) referido(a) irmão(ã)")+' é fiel dizimista na Casa do Senhor</span></label>'+
         '<label class="ar-row" style="grid-column:1/-1;cursor:pointer"><input type="checkbox" id="lt_b2"'+(isE?" checked":"")+' style="width:20px;height:20px;flex:0 0 auto"><span style="font-size:.85rem">'+ltG(u,"O referido irmão é aluno frequente","A referida irmã é aluna frequente","O(a) referido(a) irmão(ã) é aluno(a) frequente")+' na Escola Bíblica Dominical</span></label>'+
+        '<div style="grid-column:1/-1"><label class="lbl" for="lt_ex">Outras linhas (uma por linha, saem com “-”)</label><textarea class="fld" id="lt_ex" rows="2" placeholder="Ex.: O(a) referido(a) irmão(ã) é membro do coral"></textarea></div>'+
+        '<div style="grid-column:1/-1"><label class="lbl" for="lt_bd">Texto da carta (padrão — {MEMBRO} = nome em destaque)</label><textarea class="fld" id="lt_bd" rows="4">'+esc(c.bodyText||LT_BODY_DEF)+'</textarea><button type="button" class="btn-soft btn-sm" data-lt="bdres" style="width:auto;margin-top:.25rem">↺ Texto padrão</button></div>'+
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_ob">Observações — cargos e funções (automático da ficha)</label><textarea class="fld" id="lt_ob" rows="3">'+esc(ltAutoObs(u))+'</textarea></div>'+
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_cp">Complemento (entra depois dos cargos e funções)</label><textarea class="fld" id="lt_cp" rows="2" placeholder="Ex.: É REPRESENTANTE DO MECRI."></textarea></div>'+
         '<div><label class="lbl" for="lt_dt">Data de emissão</label><input class="fld" type="date" id="lt_dt" value="'+todayISO()+'"></div><div><label class="lbl" for="lt_ci">Cidade</label><input class="fld" id="lt_ci" value="'+esc(c.city)+'"></div>'+
@@ -8708,8 +8714,9 @@ A.letters=function(pre){
     function data(withNum){var u=findUser(st.uid),g=function(s){var e=d.querySelector(s);return e?e.value.trim():"";};var B=[];
       if(d.querySelector("#lt_b1").checked) B.push(ltG(u,"O referido irmão","A referida irmã","O(a) referido(a) irmão(ã)")+" é fiel dizimista na Casa do Senhor");
       if(d.querySelector("#lt_b2").checked) B.push(ltG(u,"O referido irmão é aluno frequente","A referida irmã é aluna frequente","O(a) referido(a) irmão(ã) é aluno(a) frequente")+" na Escola Bíblica Dominical.");
+      g("#lt_ex").split(/\n+/).map(function(x){return x.trim();}).filter(Boolean).forEach(function(x){B.push(x);});
       var ob=g("#lt_ob"),cp=g("#lt_cp");ob=[ob,cp].filter(Boolean).map(function(s){s=s.replace(/\s+/g," ").trim();return /[.!?]$/.test(s)?s:s+".";}).join(" ").toUpperCase();
-      return {kind:st.kind,u:u,photo:u.photo||"",treat:g("#lt_tr").toUpperCase(),code:g("#lt_cd"),origem:g("#lt_or"),validade:g("#lt_va"),destino:g("#lt_de"),prezado:g("#lt_pz").toUpperCase(),bullets:B,obs:ob,date:g("#lt_dt")||todayISO(),city:g("#lt_ci"),dir:sigFrom("dir"),sec:sigFrom("sec"),num:withNum?ltNextNum(st.kind,g("#lt_dt")||todayISO()):"PRÉVIA"};}
+      return {kind:st.kind,body:g("#lt_bd")||LT_BODY_DEF,u:u,photo:u.photo||"",treat:g("#lt_tr").toUpperCase(),code:g("#lt_cd"),origem:g("#lt_or"),validade:g("#lt_va"),destino:g("#lt_de"),prezado:g("#lt_pz").toUpperCase(),bullets:B,obs:ob,date:g("#lt_dt")||todayISO(),city:g("#lt_ci"),dir:sigFrom("dir"),sec:sigFrom("sec"),num:withNum?ltNextNum(st.kind,g("#lt_dt")||todayISO()):"PRÉVIA"};}
     draw();
     d.addEventListener("change",function(e){var s=e.target.closest("[data-lt-sig]");if(!s) return;var k=s.getAttribute("data-lt-sig");
       if(s.value==="__all"){memberPick(k==="dir"?"Quem assina como dirigente":"Quem assina como secretário(a)",function(id){c["last_"+k]=id;privTouch();var keep={};["tr","cd","or","va","de","pz","ob","cp","dt","ci","dirn","dirf","dirp","secn","secf","secp"].forEach(function(i){var el=d.querySelector("#lt_"+i);if(el) keep[i]=el.value;});var b1=d.querySelector("#lt_b1").checked,b2=d.querySelector("#lt_b2").checked;draw();Object.keys(keep).forEach(function(i){if(i.indexOf(k)===0) return;var el=d.querySelector("#lt_"+i);if(el) el.value=keep[i];});d.querySelector("#lt_b1").checked=b1;d.querySelector("#lt_b2").checked=b2;});s.value=c["last_"+k]||"";return;}
@@ -8717,6 +8724,7 @@ A.letters=function(pre){
     d.addEventListener("click",function(e){var t=e.target.closest("[data-lk]");if(t){st.kind=t.getAttribute("data-lk");draw();return;}
       var b=e.target.closest("[data-lt]");if(!b) return;var a=b.getAttribute("data-lt");
       if(a==="pick") memberPick("Carta para qual membro?",function(id){st.uid=id;draw();});
+      if(a==="bdres"){var bd=d.querySelector("#lt_bd");if(bd) bd.value=LT_BODY_DEF;}
       if(a==="cfg") ltConfig();
       if(a==="log") ltLog();
       if(a==="prev"||a==="pdf"){var D0=data(false);if(st.kind==="mudanca"&&!D0.destino){toast("Informe o destino (igreja que vai receber).","error");return;}if(!D0.dir.name||!D0.sec.name){toast("Escolha quem assina como dirigente e como secretário(a).","error");return;}
@@ -8724,7 +8732,7 @@ A.letters=function(pre){
         ltRender(D).then(function(cv){var jpg=cv.toDataURL("image/jpeg",0.92),pv=d.querySelector("[data-lt-prev]");
           if(a==="pdf"){var blob=jpegPdfBlob(jpg,cv.width,cv.height),url=URL.createObjectURL(blob),fname=(st.kind==="mudanca"?"Carta de mudança":"Carta de recomendação")+" - "+D.u.name.replace(/[\\/:*?"<>|]+/g,"")+".pdf";
             var aEl=document.createElement("a");aEl.href=url;aEl.download=fname;document.body.appendChild(aEl);aEl.click();setTimeout(function(){aEl.remove();},1500);
-            var P=priv();P.letters=P.letters||[];P.letters.push({id:"lt"+Date.now(),num:D.num,kind:st.kind,uid:D.u.id,name:D.u.name,destino:D.destino,date:D.date,dir:D.dir.name,sec:D.sec.name,by:(findUser(session.userId)||{}).name||session.role,at:new Date().toISOString()});privTouch();
+            var P=priv();if(D.body&&D.body!==LT_BODY_DEF) c.bodyText=D.body;else delete c.bodyText;P.letters=P.letters||[];P.letters.push({id:"lt"+Date.now(),num:D.num,kind:st.kind,uid:D.u.id,name:D.u.name,destino:D.destino,date:D.date,dir:D.dir.name,sec:D.sec.name,by:(findUser(session.userId)||{}).name||session.role,at:new Date().toISOString()});privTouch();
             if(pv) pv.innerHTML='<img src="'+jpg+'" alt="Carta" style="width:100%;border:1px solid #e7e5e4;border-radius:8px"><a class="btn-soft btn-sm" style="margin-top:.4rem;display:inline-flex" href="'+url+'" download="'+esc(fname)+'">⬇️ Baixar de novo</a>';toast("Carta nº "+D.num+" gerada.","success");}
           else if(pv) pv.innerHTML='<img src="'+jpg+'" alt="Prévia" style="width:100%;border:1px solid #e7e5e4;border-radius:8px">';
         });}
@@ -11895,7 +11903,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.26.1";var APP_BUILD=1796183764231;
+var APP_VERSION="4.26.2";var APP_BUILD=1796184280319;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
