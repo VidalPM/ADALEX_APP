@@ -1004,6 +1004,9 @@ body .lk input.fld.lk-in:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-b
 @media (min-width:760px){.dep-ov{align-items:center;padding:1rem}.dep-ov-panel{border-radius:20px;max-height:88vh}}
 .dep-ov-x{position:absolute;top:.6rem;right:.6rem;width:38px;height:38px;border-radius:50%;border:1px solid #e7e5e4;background:#fff;font-size:1rem;cursor:pointer;z-index:2}
 body.dep-ov-open{overflow:hidden}
+.btn-ed-grid{display:grid;gap:.6rem;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:760px){.btn-ed-grid{grid-template-columns:minmax(0,1fr)}}
+.btn-ed-vis{border:1px solid #e7e5e4;border-radius:14px;padding:.6rem .7rem;display:grid;gap:.4rem}
 </style>
 </head>
 <body>
@@ -9940,10 +9943,11 @@ function tabButtons(area){
   var filtered=state.adminButtons.filter(function(b){return (b.area||"secretaria")===area;});
   var rows=filtered.map(function(b){
     return '<div class="card" style="display:grid;gap:.6rem;margin-bottom:.75rem"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem;align-items:center"><div style="font-weight:800;font-size:.88rem">'+esc(b.title)+'</div><div style="display:flex;gap:.35rem"><button class="btn-soft btn-sm" data-act="btnMove" data-id="'+b.id+'" data-dir="-1">↑</button><button class="btn-soft btn-sm" data-act="btnMove" data-id="'+b.id+'" data-dir="1">↓</button><button class="btn-danger btn-sm" data-act="btnDelete" data-id="'+b.id+'">Excluir</button></div></div>'+
-      '<div class="safe-grid-sm">'+field("Título","bt_t_"+b.id,b.title)+field("Link ou WhatsApp (wa.me/...)","bt_l_"+b.id,b.link)+'<div><label class="lbl" for="bt_v_'+b.id+'">Visibilidade</label>'+visOptions(b.visibility,"bt_v_"+b.id)+"</div>"+field("Selo","bt_b_"+b.id,b.badge)+"</div>"+
+      '<div class="btn-ed-grid">'+field("Título","bt_t_"+b.id,b.title)+field("Link ou WhatsApp (wa.me/...)","bt_l_"+b.id,b.link)+field("Selo","bt_b_"+b.id,b.badge)+"</div>"+
       selectF("Ao tocar no botão","bt_ty_"+b.id,BTN_TYPES,b.type==="form"?"form":(isWaLink(b.link)?"whatsapp":"link"))+
       (b.type==="form"?'<div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center"><button class="btn-main btn-sm" data-act="editReqForm" data-id="'+esc(b.id)+'">📝 Editar formulário</button><span class="help" style="margin:0">'+((b.form&&b.form.options||[]).length)+' tipo(s) de documento • campos específicos por tipo</span></div>':"")+
       ((isWaLink(b.link)||b.type==="form")?waMsgField("bt_m_"+b.id,(b.msg!=null?b.msg:waTextOf(b.link)),b.type==="form"?"Início da mensagem enviada pelo formulário":"Mensagem pronta do WhatsApp"):"")+
+      '<div class="btn-ed-vis"><label class="lbl" for="bt_v_'+b.id+'">Visibilidade — quem vê este botão</label>'+visOptions(b.visibility,"bt_v_"+b.id)+"</div>"+
       '<div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:.8rem"><div style="display:flex;gap:.75rem;flex-wrap:wrap"><label><input type="checkbox" id="bt_a_'+b.id+'"'+(b.active?" checked":"")+'> Ativo</label>'+(isSec?'<label><input type="checkbox" id="bt_g_'+b.id+'"'+(b.isGabinetePastoral?" checked":"")+'> Exibir também no Início (Gabinete)</label>':"")+'</div><button class="btn-main btn-sm" data-act="btnSave" data-id="'+b.id+'">Salvar</button></div></div>';
   }).join("");
   var add='<div class="card" style="display:grid;gap:.6rem"><div style="font-weight:800">Novo botão para '+esc(areaName)+'</div>'+field("Título do botão","bt_new_t_"+area,"")+field("Link ou WhatsApp","bt_new_l_"+area,"https://")+waMsgField("bt_new_m_"+area,WA_DEFAULT_MSG,"Mensagem pronta do WhatsApp (se o link for de WhatsApp)")+field("Selo / Etiqueta","bt_new_b_"+area,areaName)+'<div><label class="lbl" for="bt_new_v_'+area+'">Quem pode ver</label>'+visOptions("membros_acima","bt_new_v_"+area)+'</div><button class="btn-main" style="width:100%" data-act="btnAdd" data-area="'+area+'">Adicionar botão em '+esc(areaName)+'</button></div>';
@@ -12481,7 +12485,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.37.0";var APP_BUILD=1796241214783;
+var APP_VERSION="4.37.1";var APP_BUILD=1796242840309;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
