@@ -9289,8 +9289,24 @@ A.myContribs=function(){
       openReport("Minhas contribuições — "+(u.name||""),indivReportHtml({name:u.name||"",envelope:r.envelope||"",memberCode:u.memberCode||"",since:r.since||""},r.list||[],yr),"tesouraria");},
       function(e){toast("Erro: "+((e&&e.message)||e)+". O Codigo.gs precisa estar atualizado.","error");});},true);
 };
+/* carteira de membro: mesma carteira gerada na ficha pessoal (modelo, ficha, nascimento, dizimista e EBD vêm do servidor) */
+var MY_CARD=null;
+(function(){
+  var _f=fichas;fichas=function(){var f=_f();if(MY_CARD&&MY_CARD.ficha&&!f[MY_CARD.uid]){var o={};for(var k in f) o[k]=f[k];o[MY_CARD.uid]=MY_CARD.ficha;return o;}return f;};
+  var _b=memberBirth;memberBirth=function(u){var r=_b(u);if(!r&&MY_CARD&&u&&u.id===MY_CARD.uid) r=MY_CARD.birth||"";return r;};
+  var _t=memberIsTither;memberIsTither=function(u){if(MY_CARD&&u&&u.id===MY_CARD.uid&&MY_CARD.tither) return true;return _t(u);};
+  var _e=memberEbd;memberEbd=function(u){var r=_e(u);if(!r&&MY_CARD&&u&&u.id===MY_CARD.uid) r=(MY_CARD.ebd||[]).filter(function(e){return ebdActive(e);})[0]||null;return r;};
+  var _m=mcCfg;mcCfg=function(){var c=_m();if(MY_CARD&&MY_CARD.cfg&&Object.keys(MY_CARD.cfg).length){var o={};for(var k in c) o[k]=c[k];for(var k2 in MY_CARD.cfg) o[k2]=MY_CARD.cfg[k2];return o;}return c;};
+  var _l=cardLogo;cardLogo=function(){var r=_l();if(MY_CARD&&MY_CARD.ebdLogo&&!cardCfg().logo) return MY_CARD.ebdLogo;return r;};
+})();
+function myCardOpen(u){memberCardAction([u],"carteira-"+String(u.name||"membro").replace(/[^\wÀ-ÿ ]+/g,"").replace(/\s+/g,"-")+".pdf");setTimeout(function(){if(!canSecretaria()) document.querySelectorAll('dialog[open] [data-mc="cfg"]').forEach(function(b){b.remove();});},60);}
 A.myCard=function(){var u=findUser(session.userId);if(!u){toast("Entre com seu CPF ou código de membro.","error");return;}
-  pinGate("🪪 Minha carteira de membro",function(){memberCardAction([u],"minha-carteira.pdf");setTimeout(function(){if(!canSecretaria()) document.querySelectorAll('dialog[open] [data-mc="cfg"]').forEach(function(b){b.remove();});},60);});};
+  if(canSecretaria()&&!isCpfSession()){myCardOpen(u);return;}
+  if(!HAS_SERVER()){pinGate("🪪 Minha carteira de membro",function(){myCardOpen(u);});return;}
+  pinGate("🪪 Minha carteira de membro",function(pin){toast("Buscando sua carteira…");
+    gasRun("minhaCarteira",[u.id,pin],function(r){if(!r||!r.ok){if(r&&/senha/i.test(r.msg||"")){PIN_MEM="";session.pinOk=false;saveSession();}toast((r&&r.msg)||"Não foi possível buscar a carteira.","error");return;}
+      MY_CARD={uid:u.id,cfg:r.cfg||{},ficha:r.ficha||null,birth:r.birth||"",tither:!!r.tither,ebd:r.ebd||[],ebdLogo:r.ebdLogo||""};myCardOpen(u);},
+      function(e){toast("Erro: "+((e&&e.message)||e)+". O Codigo.gs precisa estar atualizado.","error");});},true);};
 A.myPin=function(){if(!isPinSession()){toast("A senha pessoal é para quem entra com CPF ou código de membro.","error");return;}var u=findUser(session.userId)||{};
   pinApi("pinStatus",[u.id],function(r){if(r.ok&&!r.has){pinCreateDialog(null,false);return;}
     openDialog('<div style="padding:1.25rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2rem">🔑</div><div style="font-weight:900;font-size:1.05rem">Trocar senha pessoal</div>'+pinBoxes("pt_0","Senha atual")+pinBoxes("pt_1","Nova senha")+pinBoxes("pt_2","Repita a nova senha")+'<button class="btn-main" id="pt_go">Trocar</button></div>',function(d){
@@ -12437,7 +12453,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.34.0";var APP_BUILD=1796235921482;
+var APP_VERSION="4.34.1";var APP_BUILD=1796238395993;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
