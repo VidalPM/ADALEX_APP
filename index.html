@@ -7691,7 +7691,7 @@ var DV={c1:"#257de0",c2:"#f47230",c3:"#00b894",c4:"#f2a600",grid:"#e7e5e4",mut:"
 var MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 function ymOf(iso){return String(iso||"").slice(0,7);}
 function ymAdd(ym,n){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1+n;var d=new Date(y,m,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");}
-function ymLabel(ym,long){var m=+ym.slice(5,7)-1;return long?(["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"][m]+" de "+ym.slice(0,4)):MES[m];}
+function ymLbl(ym,long){var m=+ym.slice(5,7)-1;return long?(["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"][m]+" de "+ym.slice(0,4)):MES[m];}
 function moneyK(n){n=Number(n)||0;if(Math.abs(n)>=1000) return "R$ "+(n/1000).toFixed(n>=10000?0:1).replace(".",",")+" mil";return "R$ "+Math.round(n);}
 function dashKpi(lab,val,sub,tone){return '<div class="dk"><div class="dk-l">'+esc(lab)+'</div><div class="dk-v"'+(tone?' style="color:'+tone+'"':"")+">"+val+"</div>"+(sub?'<div class="dk-s">'+sub+"</div>":"")+"</div>";}
 function dashCard(title,body,wide){return '<div class="dc'+(wide?" dc-w":"")+'"><div class="dc-t">'+esc(title)+"</div>"+body+"</div>";}
@@ -7718,7 +7718,7 @@ function hbars(rows,c,fmt,limit){
 /* barra única segmentada (partes de um todo), com legenda */
 function sbar(parts){var tot=parts.reduce(function(s,p){return s+p.v;},0);if(!tot) return '<p class="help" style="margin:.2rem 0">Sem dados.</p>';
   return '<div class="ds">'+parts.filter(function(p){return p.v>0;}).map(function(p){return '<i style="flex:'+p.v+";background:"+p.c+'" title="'+esc(p.l+": "+p.v+" ("+Math.round(p.v*100/tot)+"%)")+'"></i>';}).join("")+'</div><div class="dl">'+parts.map(function(p){return '<span><i style="background:'+p.c+'"></i>'+esc(p.l)+" <b>"+p.v+"</b> ("+Math.round(p.v*100/tot)+"%)</span>";}).join("")+"</div>";}
-function dashMonthNav(key){var ym=(ui.dashYm||{})[key]||ymOf(todayISO());return '<div class="dnav"><button type="button" class="btn-soft btn-sm" data-dash-m="'+key+'" data-d="-1">‹</button><b>'+esc(ymLabel(ym,true))+'</b><button type="button" class="btn-soft btn-sm" data-dash-m="'+key+'" data-d="1"'+(ym>=ymOf(todayISO())?" disabled":"")+">›</button></div>";}
+function dashMonthNav(key){var ym=(ui.dashYm||{})[key]||ymOf(todayISO());return '<div class="dnav"><button type="button" class="btn-soft btn-sm" data-dash-m="'+key+'" data-d="-1">‹</button><b>'+esc(ymLbl(ym,true))+'</b><button type="button" class="btn-soft btn-sm" data-dash-m="'+key+'" data-d="1"'+(ym>=ymOf(todayISO())?" disabled":"")+">›</button></div>";}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-dash-m]");if(!b||b.disabled) return;var k=b.getAttribute("data-dash-m");ui.dashYm=ui.dashYm||{};ui.dashYm[k]=ymAdd(ui.dashYm[k]||ymOf(todayISO()),+b.getAttribute("data-d"));render();});
 function dashWrap(title,nav,body,key){var closed=!!(ui.dashClosed&&ui.dashClosed[key]);
   return '<div class="card dash'+(closed?" dash-closed":"")+'"><div class="dash-h"><button type="button" class="dash-tg" data-dash-tg="'+key+'" aria-expanded="'+(!closed)+'"><span style="font-weight:900;font-size:1rem">'+title+'</span>'+(closed?'<span class="help" style="margin:0">toque para abrir</span>':"")+'</button>'+(closed?"":nav)+'<button type="button" class="dash-x" data-dash-tg="'+key+'" title="'+(closed?"Abrir painel":"Recolher painel")+'" aria-label="'+(closed?"Abrir painel":"Recolher painel")+'">'+(closed?"▾":"▴")+"</button></div>"+(closed?"":'<div class="dash-g">'+body+"</div>")+"</div>";}
@@ -7734,9 +7734,9 @@ function tesDashboardHtml(){
   var nDiz=Object.keys(who).length,nRol=(P.tithers||[]).filter(function(t){return t.active!==false;}).length;
   var prev=ymAdd(ym,-1),tiPrev=C.filter(function(c){return ymOf(c.date)===prev;}).reduce(function(s,c){return s+(+c.value||0);},0);
   var delta=tiPrev?Math.round((ti-tiPrev)*100/tiPrev):null;
-  var kp='<div class="dk-g">'+dashKpi("Entradas do mês",money(ti),delta===null?inM.length+" lançamento(s)":(delta>=0?"▲ ":"▼ ")+Math.abs(delta)+"% sobre "+ymLabel(prev),"")+dashKpi("Saídas do mês",money(to),outM.length+" lançamento(s)","")+
+  var kp='<div class="dk-g">'+dashKpi("Entradas do mês",money(ti),delta===null?inM.length+" lançamento(s)":(delta>=0?"▲ ":"▼ ")+Math.abs(delta)+"% sobre "+ymLbl(prev),"")+dashKpi("Saídas do mês",money(to),outM.length+" lançamento(s)","")+
     dashKpi("Saldo do mês",(bal<0?"− ":"")+money(Math.abs(bal)),bal<0?"⚠️ saídas maiores que entradas":"✔ positivo",bal<0?DV.bad:DV.good)+dashKpi("Dizimistas no mês",String(nDiz),nRol?"de "+nRol+" no rol ("+Math.round(nDiz*100/nRol)+"%)":"","")+"</div>";
-  var cats=[],si=[],so=[];for(var i=5;i>=0;i--){var m=ymAdd(ym,-i);cats.push(ymLabel(m));si.push(C.filter(function(c){return ymOf(c.date)===m;}).reduce(function(s,c){return s+(+c.value||0);},0));so.push(E.filter(function(x){return ymOf(x.date)===m;}).reduce(function(s,x){return s+(+x.value||0);},0));}
+  var cats=[],si=[],so=[];for(var i=5;i>=0;i--){var m=ymAdd(ym,-i);cats.push(ymLbl(m));si.push(C.filter(function(c){return ymOf(c.date)===m;}).reduce(function(s,c){return s+(+c.value||0);},0));so.push(E.filter(function(x){return ymOf(x.date)===m;}).reduce(function(s,x){return s+(+x.value||0);},0));}
   var S=[{n:"Entradas",c:DV.c1,v:si},{n:"Saídas",c:DV.c2,v:so}];
   function grp(L,f){var o={};L.forEach(function(x){var k=f(x)||"Outros";o[k]=(o[k]||0)+(+x.value||0);});return Object.keys(o).map(function(k){return {l:k,v:o[k]};});}
   var last=inM.map(function(c){return {d:c.date,at:c.at||"",t:"in",l:(c.type||"Entrada")+(c.name?" • "+c.name:""),v:c.value};}).concat(outM.map(function(x){return {d:x.date,at:x.at||"",t:"out",l:(x.cat||"Saída")+(x.desc?" • "+x.desc:""),v:x.value};})).sort(function(a,b){return (a.d+a.at)<(b.d+b.at)?1:-1;}).slice(0,6);
@@ -7745,7 +7745,7 @@ function tesDashboardHtml(){
     dashCard("Entradas por tipo",hbars(grp(inM,function(c){return catGroup(c.type);}),DV.c1,money,6))+
     dashCard("Saídas por categoria",hbars(grp(outM,function(x){return catGroup(x.cat);}),DV.c2,money,6))+
     dashCard("Formas de recebimento",hbars(grp(inM,function(c){return c.pay||"Não informado";}),DV.c1,money,5))+
-    dashCard("Saldo em caixa",'<div class="dk-v" style="font-size:1.5rem;color:'+(cash<0?DV.bad:DV.ink)+'">'+(cash<0?"− ":"")+money(Math.abs(cash))+'</div><p class="help" style="margin:.2rem 0 0">Acumulado até o fim de '+esc(ymLabel(ym,true))+(P.cashOpening?" (inclui saldo inicial)":"")+".</p>")+
+    dashCard("Saldo em caixa",'<div class="dk-v" style="font-size:1.5rem;color:'+(cash<0?DV.bad:DV.ink)+'">'+(cash<0?"− ":"")+money(Math.abs(cash))+'</div><p class="help" style="margin:.2rem 0 0">Acumulado até o fim de '+esc(ymLbl(ym,true))+(P.cashOpening?" (inclui saldo inicial)":"")+".</p>")+
     dashCard("Últimos lançamentos do mês",last.length?'<div class="dlist">'+last.map(function(x){return '<div><span class="dl-d">'+fmtISO(x.d).slice(0,5)+'</span><span class="dl-t">'+esc(x.l)+'</span><b style="color:'+(x.t==="in"?DV.good:DV.bad)+'">'+(x.t==="in"?"+ ":"− ")+money(+x.v||0)+"</b></div>";}).join("")+"</div>":'<p class="help" style="margin:.2rem 0">Nenhum lançamento neste mês.</p>',true);
   return dashWrap("📊 Painel da Tesouraria",dashMonthNav("tes"),body,"tes");
 }
@@ -7770,7 +7770,7 @@ function secDashboardHtml(){
     dashCard("Perfil dos membros",hbars([{l:"Membros",v:cat.membro},{l:"Obreiros",v:cat.obreiro},{l:"Congregados",v:cat.congregado},{l:"Crianças (Kids)",v:cat.kids}],DV.c1,function(v){return String(v);}))+
     dashCard("Faixa etária",vbars(["0–11","12–17","18–29","30–44","45–59","60+"],[{n:"Pessoas",c:DV.c1,v:age}],function(v){return v+" pessoa(s)";},function(v){return String(v);})+(noBirth?'<p class="help" style="margin:.2rem 0 0">'+noBirth+" sem data de nascimento não entram no gráfico.</p>":""))+
     dashCard("Sexo",sbar([{l:"Masculino",v:sx.m,c:DV.c1},{l:"Feminino",v:sx.f,c:DV.c2},{l:"Não informado",v:sx.n,c:"#a8a29e"}]))+
-    dashCard("Aniversariantes de "+ymLabel(ymOf(todayISO()),true).split(" de ")[0],bdM.length?'<div class="dlist">'+bdM.slice(0,12).map(function(x){return '<div class="'+(x.week?"bd-w":(x.past?"bd-p":""))+'"><span class="dl-d">'+String(x.d).padStart(2,"0")+'</span><span class="dl-t">'+esc(x.u.name)+"</span>"+(x.week?"<b>🎂 semana</b>":"")+"</div>";}).join("")+(bdM.length>12?'<p class="help" style="margin:.2rem 0 0">+ '+(bdM.length-12)+" outro(s)</p>":"")+"</div>":'<p class="help" style="margin:.2rem 0">Nenhum aniversariante com data cadastrada.</p>')+
+    dashCard("Aniversariantes de "+ymLbl(ymOf(todayISO()),true).split(" de ")[0],bdM.length?'<div class="dlist">'+bdM.slice(0,12).map(function(x){return '<div class="'+(x.week?"bd-w":(x.past?"bd-p":""))+'"><span class="dl-d">'+String(x.d).padStart(2,"0")+'</span><span class="dl-t">'+esc(x.u.name)+"</span>"+(x.week?"<b>🎂 semana</b>":"")+"</div>";}).join("")+(bdM.length>12?'<p class="help" style="margin:.2rem 0 0">+ '+(bdM.length-12)+" outro(s)</p>":"")+"</div>":'<p class="help" style="margin:.2rem 0">Nenhum aniversariante com data cadastrada.</p>')+
     dashCard("Pendências de cadastro",'<div class="dlist">'+[["Sem data de nascimento",noBirth],["Sem telefone / WhatsApp",noPhone],["Sem foto",noPhoto],["Sem ficha preenchida",noFicha]].map(function(r){return '<div><span class="dl-t">'+(r[1]?"⚠️ ":"✔ ")+esc(r[0])+'</span><b style="color:'+(r[1]?DV.bad:DV.good)+'">'+r[1]+"</b></div>";}).join("")+"</div>"+(canEditMembers()?'<button type="button" class="btn-soft btn-sm" data-act="secMemberList" style="margin-top:.5rem;width:auto">👥 Abrir lista de membros</button>':""));
   return dashWrap("📊 Painel da Secretaria","",body,"sec");
 }
@@ -7791,14 +7791,14 @@ function payables(){var P=priv();P.payables=P.payables||[];return P.payables;}
 function payRecs(){var P=priv();P.payablePays=P.payablePays||[];return P.payablePays;}
 function payById(id){return payables().filter(function(p){return p.id===id;})[0];}
 function r2(n){return Math.round((Number(n)||0)*100)/100;}
-function isoD(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function dToIso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function dOf(iso){return new Date(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10));}
 function payWd(iso){return WD[dOf(iso).getDay()];}
 function payFreq(p){return PAY_FREQ[p.freq||"mensal"]||PAY_FREQ.mensal;}
 function payDueAt(p,i){
   var f=p.kind==="parcelada"||p.kind==="unica"?PAY_FREQ[p.freq||"mensal"]:payFreq(p),s=dOf(p.start);
-  if(f[2]==="d"){var d=new Date(s);d.setDate(s.getDate()+i*f[1]);return isoD(d);}
-  var base=+p.start.slice(8,10),y=s.getFullYear(),m=s.getMonth()+i*f[1];var last=new Date(y,m+1,0).getDate();return isoD(new Date(y,m,Math.min(base,last)));
+  if(f[2]==="d"){var d=new Date(s);d.setDate(s.getDate()+i*f[1]);return dToIso(d);}
+  var base=+p.start.slice(8,10),y=s.getFullYear(),m=s.getMonth()+i*f[1];var last=new Date(y,m+1,0).getDate();return dToIso(new Date(y,m,Math.min(base,last)));
 }
 function payCount(p){return p.kind==="unica"?1:(p.kind==="parcelada"?Math.max(1,+p.nParc||1):Infinity);}
 function payRecOf(p,seq){return payRecs().filter(function(r){return r.payableId===p.id&&r.seq===seq;})[0]||null;}
@@ -7829,7 +7829,7 @@ function occStatus(o,today){today=today||todayISO();
 function payActive(p){return p.active!==false&&!p.closedAt;}
 function payLabelSeq(o){var p=o.p;return p.kind==="parcelada"?"Parcela "+o.seq+"/"+payCount(p):(p.kind==="unica"?"Única":payFreq(p)[0]);}
 /* todas as ocorrências pendentes vencidas antes de "from" */
-function payOverdueBefore(from){var out=[];payables().forEach(function(p){if(!p.start) return;payOccs(p,"0000-01-01",isoD(new Date(dOf(from).getTime()-864e5))).forEach(function(o){if(!o.rec&&!o.before) out.push(o);});});return out.sort(function(a,b){return a.due<b.due?-1:1;});}
+function payOverdueBefore(from){var out=[];payables().forEach(function(p){if(!p.start) return;payOccs(p,"0000-01-01",dToIso(new Date(dOf(from).getTime()-864e5))).forEach(function(o){if(!o.rec&&!o.before) out.push(o);});});return out.sort(function(a,b){return a.due<b.due?-1:1;});}
 function payMonthOccs(ym){var from=ym+"-01",to=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0"),out=[];payables().forEach(function(p){if(p.start) out=out.concat(payOccs(p,from,to));});return out.sort(function(a,b){return a.due<b.due?-1:(a.due>b.due?1:String(a.p.desc).localeCompare(String(b.p.desc),"pt-BR"));});}
 function payPaidVal(o){return o.rec&&o.rec.status!=="skip"?(+o.rec.total||0):0;}
 function payParcPos(p){var n=payCount(p),paid=0,paidVal=0;for(var s=1;s<=n;s++){var r=payRecOf(p,s);if(s<=(+p.paidBefore||0)){paid++;paidVal+=payExpected(p,s);}else if(r&&r.status!=="skip"){paid++;paidVal+=+r.value||0;}}
@@ -7951,14 +7951,14 @@ A.payables=function(){
       d.querySelectorAll("[data-pt]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-pt")===V.tab);});var h="";
       var tools='<div style="display:flex;gap:.4rem;flex-wrap:wrap">'+(isReadOnly()?"":'<button type="button" class="btn-main btn-sm" data-pq="new" style="width:auto">➕ Nova conta</button>')+'<button type="button" class="btn-soft btn-sm" data-pq="rep" style="width:auto">📄 Relatório</button></div>';
       if(V.tab==="mes"){var S=paySummary(V.ym);
-        h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap"><div class="dnav"><button type="button" class="btn-soft btn-sm" data-pq="m" data-d="-1">‹</button><b>'+esc(ymLabel(V.ym,true))+'</b><button type="button" class="btn-soft btn-sm" data-pq="m" data-d="1">›</button></div>'+tools+"</div>"+payKpis(S);
+        h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap"><div class="dnav"><button type="button" class="btn-soft btn-sm" data-pq="m" data-d="-1">‹</button><b>'+esc(ymLbl(V.ym,true))+'</b><button type="button" class="btn-soft btn-sm" data-pq="m" data-d="1">›</button></div>'+tools+"</div>"+payKpis(S);
         if(S.ob.length) h+='<div class="dc" style="border-color:#fecaca;background:#fff7f7"><div class="dc-t" style="color:#b91c1c">⚠️ Em atraso de meses anteriores ('+S.ob.length+")</div>"+'<div class="pq-list">'+S.ob.map(occRowHtml).join("")+"</div></div>";
-        h+='<div class="dc"><div class="dc-t">Vencimentos de '+esc(ymLabel(V.ym,true))+"</div>"+(S.M.length?'<div class="pq-list">'+S.M.map(occRowHtml).join("")+"</div>":'<p class="help" style="margin:.2rem 0">Nenhuma obrigação neste mês.'+(payables().length?"":" Cadastre a primeira conta em ➕ Nova conta.")+"</p>")+"</div>";}
+        h+='<div class="dc"><div class="dc-t">Vencimentos de '+esc(ymLbl(V.ym,true))+"</div>"+(S.M.length?'<div class="pq-list">'+S.M.map(occRowHtml).join("")+"</div>":'<p class="help" style="margin:.2rem 0">Nenhuma obrigação neste mês.'+(payables().length?"":" Cadastre a primeira conta em ➕ Nova conta.")+"</p>")+"</div>";}
       if(V.tab==="cad"){var L=payables().filter(function(p){return V.flt==="ativas"?payActive(p)&&!(p.kind!=="recorrente"&&p.kind!=="variavel"&&payParcPos(p).pend===0):!payActive(p)||((p.kind==="parcelada"||p.kind==="unica")&&payParcPos(p).pend===0);}).sort(function(a,b){return String(a.desc).localeCompare(String(b.desc),"pt-BR");});
         var monthly=payables().filter(function(p){return payActive(p)&&(p.kind==="recorrente"||p.kind==="variavel")&&p.freq==="mensal";}).reduce(function(s,p){return s+payExpected(p,1);},0);
         var debt=payables().filter(function(p){return payActive(p)&&p.kind==="parcelada";}).reduce(function(s,p){return s+payParcPos(p).rest;},0);
         h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap"><div class="pq-tabs sm"><button type="button" data-pf-flt="ativas" class="'+(V.flt==="ativas"?"on":"")+'">Ativas</button><button type="button" data-pf-flt="fim" class="'+(V.flt==="fim"?"on":"")+'">Quitadas / encerradas</button></div>'+tools+"</div>"+
-          '<div class="dk-g">'+dashKpi("Contas ativas",String(payables().filter(payActive).length),"","")+dashKpi("Fixas mensais",money(monthly),"compromisso todo mês","")+dashKpi("Saldo devedor parcelado",money(debt),"parcelas a vencer","")+dashKpi("Vencidas agora",String(payOverdueBefore(isoD(new Date(dOf(todayISO()).getTime()+864e5))).length),"",payOverdueBefore(isoD(new Date(dOf(todayISO()).getTime()+864e5))).length?DV.bad:DV.good)+"</div>";
+          '<div class="dk-g">'+dashKpi("Contas ativas",String(payables().filter(payActive).length),"","")+dashKpi("Fixas mensais",money(monthly),"compromisso todo mês","")+dashKpi("Saldo devedor parcelado",money(debt),"parcelas a vencer","")+dashKpi("Vencidas agora",String(payOverdueBefore(dToIso(new Date(dOf(todayISO()).getTime()+864e5))).length),"",payOverdueBefore(dToIso(new Date(dOf(todayISO()).getTime()+864e5))).length?DV.bad:DV.good)+"</div>";
         h+=L.length?'<div class="pq-list">'+L.map(function(p){var nx=payNext(p),pos=p.kind==="parcelada"||p.kind==="unica"?payParcPos(p):null;
           return '<div class="pq-card"><div style="display:flex;gap:.5rem;align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(p.desc)+'</b><div class="help" style="margin:0">'+esc([p.creditor,PAY_KINDS[p.kind]+(p.kind!=="unica"&&p.kind!=="parcelada"?" • "+payFreq(p)[0]:""),p.cat].filter(Boolean).join(" • "))+'</div></div><b style="white-space:nowrap">'+(p.kind==="variavel"&&!(+p.value>0)?"variável":money(p.value))+(p.kind==="parcelada"?'<span class="help" style="display:block;margin:0;text-align:right">× '+payCount(p)+"</span>":"")+"</b></div>"+
             (pos&&p.kind==="parcelada"?'<div class="pq-prog"><i style="width:'+Math.round(pos.paid*100/pos.n)+'%"></i></div><div class="help" style="margin:0">'+pos.paid+" de "+pos.n+" parcelas pagas • pago "+money(pos.paidVal)+" • falta "+money(pos.rest)+" ("+pos.pend+" parcela(s)) • última em "+fmtISO(pos.last)+"</div>":"")+
@@ -7966,7 +7966,7 @@ A.payables=function(){
             '<div style="display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem">'+(p.pixKey?'<button type="button" class="btn-soft btn-sm" data-copy-pix="'+p.id+'" style="width:auto">📋 Copiar Pix</button>':"")+'<button type="button" class="btn-soft btn-sm" data-pq="hist" data-id="'+p.id+'" style="width:auto">📜 Histórico</button>'+(isReadOnly()?"":'<button type="button" class="btn-soft btn-sm" data-pq="edit" data-id="'+p.id+'" style="width:auto">✏️ Editar</button>'+(payActive(p)?'<button type="button" class="btn-soft btn-sm" data-pq="close" data-id="'+p.id+'" style="width:auto">⏹ Encerrar</button>':'<button type="button" class="btn-soft btn-sm" data-pq="reopen" data-id="'+p.id+'" style="width:auto">▶ Reativar</button>')+'<button type="button" class="btn-danger btn-sm" data-pq="del" data-id="'+p.id+'" style="width:auto">🗑</button>')+"</div></div>";}).join("")+"</div>":'<p class="help">Nenhuma conta nesta lista.</p>';}
       if(V.tab==="prev"){var base=ymOf(todayISO()),cats=[],vals=[],rows="",ob=payOverdueBefore(base+"-01");
         for(var i=0;i<12;i++){var ym=ymAdd(base,i),M=payMonthOccs(ym).filter(function(o){return !o.before&&!(o.rec&&o.rec.status==="skip");}),tot=M.reduce(function(s,o){return s+(o.rec?(+o.rec.total||0):payExpected(o.p,o.seq));},0),fx=M.filter(function(o){return o.p.kind!=="parcelada";}).reduce(function(s,o){return s+(o.rec?(+o.rec.total||0):payExpected(o.p,o.seq));},0);
-          if(i<6){cats.push(ymLabel(ym));vals.push(r2(tot));}rows+="<tr><td>"+esc(ymLabel(ym,true))+'</td><td class="n">'+M.length+'</td><td class="n">'+money(fx)+'</td><td class="n">'+money(tot-fx)+'</td><td class="n"><b>'+money(tot)+"</b></td></tr>";}
+          if(i<6){cats.push(ymLbl(ym));vals.push(r2(tot));}rows+="<tr><td>"+esc(ymLbl(ym,true))+'</td><td class="n">'+M.length+'</td><td class="n">'+money(fx)+'</td><td class="n">'+money(tot-fx)+'</td><td class="n"><b>'+money(tot)+"</b></td></tr>";}
         h+=tools+'<div class="dc"><div class="dc-t">Obrigações previstas — próximos 6 meses</div>'+vbars(cats,[{n:"Previsto",c:DV.c2,v:vals}],money,moneyK)+'<p class="help" style="margin:.3rem 0 0">Inclui recorrentes (variáveis pelo valor estimado) e parcelas. '+(ob.length?"<b style=\"color:#b91c1c\">Fora isso, há "+ob.length+" conta(s) em atraso.</b>":"")+"</p></div>"+
           '<div class="dc" style="overflow:auto"><div class="dc-t">Previsão de 12 meses</div><table class="pq-tb"><tr><th>Mês</th><th class="n">Contas</th><th class="n">Recorrentes</th><th class="n">Parcelas</th><th class="n">Total</th></tr>'+rows+"</table></div>";}
       body.innerHTML=h;
@@ -8008,16 +8008,16 @@ function payReport(ym){
   var S=paySummary(ym),today=todayISO();
   var h='<div class="grid"><div class=box>Previsto no mês<b>'+money(S.prev)+'</b></div><div class=box>Pago<b>'+money(S.paid)+'</b></div><div class=box>A pagar<b>'+money(S.open)+'</b></div><div class=box>Em atraso<b>'+money(S.over)+"</b></div></div>";
   if(S.ob.length) h+="<h2>⚠️ Em atraso de meses anteriores ("+S.ob.length+")</h2><table><tr><th>Venc.</th><th>Descrição</th><th>Favorecido</th><th>Ref.</th><th class=n>Valor</th></tr>"+S.ob.map(function(o){return "<tr><td>"+fmtISO(o.due)+"</td><td>"+esc(o.p.desc)+"</td><td>"+esc(o.p.creditor||"")+"</td><td>"+esc(payLabelSeq(o))+"</td><td class=n>"+money(payExpected(o.p,o.seq))+"</td></tr>";}).join("")+"</table>";
-  h+="<h2>Vencimentos de "+esc(ymLabel(ym,true))+"</h2><table><tr><th>Venc.</th><th>Descrição</th><th>Favorecido</th><th>Categoria</th><th>Ref.</th><th class=n>Previsto</th><th>Pago em</th><th class=n>Valor pago</th><th>Situação</th></tr>"+
+  h+="<h2>Vencimentos de "+esc(ymLbl(ym,true))+"</h2><table><tr><th>Venc.</th><th>Descrição</th><th>Favorecido</th><th>Categoria</th><th>Ref.</th><th class=n>Previsto</th><th>Pago em</th><th class=n>Valor pago</th><th>Situação</th></tr>"+
     (S.M.map(function(o){var st=occStatus(o,today);return "<tr><td>"+fmtISO(o.due)+"</td><td>"+esc(o.p.desc)+"</td><td>"+esc(o.p.creditor||"")+"</td><td>"+esc(o.p.cat||"")+"</td><td>"+esc(payLabelSeq(o))+"</td><td class=n>"+money(payExpected(o.p,o.seq))+"</td><td>"+(o.rec&&o.rec.paidAt?fmtISO(o.rec.paidAt):"—")+"</td><td class=n>"+(o.rec&&o.rec.status!=="skip"?money(o.rec.total):"—")+"</td><td>"+esc(st.l)+"</td></tr>";}).join("")||'<tr><td colspan=9 class=sub>Nenhuma obrigação.</td></tr>')+"</table>";
   var P=payables().filter(function(p){return p.kind==="parcelada"&&payActive(p);});
   if(P.length) h+="<h2>Posição dos parcelamentos</h2><table><tr><th>Descrição</th><th>Favorecido</th><th class=n>Pagas</th><th class=n>Parcela</th><th class=n>Contratado</th><th class=n>Pago</th><th class=n>Saldo devedor</th><th>Quitação</th></tr>"+P.map(function(p){var x=payParcPos(p);return "<tr><td>"+esc(p.desc)+"</td><td>"+esc(p.creditor||"")+"</td><td class=n>"+x.paid+"/"+x.n+"</td><td class=n>"+money(p.value)+"</td><td class=n>"+money(x.total)+"</td><td class=n>"+money(x.paidVal)+"</td><td class=n><b>"+money(x.rest)+"</b></td><td>"+fmtISO(x.last)+"</td></tr>";}).join("")+"</table>";
   var Rc=payables().filter(function(p){return payActive(p)&&(p.kind==="recorrente"||p.kind==="variavel");});
   if(Rc.length) h+="<h2>Despesas recorrentes ativas</h2><table><tr><th>Descrição</th><th>Favorecido</th><th>Recorrência</th><th class=n>Valor</th><th>Próximo venc.</th></tr>"+Rc.map(function(p){var nx=payNext(p);return "<tr><td>"+esc(p.desc)+"</td><td>"+esc(p.creditor||"")+"</td><td>"+esc(payFreq(p)[0])+(p.kind==="variavel"?" (variável)":"")+"</td><td class=n>"+money(payExpected(p,1))+"</td><td>"+(nx?fmtISO(nx.due):"—")+"</td></tr>";}).join("")+"</table>";
-  var rows="";for(var i=0;i<6;i++){var m=ymAdd(ymOf(today),i),M=payMonthOccs(m).filter(function(o){return !o.before&&!(o.rec&&o.rec.status==="skip");});rows+="<tr><td>"+esc(ymLabel(m,true))+"</td><td class=n>"+M.length+"</td><td class=n>"+money(M.reduce(function(s,o){return s+(o.rec?(+o.rec.total||0):payExpected(o.p,o.seq));},0))+"</td></tr>";}
+  var rows="";for(var i=0;i<6;i++){var m=ymAdd(ymOf(today),i),M=payMonthOccs(m).filter(function(o){return !o.before&&!(o.rec&&o.rec.status==="skip");});rows+="<tr><td>"+esc(ymLbl(m,true))+"</td><td class=n>"+M.length+"</td><td class=n>"+money(M.reduce(function(s,o){return s+(o.rec?(+o.rec.total||0):payExpected(o.p,o.seq));},0))+"</td></tr>";}
   h+="<h2>Previsão dos próximos 6 meses</h2><table><tr><th>Mês</th><th class=n>Contas</th><th class=n>Total previsto</th></tr>"+rows+"</table>";
   h+='<p class="sub">Emitido em '+esc(new Date().toLocaleString("pt-BR"))+" por "+esc((findUser(session&&session.userId)||{}).name||"")+'.</p><div style="display:flex;gap:2rem;margin-top:2.2rem"><div style="flex:1;border-top:1px solid #444;text-align:center;padding-top:.3rem;font-size:.8rem">Tesoureiro(a)</div><div style="flex:1;border-top:1px solid #444;text-align:center;padding-top:.3rem;font-size:.8rem">Pastor presidente</div><div style="flex:1;border-top:1px solid #444;text-align:center;padding-top:.3rem;font-size:.8rem">Conselho fiscal</div></div>';
-  openReport("Contas a pagar — "+ymLabel(ym,true),h,"tesouraria");
+  openReport("Contas a pagar — "+ymLbl(ym,true),h,"tesouraria");
 }
 var _tesExDelBase=A.tesExpenseDel;A.tesExpenseDel=function(el){var id=el.getAttribute("data-id"),x=expenses().filter(function(e){return e.id===id;})[0];if(x&&x.payRecId){toast("Esta saída veio de Contas a pagar. Para excluir, desfaça o pagamento lá (↩).","error");return;}_tesExDelBase(el);};
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-copy-pix]");if(!b) return;e.preventDefault();e.stopPropagation();var p=payById(b.getAttribute("data-copy-pix"));if(!p||!p.pixKey){toast("Esta conta não tem chave Pix cadastrada.","error");return;}
@@ -8032,8 +8032,8 @@ TOOL_DEFAULTS.tesouraria=["collect","payables","reports","expense","mine"];
 function payToolMigrate(){var lay=L();if(lay._payToolV1) return;lay._payToolV1=1;if(lay.pageTools&&lay.pageTools.tesouraria&&lay.pageTools.tesouraria.indexOf("payables")<0){var a=lay.pageTools.tesouraria,i=a.indexOf("collect");a.splice(i>=0?i+1:0,0,"payables");}
   if(lay.toolsOrder&&lay.toolsOrder.tesouraria&&lay.toolsOrder.tesouraria.indexOf("payables")<0){var b=lay.toolsOrder.tesouraria,j=b.indexOf("collect");b.splice(j>=0?j+1:0,0,"payables");}}
 function payAlertHtml(){
-  if(!canCollect()||!payables().length) return "";var today=todayISO(),over=payOverdueBefore(isoD(new Date(dOf(today).getTime()+864e5))).filter(function(o){return o.due<today;}),soon=[];
-  payables().forEach(function(p){if(!payActive(p)||!p.start) return;var al=+(p.alertDays==null?5:p.alertDays);payOccs(p,today,isoD(new Date(dOf(today).getTime()+al*864e5))).forEach(function(o){if(!o.rec&&!o.before) soon.push(o);});});
+  if(!canCollect()||!payables().length) return "";var today=todayISO(),over=payOverdueBefore(dToIso(new Date(dOf(today).getTime()+864e5))).filter(function(o){return o.due<today;}),soon=[];
+  payables().forEach(function(p){if(!payActive(p)||!p.start) return;var al=+(p.alertDays==null?5:p.alertDays);payOccs(p,today,dToIso(new Date(dOf(today).getTime()+al*864e5))).forEach(function(o){if(!o.rec&&!o.before) soon.push(o);});});
   if(!over.length&&!soon.length) return "";var ov=over.reduce(function(s,o){return s+payExpected(o.p,o.seq);},0),sv=soon.reduce(function(s,o){return s+payExpected(o.p,o.seq);},0);
   return '<button type="button" class="pay-alert'+(over.length?" bad":"")+'" data-act="payables"><span style="font-size:1.4rem">'+(over.length?"⚠️":"⏰")+'</span><span style="flex:1;min-width:0;text-align:left"><b>'+(over.length?over.length+" conta(s) vencida(s) • "+money(ov):"")+(over.length&&soon.length?"<br>":"")+(soon.length?soon.length+" conta(s) vencem em breve • "+money(sv):"")+'</b><span style="display:block;font-size:.75rem;opacity:.85">Toque para abrir Contas a pagar</span></span>›</button>';
 }
@@ -8043,7 +8043,7 @@ var _tesDash=tesDashboardHtml;
 tesDashboardHtml=function(){var h=_tesDash();if(!h||h.indexOf('<div class="dash-g">')<0) return h;
   var ym=(ui.dashYm||{}).tes||ymOf(todayISO()),S=paySummary(ym),nx=[],today=todayISO();
   payables().forEach(function(p){if(!payActive(p)||!p.start) return;payOccs(p,today,ymAdd(ymOf(today),2)+"-28").forEach(function(o){if(!o.rec&&!o.before) nx.push(o);});});nx.sort(function(a,b){return a.due<b.due?-1:1;});
-  var card=dashCard("📅 Contas a pagar — "+ymLabel(ym,true),
+  var card=dashCard("📅 Contas a pagar — "+ymLbl(ym,true),
     '<div class="dk-g">'+dashKpi("Previsto",money(S.prev),"","")+dashKpi("Pago",money(S.paid),"",DV.good)+dashKpi("A pagar no mês",money(S.open),"","")+dashKpi("Em atraso",money(S.over),S.nOver+" conta(s), inclui meses anteriores",S.nOver?DV.bad:DV.good)+"</div>"+
     (S.prev?'<div class="ds" style="margin-top:.5rem"><i style="flex:'+S.paid+';background:'+DV.c3+'" title="Pago no mês"></i><i style="flex:'+Math.max(0,S.open-S.overM)+';background:#d6d3d1" title="A vencer no mês"></i><i style="flex:'+S.overM+';background:#dc2626" title="Vencido no mês"></i></div><div class="dl"><span><i style="background:'+DV.c3+'"></i>Pago</span><span><i style="background:#d6d3d1"></i>A vencer</span><span><i style="background:#dc2626"></i>Vencido no mês</span></div>':"")+
     (nx.length?'<div class="dc-t" style="margin-top:.4rem">Próximos vencimentos</div><div class="dlist">'+nx.slice(0,5).map(function(o){return '<div><span class="dl-d">'+fmtISO(o.due).slice(0,5)+'</span><span class="dl-t">'+esc(o.p.desc)+(o.p.kind==="parcelada"?" ("+o.seq+"/"+payCount(o.p)+")":"")+"</span><b>"+money(payExpected(o.p,o.seq))+"</b></div>";}).join("")+"</div>":'<p class="help" style="margin:.3rem 0 0">'+(payables().length?"Nenhum vencimento pendente nos próximos meses.":"Nenhuma conta cadastrada ainda.")+"</p>")+
@@ -8162,7 +8162,7 @@ function cpfOk(v){var c=onlyDig(v);if(c.length!==11||/^(\d)\1+$/.test(c)) return
 function cnpjOk(v){var c=onlyDig(v);if(c.length!==14||/^(\d)\1+$/.test(c)) return false;var w=[6,5,4,3,2,9,8,7,6,5,4,3,2];for(var t=12;t<14;t++){var s=0;for(var i=0;i<t;i++) s+=+c[i]*w[i+(13-t)];var r=s%11,d=r<2?0:11-r;if(d!==+c[t]) return false;}return true;}
 function fmtCpf(v){var c=onlyDig(v);return c.length===11?c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,"$1.$2.$3-$4"):v;}
 function fmtCnpj(v){var c=onlyDig(v);return c.length===14?c.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,"$1.$2.$3/$4-$5"):v;}
-function ctEnd(c){if(!c.start||!(+c.termN>0)) return "";var d=dOf(c.start);if(c.termU==="dias"){d.setDate(d.getDate()+(+c.termN)-1);return isoD(d);}var y=d.getFullYear(),m=d.getMonth()+(+c.termN),day=d.getDate();var last=new Date(y,m+1,0).getDate();if(day>last) return isoD(new Date(y,m,last));var e=new Date(y,m,day);e.setDate(e.getDate()-1);return isoD(e);}
+function ctEnd(c){if(!c.start||!(+c.termN>0)) return "";var d=dOf(c.start);if(c.termU==="dias"){d.setDate(d.getDate()+(+c.termN)-1);return dToIso(d);}var y=d.getFullYear(),m=d.getMonth()+(+c.termN),day=d.getDate();var last=new Date(y,m+1,0).getDate();if(day>last) return dToIso(new Date(y,m,last));var e=new Date(y,m,day);e.setDate(e.getDate()-1);return dToIso(e);}
 function ctEffEnd(c){var e=c.endOverride||ctEnd(c);return e;}
 function ctMonths(a,b){return (dOf(b)-dOf(a))/864e5/30.4375;}
 function ctNum(){var P=priv(),y=String(new Date().getFullYear());P.contractSeq=P.contractSeq||{};P.contractSeq[y]=(P.contractSeq[y]||0)+1;return String(P.contractSeq[y]).padStart(3,"0")+"/"+y;}
@@ -8396,7 +8396,7 @@ function ctToPayable(c,done){
   if(!ctGuard()) return;if(c.payableId&&payById(c.payableId)){toast("Este contrato já está em Contas a pagar.","error");return;}
   var end=ctEffEnd(c),tpl={desc:"Contrato "+c.num+" — "+(c.meiFantasia||c.meiName),creditor:c.meiName,cat:catNorm("out",({eletrica:"Manutenção do templo › Manutenção elétrica",hidraulica:"Manutenção do templo › Manutenção hidráulica",pintura:"Manutenção do templo › Pintura",alvenaria:"Manutenção do templo › Serviços técnicos",carpintaria:"Manutenção do templo › Manutenção de móveis",limpeza:"Manutenção do templo › Manutenção e limpeza",ti:"Manutenção do templo › Serviços técnicos",buffet:"Compras › Alimentação",aulas:"Educação e capacitação › Cursos e capacitação"})[c.type]||"Manutenção do templo › Serviços técnicos"),method:/Pix/.test(c.payMethod)?"Pix":(/Boleto/.test(c.payMethod)?"Boleto":(/Dinheiro/.test(c.payMethod)?"Dinheiro":"Transferência")),pixKey:c.meiPix||"",payData:c.meiBank||"",contract:c.num,alertDays:5,autoExpense:true,value:c.value};
   if(tpl.cat&&expenseCats().indexOf(tpl.cat)<0) tpl.cat=expenseCats()[0];
-  if(c.valueKind==="mensal"){var s=dOf(c.start);var y=s.getFullYear(),m=s.getMonth()+1,last=new Date(y,m+1,0).getDate();tpl.kind="recorrente";tpl.freq="mensal";tpl.start=isoD(new Date(y,m,Math.min(+c.payDay||10,last)));tpl.end=isoD(new Date(dOf(end).getFullYear(),dOf(end).getMonth()+1,Math.min(+c.payDay||10,28)));}
+  if(c.valueKind==="mensal"){var s=dOf(c.start);var y=s.getFullYear(),m=s.getMonth()+1,last=new Date(y,m+1,0).getDate();tpl.kind="recorrente";tpl.freq="mensal";tpl.start=dToIso(new Date(y,m,Math.min(+c.payDay||10,last)));tpl.end=dToIso(new Date(dOf(end).getFullYear(),dOf(end).getMonth()+1,Math.min(+c.payDay||10,28)));}
   else if(c.valueKind==="total"&&+c.parcelas>1){tpl.kind="parcelada";tpl.nParc=+c.parcelas;tpl.value=r2(c.value/c.parcelas);tpl.freq="mensal";tpl.start=c.firstPay||c.start;}
   else if(c.valueKind==="total"){tpl.kind="unica";tpl.start=c.firstPay||end||c.start;}
   else{tpl.kind="variavel";tpl.freq="mensal";tpl.start=c.start;tpl.end=end;}
@@ -12164,7 +12164,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.31.0";var APP_BUILD=1796190529162;
+var APP_VERSION="4.31.1";var APP_BUILD=1796229718927;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -13111,4 +13111,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2528414-->
+<!--ADALEX_FIM:2528412-->
