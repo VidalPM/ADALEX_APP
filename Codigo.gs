@@ -492,6 +492,23 @@ function pinRedefinir(senha, uid) {
   return { ok: true };
 }
 
+/* Carteira de membro: devolve so os dados da propria pessoa necessarios para desenhar a carteira
+   (modelo da carteira, ficha, nascimento, dizimista, matricula na EBD), conferindo a senha pessoal. */
+function minhaCarteira(userId, cred) {
+  const u = pinUsuario_(userId);
+  if (!u || !normalizePass_(cred)) return { ok: false, msg: '❌ Dados de acesso incorretos.' };
+  const okPass = u.accessPassword && confere_(u.accessPassword, cred, passHash_(cred));
+  const okPin = pinValido_(cred) && pinConfere_(u.id, String(cred));
+  if (!okPass && !okPin) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
+  let p = {};
+  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
+  const ficha = (p.fichas || {})[u.id] || null;
+  const enr = (p.ebdEnroll || []).filter(function (e) { return e.userId === u.id; });
+  const birth = (p.memberBirth || {})[u.id] || ((enr.filter(function (e) { return e.birth; })[0] || {}).birth) || '';
+  const tither = (p.tithers || []).some(function (t) { return t.userId === u.id && t.status !== 'Inativo'; });
+  return { ok: true, cfg: p.memberCard || {}, ficha: ficha, birth: birth, tither: tither, ebd: enr, ebdLogo: (p.ebdCard || {}).logo || '' };
+}
+
 /* ===================== API (app hospedado fora do Google: GitHub / Vercel) =====================
    GET  ?api=meta   -> { publishedAt, appVersion }
    GET  ?api=dados  -> dados publicos do app (JSON)
@@ -511,7 +528,7 @@ function apiGet_(op) {
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
 }
-function apiFns_() { return { pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
