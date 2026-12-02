@@ -8763,6 +8763,16 @@ TOOL_DEFAULTS.secretaria=(TOOL_DEFAULTS.secretaria||[]).concat(["letters"]);
 function ltToolMigrate(){var lay=L();if(lay._ltToolV1) return;lay._ltToolV1=1;if(lay.pageTools&&lay.pageTools.secretaria&&lay.pageTools.secretaria.indexOf("letters")<0) lay.pageTools.secretaria.splice(3,0,"letters");if(lay.toolsOrder&&lay.toolsOrder.secretaria&&lay.toolsOrder.secretaria.indexOf("letters")<0) lay.toolsOrder.secretaria.splice(3,0,"letters");}
 var _mch2=meetingsCardHtml;meetingsCardHtml=function(){try{ltToolMigrate();}catch(e){}return _mch2();};
 
+/* ===== proteção das listas suspensas: nenhuma atualização da tela fecha um <select> aberto ===== */
+var SELG={el:null,at:0,t:null};
+document.addEventListener("pointerdown",function(e){var s=e.target&&e.target.closest&&e.target.closest("select");if(s){SELG.el=s;SELG.at=Date.now();}else SELG.at=0;},true);
+document.addEventListener("touchstart",function(e){var s=e.target&&e.target.closest&&e.target.closest("select");if(s){SELG.el=s;SELG.at=Date.now();}},{capture:true,passive:true});
+document.addEventListener("mousedown",function(e){var s=e.target&&e.target.closest&&e.target.closest("select");if(s){SELG.el=s;SELG.at=Date.now();}},true);
+document.addEventListener("change",function(e){if(e.target===SELG.el) SELG.at=0;},true);
+document.addEventListener("focusout",function(e){if(e.target===SELG.el) SELG.at=0;},true);
+function selectIsOpen(){return !!(SELG.at&&Date.now()-SELG.at<20000&&SELG.el&&document.body.contains(SELG.el)&&document.activeElement===SELG.el);}
+var _renderBeforeSelGuard=render;
+render=function(){if(selectIsOpen()){clearTimeout(SELG.t);SELG.t=setTimeout(function(){render();},700);return;}clearTimeout(SELG.t);return _renderBeforeSelGuard.apply(this,arguments);};
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -11885,7 +11895,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.26.0";var APP_BUILD=1796183160087;
+var APP_VERSION="4.26.1";var APP_BUILD=1796183764231;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
