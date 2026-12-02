@@ -999,6 +999,11 @@ body .lk input.fld.lk-in:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-b
 #syncFab .sf-n{background:#fff;color:#166534;border-radius:999px;padding:.1rem .45rem;font-size:.75rem}
 @keyframes syncPulse{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.25)}50%{box-shadow:0 0 0 7px rgba(22,101,52,.25),0 8px 24px rgba(0,0,0,.25)}}
 @media(max-width:760px){body.has-mtabs #syncFab{bottom:calc(80px + env(safe-area-inset-bottom,0px))}}
+.dep-ov{position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;padding:0}
+.dep-ov-panel{position:relative;background:var(--card,#fff);color:inherit;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:1.1rem 1rem 1.4rem;box-shadow:0 -10px 40px rgba(0,0,0,.3);-webkit-overflow-scrolling:touch}
+@media (min-width:760px){.dep-ov{align-items:center;padding:1rem}.dep-ov-panel{border-radius:20px;max-height:88vh}}
+.dep-ov-x{position:absolute;top:.6rem;right:.6rem;width:38px;height:38px;border-radius:50%;border:1px solid #e7e5e4;background:#fff;font-size:1rem;cursor:pointer;z-index:2}
+body.dep-ov-open{overflow:hidden}
 </style>
 </head>
 <body>
@@ -2800,7 +2805,7 @@ function tileSub(it){
       var hj=state.services.filter(function(x){return x.active&&x.day===today&&visible(x.visibility,session.role);});
       return hj.length?("Hoje: "+[hj[0].title,hj[0].time].filter(Boolean).join(" • ")):"Horários da semana";
     }
-    if(it.key==="departments"){var d=(state.departments||[]).filter(function(x){return x.active&&visible(x.visibility,session.role,x);}).length;return d?(d+" departamentos"):"";}
+    if(it.key==="departments"){var d=(state.departments||[]).filter(function(x){return x.active&&(String(x.pixKey||"").trim()||visible(x.visibility,session.role,x));}).length;return d?(d+" departamentos"):"";}
     if(it.key==="directorate"){var q=(state.directorate||[]).filter(function(x){return x.name&&x.visible;}).length;return q?(q+" pessoas"):"";}
     if(it.key==="christ") return "Toque aqui";
     if(it.key==="prayerCard") return "Envie seu pedido";
@@ -9332,6 +9337,20 @@ function mcSigner(name,role,group){name=String(name||"").trim();role=String(role
   var auto=!name||/^\{(dirigente|secretario|secretário)\}$/i.test(name),d=null;
   if(auto||!role){try{d=sgData(sgDefault(group));}catch(e){d=null;}}
   return {n:auto?((d&&d.name)||""):name,r:role||(d&&d.func?mcProper(d.func).replace(/º/g,"º"):"")};}
+/* v4.36: janela sobreposta de edição de departamento mantém a rolagem */
+(function(){var _r=render;render=function(){var o=document.querySelector("[data-dep-ov] .dep-ov-panel");if(o) ui.depOvY=o.scrollTop;var out=_r.apply(this,arguments);var n=document.querySelector("[data-dep-ov] .dep-ov-panel");document.body.classList.toggle("dep-ov-open",!!n);if(n&&ui.depOvY) n.scrollTop=ui.depOvY;return out;};})();
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.querySelector("[data-dep-ov]")&&!document.querySelector("dialog[open]")){A.depCancel();}});
+/* ===== v4.37 — botão QUERO OFERTAR na tela inicial (todas as chaves Pix, para todos) ===== */
+function offerDeps(){return (state.departments||[]).filter(function(d){return d.active!==false&&String(d.pixKey||"").trim();});}
+function offerBtnHtml(){var t=theme();return '<button type="button" class="btn-main" data-act="wantOffer" style="width:100%;min-height:58px;font-size:1.05rem;font-weight:900;letter-spacing:.04em;background:linear-gradient(90deg,'+t.hex+','+t.hex2+');box-shadow:0 6px 18px rgba(0,0,0,.15)">💝 QUERO OFERTAR</button>';}
+A.wantOffer=function(){var L=offerDeps();if(!L.length){toast("Nenhuma chave Pix cadastrada ainda.","error");return;}
+  openDialog('<div style="padding:1.25rem 1.1rem;display:grid;gap:.75rem;text-align:center"><div style="font-size:2rem">💝</div><div style="font-weight:900;font-size:1.1rem">Quero ofertar</div><p class="help" style="margin:0">Escolha para qual departamento é a sua oferta. A chave Pix será copiada e abrirá a janela de contribuição.</p>'+
+    '<label class="lbl" for="of_dep" style="text-align:left">Departamento</label><select class="fld" id="of_dep" style="min-height:52px;font-size:1rem"><option value="">— Escolha o departamento —</option>'+L.map(function(d){return '<option value="'+esc(d.id)+'">'+esc((DEP_ICONS[d.icon]||"🏛️")+" "+d.name)+"</option>";}).join("")+'</select></div>',function(d){
+    var sel=d.querySelector("#of_dep");
+    sel.addEventListener("change",function(){var dep=findDept(sel.value);if(!dep) return;d._allowClose=true;d.close();
+      copyText(dep.pixKey,function(ok){if(!ok) toast("Não foi possível copiar automaticamente. Use o botão de copiar na janela.","error");setTimeout(function(){openPixDialog(dep);},120);});});
+  });};
+(function(){var _r=render;render=function(){var out=_r.apply(this,arguments);try{if(!ui.welcomePreview&&String(ui.page||"home")==="home"&&session&&session.identified&&offerDeps().length){var sec=document.querySelector("#appRoot section");if(sec&&!sec.querySelector("[data-offer-btn]")){var w=document.createElement("div");w.setAttribute("data-offer-btn","1");w.innerHTML=offerBtnHtml();var ma=sec.querySelector("[data-my-area]");sec.insertBefore(w,ma?ma.nextSibling:(sec.children[1]||null));}}}catch(e){}return out;};})();
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -9370,9 +9389,8 @@ function directorateSectionHtml(){
 }
 
 function departmentsSectionHtml(){
-  if(!can("verDepartamentosPix")) return "";
   var c=state.church,t=theme();
-  var deps=state.departments.filter(function(d){return d.active&&visible(d.visibility,session.role,d);});
+  var deps=state.departments.filter(function(d){return d.active&&(String(d.pixKey||"").trim()||visible(d.visibility,session.role,d));});
   if(!deps.length){
     return '<div class="card"><div style="font-weight:800">'+esc(c.deptsTitle||"Departamentos & Contribuições Pix")+'</div><p class="help">Nenhum departamento disponível para o seu acesso.</p></div>';
   }
@@ -9673,6 +9691,8 @@ function tabDepts(){
     '</div>';
   }).join("");
 
+  if(editing){form='<div class="card" style="display:grid;gap:.5rem"><div style="font-weight:800;font-size:.95rem">Editando: '+esc(editing.name)+'</div><p class="help" style="margin:0">A edição está aberta na janela sobreposta. Ao salvar ou cancelar, você volta para este mesmo ponto da lista.</p></div>'+
+    '<div class="dep-ov" data-dep-ov role="dialog" aria-modal="true" aria-label="Editar departamento"><div class="dep-ov-panel"><button type="button" class="dep-ov-x" data-act="depCancel" aria-label="Fechar">✕</button>'+form.replace('<div class="card" style="display:grid;gap:.75rem">','<div style="display:grid;gap:.75rem">')+'</div></div>';}
   return hd(T("tab_depts","2. Departamentos & Pix").replace(/^[\d.]+\s*/,""),"Cadastre as contribuições e defina quem vê cada cartão.")+
     '<div class="safe-grid-2" style="align-items:start">'+form+'<div style="display:flex;flex-direction:column;gap:.65rem">'+(list||'<p class="help">Nenhum departamento. Cadastre o primeiro acima.</p>')+"</div></div>";
 }
@@ -10751,10 +10771,12 @@ A.saveDept=function(){
   };
   if(editing){Object.assign(editing,data);}
   else{state.departments.push(Object.assign({id:"dep"+Date.now(),team:[]},data));}
-  ui.depForm={};ui.depEditId=null;save();render();toast("Departamento salvo","success");
+  var wasEdit=!!editing;ui.depForm={};ui.depEditId=null;save();render();if(wasEdit) depRestoreScroll();toast("Departamento salvo","success");
 };
-A.depCancel=function(){ui.depEditId=null;ui.depForm={};render();};
-A.depEdit=function(el){ui.depEditId=el.getAttribute("data-id");ui.depForm={};ui.adminTab="depts";render();window.scrollTo(0,0);};
+function depScrollBox(){return document.querySelector("[data-ie-ov]")||null;}
+function depRestoreScroll(){var y=ui.depBackY||0,bx=depScrollBox();setTimeout(function(){if(bx&&document.body.contains(bx)) bx.scrollTop=y;else window.scrollTo(0,y);var c=ui.depBackId&&document.querySelector('[data-act="depEdit"][data-id="'+ui.depBackId+'"]');if(c){var cd=c.closest(".card");if(cd){cd.style.transition="box-shadow .3s";cd.style.boxShadow="0 0 0 3px #60a5fa";setTimeout(function(){cd.style.boxShadow="";},1400);}}},30);}
+A.depCancel=function(){var was=!!ui.depEditId;ui.depEditId=null;ui.depForm={};render();if(was) depRestoreScroll();};
+A.depEdit=function(el){var bx=depScrollBox();ui.depBackY=bx?bx.scrollTop:window.scrollY;ui.depBackId=el.getAttribute("data-id");ui.depEditId=ui.depBackId;ui.depForm={};ui.depOvY=0;ui.adminTab="depts";render();if(bx) setTimeout(function(){var b2=depScrollBox();if(b2) b2.scrollTop=ui.depBackY;},0);else window.scrollTo(0,ui.depBackY);};
 A.depMove=function(el){var i=state.departments.findIndex(function(d){return d.id===el.getAttribute("data-id");});var j=i+(+el.getAttribute("data-dir"));if(j<0||j>=state.departments.length) return;var t=state.departments[i];state.departments[i]=state.departments[j];state.departments[j]=t;save();render();};
 A.depToggle=function(el){var d=findDept(el.getAttribute("data-id"));if(d){d.active=!d.active;save();render();toast(d.active?"Departamento ativo":"Departamento oculto");}};
 A.depTeamAdmin=function(el){ui.teamOpen[el.getAttribute("data-id")]=true;ui.adminTab="directorate";render();};
@@ -12459,7 +12481,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.35.0";var APP_BUILD=1796239213419;
+var APP_VERSION="4.37.0";var APP_BUILD=1796241214783;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
