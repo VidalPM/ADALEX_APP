@@ -9199,6 +9199,117 @@ acctFirstPage=function(){var A2=acctAllowed()||["home"];var r=A2.filter(function
 /* aviso quando a pessoa sai da equipe com o app aberto */
 (function(){var _r=render;render=function(){if(session&&session.identified&&session.acct&&!ui.welcomePreview){var a=acctSession(),u=sessionUser();if(a&&a.teamOnly!==false){var has=(a.pages||[]).some(function(p){return acctRestricted(p)&&acctTeamOk(p,u);});if(!has&&!session._acctLost){session._acctLost=true;try{saveSession();}catch(e){}setTimeout(function(){toast("Você não faz mais parte da equipe desta conta. Acesso ao departamento removido.","error");},60);}if(has&&session._acctLost){session._acctLost=false;}}}return _r.apply(this,arguments);};})();
 
+/* ===== v4.34 — SENHA PESSOAL DE 4 DÍGITOS (informações pessoais e áreas restritas) =====
+   Criada no primeiro acesso; pedida ao abrir contribuições, carteira e áreas restritas.
+   Com servidor: guardada só no servidor (arquivo separado, tentativas limitadas). Sem servidor: só neste aparelho. */
+var PIN_MEM="",PIN_LOGIN_DIG="";
+function isPinSession(){return !!(session&&session.identified&&session.userId&&["cpf","code","acct","dept"].indexOf(session.authBy)>=0);}
+function isCpfSession(){return !!(session&&session.identified&&session.userId&&(session.authBy==="cpf"||session.authBy==="code"));}
+function pinWeak(p){return /^(\d)\1{3}$/.test(p)||"0123456789".indexOf(p)>=0||"9876543210".indexOf(p)>=0;}
+function pinLocal(){try{return JSON.parse(localStorage.getItem("adalex_pins")||"{}")||{};}catch(e){return {};}}
+function pinLocalSave(o){try{localStorage.setItem("adalex_pins",JSON.stringify(o));}catch(e){}}
+function pinLocalHash(uid,p){return secretHash("pin:"+uid+":"+p);}
+function pinApi(fn,args,ok,fail){
+  if(HAS_SERVER()){gasRun(fn,args,function(r){ok(r||{ok:false});},function(e){fail?fail(e):toast("Servidor indisponível: "+((e&&e.message)||e)+". O Codigo.gs precisa estar atualizado.","error");});return;}
+  var L=pinLocal(),uid=args[0];
+  if(fn==="pinStatus") return ok({ok:true,has:!!L[uid]});
+  if(fn==="pinCriar"){if(L[uid]) return ok({ok:false,existe:true,msg:"Você já tem uma senha pessoal."});L[uid]=pinLocalHash(uid,args[2]);pinLocalSave(L);return ok({ok:true});}
+  if(fn==="pinConferir") return ok(L[uid]?(L[uid]===pinLocalHash(uid,args[1])?{ok:true}:{ok:false,msg:"❌ Senha pessoal incorreta."}):{ok:false,semSenha:true,msg:"Você ainda não criou a sua senha pessoal."});
+  if(fn==="pinTrocar"){if(L[uid]!==pinLocalHash(uid,args[1])) return ok({ok:false,msg:"❌ Senha atual incorreta."});L[uid]=pinLocalHash(uid,args[2]);pinLocalSave(L);return ok({ok:true});}
+  if(fn==="pinRedefinir"){delete L[args[1]];pinLocalSave(L);return ok({ok:true});}
+}
+function pinBoxes(id,lab){return '<div><label class="lbl" for="'+id+'">'+lab+'</label><input class="fld" id="'+id+'" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="text-align:center;font-size:1.5rem;letter-spacing:.6rem;min-height:54px"></div>';}
+function pinDig(d,id){return String((d.querySelector("#"+id)||{}).value||"").replace(/\D/g,"").slice(0,4);}
+/* criar a senha */
+function pinCreateDialog(onDone,firstTime){
+  var u=findUser(session.userId)||{};
+  openDialog('<div style="padding:1.25rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2rem">🔐</div><div style="font-weight:900;font-size:1.05rem">'+(firstTime?"Bem-vindo(a)! Crie sua senha pessoal":"Crie sua senha pessoal")+'</div><p class="help" style="margin:0">Uma senha de <b>4 números</b> que protege as suas informações pessoais (contribuições, carteira, documentos) e as áreas restritas. Não use datas óbvias nem 1234.</p>'+
+    pinBoxes("pn_1","Nova senha (4 números)")+pinBoxes("pn_2","Repita a senha")+
+    (PIN_LOGIN_DIG?"":'<div><label class="lbl" for="pn_id">Confirme seu CPF ou código de membro</label><input class="fld" id="pn_id" inputmode="numeric" autocomplete="off" style="text-align:center"></div>')+
+    '<button class="btn-main" id="pn_go">Criar senha</button>'+(firstTime?'<button type="button" class="btn-soft btn-sm" id="pn_later">Agora não</button>':"")+"</div>",function(d){
+    d._guard="Sua senha pessoal ainda não foi criada. Sair mesmo assim?";
+    setTimeout(function(){try{d.querySelector("#pn_1").focus();}catch(e){}},120);
+    var go=d.querySelector("#pn_go");
+    go.addEventListener("click",function(){var a=pinDig(d,"pn_1"),b=pinDig(d,"pn_2"),idv=PIN_LOGIN_DIG||String((d.querySelector("#pn_id")||{}).value||"").replace(/\D/g,"");
+      if(a.length!==4){toast("A senha precisa ter 4 números.","error");return;}if(a!==b){toast("As duas senhas não são iguais.","error");return;}if(pinWeak(a)){toast("Senha fácil demais (ex.: 1111, 1234). Escolha outra.","error");return;}
+      if(!idv){toast("Confirme seu CPF ou código de membro.","error");return;}
+      busy(go,true,"Salvando...");
+      pinApi("pinCriar",[u.id,idv,a],function(r){busy(go,false,"Criar senha");if(!r.ok){toast(r.msg||"Não foi possível criar a senha.","error");if(r.existe){d._allowClose=true;d.close();}return;}
+        PIN_MEM=a;session.pinOk=true;session.pinHas=true;saveSession();d._allowClose=true;d.close();toast("Senha pessoal criada! Guarde-a bem.","success");render();if(onDone) onDone(a);},function(e){busy(go,false,"Criar senha");toast("Servidor indisponível. Tente de novo.","error");});});
+    var lt=d.querySelector("#pn_later");if(lt) lt.addEventListener("click",function(){d._allowClose=true;d.close();toast("Tudo bem. A senha será pedida quando você abrir uma área pessoal.");});
+  });
+}
+/* pedir a senha */
+function pinAskDialog(title,onOk){
+  var u=findUser(session.userId)||{};
+  openDialog('<div style="padding:1.25rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2rem">🔐</div><div style="font-weight:900;font-size:1.05rem">'+esc(title||"Área restrita")+'</div><p class="help" style="margin:0">Digite a sua <b>senha pessoal</b> de 4 números.</p>'+pinBoxes("pa_1","Senha pessoal")+'<button class="btn-main" id="pa_go">Entrar</button><div class="help" style="margin:0">Esqueceu? Procure a secretaria para redefinir.</div></div>',function(d){
+    var inp=d.querySelector("#pa_1"),go=d.querySelector("#pa_go");setTimeout(function(){try{inp.focus();}catch(e){}},120);
+    function fire(){var p=pinDig(d,"pa_1");if(p.length!==4){toast("Digite os 4 números.","error");return;}busy(go,true,"Conferindo...");
+      pinApi("pinConferir",[u.id,p],function(r){busy(go,false,"Entrar");
+        if(r.semSenha){d._allowClose=true;d.close();pinCreateDialog(onOk,false);return;}
+        if(!r.ok){toast(r.msg||"Senha incorreta.","error");inp.value="";try{inp.focus();}catch(e){}return;}
+        PIN_MEM=p;session.pinOk=true;session.pinHas=true;saveSession();d._allowClose=true;d.close();if(onOk) onOk(p);},function(){busy(go,false,"Entrar");toast("Servidor indisponível. Tente de novo.","error");});}
+    go.addEventListener("click",fire);inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();fire();}});
+    inp.addEventListener("input",function(){if(pinDig(d,"pa_1").length===4) fire();});
+  });
+}
+/* porta de entrada: needPin = precisa do número (para consultar o servidor) */
+function pinGate(title,cb,needPin){
+  if(!isPinSession()) return cb("");
+  if(session.pinOk&&(!needPin||PIN_MEM)) return cb(PIN_MEM);
+  var u=findUser(session.userId)||{};
+  pinApi("pinStatus",[u.id],function(r){if(r.ok&&!r.has) pinCreateDialog(cb,false);else pinAskDialog(title,cb);},function(){pinAskDialog(title,cb);});
+}
+/* primeiro acesso: pede a criação */
+function pinAfterLogin(){if(!isPinSession()||session.pinHas) return;var u=findUser(session.userId)||{};
+  pinApi("pinStatus",[u.id],function(r){if(!r.ok) return;if(r.has){session.pinHas=true;saveSession();return;}var tries=0;(function wait(){if(!isPinSession()||session.pinHas) return;if(document.querySelector("dialog[open]")||ui.welcomePreview){if(++tries<40) setTimeout(wait,1500);return;}pinCreateDialog(null,true);})();},function(){});}
+/* páginas restritas para quem entrou pelo CPF/código */
+function pinRestricted(p){p=String(p||"home");if(p==="home"||p==="prayer") return false;if(p.indexOf("cp:")===0){var cp=findPage(p.slice(3));return !!(cp&&cp.visibility&&cp.visibility!=="todos");}return true;}
+function pinPageAllowed(p){p=String(p||"home");
+  var M={secretaria:"verPaginaSecretaria",tesouraria:"verPaginaTesouraria",ebd:"verPaginaEBD",diretoria:"verPaginaDiretoria"};
+  if(M[p]) return can(M[p]);
+  if(p.indexOf("dep:")===0) return deptPagesList().some(function(d){return d.id===p.slice(4);});
+  if(p.indexOf("cp:")===0){var cp=findPage(p.slice(3));return !!(cp&&cp.active&&pageVisible(cp));}
+  if(p==="admin-panel") return canAccessAdminPanel();
+  return true;}
+function pinNavBlock(p){
+  if(!isCpfSession()||!pinRestricted(p)) return false;
+  if(!pinPageAllowed(p)){toast("🚫 Você não tem acesso a esta área. Se precisar, fale com a secretaria.","error");return true;}
+  if(session.pinOk) return false;
+  pinGate("Área restrita",function(){ui.page=p;ui.homeSec=null;render();window.scrollTo(0,0);});return true;}
+/* minhas contribuições com a senha pessoal */
+var _pinMyContribs=A.myContribs;
+A.myContribs=function(){
+  var uid=session.userId;if(!uid){toast("Entre com seu CPF ou código de membro para ver suas contribuições.","error");return;}
+  if(!isPinSession()) return _pinMyContribs();
+  if(!HAS_SERVER()){toast("As contribuições ficam no servidor da igreja, que ainda não está ligado neste app.","error");return;}
+  var u=findUser(uid)||{},yr=String(new Date().getFullYear());
+  pinGate("💰 Minhas contribuições",function(pin){toast("Consultando…");
+    gasRun("minhasContribuicoes",[uid,pin],function(r){if(!r||!r.ok){if(r&&/senha/i.test(r.msg||"")){PIN_MEM="";session.pinOk=false;saveSession();}toast((r&&r.msg)||"Não foi possível consultar.","error");return;}
+      openReport("Minhas contribuições — "+(u.name||""),indivReportHtml({name:u.name||"",envelope:r.envelope||"",memberCode:u.memberCode||"",since:r.since||""},r.list||[],yr),"tesouraria");},
+      function(e){toast("Erro: "+((e&&e.message)||e)+". O Codigo.gs precisa estar atualizado.","error");});},true);
+};
+A.myCard=function(){var u=findUser(session.userId);if(!u){toast("Entre com seu CPF ou código de membro.","error");return;}
+  pinGate("🪪 Minha carteira de membro",function(){memberCardAction([u],"minha-carteira.pdf");setTimeout(function(){if(!canSecretaria()) document.querySelectorAll('dialog[open] [data-mc="cfg"]').forEach(function(b){b.remove();});},60);});};
+A.myPin=function(){if(!isPinSession()){toast("A senha pessoal é para quem entra com CPF ou código de membro.","error");return;}var u=findUser(session.userId)||{};
+  pinApi("pinStatus",[u.id],function(r){if(r.ok&&!r.has){pinCreateDialog(null,false);return;}
+    openDialog('<div style="padding:1.25rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2rem">🔑</div><div style="font-weight:900;font-size:1.05rem">Trocar senha pessoal</div>'+pinBoxes("pt_0","Senha atual")+pinBoxes("pt_1","Nova senha")+pinBoxes("pt_2","Repita a nova senha")+'<button class="btn-main" id="pt_go">Trocar</button></div>',function(d){
+      var go=d.querySelector("#pt_go");go.addEventListener("click",function(){var o=pinDig(d,"pt_0"),a=pinDig(d,"pt_1"),b=pinDig(d,"pt_2");
+        if(o.length!==4||a.length!==4){toast("As senhas têm 4 números.","error");return;}if(a!==b){toast("As novas senhas não são iguais.","error");return;}if(pinWeak(a)){toast("Senha fácil demais. Escolha outra.","error");return;}
+        busy(go,true,"Salvando...");pinApi("pinTrocar",[u.id,o,a],function(r){busy(go,false,"Trocar");if(!r.ok){toast(r.msg||"Não foi possível trocar.","error");return;}PIN_MEM=a;session.pinOk=true;saveSession();d._allowClose=true;d.close();toast("Senha pessoal trocada.","success");});});});});};
+A.pinReset=function(){
+  memberPick("🔑 Redefinir senha pessoal de membro",function(u){if(!u) return;
+    openConfirm("Apagar a senha pessoal de "+u.name+"? No próximo acesso, a pessoa cria uma nova.",function(){
+      function run(pw){pinApi("pinRedefinir",[pw,u.id],function(r){if(!r.ok){toast(r.msg||"Não foi possível.","error");return;}toast("Senha de "+String(u.name).split(" ")[0]+" apagada. Ela criará uma nova no próximo acesso.","success");});}
+      var pw=syncCred();if(pw||!HAS_SERVER()) run(pw);else askPassword("Confirme a sua senha","Para redefinir a senha de um membro.",function(p,dd){dd._allowClose=true;dd.close();run(p);});});});
+};
+TOOL_CATALOG.push({k:"pinreset",g:"membros",ic:"🔑",t:"Redefinir senha pessoal",s:"Para quem esqueceu os 4 números",act:"pinReset",ok:function(){return isMasterSession()||canSecretaria()&&!isReadOnly()&&!isCpfSession();}});
+function myAreaHtml(){var u=findUser(session.userId)||{};
+  return '<div class="card" style="display:grid;gap:.5rem"><div style="display:flex;gap:.55rem;align-items:center"><span style="font-size:1.5rem">🔐</span><div style="flex:1;min-width:0"><b>Minha área</b><div class="help" style="margin:0">Informações pessoais de '+esc(String(u.name||"").split(" ")[0])+' — protegidas pela sua senha pessoal'+(session.pinOk?" ✓":"")+'.</div></div></div>'+
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-act="myContribs" style="width:auto">💰 Minhas contribuições</button><button type="button" class="btn-soft btn-sm" data-act="myCard" style="width:auto">🪪 Minha carteira</button><button type="button" class="btn-soft btn-sm" data-act="myPin" style="width:auto">🔑 '+(session.pinHas===false?"Criar":"Trocar")+' senha pessoal</button></div></div>';}
+(function(){var _r=render;render=function(){var out=_r.apply(this,arguments);try{if(isPinSession()&&!ui.welcomePreview&&String(ui.page||"home")==="home"){var sec=document.querySelector("#appRoot section");if(sec&&!sec.querySelector("[data-my-area]")){var w=document.createElement("div");w.setAttribute("data-my-area","1");w.innerHTML=myAreaHtml();sec.insertBefore(w,sec.children[1]||null);}}}catch(e){}return out;};})();
+(function(){var _c=loginByCpf;loginByCpf=function(raw){PIN_LOGIN_DIG=String(raw||"").replace(/\D/g,"");return _c(raw);};var _k=loginByCode;loginByCode=function(dg){PIN_LOGIN_DIG=String(dg||"").replace(/\D/g,"");return _k(dg);};})();
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -10332,6 +10443,7 @@ function render(){
 }
 
 A.go=function(el){
+  if(pinNavBlock(el.getAttribute("data-page"))) return;
   if(session&&session.acct&&!acctPageOk(el.getAttribute("data-page"))){toast("Esta conta não tem acesso a essa página.","error");return;}
   ui.page=el.getAttribute("data-page");
   ui.homeSec=null;
@@ -10383,6 +10495,7 @@ A.confirmEnterApp=function(){
   toast("Bem-vindo(a), "+String(u.name||"").split(" ")[0]+"!","success");
   render();
   maybeShowInstallPopup();
+  setTimeout(pinAfterLogin,900);
 };
 A.cancelWelcomePreview=function(){
   ui.welcomePreview=null;
@@ -12324,7 +12437,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.33.0";var APP_BUILD=1796234586159;
+var APP_VERSION="4.34.0";var APP_BUILD=1796235921482;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
