@@ -3601,7 +3601,7 @@ function tabEbd(){
       ts.map(function(t,i){return '<div style="display:flex;gap:.35rem;align-items:center"><span class="help" style="margin:0;min-width:1.2rem">'+(i+1)+'.</span><input class="fld" data-clt value="'+esc(t)+'" placeholder="Nome do professor(a)" list="cl_members"><button class="btn-soft btn-sm" data-act="ebdTeacherDel" data-id="'+c.id+'" data-i="'+i+'" title="Remover professor">✕</button></div>';}).join("")+
       '<button class="btn-soft btn-sm" style="justify-self:start" data-act="ebdTeacherAdd" data-id="'+c.id+'">+ Professor</button></div>';
   }).join("");
-  var clsFilter='<select class="fld" id="ebd_cf" data-act-change="ebdFilter"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(cf===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>";
+  var clsFilter='<select class="fld" id="ebd_cf" data-act-change="ebdFilter"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(cf===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>"+(cf?'<button type="button" class="btn-soft btn-sm" data-act="ebdClassBoletim" data-id="'+esc(cf)+'" style="width:auto;margin-top:.35rem">📋 Boletim da classe (trimestre atual)</button>':"");
   return hd("EBD — Matrículas","Matrículas da Escola Bíblica Dominical, ligadas à lista de membros. Quem está matriculado aparece como “Aluno(a) da EBD” na ficha do membro e nos documentos.")+
     privNoteHtml()+
     '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdFormEdit">⚙️ Formulário de matrícula</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas</button><button class="btn-soft" data-act="ebdCardsBatch">🪪 Carteiras em lote</button><button class="btn-soft" data-act="ebdCardCfg">🎨 Modelo da carteira</button></div>'+
@@ -5921,6 +5921,7 @@ A.ebdReports=function(){
     '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>Por aula (classe)</b><span class="help" style="margin:0">Inclui os aniversariantes do mês da classe.</span><select class="fld" data-r-call>'+(recent.map(function(c){return '<option value="'+c.id+'">'+fmtISO(c.date)+" — "+esc(ebdClassName(c.classId))+(c.lesson?" — lição "+esc(c.lesson):"")+"</option>";}).join("")||"<option value=''>Nenhuma chamada ainda</option>")+'</select><button class="btn-main btn-sm" data-r="lesson">Gerar relatório da aula</button></div>'+
     '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>Geral do dia (todas as classes)</b><span class="help" style="margin:0">Com espelho da aula anterior e rankings de ofertas e de presença.</span><select class="fld" data-r-day>'+(dates.map(function(d){return '<option value="'+d+'">'+fmtISO(d)+"</option>";}).join("")||"<option value=''>—</option>")+'</select><button class="btn-main btn-sm" data-r="day">Gerar relatório do dia</button></div>'+
     '<div class="card" style="display:grid;gap:.4rem;padding:.75rem;border:2px solid #fde68a"><b>🎓 Relatório final do trimestre + certificados</b><span class="help" style="margin:0">Comparativo das aulas, rankings de classes, ofertas e alunos. Gera os certificados (nota 7,0 ou mais).</span><select class="fld" data-r-q>'+qs.map(function(q){return '<option value="'+q+'">'+esc(quarterLabel(q))+"</option>";}).join("")+'</select><button class="btn-main btn-sm" data-r="quarter">Gerar relatório do trimestre e certificados</button><button class="btn-soft btn-sm" data-r="certcfg">✏️ Editar modelo do certificado</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem;border:2px solid #bfdbfe"><b>📋 Boletim da classe</b><span class="help" style="margin:0">Todos os alunos da classe: presença aula a aula, % de presença e nota (10 = 100% das aulas ministradas). Aulas não ministradas não contam.</span><select class="fld" data-r-cls>'+P.ebdClasses.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name)+"</option>";}).join("")+'</select><div class="safe-grid-sm"><select class="fld" data-r-cq>'+qs.map(function(q){return '<option value="'+q+'">'+esc(quarterLabel(q))+"</option>";}).join("")+'</select><div><input class="fld" data-r-prev type="number" min="1" max="20" value="'+(Number(P.ebdLessonsQ)||13)+'" title="Aulas previstas no trimestre"><div class="help" style="margin:0">aulas previstas no trimestre</div></div></div><button class="btn-main btn-sm" data-r="clsbol">Gerar boletim da classe</button></div>'+
     '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>Geral do período</b><div class="safe-grid-sm"><input class="fld" type="date" data-r-from><input class="fld" type="date" data-r-to value="'+todayISO()+'"></div><button class="btn-main btn-sm" data-r="period">Gerar relatório do período</button></div>'+
     '<p class="help" style="margin:0">Os relatórios abrem prontos para imprimir ou salvar em PDF.</p></div>',function(d){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-r]");if(!b) return;var k=b.getAttribute("data-r");
@@ -5929,6 +5930,7 @@ A.ebdReports=function(){
       if(k==="certcfg"){d._allowClose=true;d.close();A.ebdCertCfg();return;}
       if(k==="quarter"){var q=d.querySelector("[data-r-q]").value,st=reportQuarter(q);if(st){d._allowClose=true;d.close();setTimeout(function(){certDialog(st,q);},300);}}
       if(k==="period") reportPeriod(d.querySelector("[data-r-from]").value,d.querySelector("[data-r-to]").value);
+      if(k==="clsbol"){var cid=d.querySelector("[data-r-cls]").value,cq=d.querySelector("[data-r-cq]").value,pv=Math.max(1,Math.min(20,parseInt(d.querySelector("[data-r-prev]").value,10)||13));if(!cid){toast("Cadastre uma classe primeiro.","error");return;}if(pv!==(Number(P.ebdLessonsQ)||13)){P.ebdLessonsQ=pv;privTouch();}classBoletim(cid,cq);}
     });
   });
 };
@@ -9354,6 +9356,43 @@ A.wantOffer=function(){var L=offerDeps();if(!L.length){toast("Nenhuma chave Pix 
       copyText(dep.pixKey,function(ok){if(!ok) toast("Não foi possível copiar automaticamente. Use o botão de copiar na janela.","error");setTimeout(function(){openPixDialog(dep);},120);});});
   });};
 (function(){var _r=render;render=function(){var out=_r.apply(this,arguments);try{if(!ui.welcomePreview&&String(ui.page||"home")==="home"&&session&&session.identified&&offerDeps().length){var sec=document.querySelector("#appRoot section");if(sec&&!sec.querySelector("[data-offer-btn]")){var w=document.createElement("div");w.setAttribute("data-offer-btn","1");w.innerHTML=offerBtnHtml();var ma=sec.querySelector("[data-my-area]");sec.insertBefore(w,ma?ma.nextSibling:(sec.children[1]||null));}}}catch(e){}return out;};})();
+/* ===== v4.38 — BOLETIM DA CLASSE (EBD) ===== */
+function classBoletimHtml(classId,q){
+  var P=priv(),cl=P.ebdClasses.filter(function(c){return c.id===classId;})[0]||{},ch=state.church||{},r=quarterRange(q),prev=Number(P.ebdLessonsQ)||13;
+  var calls=P.ebdCalls.filter(function(c){return c.classId===classId&&c.date>=r.from&&c.date<=r.to;}).sort(function(a,b){return a.date<b.date?-1:1;});
+  var dates=calls.map(function(c){return c.date;}).filter(function(x,i,a){return a.indexOf(x)===i;});
+  var studs=ebdStudentsOf(classId);
+  /* inclui quem estava matriculado e teve registro no trimestre, mesmo que hoje inativo */
+  P.ebdEnroll.forEach(function(e){if(e.classId===classId&&studs.indexOf(e)<0&&calls.some(function(c){return (c.present||[]).indexOf(e.id)>=0;})) studs.push(e);});
+  studs.sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
+  var N=dates.length,val=N?10/N:0,mn=(typeof certMin==="function")?certMin():7;
+  var h='<table><tr><th colspan=4 style="background:#1e3a5f;color:#fff">BOLETIM DA CLASSE — '+esc(quarterLabel(q).toUpperCase())+'</th></tr><tr><th>Igreja</th><td colspan=3>'+esc(ch.name||"")+"</td></tr>"+
+    "<tr><th>Classe</th><td><b>"+esc(cl.name||"—")+"</b></td><th>Professor(es)</th><td>"+esc(classTeachers(cl).filter(Boolean).join(", ")||"—")+"</td></tr>"+
+    "<tr><th>Superintendente</th><td>"+esc(cardCfg().superintendent||"—")+"</td><th>Período</th><td>"+fmtISO(r.from)+" a "+fmtISO(r.to)+"</td></tr>"+
+    "<tr><th>Aulas previstas</th><td>"+prev+"</td><th>Aulas ministradas</th><td><b>"+N+"</b>"+(prev>N?" ("+(prev-N)+" não ministrada(s) — não contam)":"")+"</td></tr>"+
+    "<tr><th>Alunos</th><td>"+studs.length+"</td><th>Valor de cada aula</th><td>"+(N?numBR(val,2)+" ponto(s) (10 ÷ "+N+")":"—")+"</td></tr></table>";
+  if(!N) return h+'<p class="sub" style="margin-top:8px">Nenhuma aula registrada para esta classe neste trimestre.</p>';
+  /* aulas */
+  h+="<h2>🗓️ Aulas ministradas</h2><table><tr><th class=n>Aula</th><th>Data</th><th>Lição</th><th>Professor(a)</th><th class=n>Matric.</th><th class=n>Pres.</th><th class=n>Faltas</th><th class=n>Visit.</th><th class=n>Freq.</th></tr>";
+  dates.forEach(function(dt,i){var c=calls.filter(function(x){return x.date===dt;})[0],s=callStats(c);
+    h+="<tr><td class=n>"+(i+1)+"ª</td><td>"+fmtISO(dt)+"</td><td>"+esc((c.lesson?"nº "+c.lesson:"")+(c.title?" — "+c.title:""))+"</td><td>"+esc(c.teacherPresent==="nao"?((c.substitute||"")+" (subst.)"):(c.teacher||""))+"</td><td class=n>"+s.mat+"</td><td class=n>"+s.pres+"</td><td class=n>"+s.aus+"</td><td class=n>"+s.vis+"</td><td class=n>"+s.freq+"%</td></tr>";});
+  h+="</table>";
+  /* grade de presença por aluno */
+  var SY={P:"●",F:"✕",JH:"½",J:"J"};
+  h+='<h2>✅ Presença por aluno</h2><table style="font-size:9.5px"><tr><th>#</th><th>Aluno(a)</th>'+dates.map(function(dt,i){return '<th class=n title="'+fmtISO(dt)+'">'+(i+1)+"ª<br><span style=\"font-weight:400\">"+dt.slice(8,10)+"/"+dt.slice(5,7)+"</span></th>";}).join("")+'<th class=n>Pres.</th><th class=n>Faltas</th><th class=n>Justif.</th><th class=n>% pres.</th><th class=n>Nota</th><th>Situação</th></tr>';
+  var T={p:0,f:0,j:0,nota:0,ap:0};
+  studs.forEach(function(e,ix){var s=studentStats(e,r.from,r.to),map={};s.rows.forEach(function(x){map[x.date]=x.st;});
+    var p=0,f=0,j=0,jh=0;dates.forEach(function(dt){var st=map[dt]||"F";if(st==="P") p++;else if(st==="JH"){jh++;j++;}else if(st==="J") j++;else f++;});
+    var pct=N?p/N:0,nota=Math.min(10,Math.round((p+jh*.5)*val*10)/10),ok=nota>=mn;T.p+=p;T.f+=f;T.j+=j;T.nota+=nota;if(ok) T.ap++;
+    h+="<tr><td class=n>"+(ix+1)+"</td><td>"+esc(e.name)+(e.num?' <span class="sub">nº '+esc(e.num)+"</span>":"")+"</td>"+dates.map(function(dt){var st=map[dt]||"F";return '<td class=n style="'+(st==="F"?"color:#b91c1c":(st==="P"?"color:#15803d":"color:#a16207"))+'">'+SY[st]+"</td>";}).join("")+
+      "<td class=n>"+p+"</td><td class=n>"+f+"</td><td class=n>"+j+"</td><td class=n>"+Math.round(pct*100)+"%</td><td class=n><b>"+numBR(nota)+"</b></td><td>"+(ok?"✅ Aprovado(a)":"⚠️ Abaixo de "+numBR(mn))+"</td></tr>";});
+  var n=studs.length||1;
+  h+='<tr><th></th><th>MÉDIA DA CLASSE</th>'+dates.map(function(dt){var c=calls.filter(function(x){return x.date===dt;})[0],s=callStats(c);return "<th class=n>"+s.freq+"%</th>";}).join("")+"<th class=n>"+numBR(T.p/n)+"</th><th class=n>"+numBR(T.f/n)+"</th><th class=n>"+numBR(T.j/n)+"</th><th class=n>"+Math.round(T.p*100/(n*N))+"%</th><th class=n>"+numBR(T.nota/n)+"</th><th>"+T.ap+" de "+studs.length+" aprovado(s)</th></tr></table>";
+  h+='<div style="margin:6px 0;background:#f8fafc;border:1px solid #d6d3d1;border-radius:5px;padding:6px 8px"><b>Como a nota é calculada:</b> nota = presenças ÷ aulas ministradas × 10 (100% de presença = nota 10). Neste trimestre foram <b>'+N+'</b> aula(s) ministrada(s) de '+prev+' previstas; as não ministradas não entram na conta. Cada aula assistida vale <b>'+numBR(val,2)+'</b>. Falta justificada com direito a 50% vale meia aula. Nota mínima para aprovação: <b>'+numBR(mn)+'</b>.<br><b>Legenda:</b> ● presente • ✕ falta • ½ falta justificada (vale 50%) • J falta justificada</div>';
+  return h;
+}
+function classBoletim(classId,q){openReport("Boletim da classe — "+ebdClassName(classId)+" — "+quarterLabel(q),classBoletimHtml(classId,q),"ebd");}
+A.ebdClassBoletim=function(el){var cid=el.getAttribute("data-id")||ui.ebdClass;if(!cid){toast("Escolha uma classe.","error");return;}classBoletim(cid,quarterOf(todayISO()));};
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -12485,7 +12524,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.37.1";var APP_BUILD=1796242840309;
+var APP_VERSION="4.38.0";var APP_BUILD=1796243869091;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
