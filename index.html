@@ -3335,6 +3335,7 @@ function docGenerateDialog(t,rec){
     var v=docDefaultValue(n.key,t,rec);
     var id="dg_"+n.key.replace(/[^\w]/g,"_");
     if(n.kind==="name") return '<div><label class="lbl" for="'+id+'">'+esc(n.label)+'</label><input class="fld" id="'+id+'" data-key="'+esc(n.key)+'" list="dg_names" value="'+esc(v)+'" placeholder="Digite ou escolha o nome"><datalist id="dg_names">'+names.map(function(x){return '<option value="'+esc(x)+'">';}).join("")+"</datalist></div>";
+    if(n.kind==="signer") return sgBoxHtml(n.key.slice(4));
     if(n.kind==="church") return '<div><label class="lbl" for="'+id+'">'+esc(n.label)+'</label><input class="fld" id="'+id+'" data-key="'+esc(n.key)+'" list="dg_churches" value="'+esc(v)+'" placeholder="Digite ou escolha a igreja">'+churchDatalist("dg_churches")+"</div>";
     return '<div><label class="lbl" for="'+id+'">'+esc(n.label)+'</label><input class="fld" id="'+id+'" data-key="'+esc(n.key)+'" value="'+esc(v)+'"></div>';
   }).join("");
@@ -8706,7 +8707,7 @@ A.letters=function(pre){
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_cp">Complemento (entra depois dos cargos e funções)</label><textarea class="fld" id="lt_cp" rows="2" placeholder="Ex.: É REPRESENTANTE DO MECRI."></textarea></div>'+
         '<div><label class="lbl" for="lt_dt">Data de emissão</label><input class="fld" type="date" id="lt_dt" value="'+todayISO()+'"></div><div><label class="lbl" for="lt_ci">Cidade</label><input class="fld" id="lt_ci" value="'+esc(c.city)+'"></div>'+
         '<div style="grid-column:1/-1;font-weight:900;margin-top:.3rem">✍️ Assinaturas</div>'+
-        ["dir","sec"].map(function(k){var sel=c["last_"+k]||"",su=findUser(sel),re=k==="dir"?/dirig/i:/secret/i;return '<div style="grid-column:1/-1;display:grid;gap:.3rem;border:1px solid #e7e5e4;border-radius:12px;padding:.55rem"><label class="lbl" for="lt_'+k+'">'+(k==="dir"?"Assina como dirigente":"Assina como secretário(a)")+'</label><select class="fld" id="lt_'+k+'" data-lt-sig="'+k+'">'+ltSignerOpts(sel,re)+'</select><div class="safe-grid-sm"><div style="grid-column:1/-1"><input class="fld" id="lt_'+k+'n" placeholder="Nome como sai na carta" value="'+esc(su?ltSignerName(su):"")+'"></div><div><input class="fld" id="lt_'+k+'f" placeholder="Função (ex.: 2º DIRIGENTE)" value="'+esc(su?ltFunc(su,re):"")+'"></div><div><input class="fld" id="lt_'+k+'p" placeholder="Telefone" value="'+esc(su?ltPhone(su):"")+'"></div></div></div>';}).join("")+
+        ["dir","sec"].map(function(k){var v=sgDefault(k),D=sgData(v);return '<div style="grid-column:1/-1;display:grid;gap:.3rem;border:1px solid #e7e5e4;border-radius:12px;padding:.55rem"><label class="lbl" for="lt_'+k+'">'+(k==="dir"?"Assina como dirigente (diretoria da igreja)":"Assina como secretário(a) (diretoria da igreja)")+'</label><select class="fld" id="lt_'+k+'" data-lt-sig="'+k+'">'+sgOptions(k,v)+'</select><div class="safe-grid-sm"><div style="grid-column:1/-1"><input class="fld" id="lt_'+k+'n" placeholder="Nome como sai na carta" value="'+esc(D.name)+'"></div><div><input class="fld" id="lt_'+k+'f" placeholder="Função na diretoria" value="'+esc(D.func)+'"></div><div><input class="fld" id="lt_'+k+'p" placeholder="Telefone" value="'+esc(D.phone)+'"></div></div></div>';}).join("")+
         '</div><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft" data-lt="prev" style="flex:0 0 auto;width:auto">👁 Prévia</button><button type="button" class="btn-main" data-lt="pdf" style="flex:1">📄 Gerar carta (PDF)</button></div><div data-lt-prev></div>':"")+
         '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-lt="cfg" style="width:auto">⚙️ Ajustar no papel timbrado</button><button type="button" class="btn-soft btn-sm" data-lt="log" style="width:auto">📜 Cartas emitidas</button></div>';
     }
@@ -8718,9 +8719,8 @@ A.letters=function(pre){
       var ob=g("#lt_ob"),cp=g("#lt_cp");ob=[ob,cp].filter(Boolean).map(function(s){s=s.replace(/\s+/g," ").trim();return /[.!?]$/.test(s)?s:s+".";}).join(" ").toUpperCase();
       return {kind:st.kind,body:g("#lt_bd")||LT_BODY_DEF,u:u,photo:u.photo||"",treat:g("#lt_tr").toUpperCase(),code:g("#lt_cd"),origem:g("#lt_or"),validade:g("#lt_va"),destino:g("#lt_de"),prezado:g("#lt_pz").toUpperCase(),bullets:B,obs:ob,date:g("#lt_dt")||todayISO(),city:g("#lt_ci"),dir:sigFrom("dir"),sec:sigFrom("sec"),num:withNum?ltNextNum(st.kind,g("#lt_dt")||todayISO()):"PRÉVIA"};}
     draw();
-    d.addEventListener("change",function(e){var s=e.target.closest("[data-lt-sig]");if(!s) return;var k=s.getAttribute("data-lt-sig");
-      if(s.value==="__all"){memberPick(k==="dir"?"Quem assina como dirigente":"Quem assina como secretário(a)",function(id){c["last_"+k]=id;privTouch();var keep={};["tr","cd","or","va","de","pz","ob","cp","dt","ci","dirn","dirf","dirp","secn","secf","secp"].forEach(function(i){var el=d.querySelector("#lt_"+i);if(el) keep[i]=el.value;});var b1=d.querySelector("#lt_b1").checked,b2=d.querySelector("#lt_b2").checked;draw();Object.keys(keep).forEach(function(i){if(i.indexOf(k)===0) return;var el=d.querySelector("#lt_"+i);if(el) el.value=keep[i];});d.querySelector("#lt_b1").checked=b1;d.querySelector("#lt_b2").checked=b2;});s.value=c["last_"+k]||"";return;}
-      var u=findUser(s.value),re=k==="dir"?/dirig/i:/secret/i;d.querySelector("#lt_"+k+"n").value=u?ltSignerName(u):"";d.querySelector("#lt_"+k+"f").value=u?ltFunc(u,re):"";d.querySelector("#lt_"+k+"p").value=u?ltPhone(u):"";if(u){c["last_"+k]=u.id;privTouch();}});
+    d.addEventListener("change",function(e){var s=e.target.closest("[data-lt-sig]");if(!s) return;var k=s.getAttribute("data-lt-sig");var D=s.value&&s.value!=="__manual"?sgData(s.value):{name:"",func:"",phone:""};
+      d.querySelector("#lt_"+k+"n").value=D.name;d.querySelector("#lt_"+k+"f").value=D.func;d.querySelector("#lt_"+k+"p").value=D.phone;if(s.value&&s.value!=="__manual"){c["sig_"+k]=s.value;privTouch();}if(s.value==="__manual") d.querySelector("#lt_"+k+"n").focus();});
     d.addEventListener("click",function(e){var t=e.target.closest("[data-lk]");if(t){st.kind=t.getAttribute("data-lk");draw();return;}
       var b=e.target.closest("[data-lt]");if(!b) return;var a=b.getAttribute("data-lt");
       if(a==="pick") memberPick("Carta para qual membro?",function(id){st.uid=id;draw();});
@@ -8781,6 +8781,51 @@ document.addEventListener("focusout",function(e){if(e.target===SELG.el) SELG.at=
 function selectIsOpen(){return !!(SELG.at&&Date.now()-SELG.at<20000&&SELG.el&&document.body.contains(SELG.el)&&document.activeElement===SELG.el);}
 var _renderBeforeSelGuard=render;
 render=function(){if(selectIsOpen()){clearTimeout(SELG.t);SELG.t=setTimeout(function(){render();},700);return;}clearTimeout(SELG.t);return _renderBeforeSelGuard.apply(this,arguments);};
+/* ===================== ASSINANTES DE DOCUMENTOS: diretoria da igreja e líderes de departamento ===================== */
+var SIGN_GROUPS={dir:{l:"Dirigente da igreja",re:/dirig/i,src:"church"},sec:{l:"Secretário(a) da igreja",re:/secret/i,src:"church"},lid:{l:"Líder do departamento",re:/l[ií]der|diretor|represent|superint/i,src:"dept"}};
+function sgMemberOf(e){var c=String(e.memberCodeRef||"").replace(/\D/g,"");var u=c?state.users.filter(function(x){return String(x.memberCode||"").replace(/\D/g,"")===c;})[0]:null;return u||findMemberByName(e.name)||null;}
+function sgEntries(group){
+  var G=SIGN_GROUPS[group],out=[];
+  if(G.src==="church"){(state.directorate||[]).forEach(function(e){if(e&&e.name) out.push({v:"dir:"+e.id,role:e.role||"",name:e.name,phone:e.phone||"",e:e,grp:"Diretoria da igreja"});});}
+  else{(state.departments||[]).forEach(function(dp){(dp.team||[]).forEach(function(t,i){if(t&&t.name) out.push({v:"dep:"+dp.id+":"+i,role:t.role||"",name:t.name,phone:t.phone||"",e:t,grp:dp.name,dep:dp});});});}
+  var a=out.filter(function(x){return G.re.test(x.role);}),b=out.filter(function(x){return !G.re.test(x.role);});
+  return a.concat(b);
+}
+function sgFind(v){if(!v) return null;var p=String(v).split(":");
+  if(p[0]==="dir"){var e=(state.directorate||[]).filter(function(x){return x.id===p[1];})[0];return e&&e.name?{v:v,role:e.role||"",name:e.name,phone:e.phone||"",e:e}:null;}
+  if(p[0]==="dep"){var dp=(state.departments||[]).filter(function(x){return x.id===p[1];})[0],t=dp&&(dp.team||[])[+p[2]];return t&&t.name?{v:v,role:t.role||"",name:t.name,phone:t.phone||"",e:t,dep:dp}:null;}
+  return null;}
+/* dados para assinatura: nome com o cargo ministerial (Pastor, Evangelista…), função = SOMENTE a função naquela diretoria */
+function sgData(v){var x=sgFind(v);if(!x) return {name:"",func:"",phone:""};var u=sgMemberOf(x.e),cg="";
+  try{cg=u?ltCargo(u):"";}catch(e){}
+  var nm=properCase(x.name);if(cg&&nm.toLowerCase().indexOf(cg.toLowerCase())!==0) nm=properCase(cg)+" "+nm;
+  var fn=String(x.role||"").toUpperCase(),sx=u?ltSexo(u):"";if(/^m/i.test(sx)) fn=fn.replace(/\(A\)/g,"");else if(/^f/i.test(sx)) fn=fn.replace(/O\(A\)/g,"A").replace(/\(A\)/g,"A").replace(/º/g,"ª");
+  return {name:nm,func:fn,phone:x.phone||(u?ltPhone(u):""),user:u};}
+function sgDefault(group){var c=ltCfg(),k="sig_"+group;if(c[k]&&sgFind(c[k])) return c[k];var E=sgEntries(group);if(group==="dir"){var d=E.filter(function(x){return /^dirigente$/i.test(x.role.trim());})[0];if(d) return d.v;}if(group==="sec"){var s=E.filter(function(x){return /^1/.test(x.role)&&/secret/i.test(x.role);})[0];if(s) return s.v;}return E[0]?E[0].v:"";}
+function sgOptions(group,sel,depId){
+  var E=sgEntries(group);if(depId) E=E.filter(function(x){return x.dep&&x.dep.id===depId;});
+  var byG={};E.forEach(function(x){(byG[x.grp]=byG[x.grp]||[]).push(x);});
+  return '<option value="">— escolher —</option>'+Object.keys(byG).map(function(g){return '<optgroup label="'+esc(g)+'">'+byG[g].map(function(x){return '<option value="'+esc(x.v)+'"'+(x.v===sel?" selected":"")+">"+esc(x.role+" — "+properCase(x.name))+"</option>";}).join("")+"</optgroup>";}).join("")+'<option value="__manual">Outra pessoa (digitar)</option>';
+}
+/* ---------- cartas: assinaturas pela diretoria da igreja ---------- */
+ltSignerOpts=function(sel,re){var g=re&&re.test("secretário")?"sec":"dir";return sgOptions(g,sel);};
+/* ---------- modelos de documento: novas fontes de assinatura ---------- */
+var _docSourcesBase=docSources;
+docSources=function(){var o=_docSourcesBase();Object.keys(SIGN_GROUPS).forEach(function(g){var L=SIGN_GROUPS[g].l;o.push(["ass."+g+".nome","Assina — "+L+": nome"],["ass."+g+".funcao","Assina — "+L+": função"],["ass."+g+".telefone","Assina — "+L+": telefone"]);});return o;};
+var _docNeedBase=docNeededInputs;
+docNeededInputs=function(t){var need=_docNeedBase(t).filter(function(n){return n.key.indexOf("ass.")!==0;}),seen={};
+  function addG(g){if(seen[g]) return;seen[g]=1;need.push({key:"ass:"+g,label:"Quem assina como "+SIGN_GROUPS[g].l.toLowerCase(),kind:"signer"});}
+  (t.els||[]).forEach(function(e){var m=String(e.src||"").match(/^ass\.(dir|sec|lid)\./);if(m) addG(m[1]);if(e.src==="texto"){var tx=String(e.text||"");if(/\{(assina_dirigente|funcao_dirigente|telefone_dirigente)\}/i.test(tx)) addG("dir");if(/\{(assina_secretario|funcao_secretario|telefone_secretario)\}/i.test(tx)) addG("sec");if(/\{(assina_lider|funcao_lider|telefone_lider)\}/i.test(tx)) addG("lid");}});
+  return need;};
+var _docFillBase=docFillText;
+docFillText=function(txt,vals){var map={dirigente:"dir",secretario:"sec",lider:"lid"};var s=String(txt||"").replace(/\{(assina|funcao|telefone)_(dirigente|secretario|lider)\}/gi,function(m,a,w){var g=map[w.toLowerCase()],k={assina:"nome",funcao:"funcao",telefone:"telefone"}[a.toLowerCase()];return vals["ass."+g+"."+k]||"";});return _docFillBase(s,vals);};
+/* no gerador: troca a caixa de texto do assinante por lista da diretoria/departamentos */
+document.addEventListener("change",function(e){var s=e.target;if(!s||!s.matches||!s.matches("select[data-sg-group]")) return;var g=s.getAttribute("data-sg-group");
+  if(s.value&&s.value!=="__manual"){var c=ltCfg();c["sig_"+g]=s.value;privTouch();}
+  var box=s.closest("[data-sg-box]");if(!box) return;var D=s.value==="__manual"?{name:"",func:"",phone:""}:sgData(s.value);
+  [["n","name"],["f","func"],["p","phone"]].forEach(function(p){var i=box.querySelector('[data-sg-f="'+p[0]+'"]');if(i) i.value=D[p[1]]||"";});});
+function sgBoxHtml(g,depId){var v=sgDefault(g),D=sgData(v);return '<div data-sg-box="'+g+'" style="display:grid;gap:.3rem;border:1px solid #e7e5e4;border-radius:12px;padding:.55rem"><label class="lbl">✍️ Quem assina como '+esc(SIGN_GROUPS[g].l.toLowerCase())+'</label><select class="fld" data-sg-group="'+g+'">'+sgOptions(g,v,depId)+'</select><div class="safe-grid-sm"><div style="grid-column:1/-1"><input class="fld" data-sg-f="n" data-key="ass.'+g+'.nome" placeholder="Nome como sai no documento" value="'+esc(D.name)+'"></div><div><input class="fld" data-sg-f="f" data-key="ass.'+g+'.funcao" placeholder="Função" value="'+esc(D.func)+'"></div><div><input class="fld" data-sg-f="p" data-key="ass.'+g+'.telefone" placeholder="Telefone" value="'+esc(D.phone)+'"></div></div></div>';}
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -11903,7 +11948,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.26.2";var APP_BUILD=1796184280319;
+var APP_VERSION="4.27.0";var APP_BUILD=1796184890665;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
