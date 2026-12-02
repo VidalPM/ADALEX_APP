@@ -2222,6 +2222,7 @@ function pickFile(cb,profile){
 
 /* ---------- permissions ---------- */
 function can(key,roleId){
+  if(!roleId&&PERM_MANAGE.some(function(x){return x.k===key;})) return isMasterSession();
   var explicit=!!roleId;
   roleId=roleId||session.role;
   var ro=roleObj(roleId);
@@ -2244,8 +2245,10 @@ function visible(vis,roleId,dep){
   if(min===undefined) return true;
   return (ro.level||0)>=min;
 }
+/* v4.32.1: gestão do app somente na senha master */
+function isMasterSession(){return !!(session&&session.identified!==false&&session.role==="admin_geral"&&!session.readOnly);}
 function canAdmin(){
-  return session.role==="admin_geral"||roleLevel(session.role)>=4||can("verDiretoriaAdmin")||can("gerenciarPix")||can("gerenciarIdentidade")||can("gerenciarUsuarios")||can("gerenciarCultos")||can("gerenciarAvisosLinks")||can("gerenciarPaginas");
+  return isMasterSession();
 }
 function canAccessAdminPanel(){return canAdmin();}
 function isManager(){return canAccessAdminPanel();}
@@ -9059,7 +9062,6 @@ function acctPageCatalog(){
   var L0=[["home","🏠","Início"],["prayer","🙏","Oração"],["secretaria","📁","Secretaria"],["tesouraria","💰","Tesouraria"],["ebd","📖","EBD"],["diretoria","👔","Diretoria"]];
   (state.departments||[]).forEach(function(d){if(deptHasPage(d)) L0.push(["dep:"+d.id,DEP_ICONS[d.icon]||"🏛️",deptShortName(d)]);});
   (state.customPages||[]).forEach(function(p){L0.push(["cp:"+p.id,p.icon||"📄",p.title+(p.active?"":" (oculta)")]);});
-  L0.push(["admin-panel","⚙️","Painel Gestor (conforme o cargo)"]);
   return L0;}
 function acctPageLabel(k){var x=acctPageCatalog().filter(function(p){return p[0]===k;})[0];return x?x[1]+" "+x[2]:k;}
 /* sessão em modo conta */
@@ -9101,7 +9103,7 @@ function loginAcct(a,pass){
     var role=a.role||"membro",shown=usr||{id:null,name:a.name,role:role,photo:"",memberCode:""};
     previewLogin(shown,role,false,"acct");
     if(ui.welcomePreview){ui.welcomePreview.realRole=role;ui.welcomePreview.acct=a.id;ui.welcomePreview.acctName=a.name;}render();}
-  if(a.identify===false) return finish(null);
+  if(a.identify===false&&a.teamOnly===false) return finish(null);
   openDialog('<div style="padding:1.25rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:1.8rem">'+esc(a.icon||"🔑")+'</div><div style="font-weight:900;font-size:1.05rem">Conta: '+esc(a.name)+'</div><p class="help" style="margin:0">Senha correta. Agora digite <b>seu código de membro</b> (ou CPF) para sabermos quem está acessando.</p>'+
     '<input class="fld" id="ac_code" inputmode="numeric" autocomplete="off" placeholder="Código de membro ou CPF" style="text-align:center;font-size:1.1rem;min-height:52px"><button class="btn-main" id="ac_go">Continuar</button></div>',function(d){
     var inp=d.querySelector("#ac_code");setTimeout(function(){try{inp.focus();}catch(e){}},120);
@@ -9109,6 +9111,7 @@ function loginAcct(a,pass){
       var usr=dg.length>=9?state.users.find(function(u){return cpfMatches(u.cpf,dg);}):state.users.find(function(u){var c=String(u.memberCode||"").replace(/\D/g,"");return c&&(c===dg||parseInt(c,10)===parseInt(dg,10));});
       if(!usr){toast("Código não encontrado no cadastro de membros.","error");return;}
       if(isUnder12(usr)){toast(MINOR_MSG,"error");return;}
+      if(a.teamOnly!==false&&(a.pages||[]).some(acctRestricted)&&!(a.pages||[]).some(function(p){return acctRestricted(p)&&acctTeamOk(p,usr);})){toast(String(usr.name||"").split(" ")[0]+", você não faz parte da equipe de "+a.name+". Peça para ser incluído(a) na equipe ou entre com seu CPF/código.","error");return;}
       d._allowClose=true;d.close();finish(usr);}
     d.querySelector("#ac_go").addEventListener("click",go);inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}});
   });
@@ -9123,7 +9126,7 @@ function acctSyncDeptPins(){var D=state.church.deptPins=state.church.deptPins||{
 A.accounts=function(){
   if(!(session.role==="admin_geral"||roleLevel(session.role)>=4)||isReadOnly()){toast("Somente o administrador (senha master) gerencia as contas.","error");return;}
   var edit=null;
-  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.4rem">🔑 Contas de acesso</div><div class="help" style="margin:0">Cada conta tem <b>uma senha</b> e abre <b>somente as páginas marcadas</b>. Dentro delas, aparecem os atalhos do cargo da conta. Quem entra informa o código de membro, e as liberações especiais do cadastro da pessoa também valem.<br>Sem mudanças: <b>senha master</b> abre tudo • <b>CPF/código</b> entra como membro • <b>nome completo</b> entra como visitante.</div><div data-al></div></div>',function(d){
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.4rem">🔑 Contas de acesso</div><div class="help" style="margin:0">Cada conta tem <b>uma senha padrão</b>, compartilhada com a equipe, e abre <b>somente as páginas marcadas</b> + a tela comum dos membros. Dentro delas, aparecem os atalhos do cargo da conta. Quem entra informa o código de membro, e as liberações especiais do cadastro da pessoa também valem.<br>Sem mudanças: <b>senha master</b> abre tudo • <b>CPF/código</b> entra como membro • <b>nome completo</b> entra como visitante.</div><div data-al></div></div>',function(d){
     d._guard=EDIT_GUARD_MSG;
     function rowView(a){return '<div class="card" style="display:flex;gap:.55rem;align-items:center;padding:.6rem"><div style="font-size:1.5rem">'+esc(a.icon||"🔑")+'</div><div style="flex:1;min-width:0"><b>'+esc(a.name)+'</b>'+(a.active===false?' <span class="pill b-amber" style="font-size:.6rem">desativada</span>':"")+(!a.pass?' <span class="pill b-amber" style="font-size:.6rem">sem senha</span>':"")+
       '<div class="help" style="margin:0">Cargo: '+esc(roleObj(a.role).label||a.role)+" • "+((a.pages||[]).length?(a.pages||[]).map(acctPageLabel).map(esc).join(", "):"nenhuma página")+'</div></div><button type="button" class="btn-soft btn-sm" data-ac="edit" data-id="'+esc(a.id)+'" style="width:auto">✏️</button></div>';}
@@ -9133,15 +9136,16 @@ A.accounts=function(){
         '<div><label class="lbl">Senha da conta</label><input class="fld" data-f="pass" type="text" autocomplete="off" placeholder="'+(a.pass?"•••• (deixe em branco para manter)":"Mínimo 4 caracteres")+'"></div>'+
         '<div><label class="lbl">Cargo (define os atalhos e o que pode fazer dentro das páginas)</label><select class="fld" data-f="role">'+roles.map(function(r){return '<option value="'+esc(r.id)+'"'+(r.id===a.role?" selected":"")+">"+esc(r.label||r.id)+"</option>";}).join("")+"</select></div>"+
         '<div><label class="lbl">Páginas que esta conta abre</label><div class="safe-grid-sm" style="gap:.3rem">'+cat.map(function(p){var on=(a.pages||[]).indexOf(p[0])>=0;return '<label style="display:flex;gap:.45rem;align-items:center;border:1px solid #e7e5e4;border-radius:10px;padding:.4rem .5rem;font-size:.84rem;cursor:pointer"><input type="checkbox" data-pg="'+esc(p[0])+'"'+(on?" checked":"")+' style="width:18px;height:18px;flex:0 0 auto"> '+esc(p[1])+" "+esc(p[2])+"</label>";}).join("")+"</div></div>"+
-        '<label style="display:flex;gap:.45rem;align-items:center;font-size:.85rem"><input type="checkbox" data-f="identify"'+(a.identify!==false?" checked":"")+' style="width:18px;height:18px"> Pedir o código de membro de quem entra (recomendado: registra quem acessou e soma as liberações do cadastro)</label>'+
+        '<label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.85rem;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:.5rem"><input type="checkbox" data-f="teamOnly"'+(a.teamOnly!==false?" checked":"")+' style="width:18px;height:18px;flex:0 0 auto;margin-top:.1rem"><span><b>Senha padrão da equipe</b> — só entra quem está cadastrado na equipe (departamento: líder e equipe; Secretaria, Tesouraria e EBD: diretoria da igreja). Quem sair da equipe perde o acesso na hora.'+(a.pages||[]).filter(acctRestricted).map(function(p){var n=acctTeamNames(p);return '<br><span class="help" style="margin:0">'+esc(acctPageLabel(p))+": "+(n.length?n.map(esc).join(", "):"<i>ninguém cadastrado ainda</i>")+"</span>";}).join("")+'</span></label>'+
+        '<label style="display:flex;gap:.45rem;align-items:center;font-size:.85rem"><input type="checkbox" data-f="identify"'+(a.identify!==false?" checked":"")+' style="width:18px;height:18px"> Pedir o código de membro de quem entra (obrigatório com a senha da equipe)</label>'+
         '<label style="display:flex;gap:.45rem;align-items:center;font-size:.85rem"><input type="checkbox" data-f="active"'+(a.active!==false?" checked":"")+' style="width:18px;height:18px"> Conta ativa</label>'+
         '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-main btn-sm" data-ac="ok" data-id="'+esc(a.id)+'" style="flex:1">💾 Salvar conta</button><button type="button" class="btn-soft btn-sm" data-ac="cancel" style="width:auto">Cancelar</button>'+(a._new?"":'<button type="button" class="btn-soft btn-sm" data-ac="del" data-id="'+esc(a.id)+'" style="width:auto;color:#b91c1c">🗑 Excluir</button>')+"</div></div>";}
     function draw(){var L2=acctList();d.querySelector("[data-al]").innerHTML='<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-main btn-sm" data-ac="add" style="width:auto">➕ Nova conta</button><button type="button" class="btn-soft btn-sm" data-ac="adddeps" style="width:auto">🏛️ Criar uma conta para cada departamento</button></div>'+
       '<div style="display:grid;gap:.45rem;margin-top:.5rem">'+(L2.length?L2.map(function(a){return a.id===edit?rowEdit(a):rowView(a);}).join(""):'<div class="help">Nenhuma conta ainda.</div>')+"</div>";}
     d.addEventListener("click",function(e){var b=e.target.closest("[data-ac]");if(!b) return;var act=b.getAttribute("data-ac"),id=b.getAttribute("data-id");
-      if(act==="add"){var n={id:"ac"+Date.now(),name:"",icon:"🔑",pass:"",role:"lideranca",pages:[],identify:true,active:true,_new:1};acctList().push(n);edit=n.id;draw();return;}
-      if(act==="adddeps"){var made=0;(state.departments||[]).forEach(function(dp){if(!deptHasPage(dp)) return;var pk="dep:"+dp.id;if(acctList().some(function(a){return (a.pages||[]).length===1&&a.pages[0]===pk;})) return;
-          acctList().push({id:"acd_"+dp.id,name:deptShortName(dp),icon:DEP_ICONS[dp.icon]||"🏛️",pass:"",role:state.roles.some(function(r){return r.id==="lideranca";})?"lideranca":"membro",pages:[pk],identify:true,active:true});made++;});
+      if(act==="add"){var n={id:"ac"+Date.now(),name:"",icon:"🔑",pass:"",role:"lideranca",pages:["home"],identify:true,teamOnly:true,active:true,_new:1};acctList().push(n);edit=n.id;draw();return;}
+      if(act==="adddeps"){var made=0;(state.departments||[]).forEach(function(dp){if(!deptHasPage(dp)) return;var pk="dep:"+dp.id;if(acctList().some(function(a){return (a.pages||[]).filter(function(p){return p!=="home";}).join()===pk;})) return;
+          acctList().push({id:"acd_"+dp.id,name:deptShortName(dp),icon:DEP_ICONS[dp.icon]||"🏛️",pass:"",role:state.roles.some(function(r){return r.id==="lideranca";})?"lideranca":"membro",pages:["home",pk],identify:true,teamOnly:true,active:true});made++;});
         save();draw();toast(made?made+" conta(s) criada(s). Defina a senha de cada uma (✏️).":"Todos os departamentos já têm conta.",made?"success":"");return;}
       if(act==="edit"){edit=id;draw();return;}
       if(act==="cancel"){state.church.accounts=acctList().filter(function(a){return !a._new;});edit=null;draw();return;}
@@ -9152,7 +9156,7 @@ A.accounts=function(){
         if(!pages.length){toast("Marque ao menos uma página.","error");return;}
         if(pw){if(pw.length<4){toast("A senha precisa ter ao menos 4 caracteres.","error");return;}if(acctPassInUse(pw,a.id)){toast("Essa senha já é usada por outro acesso. Escolha outra.","error");return;}a.pass=passHash(pw);}
         else if(!a.pass){toast("Defina a senha da conta.","error");return;}
-        a.name=name;a.icon=g("icon").value.trim()||"🔑";a.role=g("role").value;a.pages=pages;a.identify=g("identify").checked;a.active=g("active").checked;delete a._new;
+        a.name=name;a.icon=g("icon").value.trim()||"🔑";a.role=g("role").value;a.pages=pages;a.teamOnly=g("teamOnly").checked;a.identify=a.teamOnly||g("identify").checked;a.active=g("active").checked;delete a._new;
         acctSyncDeptPins();save();edit=null;draw();toast("Conta salva.","success");}
     });
     d.addEventListener("close",function(){state.church.accounts=acctList().filter(function(a){return !a._new;});});
@@ -9164,6 +9168,37 @@ deptPinsCardHtml=function(){return accountsCardHtml();};
 TOOL_CATALOG.push({k:"accounts",g:"gestor",ic:"🔑",t:"Contas de acesso",s:"Uma senha por área, só com as suas páginas",act:"accounts",ok:function(){return canAccessAdminPanel()&&(session.role==="admin_geral"||roleLevel(session.role)>=4);}});
 
 function acctBarHtml(){var a=acctSession(),u=sessionUser(),A2=acctAllowed()||[];return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .7rem;flex-wrap:wrap"><span style="font-size:1.25rem">'+esc(a.icon||"🔑")+'</span><span style="flex:1;min-width:0;font-size:.85rem"><b>Conta: '+esc(a.name)+'</b>'+(u?'<br><span class="help" style="margin:0">'+esc(u.name)+"</span>":"")+"</span>"+(A2.length>1&&!acctPageOk("home")&&ui.page!==acctFirstPage()?'<button type="button" class="btn-soft btn-sm" data-go-home style="width:auto">↩ Início da conta</button>':"")+'<button type="button" class="btn-soft btn-sm" data-act="lockApp" style="width:auto">🔒 Sair</button></div>';}
+/* ===== v4.33 — contas com senha padrão da equipe: só entra quem está na equipe cadastrada ===== */
+function tmNorm(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\b(pr|pb|ev|dc|diac|coop|miss|pra|ir|irma|irmao)\.?\s+/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
+function tmSamePerson(name,code,u){if(!u) return false;var uc=String(u.memberCode||"").replace(/\D/g,""),c=String(code||"").replace(/\D/g,"");if(c&&uc&&parseInt(c,10)===parseInt(uc,10)) return true;
+  var a=tmNorm(name),b=tmNorm(u.name);if(!a||!b) return false;if(a===b) return true;var A=a.split(" "),B=b.split(" ");return A.length>=2&&A[0]===B[0]&&B.indexOf(A[A.length-1])>0&&A.every(function(t){return t.length<3||B.indexOf(t)>=0;});}
+var TM_DIR_RE={secretaria:/secret/i,tesouraria:/tesour|cont[aá]b|financ/i,ebd:/ensino|superint|ebd/i,diretoria:/./};
+function tmDirMatch(page,u){var re=TM_DIR_RE[page];if(!re) return false;return (state.directorate||[]).some(function(e){return e&&e.name&&(re.test(e.role||"")||e.id==="dirigente"||e.id==="vice_dirigente")&&tmSamePerson(e.name,e.memberCodeRef,u);});}
+function tmDeptMatch(d,u){if(!d) return false;if(d.leader&&tmSamePerson(d.leader,"",u)) return true;return (d.team||[]).some(function(t){return t&&tmSamePerson(t.name,t.memberCodeRef,u);});}
+/* a pessoa pode usar esta página da conta? */
+function acctTeamOk(page,u){
+  if(page.indexOf("dep:")===0){var d=(state.departments||[]).filter(function(x){return x.id===page.slice(4);})[0];return tmDeptMatch(d,u);}
+  if(page==="ebd"&&(state.departments||[]).some(function(d){return /escola b[ií]blica/i.test(d.name||"")&&tmDeptMatch(d,u);})) return true;
+  if(TM_DIR_RE[page]) return tmDirMatch(page,u);
+  return true; /* início, oração e páginas personalizadas: comuns */
+}
+function acctRestricted(page){return page.indexOf("dep:")===0||!!TM_DIR_RE[page];}
+function acctTeamNames(page){var out=[];
+  if(page.indexOf("dep:")===0){var d=(state.departments||[]).filter(function(x){return x.id===page.slice(4);})[0];if(d){if(d.leader) out.push(d.leader);(d.team||[]).forEach(function(t){if(t.name&&out.indexOf(t.name)<0) out.push(t.name);});}return out;}
+  var re=TM_DIR_RE[page];if(re) (state.directorate||[]).forEach(function(e){if(e.name&&(re.test(e.role||"")||e.id==="dirigente"||e.id==="vice_dirigente")&&out.indexOf(e.name)<0) out.push(e.name);});
+  if(page==="ebd") (state.departments||[]).forEach(function(d){if(/escola b[ií]blica/i.test(d.name||"")) (d.team||[]).forEach(function(t){if(t.name&&out.indexOf(t.name)<0) out.push(t.name);});});
+  return out;}
+/* padroniza as contas existentes: equipe + tela comum dos membros */
+(function(){var _al=acctList;acctList=function(){var L2=_al(),c=state.church;if(!c._acctV2){c._acctV2=true;L2.forEach(function(a){if(a.teamOnly==null) a.teamOnly=true;a.identify=true;if((a.pages||[]).indexOf("home")<0) (a.pages=a.pages||[]).unshift("home");});}return L2;};})();
+acctAllowed=function(){var a=acctSession();if(!a) return null;var u=sessionUser();
+  var A2=(a.pages||[]).filter(function(p){return !(a.teamOnly!==false&&acctRestricted(p))||acctTeamOk(p,u);});
+  if(u){var pm=u.perms||{},pg=u.pages||{};Object.keys(ACCT_PERM_PAGE).forEach(function(k){if(pm[k]===true&&A2.indexOf(ACCT_PERM_PAGE[k])<0) A2.push(ACCT_PERM_PAGE[k]);});Object.keys(pg).forEach(function(id){if(pg[id]===true&&A2.indexOf("cp:"+id)<0) A2.push("cp:"+id);});}
+  if(!A2.length) A2=["home"];
+  return A2;};
+acctFirstPage=function(){var A2=acctAllowed()||["home"];var r=A2.filter(function(p){return acctRestricted(p);});return r[0]||(A2.indexOf("home")>=0?"home":A2[0]);};
+/* aviso quando a pessoa sai da equipe com o app aberto */
+(function(){var _r=render;render=function(){if(session&&session.identified&&session.acct&&!ui.welcomePreview){var a=acctSession(),u=sessionUser();if(a&&a.teamOnly!==false){var has=(a.pages||[]).some(function(p){return acctRestricted(p)&&acctTeamOk(p,u);});if(!has&&!session._acctLost){session._acctLost=true;try{saveSession();}catch(e){}setTimeout(function(){toast("Você não faz mais parte da equipe desta conta. Acesso ao departamento removido.","error");},60);}if(has&&session._acctLost){session._acctLost=false;}}}return _r.apply(this,arguments);};})();
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -12289,7 +12324,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.32.0";var APP_BUILD=1796231782322;
+var APP_VERSION="4.33.0";var APP_BUILD=1796234586159;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
