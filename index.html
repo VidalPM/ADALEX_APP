@@ -7184,7 +7184,7 @@ function drawMemberCard(ctx,ox,oy,k,u,cfg,imgs){
   ctx.strokeStyle="#78716c";ctx.lineWidth=Math.max(1,.2*k);ctx.beginPath();ctx.moveTo(X(3.5),Y(69.5));ctx.lineTo(X(26),Y(69.5));ctx.moveTo(X(29),Y(69.5));ctx.lineTo(X(51.5),Y(69.5));ctx.stroke();
   ctx.textAlign="center";ctx.fillStyle="#1c1917";
   function fitName(t,cxm){var sz=1.9;ctx.font=F(sz,true);while(sz>1.25&&ctx.measureText(t).width>22.5*k){sz-=.05;ctx.font=F(sz,true);}txtFit(ctx,t,22.5*k,1).forEach(function(l){ctx.fillText(l,X(cxm),Y(70.2));});}
-  fitName(cfg.sig1Name||"",14.75);fitName(cfg.sig2Name||"",40.25);ctx.fillStyle="#57534e";ctx.font=F(1.7);ctx.fillText(cfg.sig1Role||"",X(14.75),Y(72.8));ctx.fillText(cfg.sig2Role||"",X(40.25),Y(72.8));ctx.textAlign="left";
+  var _s1=mcSigner(cfg.sig1Name,cfg.sig1Role,"dir"),_s2=mcSigner(cfg.sig2Name,cfg.sig2Role,"sec");fitName(_s1.n,14.75);fitName(_s2.n,40.25);ctx.fillStyle="#57534e";ctx.font=F(1.7);ctx.fillText(_s1.r,X(14.75),Y(72.8));ctx.fillText(_s2.r,X(40.25),Y(72.8));ctx.textAlign="left";
   ctx.fillStyle=kids?kBand:col;ctx.fillRect(X(0),Y(77.5),W*k,2.5*k);
   ctx.restore();
 }
@@ -7239,7 +7239,7 @@ A.memberCardCfg=function(){
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✏️ Modelo da carteira de membro</div><div style="display:flex;gap:.5rem;justify-content:center;background:#e7e5e4;border-radius:10px;padding:.5rem"><canvas data-mcp1 width="330" height="480" style="width:46%;height:auto"></canvas><canvas data-mcp2 width="330" height="480" style="width:46%;height:auto"></canvas></div>'+
     '<div class="safe-grid-sm">'+tf("title","Título (faixa)")+tf("subtitle","Subtítulo (faixa)")+tf("cardTitle","Nome da carteira")+tf("validity","Validade")+tf("kidsTitle","Título da carteira Kids")+tf("kidsSub","Subtítulo Kids")+
     '<div><label class="lbl">Idade limite da Kids (abaixo de)</label><input class="fld" type="number" min="1" max="17" data-mcc="kidsAge" value="'+esc(c.kidsAge)+'"></div><div></div>'+
-    tf("sig1Name","Assinatura 1 — nome")+tf("sig1Role","Assinatura 1 — cargo")+tf("sig2Name","Assinatura 2 — nome")+tf("sig2Role","Assinatura 2 — cargo")+
+    tf("sig1Name","Assinatura 1 — nome (vazio = Dirigente da diretoria)")+tf("sig1Role","Assinatura 1 — cargo (vazio = função na diretoria)")+tf("sig2Name","Assinatura 2 — nome (vazio = 1º Secretário da diretoria)")+tf("sig2Role","Assinatura 2 — cargo (vazio = função na diretoria)")+'<div class="help" style="grid-column:1/-1;margin:0">Os nomes vêm automaticamente do cadastro da <b>Diretoria da igreja</b> (Dirigente e 1º Secretário). Se trocar a diretoria, as carteiras novas já saem com os nomes novos. Digite um nome só se quiser fixar outro.</div>'+
     cf("cMembro","Cor — Membro")+cf("cObreiro","Cor — Obreiro")+cf("cCongregado","Cor — Congregado")+cf("cKidsM","Cor — Kids (meninos)")+cf("cKidsF","Cor — Kids (meninas)")+'</div>'+
     '<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-mcc="watermark"'+(c.watermark!==false?" checked":"")+'> Marca d’água com a logo da AD Alexandra</label>'+
     '<p class="help" style="margin:0">Logos: AD Alexandra = logo do app; selo EBD = logo da carteira da EBD; selo Dizimista = logo da página Tesouraria.</p><button class="btn-main" data-mcc-save>Salvar modelo</button></div>',function(d){
@@ -9326,6 +9326,12 @@ function myAreaHtml(){var u=findUser(session.userId)||{};
 (function(){var _r=render;render=function(){var out=_r.apply(this,arguments);try{if(isPinSession()&&!ui.welcomePreview&&String(ui.page||"home")==="home"){var sec=document.querySelector("#appRoot section");if(sec&&!sec.querySelector("[data-my-area]")){var w=document.createElement("div");w.setAttribute("data-my-area","1");w.innerHTML=myAreaHtml();sec.insertBefore(w,sec.children[1]||null);}}}catch(e){}return out;};})();
 (function(){var _c=loginByCpf;loginByCpf=function(raw){PIN_LOGIN_DIG=String(raw||"").replace(/\D/g,"");return _c(raw);};var _k=loginByCode;loginByCode=function(dg){PIN_LOGIN_DIG=String(dg||"").replace(/\D/g,"");return _k(dg);};})();
 
+/* v4.35: assinaturas da carteira de membro puxadas da diretoria da igreja */
+function mcProper(t){return String(t||"").toLowerCase().replace(/(^|\s)(\S)/g,function(m,a,b){return a+b.toUpperCase();}).replace(/\s(De|Da|Do|Dos|Das|E)\s/g,function(m){return m.toLowerCase();});}
+function mcSigner(name,role,group){name=String(name||"").trim();role=String(role||"").trim();
+  var auto=!name||/^\{(dirigente|secretario|secretário)\}$/i.test(name),d=null;
+  if(auto||!role){try{d=sgData(sgDefault(group));}catch(e){d=null;}}
+  return {n:auto?((d&&d.name)||""):name,r:role||(d&&d.func?mcProper(d.func).replace(/º/g,"º"):"")};}
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -12453,7 +12459,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.34.1";var APP_BUILD=1796238395993;
+var APP_VERSION="4.35.0";var APP_BUILD=1796239213419;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
