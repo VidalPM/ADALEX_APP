@@ -987,6 +987,7 @@ body .lk input.fld.lk-in:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-b
 .ct-box{border-radius:12px;padding:.55rem .7rem;font-size:.82rem;margin-top:.4rem}.ct-box ul{margin:.25rem 0 0;padding-left:1.1rem}.ct-box.bad{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}.ct-box.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}.ct-box.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
 .ct-steps{display:grid;gap:.4rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:.6rem .7rem;font-size:.84rem}.ct-steps>div{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}.ct-steps b{display:inline-flex;width:22px;height:22px;border-radius:999px;background:#0a6fae;color:#fff;align-items:center;justify-content:center;font-size:.75rem;flex:0 0 auto}.ct-steps .btn-sm{width:auto}
 .qf-row{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.45rem}.qf-chip{display:inline-flex;gap:.35rem;align-items:center;padding:.35rem .65rem;border:1px solid #e7e5e4;border-radius:999px;background:#fafaf9;font-size:.82rem;font-weight:700;cursor:pointer;user-select:none;min-height:36px}.qf-chip input{width:18px;height:18px;margin:0}.qf-chip.on{background:#dcfce7;border-color:#86efac;color:#166534}.qf-chip small{font-weight:600;opacity:.8}
+.fc-g{border:1px solid #e7e5e4;border-radius:12px;padding:.45rem;background:#fff;display:grid;gap:.3rem}.fc-row{display:flex;gap:.3rem;align-items:center}.fc-row .btn-sm{flex:0 0 auto;width:34px;padding:.25rem 0}.fc-in{flex:1;min-width:0;padding:.35rem .5rem!important;min-height:38px}.fc-subs{display:grid;gap:.25rem;padding-left:.4rem}.fc-dot{color:#a8a29e;font-size:.85rem;width:1rem;text-align:center;flex:0 0 auto}
 .ie-ov{z-index:940}.ie-head{position:sticky;top:0;z-index:3;display:flex;gap:.5rem;align-items:center;padding:.7rem .85rem;background:var(--p4-card,#fff);border-bottom:1px solid #e7e5e4;border-radius:18px 18px 0 0}.ie-head .btn-sm{flex:0 0 auto;width:auto}
 .va-roles{display:flex;flex-wrap:wrap;gap:.35rem}.va-chip{display:inline-flex;gap:.3rem;align-items:center;padding:.3rem .55rem;border:1px solid #e7e5e4;border-radius:999px;font-size:.8rem;background:#fafaf9;cursor:pointer}
 .ar-list{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;margin-top:.35rem}[data-ar-body]{grid-template-columns:minmax(0,1fr)}[data-ar-body]>div{min-width:0}.ar-row{display:flex;gap:.3rem;align-items:center;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:.35rem .45rem}.ar-row.off{opacity:.5}.ar-lab{flex:1;min-width:0;font-size:.84rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ar-row button{flex:0 0 auto!important;width:36px!important;min-width:36px;padding:.25rem 0!important;margin:0!important}.mgr-bar .btn-sm{flex:0 0 auto;width:auto!important}
@@ -6189,14 +6190,14 @@ function openContribForm(t,after){
     '<div class="card" style="padding:.6rem .7rem;display:flex;gap:.6rem;align-items:center">'+avatar((findUser(t.userId)||{}).photo,t.name,42)+'<div><b>'+esc(t.name)+'</b><div class="help" style="margin:0">Envelope nº '+esc(t.envelope||"—")+'</div></div></div>'+
     '<div class="safe-grid-sm"><div><label class="lbl" for="cf_date">Data</label><input class="fld" type="date" id="cf_date" value="'+todayISO()+'"></div>'+
     '<div><label class="lbl" for="cf_val">Valor (R$)</label><input class="fld" id="cf_val" inputmode="decimal" placeholder="0,00" style="font-size:1.2rem;font-weight:800"></div>'+
-    '<div style="grid-column:1/-1"><label class="lbl" for="cf_type">Tipo de contribuição</label><div style="display:flex;gap:.35rem"><select class="fld" id="cf_type" style="flex:1">'+contribTypes().map(function(x){return "<option>"+esc(x)+"</option>";}).join("")+'</select><button type="button" class="btn-soft btn-sm" data-cf-edit>✏️</button></div></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="cf_type">Tipo de contribuição</label><div style="display:flex;gap:.35rem"><select class="fld" id="cf_type" style="flex:1">'+catOptionsHtml("in","")+'</select><button type="button" class="btn-soft btn-sm" data-cf-edit>✏️</button></div></div>'+
     '<div style="grid-column:1/-1;display:none" data-cf-ed><label class="lbl" for="cf_types">Tipos (um por linha)</label><textarea class="fld" id="cf_types" rows="5">'+esc(contribTypes().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-cf-savetypes style="margin-top:.3rem">Salvar lista</button></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="cf_pay">Forma de recebimento</label><select class="fld" id="cf_pay"><option>Dinheiro (envelope)</option><option>Pix</option><option>Cartão</option><option>Transferência</option><option>Outro</option></select></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="cf_note">Observação (opcional)</label><input class="fld" id="cf_note"></div></div>'+
     '<button class="btn-main" data-cf-save>Salvar lançamento</button></div>',function(d){
     d._guard=EDIT_GUARD_MSG;
     setTimeout(function(){try{d.querySelector("#cf_val").focus();}catch(e){}},150);
-    d.querySelector("[data-cf-edit]").addEventListener("click",function(){var ed=d.querySelector("[data-cf-ed]");ed.style.display=ed.style.display==="none"?"":"none";});
+    d.querySelector("[data-cf-edit]").addEventListener("click",function(){var sl=d.querySelector("#cf_type");finCatsEditor("in",function(){sl.innerHTML=catOptionsHtml("in",sl.value);});});
     d.querySelector("[data-cf-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cf_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cf_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cf-ed]").style.display="none";toast("Tipos salvos.","success");});
     d.querySelector("[data-cf-save]").addEventListener("click",function(){
       var raw=d.querySelector("#cf_val").value.trim().replace(/^R\$\s*/i,""),n=/,/.test(raw)?offNum(raw):(parseFloat(raw)||0),dt=d.querySelector("#cf_date").value;
@@ -6376,7 +6377,7 @@ function openCollectManual(){
     '<div data-cm-who class="card" style="padding:.55rem .7rem;display:none"></div>'+
     '<div class="safe-grid-sm"><div><label class="lbl" for="cm_date">Data</label><input class="fld" type="date" id="cm_date" value="'+todayISO()+'"></div>'+
     '<div><label class="lbl" for="cm_val">Valor (R$)</label><input class="fld" id="cm_val" inputmode="decimal" placeholder="0,00" style="font-size:1.2rem;font-weight:800"></div>'+
-    '<div style="grid-column:1/-1"><label class="lbl" for="cm_type">Tipo de contribuição</label><div style="display:flex;gap:.35rem"><select class="fld" id="cm_type" style="flex:1">'+contribTypes().map(function(x){return "<option>"+esc(x)+"</option>";}).join("")+'</select><button type="button" class="btn-soft btn-sm" data-cm-edit>✏️</button></div></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="cm_type">Tipo de contribuição</label><div style="display:flex;gap:.35rem"><select class="fld" id="cm_type" style="flex:1">'+catOptionsHtml("in","")+'</select><button type="button" class="btn-soft btn-sm" data-cm-edit>✏️</button></div></div>'+
     '<div style="grid-column:1/-1;display:none" data-cm-ed><label class="lbl" for="cm_types">Tipos (um por linha)</label><textarea class="fld" id="cm_types" rows="5">'+esc(contribTypes().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-cm-savetypes style="margin-top:.3rem">Salvar lista</button></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="cm_pay">Forma de recebimento</label><select class="fld" id="cm_pay"><option>Dinheiro (envelope)</option><option>Pix</option><option>Cartão</option><option>Transferência</option><option>Outro</option></select></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="cm_note">Observação (opcional)</label><input class="fld" id="cm_note"></div></div>'+
@@ -6395,7 +6396,7 @@ function openCollectManual(){
     }
     who.addEventListener("input",resolve);who.addEventListener("change",resolve);anon.addEventListener("change",resolve);
     setTimeout(function(){try{who.focus();}catch(e){}},150);
-    d.querySelector("[data-cm-edit]").addEventListener("click",function(){var ed=d.querySelector("[data-cm-ed]");ed.style.display=ed.style.display==="none"?"":"none";});
+    d.querySelector("[data-cm-edit]").addEventListener("click",function(){var sl=d.querySelector("#cm_type");finCatsEditor("in",function(){sl.innerHTML=catOptionsHtml("in",sl.value);});});
     d.querySelector("[data-cm-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cm_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cm_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cm-ed]").style.display="none";toast("Tipos salvos.","success");});
     d.querySelector("[data-cm-save]").addEventListener("click",function(){
       resolve();
@@ -6431,14 +6432,14 @@ A.tesExpense=function(el){
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📤 '+(isNew?"Lançar saída (despesa)":"Editar saída")+'</div><div class="safe-grid-sm">'+
     '<div><label class="lbl" for="ex_date">Data</label><input class="fld" type="date" id="ex_date" value="'+esc(x.date)+'"></div>'+
     '<div><label class="lbl" for="ex_val">Valor (R$)</label><input class="fld" id="ex_val" inputmode="decimal" placeholder="0,00" value="'+(x.value?numBR(x.value,2):"")+'" style="font-size:1.15rem;font-weight:800"></div>'+
-    '<div style="grid-column:1/-1"><label class="lbl" for="ex_cat">Categoria</label><div style="display:flex;gap:.35rem"><select class="fld" id="ex_cat" style="flex:1">'+expenseCats().map(function(c){return "<option"+(c===x.cat?" selected":"")+">"+esc(c)+"</option>";}).join("")+'</select><button type="button" class="btn-soft btn-sm" data-ex-edit>✏️</button></div></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="ex_cat">Categoria</label><div style="display:flex;gap:.35rem"><select class="fld" id="ex_cat" style="flex:1">'+catOptionsHtml("out",x.cat)+'</select><button type="button" class="btn-soft btn-sm" data-ex-edit>✏️</button></div></div>'+
     '<div style="grid-column:1/-1;display:none" data-ex-ed><label class="lbl" for="ex_cats">Categorias de saída (uma por linha)</label><textarea class="fld" id="ex_cats" rows="6">'+esc(expenseCats().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-ex-savecats style="margin-top:.3rem">Salvar categorias</button></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="ex_desc">Descrição / favorecido</label><input class="fld" id="ex_desc" value="'+esc(x.desc||"")+'" placeholder="Ex.: Conta de luz - Copel"></div>'+
     '<div><label class="lbl" for="ex_pay">Forma de pagamento</label><select class="fld" id="ex_pay">'+["Dinheiro","Pix","Cartão","Transferência","Boleto","Outro"].map(function(p){return "<option"+(p===x.pay?" selected":"")+">"+p+"</option>";}).join("")+'</select></div>'+
     '<div><label class="lbl" for="ex_doc">Nº do comprovante / nota</label><input class="fld" id="ex_doc" value="'+esc(x.doc||"")+'"></div></div>'+
     '<button class="btn-main" data-ex-save>Salvar saída</button></div>',function(d){
     d._guard=EDIT_GUARD_MSG;
-    d.querySelector("[data-ex-edit]").addEventListener("click",function(){var ed=d.querySelector("[data-ex-ed]");ed.style.display=ed.style.display==="none"?"":"none";});
+    d.querySelector("[data-ex-edit]").addEventListener("click",function(){var sl=d.querySelector("#ex_cat");finCatsEditor("out",function(){sl.innerHTML=catOptionsHtml("out",sl.value);});});
     d.querySelector("[data-ex-savecats]").addEventListener("click",function(){var L=d.querySelector("#ex_cats").value.split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean);if(!L.length){toast("Informe ao menos uma categoria.","error");return;}priv().expenseCats=L;privTouch();d.querySelector("#ex_cat").innerHTML=L.map(function(c){return "<option>"+esc(c)+"</option>";}).join("");d.querySelector("[data-ex-ed]").style.display="none";toast("Categorias salvas.","success");});
     d.querySelector("[data-ex-save]").addEventListener("click",function(){
       var v=parseMoneyIn(d.querySelector("#ex_val").value),dt=d.querySelector("#ex_date").value;
@@ -7736,8 +7737,8 @@ function tesDashboardHtml(){
   var last=inM.map(function(c){return {d:c.date,at:c.at||"",t:"in",l:(c.type||"Entrada")+(c.name?" • "+c.name:""),v:c.value};}).concat(outM.map(function(x){return {d:x.date,at:x.at||"",t:"out",l:(x.cat||"Saída")+(x.desc?" • "+x.desc:""),v:x.value};})).sort(function(a,b){return (a.d+a.at)<(b.d+b.at)?1:-1;}).slice(0,6);
   var body=kp+
     dashCard("Entradas × saídas — últimos 6 meses",legendHtml(S)+vbars(cats,S,money,moneyK),true)+
-    dashCard("Entradas por tipo",hbars(grp(inM,function(c){return c.type;}),DV.c1,money,6))+
-    dashCard("Saídas por categoria",hbars(grp(outM,function(x){return x.cat;}),DV.c2,money,6))+
+    dashCard("Entradas por tipo",hbars(grp(inM,function(c){return catGroup(c.type);}),DV.c1,money,6))+
+    dashCard("Saídas por categoria",hbars(grp(outM,function(x){return catGroup(x.cat);}),DV.c2,money,6))+
     dashCard("Formas de recebimento",hbars(grp(inM,function(c){return c.pay||"Não informado";}),DV.c1,money,5))+
     dashCard("Saldo em caixa",'<div class="dk-v" style="font-size:1.5rem;color:'+(cash<0?DV.bad:DV.ink)+'">'+(cash<0?"− ":"")+money(Math.abs(cash))+'</div><p class="help" style="margin:.2rem 0 0">Acumulado até o fim de '+esc(ymLabel(ym,true))+(P.cashOpening?" (inclui saldo inicial)":"")+".</p>")+
     dashCard("Últimos lançamentos do mês",last.length?'<div class="dlist">'+last.map(function(x){return '<div><span class="dl-d">'+fmtISO(x.d).slice(0,5)+'</span><span class="dl-t">'+esc(x.l)+'</span><b style="color:'+(x.t==="in"?DV.good:DV.bad)+'">'+(x.t==="in"?"+ ":"− ")+money(+x.v||0)+"</b></div>";}).join("")+"</div>":'<p class="help" style="margin:.2rem 0">Nenhum lançamento neste mês.</p>',true);
@@ -7856,7 +7857,7 @@ function payForm(p,onSaved){
     '<div><label class="lbl" for="pf_start" data-pf-slab>1º vencimento *</label><input class="fld" type="date" id="pf_start" value="'+esc(p.start||"")+'"></div>'+
     '<div data-pf="freq"><label class="lbl" for="pf_freq">Recorrência</label><select class="fld" id="pf_freq">'+opt(PAY_FREQ,p.freq||"mensal")+'</select></div>'+
     '<div data-pf="rec"><label class="lbl" for="pf_end">Termina em (opcional)</label><input class="fld" type="date" id="pf_end" value="'+esc(p.end||"")+'"></div>'+
-    '<div><label class="lbl" for="pf_cat">Categoria</label><select class="fld" id="pf_cat">'+expenseCats().map(function(c){return "<option"+(c===p.cat?" selected":"")+">"+esc(c)+"</option>";}).join("")+'</select></div>'+
+    '<div><label class="lbl" for="pf_cat">Categoria</label><div style="display:flex;gap:.35rem"><select class="fld" id="pf_cat" style="flex:1;min-width:0">'+catOptionsHtml("out",p.cat)+'</select><button type="button" class="btn-soft btn-sm" data-cat-edit="out" data-for="pf_cat" style="flex:0 0 auto;width:auto">✏️</button></div></div>'+
     '<div><label class="lbl" for="pf_meth">Forma de pagamento</label><select class="fld" id="pf_meth">'+PAY_METHODS.map(function(m){return "<option"+(m===p.method?" selected":"")+">"+m+"</option>";}).join("")+'</select></div>'+
     '<div><label class="lbl" for="pf_al">Avisar quantos dias antes</label><input class="fld" id="pf_al" type="number" min="0" max="60" value="'+esc(p.alertDays==null?5:p.alertDays)+'"></div>'+
     '<div><label class="lbl" for="pf_ctr">Nº do contrato / documento</label><input class="fld" id="pf_ctr" value="'+esc(p.contract||"")+'"></div>'+
@@ -8019,6 +8020,7 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
 function sortUsersAlpha(){try{state.users.sort(function(a,b){return String(a.name||"").localeCompare(String(b.name||""),"pt-BR",{sensitivity:"base"});});}catch(e){}}
 var _saveBeforeSort=save;save=function(){sortUsersAlpha();return _saveBeforeSort.apply(this,arguments);};
 sortUsersAlpha();
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-cat-edit]");if(!b) return;var k=b.getAttribute("data-cat-edit"),sl=document.getElementById(b.getAttribute("data-for")||"");finCatsEditor(k,function(){if(sl) sl.innerHTML=catOptionsHtml(k,sl.value);});});
 /* ---------- integração: ferramentas, alerta e painel ---------- */
 TOOL_CATALOG.splice(TOOL_CATALOG.map(function(x){return x.k;}).indexOf("expense")+1,0,{k:"payables",g:"tesouraria",ic:"📅",t:"Contas a pagar",s:"Recorrentes, parceladas e vencimentos",act:"payables",ok:canCollect});
 TOOL_DEFAULTS.tesouraria=["collect","payables","reports","expense","mine"];
@@ -8387,7 +8389,7 @@ function ctRescind(c,done){
 }
 function ctToPayable(c,done){
   if(!ctGuard()) return;if(c.payableId&&payById(c.payableId)){toast("Este contrato já está em Contas a pagar.","error");return;}
-  var end=ctEffEnd(c),tpl={desc:"Contrato "+c.num+" — "+(c.meiFantasia||c.meiName),creditor:c.meiName,cat:(c.type==="eletrica"||c.type==="hidraulica"||c.type==="pintura"||c.type==="alvenaria"||c.type==="carpintaria")?"Manutenção e reformas":expenseCats()[expenseCats().length-1],method:/Pix/.test(c.payMethod)?"Pix":(/Boleto/.test(c.payMethod)?"Boleto":(/Dinheiro/.test(c.payMethod)?"Dinheiro":"Transferência")),pixKey:c.meiPix||"",payData:c.meiBank||"",contract:c.num,alertDays:5,autoExpense:true,value:c.value};
+  var end=ctEffEnd(c),tpl={desc:"Contrato "+c.num+" — "+(c.meiFantasia||c.meiName),creditor:c.meiName,cat:catNorm("out",({eletrica:"Manutenção do templo › Manutenção elétrica",hidraulica:"Manutenção do templo › Manutenção hidráulica",pintura:"Manutenção do templo › Pintura",alvenaria:"Manutenção do templo › Serviços técnicos",carpintaria:"Manutenção do templo › Manutenção de móveis",limpeza:"Manutenção do templo › Manutenção e limpeza",ti:"Manutenção do templo › Serviços técnicos",buffet:"Compras › Alimentação",aulas:"Educação e capacitação › Cursos e capacitação"})[c.type]||"Manutenção do templo › Serviços técnicos"),method:/Pix/.test(c.payMethod)?"Pix":(/Boleto/.test(c.payMethod)?"Boleto":(/Dinheiro/.test(c.payMethod)?"Dinheiro":"Transferência")),pixKey:c.meiPix||"",payData:c.meiBank||"",contract:c.num,alertDays:5,autoExpense:true,value:c.value};
   if(tpl.cat&&expenseCats().indexOf(tpl.cat)<0) tpl.cat=expenseCats()[0];
   if(c.valueKind==="mensal"){var s=dOf(c.start);var y=s.getFullYear(),m=s.getMonth()+1,last=new Date(y,m+1,0).getDate();tpl.kind="recorrente";tpl.freq="mensal";tpl.start=isoD(new Date(y,m,Math.min(+c.payDay||10,last)));tpl.end=isoD(new Date(dOf(end).getFullYear(),dOf(end).getMonth()+1,Math.min(+c.payDay||10,28)));}
   else if(c.valueKind==="total"&&+c.parcelas>1){tpl.kind="parcelada";tpl.nParc=+c.parcelas;tpl.value=r2(c.value/c.parcelas);tpl.freq="mensal";tpl.start=c.firstPay||c.start;}
@@ -8497,6 +8499,102 @@ document.addEventListener("change",function(ev){var cb=ev.target;if(!cb||!cb.mat
     });
   }
 });
+
+/* ===================== CATEGORIAS FINANCEIRAS com subcategorias (entradas e saídas) ===================== */
+var CAT_SEP=" › ";
+var FIN_SEED={
+  "in":[["Dízimos",[]],["Ofertas",["Ofertas dos cultos","Ofertas especiais","Oferta missionária","Ofertas da EBD"]],["Campanhas",["Campanha de construção / reforma","Outras campanhas"]],["Votos",[]],["Doações",["Doações de membros","Doações de terceiros"]],["Cantina e eventos",["Cantina","Bazar","Eventos"]],["Repasses recebidos",[]],["Outras entradas",["Rendimentos bancários","Reembolsos","Diversas"]]],
+  "out":[["Dirigente / ministério",["Ajuda de custo do dirigente","Ajuda de custo de transporte do dirigente","Seguro do dirigente","Ressarcimento de combustível do dirigente","Aniversário do dirigente"]],
+    ["Ofertas e reconhecimentos",["Oferta a cantor / pregador","Oferta de aniversário","Oferta de reconhecimento por serviço"]],
+    ["Repasses",["Repasse UMADPAR","Repasse UNIAADPAR","Repasse ADKIDS","Repasse EBEM","Repasse EBD local","Fundo da convenção"]],
+    ["Contas de consumo",["Água","Energia elétrica","Internet","Telefone","Gás (GLP)"]],
+    ["Manutenção do templo",["Manutenção e limpeza","Manutenção elétrica","Pintura","Manutenção hidráulica","Manutenção de equipamentos","Manutenção de móveis","Serviços técnicos","Ornamentação"]],
+    ["Materiais",["Material de limpeza","Material de expediente","Material de construção","Material elétrico","Material de copa e cozinha"]],
+    ["Compras",["Compra de equipamentos","Compras diversas","Mercado (gastos gerais)","Alimentação"]],
+    ["Administrativo e financeiro",["Tarifas e taxas bancárias","Assinaturas mensais","Impostos e taxas","Aluguel","Contabilidade"]],
+    ["Eventos e reuniões",["Reunião de obreiros","Transporte coletivo","Congressos e eventos"]],
+    ["Ação social e assistência",["Assistência a membros","Assistência a departamentos","Cestas básicas"]],
+    ["Missões",["Sustento missionário","Projetos missionários"]],
+    ["Educação e capacitação",["Curso Pastoreando Crianças","Cursos e capacitação","Material da EBD"]],
+    ["Outras despesas",[]]]
+};
+/* nomes antigos (formulário e listas anteriores) → nova categoria */
+var FIN_ALIAS={
+  "dízimo":"Dízimos","dízimos":"Dízimos","oferta":"Ofertas"+CAT_SEP+"Ofertas dos cultos","ofertas":"Ofertas"+CAT_SEP+"Ofertas dos cultos","ofertas especiais":"Ofertas"+CAT_SEP+"Ofertas especiais","oferta missionária":"Ofertas"+CAT_SEP+"Oferta missionária","campanha":"Campanhas"+CAT_SEP+"Outras campanhas","construção":"Campanhas"+CAT_SEP+"Campanha de construção / reforma","voto":"Votos","cantina":"Cantina e eventos"+CAT_SEP+"Cantina",
+  "ajuda de custo dirigente":"Dirigente / ministério"+CAT_SEP+"Ajuda de custo do dirigente","oferta ajuda de custo transporte dirigente":"Dirigente / ministério"+CAT_SEP+"Ajuda de custo de transporte do dirigente","seguro dirigente":"Dirigente / ministério"+CAT_SEP+"Seguro do dirigente","ressarcimento combustível dirigente":"Dirigente / ministério"+CAT_SEP+"Ressarcimento de combustível do dirigente","despesas com aniversário do dirigente":"Dirigente / ministério"+CAT_SEP+"Aniversário do dirigente",
+  "oferta cantor/pregador":"Ofertas e reconhecimentos"+CAT_SEP+"Oferta a cantor / pregador","oferta aniversário":"Ofertas e reconhecimentos"+CAT_SEP+"Oferta de aniversário","oferta reconhecimento por serviço realizado":"Ofertas e reconhecimentos"+CAT_SEP+"Oferta de reconhecimento por serviço",
+  "repasse umadpar":"Repasses"+CAT_SEP+"Repasse UMADPAR","repasse uniaadpar":"Repasses"+CAT_SEP+"Repasse UNIAADPAR","repasse adkids":"Repasses"+CAT_SEP+"Repasse ADKIDS","repasse ebem":"Repasses"+CAT_SEP+"Repasse EBEM","repasse ebd local":"Repasses"+CAT_SEP+"Repasse EBD local","fundo convenção":"Repasses"+CAT_SEP+"Fundo da convenção",
+  "água":"Contas de consumo"+CAT_SEP+"Água","energia elétrica":"Contas de consumo"+CAT_SEP+"Energia elétrica","internet":"Contas de consumo"+CAT_SEP+"Internet","telefone / internet":"Contas de consumo"+CAT_SEP+"Internet","glp":"Contas de consumo"+CAT_SEP+"Gás (GLP)",
+  "manutenção e limpeza do templo":"Manutenção do templo"+CAT_SEP+"Manutenção e limpeza","gastos com manutenção elétrica":"Manutenção do templo"+CAT_SEP+"Manutenção elétrica","gastos com pintura":"Manutenção do templo"+CAT_SEP+"Pintura","manutenção de equipamentos":"Manutenção do templo"+CAT_SEP+"Manutenção de equipamentos","gastos com manutenção de móveis":"Manutenção do templo"+CAT_SEP+"Manutenção de móveis","serviços técnicos":"Manutenção do templo"+CAT_SEP+"Serviços técnicos","gastos com ornamentação":"Manutenção do templo"+CAT_SEP+"Ornamentação","manutenção e reformas":"Manutenção do templo"+CAT_SEP+"Serviços técnicos",
+  "material de limpeza":"Materiais"+CAT_SEP+"Material de limpeza","material de expediente":"Materiais"+CAT_SEP+"Material de expediente","material de construção":"Materiais"+CAT_SEP+"Material de construção","material elétrico":"Materiais"+CAT_SEP+"Material elétrico","material de copa e cozinha":"Materiais"+CAT_SEP+"Material de copa e cozinha",
+  "compra de equipamentos":"Compras"+CAT_SEP+"Compra de equipamentos","compras diversas":"Compras"+CAT_SEP+"Compras diversas","gastos gerais com mercado":"Compras"+CAT_SEP+"Mercado (gastos gerais)","alimentação":"Compras"+CAT_SEP+"Alimentação",
+  "tarifas/taxas bancárias":"Administrativo e financeiro"+CAT_SEP+"Tarifas e taxas bancárias","assinaturas mensais":"Administrativo e financeiro"+CAT_SEP+"Assinaturas mensais","impostos":"Administrativo e financeiro"+CAT_SEP+"Impostos e taxas","aluguel":"Administrativo e financeiro"+CAT_SEP+"Aluguel",
+  "despesas reunião de obreiros":"Eventos e reuniões"+CAT_SEP+"Reunião de obreiros","despesas com transporte coletivo":"Eventos e reuniões"+CAT_SEP+"Transporte coletivo",
+  "assistência a membro":"Ação social e assistência"+CAT_SEP+"Assistência a membros","assistência a departamento":"Ação social e assistência"+CAT_SEP+"Assistência a departamentos","missões":"Missões"+CAT_SEP+"Projetos missionários",
+  "mensalidade curso pastoreando crianças":"Educação e capacitação"+CAT_SEP+"Curso Pastoreando Crianças","outras despesas":"Outras despesas"
+};
+function finTree(kind){var P=priv();if(!P.finCats||!P.finCats["in"]||!P.finCats.out){var T={};["in","out"].forEach(function(k){T[k]=FIN_SEED[k].map(function(g){return {name:g[0],subs:g[1].slice()};});});
+    /* preserva categorias personalizadas antigas que não têm correspondente */
+    var known=function(k,l){return !!FIN_ALIAS[String(l).toLowerCase()]||catFlat(T[k]).indexOf(l)>=0;};
+    (P.contribTypes||[]).forEach(function(l){if(l&&!known("in",l)) T["in"].push({name:l,subs:[]});});
+    (P.expenseCats||[]).forEach(function(l){if(l&&!known("out",l)&&!/^Outr/i.test(l)) T.out.splice(T.out.length-1,0,{name:l,subs:[]});});
+    P.finCats=T;}
+  return P.finCats[kind];}
+function catFlat(groups){var o=[];(groups||[]).forEach(function(g){if(!g||!g.name) return;if(g.subs&&g.subs.length) g.subs.forEach(function(s){if(s) o.push(g.name+CAT_SEP+s);});else o.push(g.name);});return o;}
+function catGroup(label){return String(label||"Outros").split(CAT_SEP)[0];}
+function catSub(label){var p=String(label||"").split(CAT_SEP);return p.length>1?p.slice(1).join(CAT_SEP):"";}
+function catNorm(kind,label){if(!label) return label;var L=catFlat(finTree(kind));if(L.indexOf(label)>=0) return label;var a=FIN_ALIAS[String(label).toLowerCase().trim()];return a&&L.indexOf(a)>=0?a:label;}
+contribTypes=function(){return catFlat(finTree("in"));};
+expenseCats=function(){return catFlat(finTree("out"));};
+function catOptionsHtml(kind,sel){
+  var G=finTree(kind),all=catFlat(G),h="";if(sel&&all.indexOf(sel)<0) h+='<option value="'+esc(sel)+'" selected>'+esc(sel)+" (antiga)</option>";
+  G.forEach(function(g){if(!g.name) return;if(g.subs&&g.subs.length){h+='<optgroup label="'+esc(g.name)+'">'+g.subs.map(function(s){var v=g.name+CAT_SEP+s;return '<option value="'+esc(v)+'"'+(v===sel?" selected":"")+">"+esc(s)+"</option>";}).join("")+"</optgroup>";}
+    else h+='<option value="'+esc(g.name)+'"'+(g.name===sel?" selected":"")+">"+esc(g.name)+"</option>";});
+  return h;
+}
+/* editor em árvore */
+function finCatsEditor(kind,onDone){
+  if(isReadOnly()){toast("Acesso só de visualização.","error");return;}
+  var K=kind||"out",work={};["in","out"].forEach(function(k){work[k]=clone(finTree(k)).map(function(g){return {name:g.name,orig:g.name,subs:(g.subs||[]).map(function(s){return {name:s,orig:s};})};});});
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🏷️ Categorias financeiras</div><div class="pq-tabs"><button type="button" data-fk="in">⬇️ Entradas</button><button type="button" data-fk="out">⬆️ Saídas</button></div><p class="help" style="margin:0">Categorias e subcategorias. Renomeie tocando no nome; use ▲ ▼ para ordenar.</p><div data-fc style="display:grid;gap:.5rem;max-height:46vh;overflow:auto"></div>'+
+    '<div style="display:flex;gap:.35rem"><input class="fld" data-fc-newg placeholder="Nova categoria" style="flex:1;min-width:0"><button type="button" class="btn-soft" data-fc-addg style="flex:0 0 auto;width:auto">➕</button></div>'+
+    '<label style="display:flex;gap:.45rem;align-items:center;font-size:.84rem"><input type="checkbox" data-fc-ren checked> Atualizar também os lançamentos já feitos quando eu renomear</label><button class="btn-main" data-fc-save>Salvar categorias</button></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");var box=d.querySelector("[data-fc]");
+    function pull(){box.querySelectorAll("[data-gi]").forEach(function(el){var g=work[K][+el.getAttribute("data-gi")];if(!g) return;if(el.hasAttribute("data-si")){var s=g.subs[+el.getAttribute("data-si")];if(s) s.name=el.value.trim();}else g.name=el.value.trim();});}
+    function draw(){d.querySelectorAll("[data-fk]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-fk")===K);});var G=work[K];
+      box.innerHTML=G.map(function(g,i){return '<div class="fc-g"><div class="fc-row"><input class="fld fc-in" data-gi="'+i+'" value="'+esc(g.name)+'" style="font-weight:800"><button type="button" class="btn-soft btn-sm" data-fm="g" data-i="'+i+'" data-d="-1"'+(i?"":" disabled")+'>▲</button><button type="button" class="btn-soft btn-sm" data-fm="g" data-i="'+i+'" data-d="1"'+(i<G.length-1?"":" disabled")+'>▼</button><button type="button" class="btn-danger btn-sm" data-fdel="g" data-i="'+i+'">✕</button></div>'+
+        '<div class="fc-subs">'+g.subs.map(function(s,j){return '<div class="fc-row"><span class="fc-dot">↳</span><input class="fld fc-in" data-gi="'+i+'" data-si="'+j+'" value="'+esc(s.name)+'"><button type="button" class="btn-soft btn-sm" data-fm="s" data-i="'+i+'" data-j="'+j+'" data-d="-1"'+(j?"":" disabled")+'>▲</button><button type="button" class="btn-soft btn-sm" data-fm="s" data-i="'+i+'" data-j="'+j+'" data-d="1"'+(j<g.subs.length-1?"":" disabled")+'>▼</button><button type="button" class="btn-danger btn-sm" data-fdel="s" data-i="'+i+'" data-j="'+j+'">✕</button></div>';}).join("")+
+        '<div class="fc-row"><span class="fc-dot">＋</span><input class="fld fc-in" data-newsub="'+i+'" placeholder="Nova subcategoria de '+esc(g.name)+'"><button type="button" class="btn-soft btn-sm" data-addsub="'+i+'">➕</button></div></div></div>';}).join("");}
+    draw();
+    d.addEventListener("click",function(e){var b;
+      if((b=e.target.closest("[data-fk]"))){pull();K=b.getAttribute("data-fk");draw();return;}
+      if((b=e.target.closest("[data-fm]"))&&!b.disabled){pull();var i=+b.getAttribute("data-i"),dir=+b.getAttribute("data-d");if(b.getAttribute("data-fm")==="g") arrMove(work[K],i,dir);else arrMove(work[K][i].subs,+b.getAttribute("data-j"),dir);draw();return;}
+      if((b=e.target.closest("[data-fdel]"))){pull();var i2=+b.getAttribute("data-i");if(b.getAttribute("data-fdel")==="g"){var g=work[K][i2];openConfirm("Excluir a categoria \""+g.name+"\""+(g.subs.length?" e suas "+g.subs.length+" subcategorias":"")+"? Os lançamentos já feitos continuam com o nome antigo.",function(){work[K].splice(i2,1);draw();});}else{work[K][i2].subs.splice(+b.getAttribute("data-j"),1);draw();}return;}
+      if((b=e.target.closest("[data-addsub]"))){pull();var gi=+b.getAttribute("data-addsub"),inp=box.querySelector('[data-newsub="'+gi+'"]'),v=inp.value.trim();if(!v) return;if(work[K][gi].subs.some(function(s){return s.name.toLowerCase()===v.toLowerCase();})){toast("Já existe.","error");return;}work[K][gi].subs.push({name:v});draw();var ni=box.querySelector('[data-newsub="'+gi+'"]');if(ni) ni.focus();return;}
+      if(e.target.closest("[data-fc-addg]")){pull();var ng=d.querySelector("[data-fc-newg]"),v2=ng.value.trim();if(!v2) return;if(work[K].some(function(g){return g.name.toLowerCase()===v2.toLowerCase();})){toast("Já existe.","error");return;}work[K].push({name:v2,subs:[]});ng.value="";draw();box.scrollTop=box.scrollHeight;return;}
+    });
+    d.addEventListener("keydown",function(e){if(e.key!=="Enter") return;var t=e.target;if(t.hasAttribute("data-newsub")){e.preventDefault();var b=box.querySelector('[data-addsub="'+t.getAttribute("data-newsub")+'"]');if(b) b.click();}if(t.hasAttribute("data-fc-newg")){e.preventDefault();d.querySelector("[data-fc-addg]").click();}});
+    d.querySelector("[data-fc-save]").addEventListener("click",function(){
+      if(isReadOnly()) return;pull();var ren=d.querySelector("[data-fc-ren]").checked,map={"in":{},"out":{}},P=priv(),bad=false;
+      ["in","out"].forEach(function(k){work[k]=work[k].filter(function(g){return g.name;});work[k].forEach(function(g){g.subs=g.subs.filter(function(s){return s.name;});
+        if(g.orig){if(g.subs.length){g.subs.forEach(function(s){if(s.orig&&(s.orig!==s.name||g.orig!==g.name)) map[k][g.orig+CAT_SEP+s.orig]=g.name+CAT_SEP+s.name;});}
+          else if(g.orig!==g.name) map[k][g.orig]=g.name;}});if(!work[k].length) bad=true;});
+      if(bad){toast("Cada lista precisa ter ao menos uma categoria.","error");return;}
+      P.finCats={"in":work["in"].map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};}),out:work.out.map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};})};
+      var n=0;if(ren){(P.contribs||[]).forEach(function(c){if(map["in"][c.type]){c.type=map["in"][c.type];n++;}});(P.expenses||[]).forEach(function(x){if(map.out[x.cat]){x.cat=map.out[x.cat];n++;}});(P.payables||[]).forEach(function(p){if(map.out[p.cat]){p.cat=map.out[p.cat];n++;}});}
+      privTouch();d._allowClose=true;d.close();render();toast("Categorias salvas."+(n?" "+n+" lançamento(s) atualizado(s).":""),"success");if(onDone) onDone();
+    });
+  });
+}
+A.finCats=function(){if(!canCollect()){toast("Sem permissão.","error");return;}finCatsEditor("out");};
+/* migração única: converte lançamentos antigos para as novas categorias */
+function finCatsMigrate(){var P=priv();if(P._finCatsV1||!canCollect()||isReadOnly()) return;finTree("in");var n=0;
+  (P.contribs||[]).forEach(function(c){var v=catNorm("in",c.type);if(v!==c.type){c.type=v;n++;}});(P.expenses||[]).forEach(function(x){var v=catNorm("out",x.cat);if(v!==x.cat){x.cat=v;n++;}});(P.payables||[]).forEach(function(p){var v=catNorm("out",p.cat);if(v!==p.cat){p.cat=v;n++;}});
+  P._finCatsV1=1;privTouch();}
+TOOL_CATALOG.push({k:"fincats",g:"tesouraria",ic:"🏷️",t:"Categorias financeiras",s:"Entradas, saídas e subcategorias",act:"finCats",ok:function(){return canCollect()&&!isReadOnly();}});
+TOOL_DEFAULTS.tesouraria=(TOOL_DEFAULTS.tesouraria||[]).concat(["fincats"]);
+function fcToolMigrate(){var lay=L();if(lay._fcToolV1) return;lay._fcToolV1=1;if(lay.pageTools&&lay.pageTools.tesouraria&&lay.pageTools.tesouraria.indexOf("fincats")<0) lay.pageTools.tesouraria.push("fincats");if(lay.toolsOrder&&lay.toolsOrder.tesouraria&&lay.toolsOrder.tesouraria.indexOf("fincats")<0) lay.toolsOrder.tesouraria.push("fincats");}
+var _pTG4=pageToolsGrid;pageToolsGrid=function(pg){if(pg==="tesouraria"){try{finCatsMigrate();fcToolMigrate();}catch(e){}}return _pTG4(pg);};
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -11620,7 +11718,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.24.0";var APP_BUILD=1796104009106;
+var APP_VERSION="4.25.0";var APP_BUILD=1796164514948;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
