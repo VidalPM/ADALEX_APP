@@ -8084,6 +8084,7 @@ identificationGateHtml=function(){
       '<button type="button" class="btn-main lk-go" data-lock-go style="'+LOGO_BLUE+'">Entrar</button>'+
     "</div>"+
     '<details class="lk-help"><summary>Como entrar?</summary><div>👤 <b>Membro:</b> digite seu CPF ou seu código de membro.<br>🙋 <b>Visitante:</b> digite seu nome completo.<br>🔐 <b>Departamentos e equipe:</b> digite a senha do departamento ou a sua senha pessoal no mesmo campo.</div></details>'+
+    '<div class="lk-ver" data-lk-ver style="font-size:.76rem;color:rgba(255,255,255,.82);text-align:center;margin-top:.2rem;letter-spacing:.02em">Versão <b>'+esc(APP_VERSION)+'</b>'+(function(){try{return " • atualizado em "+esc(fmtDateTime(appUpdatedAt()));}catch(e){return "";}})()+'</div>'+
   "</form></section>";
 };
 function lockFindUser(lg){var dg=String(lg||"").replace(/\D/g,"");if(!dg) return null;
@@ -9271,8 +9272,8 @@ function pinGate(title,cb,needPin){
   pinApi("pinStatus",[u.id],function(r){if(r.ok&&!r.has) pinCreateDialog(cb,false);else pinAskDialog(title,cb);},function(){pinAskDialog(title,cb);});
 }
 /* primeiro acesso: pede a criação */
-function pinAfterLogin(){if(!isPinSession()||session.pinHas) return;var u=findUser(session.userId)||{};
-  pinApi("pinStatus",[u.id],function(r){if(!r.ok) return;if(r.has){session.pinHas=true;saveSession();return;}var tries=0;(function wait(){if(!isPinSession()||session.pinHas) return;if(document.querySelector("dialog[open]")||ui.welcomePreview){if(++tries<40) setTimeout(wait,1500);return;}pinCreateDialog(null,true);})();},function(){});}
+function pinAfterLogin(){if(!isPinSession()) return;var u=findUser(session.userId)||{};
+  pinApi("pinStatus",[u.id],function(r){if(!r.ok) return;if(typeof r.ebd==="boolean"&&session.isEbd!==r.ebd){session.isEbd=r.ebd;saveSession();render();}if(r.has){session.pinHas=true;saveSession();return;}if(session.pinHas) return;var tries=0;(function wait(){if(!isPinSession()||session.pinHas) return;if(document.querySelector("dialog[open]")||ui.welcomePreview){if(++tries<40) setTimeout(wait,1500);return;}pinCreateDialog(null,true);})();},function(){});}
 /* páginas restritas para quem entrou pelo CPF/código */
 function pinRestricted(p){p=String(p||"home");if(p==="home"||p==="prayer") return false;if(p.indexOf("cp:")===0){var cp=findPage(p.slice(3));return !!(cp&&cp.visibility&&cp.visibility!=="todos");}return true;}
 function pinPageAllowed(p){p=String(p||"home");
@@ -9332,8 +9333,23 @@ A.pinReset=function(){
 TOOL_CATALOG.push({k:"pinreset",g:"membros",ic:"🔑",t:"Redefinir senha pessoal",s:"Para quem esqueceu os 4 números",act:"pinReset",ok:function(){return isMasterSession()||canSecretaria()&&!isReadOnly()&&!isCpfSession();}});
 function myAreaHtml(){var u=findUser(session.userId)||{};
   return '<div class="card" style="display:grid;gap:.5rem"><div style="display:flex;gap:.55rem;align-items:center"><span style="font-size:1.5rem">🔐</span><div style="flex:1;min-width:0"><b>Minha área</b><div class="help" style="margin:0">Informações pessoais de '+esc(String(u.name||"").split(" ")[0])+' — protegidas pela sua senha pessoal'+(session.pinOk?" ✓":"")+'.</div></div></div>'+
-    '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-act="myContribs" style="width:auto">💰 Minhas contribuições</button><button type="button" class="btn-soft btn-sm" data-act="myCard" style="width:auto">🪪 Minha carteira</button><button type="button" class="btn-soft btn-sm" data-act="myPin" style="width:auto">🔑 '+(session.pinHas===false?"Criar":"Trocar")+' senha pessoal</button></div></div>';}
-(function(){var _r=render;render=function(){var out=_r.apply(this,arguments);try{if(isPinSession()&&!ui.welcomePreview&&String(ui.page||"home")==="home"){var sec=document.querySelector("#appRoot section");if(sec&&!sec.querySelector("[data-my-area]")){var w=document.createElement("div");w.setAttribute("data-my-area","1");w.innerHTML=myAreaHtml();sec.insertBefore(w,sec.children[1]||null);}}}catch(e){}return out;};})();
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-act="myContribs" style="width:auto">💰 Minhas contribuições</button><button type="button" class="btn-soft btn-sm" data-act="myCard" style="width:auto">🪪 Minha carteira</button>'+(myIsEbd()?'<button type="button" class="btn-soft btn-sm" data-act="myBoletim" style="width:auto">🎓 Meu boletim da EBD</button>':"")+(isPinSession()?'<button type="button" class="btn-soft btn-sm" data-act="myPin" style="width:auto">🔑 '+(session.pinHas===false?"Criar":"Trocar")+' senha pessoal</button>':"")+'</div></div>';}
+function myIsEbd(){if(session&&session.isEbd) return true;try{return !!ebdOf(session.userId);}catch(e){return false;}}
+function myBoletimFromServer(r,u){
+  var real=state.priv,e=null,html="";
+  try{state.priv={ebdClasses:r.classes||[],ebdEnroll:r.enroll||[],ebdCalls:r.calls||[],ebdForm:r.form||undefined,ebdJustifs:r.justifs||undefined,ebdCard:{superintendent:(r.card||{}).superintendent||""},tithers:[],memberBirth:{}};
+    var L=(r.enroll||[]).slice().sort(function(a,b){return ebdActive(b)-ebdActive(a);});e=L[0];if(e) html=boletimHtml(e);}
+  finally{state.priv=real;}
+  if(!e){toast("Você não está matriculado(a) na EBD.","error");return;}
+  openReport("Meu boletim da EBD — "+(u.name||e.name),html,"ebd");}
+A.myBoletim=function(){var u=findUser(session.userId);if(!u){toast("Entre com seu CPF ou código de membro.","error");return;}
+  var loc=null;try{loc=ebdOf(u.id);}catch(e){}
+  if(loc&&!isCpfSession()&&(canEbdTools()||canSecretaria())){openReport("Boletim individual — "+loc.name,boletimHtml(loc),"ebd");return;}
+  if(!HAS_SERVER()){if(loc) pinGate("🎓 Meu boletim da EBD",function(){openReport("Boletim individual — "+loc.name,boletimHtml(loc),"ebd");});else toast("Os dados da EBD ficam no servidor da igreja, que ainda não está ligado neste app.","error");return;}
+  pinGate("🎓 Meu boletim da EBD",function(pin){toast("Buscando seu boletim…");
+    gasRun("meuBoletim",[u.id,pin],function(r){if(!r||!r.ok){if(r&&/senha/i.test(r.msg||"")){PIN_MEM="";session.pinOk=false;saveSession();}if(r&&r.semMatricula){session.isEbd=false;saveSession();render();}toast((r&&r.msg)||"Não foi possível buscar o boletim.","error");return;}
+      myBoletimFromServer(r,u);},function(e){toast("Erro: "+((e&&e.message)||e)+". O Codigo.gs precisa estar atualizado.","error");});},true);};
+(function(){var _r=render;render=function(){var out=_r.apply(this,arguments);try{if(session&&session.identified&&session.userId&&!ui.welcomePreview&&String(ui.page||"home")==="home"){var sec=document.querySelector("#appRoot section");if(sec&&!sec.querySelector("[data-my-area]")){var w=document.createElement("div");w.setAttribute("data-my-area","1");w.innerHTML=myAreaHtml();sec.insertBefore(w,sec.children[1]||null);}}}catch(e){}return out;};})();
 (function(){var _c=loginByCpf;loginByCpf=function(raw){PIN_LOGIN_DIG=String(raw||"").replace(/\D/g,"");return _c(raw);};var _k=loginByCode;loginByCode=function(dg){PIN_LOGIN_DIG=String(dg||"").replace(/\D/g,"");return _k(dg);};})();
 
 /* v4.35: assinaturas da carteira de membro puxadas da diretoria da igreja */
@@ -12524,7 +12540,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.38.0";var APP_BUILD=1796243869091;
+var APP_VERSION="4.39.1";var APP_BUILD=1796246339850;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
