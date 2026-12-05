@@ -8153,12 +8153,13 @@ identificationGateHtml=function(){
     lockLogoHtml(150)+
     '<div><div class="lk-app">'+esc(T("lock_app","ADALEX DIGITAL"))+'</div><div class="lk-name">'+esc(c.name)+'</div></div>'+
     '<div class="lk-fields">'+
-      '<label class="lk-lbl" for="lk_login">Entrar</label><input class="fld lk-in" id="lk_login" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="CPF, código de membro ou nome completo" style="text-align:center">'+
+      '<label class="lk-lbl" for="lk_login">Entrar</label><div class="lk-pw"><input class="fld lk-in" id="lk_login" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="CPF, código de membro ou nome completo" style="text-align:center"><button type="button" class="lk-eye" data-lk-eye2 aria-label="Mostrar o que foi digitado" title="Mostrar (pede a senha pessoal)">👁</button></div>'+
+      '<div id="lk_pinw" hidden><label class="lk-lbl" for="lk_pin">Senha pessoal (4 números)</label><input class="fld lk-in" id="lk_pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" style="text-align:center;letter-spacing:.5rem"><div class="lk-hint" style="margin-top:.2rem">Primeiro acesso? Deixe em branco: você cria a senha ao entrar.</div></div>'+
       '<div id="lk_hint" class="lk-hint"></div>'+
       '<div id="lg_err" hidden class="lk-err"></div>'+
       '<button type="button" class="btn-main lk-go" data-lock-go style="'+LOGO_BLUE+'">Entrar</button>'+
     "</div>"+
-    '<details class="lk-help"><summary>Como entrar?</summary><div>👤 <b>Membro:</b> digite seu CPF ou seu código de membro.<br>🙋 <b>Visitante:</b> digite seu nome completo.<br>🔐 <b>Departamentos e equipe:</b> digite a senha do departamento ou a sua senha pessoal no mesmo campo.</div></details>'+
+    '<details class="lk-help"><summary>Como entrar?</summary><div>👤 <b>Membro:</b> digite seu CPF ou seu código de membro e a sua <b>senha pessoal</b> de 4 números. Tudo fica oculto; o 👁 mostra o CPF/código só depois da senha pessoal.<br>🙋 <b>Visitante:</b> digite seu nome completo.<br>🔐 <b>Departamentos e equipe:</b> digite a senha do departamento ou a sua senha pessoal no mesmo campo.</div></details>'+
     '<div class="lk-ver" data-lk-ver style="font-size:.76rem;color:rgba(255,255,255,.82);text-align:center;margin-top:.2rem;letter-spacing:.02em">Versão <b>'+esc(APP_VERSION)+'</b>'+(function(){try{return " • atualizado em "+esc(fmtDateTime(appUpdatedAt()));}catch(e){return "";}})()+'</div>'+
   "</form></section>";
 };
@@ -10390,6 +10391,40 @@ A.escala=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth()}
 TOOL_CATALOG.push({k:"escala",g:"secretaria",ic:"🗓️",t:"Escala de obreiros",s:"Quem prega, dirige, porta, louvor…",act:"escala",ok:function(){return canSecretaria()||isMasterSession();}});
 if(TOOL_DEFAULTS.secretaria.indexOf("escala")<0) TOOL_DEFAULTS.secretaria.push("escala");
 (function(){var _ptk=pageToolKeys;pageToolKeys=function(pg){try{var lay=L();if(!lay._v51Tools){lay._v51Tools=true;if(lay.pageTools&&lay.pageTools.secretaria&&lay.pageTools.secretaria.indexOf("escala")<0) lay.pageTools.secretaria.push("escala");}}catch(e){}return _ptk(pg);};})();
+
+/* ===== v5.2 — entrada oculta + senha pessoal junto com CPF/código ===== */
+function lkIsPass(v){if(!v) return false;try{if(deptRoleForPass(v)) return true;}catch(e){}try{if(acctForPass(v)) return true;}catch(e){}var dg=v.replace(/\D/g,""),T=/[A-Za-zÀ-ÿ]/.test(v)?[v]:[v,dg];
+  return T.some(function(tv){return tv&&(passMatches(state.church.masterAdminPin,tv)||state.users.some(function(u){return u.accessPassword&&passMatches(u.accessPassword,tv);}));});}
+function lkUser(v){if(!v||!/^[\d.\-\s\/]+$/.test(v)) return null;if(lkIsPass(v)) return null;return lockFindUser(v);}
+function lkPinVal(){return String((document.getElementById("lk_pin")||{}).value||"").replace(/\D/g,"").slice(0,4);}
+function lkShowPin(on){var w=document.getElementById("lk_pinw");if(w) w.hidden=!on;}
+var _lkSubmit=lockSubmit;
+lockSubmit=function(){var li=document.getElementById("lk_login");if(!li) return;showLoginError("");var v=li.value.trim();if(!v) return _lkSubmit();
+  var u=lkUser(v);if(!u) return _lkSubmit();if(isUnder12(u)) return _lkSubmit();
+  var go=document.querySelector("[data-lock-go]"),pin=lkPinVal();lkShowPin(true);
+  var fail=function(m){if(go) busy(go,false,"Entrar");failLogin(m);};if(go) busy(go,true,"Conferindo...");
+  pinApi("pinStatus",[u.id],function(r){
+    if(!(r&&r.ok&&r.has)){if(go) busy(go,false,"Entrar");return _lkSubmit();}
+    if(pin.length!==4){fail("Digite também a sua senha pessoal (4 números).");var p=document.getElementById("lk_pin");if(p) try{p.focus();}catch(e){}return;}
+    pinApi("pinConferir",[u.id,pin],function(r2){if(!r2||!r2.ok){var p2=document.getElementById("lk_pin");if(p2) p2.value="";return fail((r2&&r2.msg)||"❌ Senha pessoal incorreta.");}
+      if(go) busy(go,false,"Entrar");window.__pinPre={uid:u.id,pin:pin};PIN_MEM=pin;_lkSubmit();},function(){fail("Não consegui conferir a senha pessoal (servidor indisponível). Tente de novo.");});
+  },function(){fail("Não consegui conferir a senha pessoal (servidor indisponível). Tente de novo.");});};
+/* olho: CPF/código só aparece depois da senha pessoal; senhas nunca aparecem */
+function lkReveal(){var li=document.getElementById("lk_login"),ey=document.querySelector("[data-lk-eye2]");if(!li) return;
+  if(li.type==="text"){li.type="password";if(ey) ey.textContent="👁";return;}
+  var v=li.value.trim();if(!v){toast("Digite primeiro o seu CPF ou código de membro.");return;}
+  var show=function(){li.type="text";if(ey) ey.textContent="🙈";setTimeout(function(){if(li.type==="text"){li.type="password";if(ey) ey.textContent="👁";}},15000);};
+  if(/[A-Za-zÀ-ÿ]/.test(v)&&/\s/.test(v)&&!lkIsPass(v)) return show();
+  var u=lkUser(v);if(!u){toast("Por segurança, senhas não são mostradas.","error");return;}
+  lkShowPin(true);var pin=lkPinVal();
+  pinApi("pinStatus",[u.id],function(r){if(!(r&&r.ok&&r.has)){toast("Você ainda não criou sua senha pessoal: entre primeiro e crie a senha.","error");return;}
+    if(pin.length!==4){showLoginError("Para ver o CPF ou código, digite antes a sua senha pessoal (4 números).");var p=document.getElementById("lk_pin");if(p) try{p.focus();}catch(e){}return;}
+    pinApi("pinConferir",[u.id,pin],function(r2){if(r2&&r2.ok){showLoginError("");show();}else showLoginError((r2&&r2.msg)||"❌ Senha pessoal incorreta.");},function(){toast("Servidor indisponível.","error");});},function(){toast("Servidor indisponível.","error");});}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-lk-eye2]");if(b){e.preventDefault();lkReveal();}});
+document.addEventListener("input",function(e){if(!e.target) return;if(e.target.id==="lk_login"){var u=lkUser(e.target.value.trim());lkShowPin(!!u||!!lkPinVal());}if(e.target.id==="lk_pin"){e.target.value=e.target.value.replace(/\D/g,"").slice(0,4);showLoginError("");}});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="lk_pin"){e.preventDefault();lockSubmit();}});
+/* depois de entrar com a senha pessoal certa, não pede de novo nas áreas pessoais */
+(function(){var _r=render;render=function(){var o=_r.apply(this,arguments);try{var pp=window.__pinPre;if(pp&&session&&session.identified&&!ui.welcomePreview&&session.userId===pp.uid){window.__pinPre=null;PIN_MEM=pp.pin;session.pinOk=true;session.pinHas=true;saveSession();}}catch(e){}return o;};})();
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -13525,7 +13560,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="5.1";var APP_BUILD=1796498998054;
+var APP_VERSION="5.2";var APP_BUILD=1796500703716;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
