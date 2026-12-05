@@ -549,8 +549,7 @@ function revPasta_(ref) {
   ref = String(ref || '').trim();
   const m = ref.match(/folders\/([\w-]{10,})/) || ref.match(/[?&]id=([\w-]{10,})/) || (/^[\w-]{20,}$/.test(ref) ? [0, ref] : null);
   if (m) return DriveApp.getFolderById(m[1]);
-  const base = pasta_(), it = base.getFoldersByName('REVISTAS_EBD');
-  return it.hasNext() ? it.next() : base.createFolder('REVISTAS_EBD');
+  return pastaUnica_(pasta_(), 'REVISTAS_EBD');
 }
 function revistasListar(senha, ref) {
   if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
@@ -574,15 +573,79 @@ function revistaBaixar(senha, fileId) {
   return { ok: true, name: f.getName(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 
+/* ===================== PASTAS SEM DUPLICAR =====================
+   Se houver mais de uma pasta com o mesmo nome no mesmo lugar, fica so a que o app usa
+   (a guardada, a indicada pelo app ou a que tem mais conteudo). O conteudo das outras e
+   movido para ela e as duplicadas vao para a lixeira do Drive (recuperaveis por 30 dias). */
+var PU_REMOVIDAS = 0;
+function pastaUnica_(pai, nome, keepId) {
+  const chave = 'PU_' + pai.getId() + '_' + nome, p = props_(), L = [], it = pai.getFoldersByName(nome);
+  while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) L.push(f); }
+  if (!L.length) { const n = pai.createFolder(nome); p.setProperty(chave, n.getId()); return n; }
+  let keep = null;
+  const guard = p.getProperty(chave);
+  [keepId, guard].forEach(function (id) { if (!keep && id) keep = L.filter(function (f) { return f.getId() === id; })[0] || null; });
+  if (!keep) {
+    let best = -1;
+    L.forEach(function (f) { let n = 0; const a = f.getFiles(); while (a.hasNext() && n < 500) { a.next(); n++; } const b = f.getFolders(); while (b.hasNext() && n < 500) { b.next(); n++; } if (n > best) { best = n; keep = f; } });
+  }
+  L.forEach(function (f) {
+    if (f.getId() === keep.getId()) return;
+    try {
+      const a = f.getFiles(); while (a.hasNext()) a.next().moveTo(keep);
+      const b = f.getFolders(); while (b.hasNext()) b.next().moveTo(keep);
+      f.setTrashed(true); PU_REMOVIDAS++;
+    } catch (err) {}
+  });
+  if (L.length > 1) { const nomes = {}, sub = keep.getFolders(); while (sub.hasNext()) { const s = sub.next(); if (nomes[s.getName()]) pastaUnica_(keep, s.getName()); nomes[s.getName()] = 1; } }
+  p.setProperty(chave, keep.getId());
+  return keep;
+}
+
+/* ===================== DECLARACAO DE FE e BIBLIOTECA DIGITAL =====================
+   ADALEX_DIGITAL_DADOS / DECLARACAO_DE_FE (vale o PDF mais recente)
+   ADALEX_DIGITAL_DADOS / BIBLIOTECA_DIGITAL_AD_ALEXANDRA / <categoria> / *.pdf
+   Os PDFs ficam com acesso "qualquer pessoa com o link pode ver" para os membros abrirem no app. */
+function bibCompart_(f) { try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) {} }
+function bibInfo_(f, cat) { return { id: f.getId(), name: f.getName().replace(/\.pdf$/i, ''), cat: cat || '', updated: f.getLastUpdated().toISOString(), size: f.getSize() }; }
+function biblioteca(senha) {
+  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: 'Sem permissao.' };
+  PU_REMOVIDAS = 0;
+  const base = pasta_(), dp = pastaUnica_(base, 'DECLARACAO_DE_FE'), bp = pastaUnica_(base, 'BIBLIOTECA_DIGITAL_AD_ALEXANDRA');
+  let decl = null; const a = dp.getFilesByType(MimeType.PDF);
+  while (a.hasNext()) { const f = a.next(); if (f.isTrashed()) continue; if (!decl || f.getLastUpdated() > decl.getLastUpdated()) decl = f; }
+  if (decl) bibCompart_(decl);
+  const itens = [];
+  function varre(f, cat) { const fs = f.getFilesByType(MimeType.PDF); while (fs.hasNext()) { const x = fs.next(); if (x.isTrashed()) continue; bibCompart_(x); itens.push(bibInfo_(x, cat)); } }
+  varre(bp, 'Geral');
+  const sub = bp.getFolders(); while (sub.hasNext()) { const s = sub.next(); if (!s.isTrashed()) varre(s, s.getName()); }
+  itens.sort(function (x, y) { return (x.cat + x.name).localeCompare(y.cat + y.name); });
+  return { ok: true, decl: decl ? bibInfo_(decl, '') : null, items: itens, folders: { decl: dp.getUrl(), lib: bp.getUrl() }, removidas: PU_REMOVIDAS };
+}
+function bibliotecaEnviar(senha, destino, categoria, nome, b64) {
+  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: 'Sem permissao.' };
+  if (!b64) return { ok: false, msg: 'Arquivo vazio.' };
+  const base = pasta_();
+  let pasta = destino === 'decl' ? pastaUnica_(base, 'DECLARACAO_DE_FE') : pastaUnica_(base, 'BIBLIOTECA_DIGITAL_AD_ALEXANDRA');
+  categoria = String(categoria || '').replace(/[\\\/:*?"<>|]+/g, '-').trim().slice(0, 60);
+  if (destino !== 'decl' && categoria && categoria !== 'Geral') pasta = pastaUnica_(pasta, categoria);
+  nome = String(nome || 'documento.pdf'); if (!/\.pdf$/i.test(nome)) nome += '.pdf';
+  const f = pasta.createFile(Utilities.newBlob(Utilities.base64Decode(b64), MimeType.PDF, nome));
+  bibCompart_(f);
+  return { ok: true, item: bibInfo_(f, destino === 'decl' ? '' : (categoria || 'Geral')) };
+}
+
 /* ===================== EBD: pasta por classe e PDF das licoes =====================
    ADALEX_DIGITAL_DADOS / EBD / <classe> / <trimestre> / licao.pdf */
-function ebdBase_() { const b = pasta_(), it = b.getFoldersByName('EBD'); return it.hasNext() ? it.next() : b.createFolder('EBD'); }
-function ebdSub_(pai, nome) { nome = String(nome || 'Sem nome').replace(/[\\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'Sem nome'; const it = pai.getFoldersByName(nome); return it.hasNext() ? it.next() : pai.createFolder(nome); }
-function ebdPastas(senha, classes) {
+function ebdBase_(keep) { return pastaUnica_(pasta_(), 'EBD', keep); }
+function ebdSub_(pai, nome, keep) { nome = String(nome || 'Sem nome').replace(/[\\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'Sem nome'; return pastaUnica_(pai, nome, keep); }
+function ebdPastas(senha, classes, baseKeep) {
   if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
-  const base = ebdBase_(), out = {};
-  (classes || []).forEach(function (c) { if (!c || !c.name) return; const f = ebdSub_(base, c.name); out[c.id] = { id: f.getId(), url: f.getUrl() }; });
-  return { ok: true, base: { id: base.getId(), url: base.getUrl() }, classes: out };
+  PU_REMOVIDAS = 0;
+  const base = ebdBase_(baseKeep), out = {};
+  (classes || []).forEach(function (c) { if (!c || !c.name) return; const f = ebdSub_(base, c.name, c.folderId); out[c.id] = { id: f.getId(), url: f.getUrl() }; });
+  try { pastaUnica_(pasta_(), 'REVISTAS_EBD'); } catch (err) {}
+  return { ok: true, base: { id: base.getId(), url: base.getUrl() }, classes: out, removidas: PU_REMOVIDAS };
 }
 function ebdLicaoSalvar(senha, classe, trimestre, nome, b64) {
   if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
@@ -674,7 +737,7 @@ function apiGet_(op) {
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
 }
-function apiFns_() { return { ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
