@@ -541,6 +541,38 @@ function meuBoletim(userId, cred) {
   return { ok: true, enroll: enr, calls: calls, classes: classes, form: p.ebdForm || null, justifs: p.ebdJustifs || null, card: { superintendent: ((p.ebdCard || {}).superintendent) || '' } };
 }
 
+/* ===================== REVISTAS DA EBD (PDF no Drive) =====================
+   Lista os PDFs de uma pasta (padrao: REVISTAS_EBD dentro da pasta de dados) e entrega o PDF escolhido
+   para o app ler o nome da revista e as licoes. So para quem tem senha de gestor/equipe. */
+function revPasta_(ref) {
+  ref = String(ref || '').trim();
+  const m = ref.match(/folders\/([\w-]{10,})/) || ref.match(/[?&]id=([\w-]{10,})/) || (/^[\w-]{20,}$/.test(ref) ? [0, ref] : null);
+  if (m) return DriveApp.getFolderById(m[1]);
+  const base = pasta_(), it = base.getFoldersByName('REVISTAS_EBD');
+  return it.hasNext() ? it.next() : base.createFolder('REVISTAS_EBD');
+}
+function revistasListar(senha, ref) {
+  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  let pasta;
+  try { pasta = revPasta_(ref); } catch (err) { return { ok: false, msg: 'Não consegui abrir a pasta. Confira o link e se ela está no mesmo Google Drive do app.' }; }
+  const out = [];
+  function varre(f, cam, nivel) {
+    const fs = f.getFilesByType(MimeType.PDF);
+    while (fs.hasNext()) { const a = fs.next(); if (!a.isTrashed()) out.push({ id: a.getId(), name: a.getName(), path: cam, size: a.getSize(), updated: a.getLastUpdated().toISOString() }); }
+    if (nivel < 2) { const sub = f.getFolders(); while (sub.hasNext()) { const s = sub.next(); varre(s, (cam ? cam + ' / ' : '') + s.getName(), nivel + 1); } }
+  }
+  varre(pasta, '', 0);
+  out.sort(function (a, b) { return a.updated < b.updated ? 1 : -1; });
+  return { ok: true, folder: { id: pasta.getId(), name: pasta.getName(), url: pasta.getUrl() }, files: out };
+}
+function revistaBaixar(senha, fileId) {
+  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  let f;
+  try { f = DriveApp.getFileById(fileId); } catch (err) { return { ok: false, msg: 'Arquivo não encontrado.' }; }
+  if (f.getSize() > 30 * 1024 * 1024) return { ok: false, msg: 'PDF muito grande (mais de 30 MB). Envie pelo aparelho.' };
+  return { ok: true, name: f.getName(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
+}
+
 /* ===================== API (app hospedado fora do Google: GitHub / Vercel) =====================
    GET  ?api=meta   -> { publishedAt, appVersion }
    GET  ?api=dados  -> dados publicos do app (JSON)
@@ -560,7 +592,7 @@ function apiGet_(op) {
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
 }
-function apiFns_() { return { meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
