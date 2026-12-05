@@ -2864,11 +2864,10 @@ function tileLabel(it){
 function tileSub(it){
   if((it.tileSub||"").trim()) return it.tileSub.trim();
   try{
-    if(it.key==="notices"){var n=state.notices.filter(function(x){return visible(x.visibility,session.role);}).length;return n?(n+(n>1?" avisos":" aviso")):"Nenhum aviso";}
+    if(it.key==="notices"){var n=state.notices.filter(function(x){return noticeVisible(x);}).length;return n?(n+(n>1?" avisos":" aviso")):"Nenhum aviso";}
     if(it.key==="services"){
-      var today=DAYS[new Date().getDay()];
-      var hj=state.services.filter(function(x){return x.active&&x.day===today&&visible(x.visibility,session.role);});
-      return hj.length?("Hoje: "+[hj[0].title,hj[0].time].filter(Boolean).join(" • ")):"Horários da semana";
+      var hj=ccEvents(nfToday(),false);
+      return hj.length?("Hoje: "+[hj[0].title,hj[0].time].filter(Boolean).join(" • ")):"Programação da semana";
     }
     if(it.key==="departments"){var d=(state.departments||[]).filter(function(x){return x.active&&(String(x.pixKey||"").trim()||visible(x.visibility,session.role,x));}).length;return d?(d+" departamentos"):"";}
     if(it.key==="directorate"){var q=(state.directorate||[]).filter(function(x){return x.name&&x.visible;}).length;return q?(q+" pessoas"):"";}
@@ -2974,7 +2973,7 @@ A.editItem=function(el,e){
   if(k==="btn"){A.quickEditBtn({getAttribute:function(){return id;}});return;}
   if(k==="dept"){gotoAdminEdit("depts","dp_name",function(){ui.depEditId=id;ui.depForm={};});return;}
   if(k==="svc"){gotoAdminEdit("services","sv_t_"+id);return;}
-  if(k==="notice"){gotoAdminEdit("notices","nt_t_"+id);return;}
+  if(k==="notice"){noticesEditor(id);return;}
   if(k==="link"){gotoAdminEdit("notices","lk_t_"+id);return;}
   if(k==="dir"){gotoAdminEdit("directorate","dr_n_"+id);return;}
   if(k==="section"){var pg=ref[1],sid=ref[2];gotoAdminEdit("layout","ly_title_"+sid,function(){ui.layoutPage=pg;});return;}
@@ -3658,7 +3657,7 @@ function tabEbd(){
     var n=P.ebdEnroll.filter(function(e){return e.classId===c.id&&ebdActive(e);}).length;
     var ts=classTeachers(c);if(!ts.length) ts=[""];
     return '<div class="card" data-cl="'+c.id+'" style="display:grid;gap:.4rem;padding:.65rem;margin-bottom:.4rem">'+
-      '<div style="display:flex;gap:.4rem;align-items:center"><input class="fld" data-clf="name" value="'+esc(c.name)+'" placeholder="Nome da classe" style="font-weight:700"><span class="help" style="margin:0;white-space:nowrap">'+n+' aluno(s)</span><button class="btn-danger btn-sm" data-act="ebdClassDel" data-id="'+c.id+'" title="Excluir classe">✕</button></div>'+
+      '<div style="display:flex;gap:.4rem;align-items:center"><input class="fld" data-clf="name" value="'+esc(c.name)+'" placeholder="Nome da classe" style="font-weight:700"><select class="fld" data-clf="active" aria-label="Situação da classe" style="width:auto;flex:0 0 auto"><option value="1"'+(classActive(c)?" selected":"")+'>✅ Ativa</option><option value="0"'+(classActive(c)?"":" selected")+'>⏸ Desativada</option></select><span class="help" style="margin:0;white-space:nowrap">'+n+' aluno(s)</span><button class="btn-danger btn-sm" data-act="ebdClassDel" data-id="'+c.id+'" title="Excluir classe">✕</button></div>'+
       '<div class="lbl" style="margin:0">Professores desta classe</div>'+
       ts.map(function(t,i){return '<div style="display:flex;gap:.35rem;align-items:center"><span class="help" style="margin:0;min-width:1.2rem">'+(i+1)+'.</span><input class="fld" data-clt value="'+esc(t)+'" placeholder="Nome do professor(a)" list="cl_members"><button class="btn-soft btn-sm" data-act="ebdTeacherDel" data-id="'+c.id+'" data-i="'+i+'" title="Remover professor">✕</button></div>';}).join("")+
       '<button class="btn-soft btn-sm" style="justify-self:start" data-act="ebdTeacherAdd" data-id="'+c.id+'">+ Professor</button></div>';
@@ -6652,7 +6651,7 @@ function openMeeting(kind,id){
   if(!m){m={id:"mt"+Date.now(),kind:kind,date:todayISO(),title:MEET_KINDS[kind].label(),present:[],scans:{},how:{},notes:"",at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};meetings().push(m);}
   kind=m.kind;var K=MEET_KINDS[kind];
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">'+K.icon+" Presença — "+esc(K.label())+'</div><div data-mt-body></div></div>',function(d){
-    d.classList.add("dz-dialog");
+    d.classList.add("dz-dialog");d._dirtyHook=true;
     var body=d.querySelector("[data-mt-body]"),q="";
     function hm(iso){return iso?new Date(iso).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";}
     function mark(u,how){
@@ -6662,23 +6661,31 @@ function openMeeting(kind,id){
       return {ok:true,name:u.name,photo:u.photo?imgSrc(u.photo):"",msg:"✅ Presença registrada — "+meetLabel(m)};
     }
     function draw(){
-      var pool=memberPool(),pres=m.present.map(function(id){return findUser(id)||{id:id,name:"(removido)"};}).sort(function(a,b){return (m.scans[b.id]||"")<(m.scans[a.id]||"")?-1:1;});
+      var pool=meetPool(m),pres=m.present.map(function(id){return findUser(id)||{id:id,name:"(removido)"};}).sort(function(a,b){return (m.scans[b.id]||"")<(m.scans[a.id]||"")?-1:1;});
       var t=q.trim().toLowerCase(),dig=t.replace(/\D/g,""),res=[];
       if(t.length>=2) res=pool.filter(function(u){return String(u.name).toLowerCase().indexOf(t)>=0||(dig&&String(u.memberCode||"").replace(/\D/g,"")===dig)||(dig.length===11&&u.cpf&&cpfMatches(u.cpf,dig));}).slice(0,8);
       var hi={qr:"📷",manual:"✍️",barcode:"▥"};
-      body.innerHTML='<div class="safe-grid-sm"><div><label class="lbl">Data</label><input class="fld" type="date" data-mt="date" value="'+esc(m.date)+'"></div><div><label class="lbl">Descrição</label><input class="fld" data-mt="title" value="'+esc(m.title||"")+'"></div></div>'+
+      body.innerHTML='<div class="safe-grid-sm"><div><label class="lbl">Data</label><input class="fld" type="date" data-mt="date" value="'+esc(m.date)+'"></div><div><label class="lbl">Descrição</label>'+(m.kind==="reuniao"?'<select class="fld" data-mt="mtype" aria-label="Tipo de reunião" style="margin-bottom:.3rem">'+MEET_TYPES.map(function(o){return '<option value="'+o[0]+'"'+((m.mtype||"")===o[0]?" selected":"")+">"+esc(o[1])+"</option>";}).join("")+"</select>":"")+'<input class="fld" data-mt="title" value="'+esc(m.title||"")+'" placeholder="Descrição livre"></div></div>'+
         '<button class="btn-main" data-mt-scan style="min-height:54px;width:100%">📷 Escanear QR ou código de barras</button>'+
         '<div><label class="lbl" for="mt_q">Entrada manual — nome, CPF ou código de membro</label><input class="fld" id="mt_q" value="'+esc(q)+'" placeholder="Digite para pesquisar…" autocomplete="off"></div>'+
         (res.length?'<div style="display:grid;gap:.3rem">'+res.map(function(u){var on=m.present.indexOf(u.id)>=0;return '<button type="button" class="card" data-mt-add="'+u.id+'" style="display:flex;gap:.55rem;align-items:center;padding:.45rem .6rem;text-align:left;width:100%;cursor:pointer'+(on?";opacity:.55":"")+'">'+avatar(u.photo,u.name,34)+'<span style="flex:1;min-width:0"><b style="font-size:.88rem">'+esc(u.name)+'</b><span class="help" style="display:block;margin:0">'+esc(roleObj(u.role).label)+(u.memberCode?" • cód. "+esc(u.memberCode):"")+"</span></span>"+(on?"✅":"➕")+"</button>";}).join("")+"</div>":(t.length>=2?'<p class="help" style="margin:0">Ninguém encontrado.</p>':""))+
-        '<div class="card" style="padding:.6rem;display:grid;gap:.35rem"><div style="display:flex;justify-content:space-between;align-items:center"><b>Presentes: '+m.present.length+'</b><span class="help" style="margin:0">de '+pool.length+" membros ("+(pool.length?Math.round(m.present.length*100/pool.length):0)+"%)</span></div>"+
+        '<div class="card" style="padding:.6rem;display:grid;gap:.35rem"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+(m.mtype==="eleicao"?"VOTANTES PRESENTES":"Presentes")+': '+m.present.length+'</b><span class="help" style="margin:0">de '+pool.length+" "+meetPoolLabel(m)+" ("+(pool.length?Math.round(m.present.length*100/pool.length):0)+"%)</span></div>"+
           (pres.map(function(u){return '<div style="display:flex;gap:.5rem;align-items:center;border-top:1px solid #f5f5f4;padding-top:.3rem">'+avatar(u.photo,u.name,30)+'<span style="flex:1;min-width:0;font-size:.86rem"><b>'+esc(u.name)+'</b> <small class="help">'+(hi[m.how[u.id]]||"")+" "+hm(m.scans[u.id])+'</small></span><button type="button" class="btn-danger btn-sm" data-mt-del="'+u.id+'" title="Excluir presença">🗑️</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhuma presença ainda.</p>')+"</div>"+
+        (m.kind==="reuniao"&&m.mtype==="eleicao"?elecHtml(m):"")+
         '<div><label class="lbl">Observações</label><textarea class="fld" data-mt="notes" rows="2">'+esc(m.notes||"")+'</textarea></div>'+
         '<div style="display:flex;gap:.45rem"><button class="btn-main" data-mt-done style="flex:1">Concluir</button><button class="btn-soft" data-mt-rep>📄 Relatório</button></div>';
       var qi=body.querySelector("#mt_q");if(qi&&document.activeElement!==qi&&q){qi.focus();qi.setSelectionRange(q.length,q.length);}
     }
     draw();
     body.addEventListener("input",function(e){if(e.target.id==="mt_q"){q=e.target.value;var pos=e.target.selectionStart;draw();var qi=body.querySelector("#mt_q");qi.focus();try{qi.setSelectionRange(pos,pos);}catch(x){}}});
-    body.addEventListener("change",function(e){var k=e.target.getAttribute("data-mt");if(k){m[k]=e.target.value;privTouch();}});
+    body.addEventListener("change",function(e){var k=e.target.getAttribute("data-mt");if(k){var old=m.mtype;m[k]=e.target.value;if(k==="mtype"){var lb=(MEET_TYPES.filter(function(o){return o[0]===m.mtype;})[0]||["",""])[1],ol=(MEET_TYPES.filter(function(o){return o[0]===(old||"");})[0]||["",""])[1];if(m.mtype&&(!m.title||m.title===ol||m.title===MEET_KINDS.reuniao.label())) m.title=lb;draw();}privTouch();return;}
+      var ei=e.target.getAttribute("data-ei");if(ei!=null){var it=m.elec.items[+ei],ec=e.target.getAttribute("data-ec");if(ec!=null) it.cands[+ec].votes=Math.max(0,parseInt(e.target.value,10)||0);else it[e.target.getAttribute("data-ek")]=e.target.value;privTouch();draw();}});
+    body.addEventListener("click",function(e){var b=e.target.closest("[data-eadd],[data-edel],[data-ecadd],[data-ecdel],[data-ewin]");if(!b) return;var E=m.elec=m.elec||{items:[]};
+      if(b.hasAttribute("data-eadd")){E.items.push({dept:"",cargo:"",cands:[],validos:"",nulos:"",brancos:""});privTouch();draw();}
+      if(b.hasAttribute("data-edel")){var i0=+b.getAttribute("data-edel");openConfirm("Remover esta votação?",function(){E.items.splice(i0,1);privTouch();draw();});}
+      if(b.hasAttribute("data-ecadd")){var it=E.items[+b.getAttribute("data-ecadd")];memberPick("Escolha o candidato",function(id){var u=findUser(id);if(!u) return;if(it.cands.some(function(c){return c.uid===id;})){toast(u.name+" já é candidato.","error");return;}it.cands.push({uid:id,name:u.name,votes:0,win:false});privTouch();draw();});}
+      if(b.hasAttribute("data-ecdel")){var p=b.getAttribute("data-ecdel").split(":");E.items[+p[0]].cands.splice(+p[1],1);privTouch();draw();}
+      if(b.hasAttribute("data-ewin")){var p2=b.getAttribute("data-ewin").split(":"),c=E.items[+p2[0]].cands[+p2[1]];c.win=!c.win;privTouch();draw();}});
     body.addEventListener("click",function(e){
       var ad=e.target.closest("[data-mt-add]");if(ad){var r=mark(findUser(ad.getAttribute("data-mt-add")),"manual");if(r.ok){q="";draw();toast(r.name+" — presença registrada.","success");}else toast(r.msg,"error");return;}
       var dl=e.target.closest("[data-mt-del]");if(dl){var uid=dl.getAttribute("data-mt-del"),u=findUser(uid)||{name:""};openConfirm("Excluir a presença de "+u.name+"?",function(){m.present=m.present.filter(function(x){return x!==uid;});delete m.scans[uid];delete m.how[uid];privTouch();draw();});return;}
@@ -6694,14 +6701,15 @@ A.meetOpen=function(el){openMeeting(null,el.getAttribute("data-id"));};
 A.meetDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta lista de presença?",function(){priv().meetings=meetings().filter(function(x){return x.id!==id;});privTouch();render();});};
 A.meetRep=function(el){var m=meetings().filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(m) reportMeeting(m);};
 function reportMeeting(m){
-  var pool=memberPool(),pres=m.present.map(function(id){return findUser(id);}).filter(Boolean).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}),aus=pool.filter(function(u){return m.present.indexOf(u.id)<0;});
+  var pool=meetPool(m),pres=m.present.map(function(id){return findUser(id);}).filter(Boolean).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}),aus=pool.filter(function(u){return m.present.indexOf(u.id)<0;});
   var hi={qr:"QR",manual:"Manual",barcode:"Cód. barras"};
   function two(L,fn){var nc=L.length>60?3:2,h=Math.ceil(L.length/nc),parts=[];for(var z=0;z<nc;z++) parts.push(L.slice(z*h,(z+1)*h));if(nc===3) fn={head:"",row:function(){return "";}};return '<div class="cols" style="grid-template-columns:repeat('+nc+',1fr)">'+parts.map(function(P,pi){return "<table><tr><th class=n>#</th><th>Nome</th>"+fn.head+"</tr>"+P.map(function(u,i){return "<tr><td class=n>"+(pi*h+i+1)+"</td><td>"+esc(u.name)+"</td>"+fn.row(u)+"</tr>";}).join("")+"</table>";}).join("")+"</div>";}
   var hs=function(iso){return iso?new Date(iso).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";};
   var h='<div class="grid"><div class=box>Data<b>'+fmtISO(m.date)+'</b></div><div class=box>Presentes<b>'+pres.length+'</b></div><div class=box>Ausentes<b>'+aus.length+'</b></div><div class=box>Frequência<b>'+(pool.length?Math.round(pres.length*100/pool.length):0)+"%</b></div></div>"+
-    "<h2>✅ Presentes ("+pres.length+")</h2>"+(pres.length?two(pres,{head:"<th>Cargo</th><th>Hora</th><th>Via</th>",row:function(u){return "<td>"+esc(roleObj(u.role).label)+"</td><td>"+hs(m.scans[u.id])+"</td><td>"+(hi[m.how[u.id]]||"")+"</td>";}}):'<p class="sub">Nenhum.</p>')+
-    "<h2>❌ Ausentes ("+aus.length+")</h2>"+(aus.length?two(aus,{head:"<th>Cargo</th>",row:function(u){return "<td>"+esc(roleObj(u.role).label)+"</td>";}}):'<p class="sub">Todos presentes.</p>')+
-    (m.notes?"<h2>Observações</h2><p>"+esc(m.notes)+"</p>":"");
+    (m.mtype?'<p class="sub">Tipo: <b>'+esc((MEET_TYPES.filter(function(o){return o[0]===m.mtype;})[0]||["",""])[1])+"</b>"+(meetIsOb(m)?" — lista apenas dos obreiros":(m.mtype==="dirdep"?" — integrantes da diretoria da igreja e dos departamentos":(m.mtype==="eleicao"?" — presentes = votantes":"")))+"</p>":"")+
+    "<h2>✅ "+(m.mtype==="eleicao"?"Votantes presentes":(meetIsOb(m)?"Obreiros presentes":"Presentes"))+" ("+pres.length+")</h2>"+(pres.length?two(pres,{head:"<th>Cargo</th><th>Hora</th><th>Via</th>",row:function(u){return "<td>"+esc(roleObj(u.role).label)+"</td><td>"+hs(m.scans[u.id])+"</td><td>"+(hi[m.how[u.id]]||"")+"</td>";}}):'<p class="sub">Nenhum.</p>')+
+    "<h2>❌ "+(m.mtype==="eleicao"?"Membros que não compareceram":(meetIsOb(m)?"Obreiros ausentes":"Ausentes"))+" ("+aus.length+")</h2>"+(aus.length?two(aus,{head:"<th>Cargo</th>",row:function(u){return "<td>"+esc(roleObj(u.role).label)+"</td>";}}):'<p class="sub">Todos presentes.</p>')+
+    (m.mtype==="eleicao"?elecReportHtml(m):"")+(m.notes?"<h2>Observações</h2><p>"+esc(m.notes)+"</p>":"");
   openReport(meetLabel(m)+" — "+fmtISO(m.date),h,"secretaria");
 }
 function reportMeetFreq(kind,from,to){
@@ -7702,7 +7710,7 @@ var TOOL_CATALOG=[
   {k:"ebd_rep",g:"ebd",ic:"📊",t:"Relatórios da EBD",s:"Aula, dia, trimestre, certificados",act:"ebdReports",ok:canEbdTools},
   {k:"ebd_cards",g:"ebd",ic:"🪪",t:"Carteiras de aluno",s:"Impressão em lote",act:"ebdCardsBatch",ok:canEbdTools},
   {k:"ebd_mat",g:"ebd",ic:"📚",t:"Matrículas e classes",s:"Alunos, classes, professores",act:"toolInline",attrs:' data-tab="ebd_mat"',ok:function(){return canEbdTools()&&canGestorTools();}},
-  {k:"g_notices",g:"gestor",ic:"📢",t:"Avisos e links",s:"Mural e links úteis",act:"toolInline",attrs:' data-tab="notices"',ok:canGestorTools},
+  {k:"g_notices",g:"gestor",ic:"🔗",t:"Redes e links",s:"Links úteis da igreja",act:"toolInline",attrs:' data-tab="notices"',ok:canGestorTools},
   {k:"g_services",g:"gestor",ic:"🗓️",t:"Cultos",s:"Dias e horários",act:"toolInline",attrs:' data-tab="services"',ok:canGestorTools},
   {k:"g_depts",g:"gestor",ic:"💠",t:"Departamentos e Pix",s:"Cadastro e chaves Pix",act:"toolInline",attrs:' data-tab="depts"',ok:canGestorTools},
   {k:"g_dir",g:"gestor",ic:"👥",t:"Diretoria e equipes",s:"Pessoas e cargos exibidos",act:"toolInline",attrs:' data-tab="directorate"',ok:canGestorTools},
@@ -9637,7 +9645,7 @@ var NF_DAYS=["domingo","segunda","terca","quarta","quinta","sexta","sabado"];
 function nfNorm(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();}
 function nfToday(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function nfServicesToday(){var dn=NF_DAYS[new Date().getDay()].slice(0,3);return (state.services||[]).filter(function(s){if(s.active===false) return false;try{if(!visible(s.visibility,session.role)) return false;}catch(e){}return nfNorm(s.day).slice(0,3)===dn;}).sort(function(a,b){return String(a.time)<String(b.time)?-1:1;});}
-function nfEventsToday(){var t=nfToday();return (state.notices||[]).filter(function(n){if(n.eventDate!==t) return false;try{return visible(n.visibility,session.role);}catch(e){return true;}});}
+function nfEventsToday(){var t=nfToday();return (state.notices||[]).filter(function(n){if(n.eventDate!==t) return false;try{return noticeVisible(n);}catch(e){return true;}});}
 function nfSlot(){var h=new Date().getHours();return h>=18?"18":(h>=8?"08":"");}
 function nfSeen(k){try{return localStorage.getItem("adalex_nf_"+k)==="1";}catch(e){return false;}}
 function nfMark(k){try{localStorage.setItem("adalex_nf_"+k,"1");}catch(e){}}
@@ -9645,7 +9653,7 @@ function nfSystem(title,body,tag){if(!("Notification" in window)||Notification.p
   try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){navigator.serviceWorker.getRegistration().then(function(r){if(r&&r.showNotification) r.showNotification(title,o);else new Notification(title,o);}).catch(function(){try{new Notification(title,o);}catch(e){}});}else new Notification(title,o);}catch(e){}}
 function nfBanner(title,body){var w=document.getElementById("nfBanner");if(!w){w=document.createElement("div");w.id="nfBanner";document.body.appendChild(w);}
   var it=document.createElement("div");it.className="nf-it";it.setAttribute("role","alert");it.innerHTML='<button type="button" class="nf-x" aria-label="Fechar">✕</button><div class="nf-t">'+esc(title)+'</div><div class="nf-b">'+esc(body)+"</div>";w.appendChild(it);
-  it.querySelector(".nf-x").addEventListener("click",function(){it.remove();});}
+  it.querySelector(".nf-x").addEventListener("click",function(){it.remove();});setTimeout(function(){try{it.style.transition="opacity .4s";it.style.opacity="0";setTimeout(function(){it.remove();},450);}catch(e){}},25000);}
 function nfShow(title,body,tag){nfSystem(title,body,tag);nfBanner(title,body);}
 function nfTick(){if(!session||!session.identified||ui.welcomePreview) return;var sl=nfSlot();if(!sl) return;var day=nfToday();
   var S=nfServicesToday();if(S.length){var k=day+"_c_"+sl;if(!nfSeen(k)){nfMark(k);
@@ -9846,6 +9854,12 @@ var CC_NTH={1:"1º",2:"2º",3:"3º",4:"4º",5:"5º",L:"último"};
 function ccData(){var c=state.church;c.cultCal=c.cultCal||{rules:[],skipSvc:{}};c.cultCal.rules=c.cultCal.rules||[];c.cultCal.skipSvc=c.cultCal.skipSvc||{};if(!c._ccSeedV1){c._ccSeedV1=true;if(!c.cultCal.rules.some(function(r){return r.kind==="nth"&&r.wd===6&&String(r.nth)==="1";})) c.cultCal.rules.push({id:"cc_consag",kind:"nth",nth:1,wd:6,title:"Consagração geral",time:"19:30",place:"Templo Sede",note:"",replace:true});}
   if(!c._ccSeedV2){c._ccSeedV2=true;var R=c.cultCal.rules;if(!R.some(function(r){return /ceia/i.test(r.title||"");})) R.push({id:"cc_ceia",kind:"nth",nth:2,wd:5,title:"Santa Ceia do Senhor",time:"19:30",place:"Templo Sede",note:"",replace:true});
     if(!R.some(function(r){return r.kind==="rel";})) R.push({id:"cc_oracao",kind:"rel",bwd:5,bnth:2,offsets:[-4,-2,-1],title:"Semana de Oração",time:"19:30",place:"",note:"Semana de oração que antecede a Ceia do Senhor (na terça-feira continua o Culto de Ensino no Templo Sede).",replace:true});}
+  if(!c._ccSeedV3){c._ccSeedV3=true;var R3=c.cultCal.rules,cg=R3.filter(function(r){return r.id==="cc_consag";})[0];if(cg&&cg.title==="Consagração geral"&&cg.time==="19:30"){cg.title="Consagração de 12 horas";cg.time="";cg.timeEnd="";cg.place="Templo Sede";cg.note="Sempre no primeiro sábado do mês.";}
+    var addR=function(o){if(!R3.some(function(r){return r.kind===o.kind&&r.wd===o.wd&&String(r.nth)===String(o.nth);})) R3.push(o);};
+    addR({id:"cc_sab2",kind:"nth",nth:2,wd:6,title:"Culto do Departamento Infantil",time:"19:30",place:"",note:"",replace:true});
+    addR({id:"cc_sab3",kind:"nth",nth:3,wd:6,title:"Culto de Adolescentes",time:"19:30",place:"",note:"",replace:true});
+    addR({id:"cc_sab4",kind:"nth",nth:4,wd:6,title:"Culto de Jovens",time:"19:30",place:"",note:"",replace:true});
+    addR({id:"cc_consloc",kind:"nth",nth:"L",wd:6,title:"Consagração Local",time:"09:00",timeEnd:"12:00",place:"",note:"Sempre no último sábado do mês.",replace:false});}
   return c.cultCal;}
 function ccIso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function ccDate(iso){return new Date(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10));}
@@ -9874,7 +9888,7 @@ function ccEvents(iso,forView){var I=ccInfo(iso),C=ccData(),L=[];
 nfServicesToday=function(){return ccEvents(nfToday(),false);};
 var _ccTick=nfTick;nfTick=function(){if(!session||!session.identified||ui.welcomePreview) return;var sl=nfSlot();if(!sl) return;var day=nfToday(),S=ccEvents(day,false);
   if(S.length){var k=day+"_c_"+sl;if(!nfSeen(k)){nfMark(k);var main=S.filter(function(e){return e.src==="rule";})[0]||S[0];
-    nfShow("🙌 Alegre-se! Hoje é dia de "+main.title,"Alegre-se, pois hoje é dia de cultuar ao Senhor"+(S.some(function(e){return e.place;})?"":" no Templo")+"! Hoje: "+S.map(function(e){return e.title+(e.time?" "+ccWhen(e):"")+(e.place?" — "+e.place:"");}).join(" • ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
+    nfShow("🙌 Alegre-se! Hoje é dia de "+main.title,"Alegre-se, pois hoje é dia de cultuar ao Senhor"+(S.some(function(e){return e.place;})?"":" no Templo")+"! Hoje, "+fmtISO(day).slice(0,5)+": "+S.map(function(e){return e.title+(e.time?" "+ccWhen(e):"")+(e.place?" — "+e.place:"");}).join(" • ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
   nfEventsToday().forEach(function(n){var k=day+"_n_"+n.id+"_"+sl;if(nfSeen(k)) return;nfMark(k);nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").slice(0,180)+" ":"")+"Esperamos por você e sua família.","adalex-ev-"+n.id+"-"+day);});};
 /* tela do calendário */
 function ccCanEdit(){return isMasterSession();}
@@ -9980,7 +9994,7 @@ function ccRelDate(r,iso){var y=+iso.slice(0,4),m=+iso.slice(5,7)-1,first=new Da
 function ccAddDays(iso,n){var d=ccDate(iso);d.setDate(d.getDate()+n);return ccIso(d);}
 /* ---------- 4. avisos de hoje ---------- */
 function todayItems(){var t=nfToday(),out=[];try{ccEvents(t,false).forEach(function(e){out.push({kind:"cal",title:e.title,text:(e.time?ccWhen(e,true):"")+(e.place?" — "+e.place:"")+(e.note?". "+e.note:""),cls:ccTitleClass(e.title)});});}catch(e){}
-  (state.notices||[]).forEach(function(n){var vis=true;try{vis=visible(n.visibility,session.role);}catch(e){}if(!vis) return;if(n.eventDate===t||n.highlight) out.push({kind:"nt",id:n.id,title:n.title||"Aviso",text:n.content||"",files:n.files||[]});});return out;}
+  (state.notices||[]).forEach(function(n){var vis=true;try{vis=noticeVisible(n);}catch(e){}if(!vis) return;if(n.eventDate===t||n.highlight) out.push({kind:"nt",id:n.id,title:n.title||"Aviso",text:n.content||"",files:n.files||[]});});return out;}
 function shareText(title,text){var ch=(state.church&&state.church.name)||"Igreja";return "📢 *"+title+"*\n"+(text?text+"\n":"")+"\n— "+ch;}
 function waShareUrl(t){return "https://wa.me/?text="+encodeURIComponent(t);}
 function todayDialog(auto){var L=todayItems();if(!L.length){if(!auto) toast("Nenhum aviso para hoje.");return;}
@@ -10062,6 +10076,110 @@ pageTiles=function(pg){return pageToolKeys(pg).map(toolByK).filter(function(x){t
   }}catch(e){}return out;};})();
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-nt-share]");if(!b) return;var n=(state.notices||[]).filter(function(x){return x.id===b.getAttribute("data-nt-share");})[0];if(!n) return;window.open(waShareUrl(shareText(n.title||"Aviso",n.content||"")),"_blank","noopener");});
 
+/* ===== v4.50 ===== */
+/* ---------- 1. avisos da secretaria (único lugar para cadastrar avisos) ---------- */
+function noticeVisible(n){if(!n) return false;if(n.vis) return ccVis({vis:n.vis});try{return noticeVisible(n);}catch(e){return true;}}
+function ntVisCompat(v){return v.k==="visitantes"?"visitantes":(v.k==="todos"?"todos":"membros_acima");}
+function noticesEditor(focusId){if(!canSecretaria()&&!isMasterSession()){toast("Somente a secretaria cadastra avisos.","error");return;}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">📢 Avisos da secretaria</div><p class="help" style="margin:0">Os avisos aparecem no mural, na lista <b>Avisos de hoje</b> e nos lembretes (8h e 18h) do dia do evento — só para quem você escolher.</p><div data-nl></div><button class="btn-main" data-nt-new>➕ Novo aviso</button></div>',function(d){
+    d.classList.add("dz-dialog");var box=d.querySelector("[data-nl]");
+    function list(){var N=state.notices||[];box.innerHTML=N.length?N.map(function(n,i){return '<div class="card" style="display:grid;gap:.25rem;padding:.6rem;'+(n.highlight?"background:#fffbeb":"")+'"><b>'+esc(n.title||"Aviso")+'</b><span class="help" style="margin:0">'+(n.eventDate?"📅 "+fmtISO(n.eventDate)+" • ":"")+"👁 "+esc(n.vis?ccVisLabel(n.vis):({visitantes:"Só visitantes",todos:"Todos"}[n.visibility]||"Membros"))+(n.highlight?" • ⭐ destaque":"")+'</span><div style="display:flex;gap:.3rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-ne="'+esc(n.id)+'" style="width:auto">✏️ Editar</button><button class="btn-soft btn-sm" data-nm="'+i+':-1" style="width:auto" aria-label="Subir">↑</button><button class="btn-soft btn-sm" data-nm="'+i+':1" style="width:auto" aria-label="Descer">↓</button><button class="btn-soft btn-sm" data-nt-share="'+esc(n.id)+'" style="width:auto">📤</button><button class="btn-soft btn-sm" data-nd="'+esc(n.id)+'" style="width:auto;color:#b91c1c">🗑 Excluir</button></div></div>';}).join(""):'<p class="help">Nenhum aviso cadastrado.</p>';}
+    function form(n){var isNew=!n;n=n||{id:"n"+Date.now(),title:"",date:"",content:"",files:[],eventDate:"",highlight:false,vis:{k:"todos"}};var v=n.vis||{k:n.visibility==="visitantes"?"visitantes":(n.visibility==="todos"?"todos":"membros")};
+      openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+(isNew?"➕ Novo aviso":"✏️ Editar aviso")+'</div>'+
+        '<label class="lbl" for="na_t">Título</label><input class="fld" id="na_t" value="'+esc(n.title||"")+'">'+
+        '<label class="lbl" for="na_d">Selo / quando (opcional)</label><input class="fld" id="na_d" value="'+esc(n.date||"")+'" placeholder="Ex.: Todos os domingos às 9h30">'+
+        '<label class="lbl" for="na_e">📅 Data do evento (lembrete às 8h e 18h e lista “Avisos de hoje”)</label><input class="fld" type="date" id="na_e" value="'+esc(n.eventDate||"")+'">'+
+        '<label class="lbl" for="na_c">Texto do aviso</label><textarea class="fld" id="na_c" rows="4">'+esc(n.content||"")+"</textarea>"+ntFilesField("na_f",n.files)+
+        '<label class="lbl" for="na_v">Quem vai ver este aviso</label><select class="fld" id="na_v">'+CC_VIS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===v.k?" selected":"")+">"+esc(o[1])+"</option>";}).join("")+'</select><select class="fld" id="na_vd" aria-label="Departamento" style="'+(v.k==="dept"?"":"display:none")+'">'+(state.departments||[]).map(function(dp){return '<option value="'+esc(dp.id)+'"'+(dp.id===v.dept?" selected":"")+">"+esc(deptShortName(dp))+"</option>";}).join("")+"</select>"+
+        '<label style="display:flex;gap:.5rem;align-items:center;font-size:.9rem"><input type="checkbox" id="na_h"'+(n.highlight?" checked":"")+' style="width:20px;height:20px"> ⭐ Destaque (aparece todo dia em “Avisos de hoje”)</label>'+
+        '<button class="btn-main" data-na-ok>💾 Salvar aviso</button></div>',function(f){
+        f.addEventListener("change",function(e){if(e.target.id==="na_v") f.querySelector("#na_vd").style.display=e.target.value==="dept"?"":"none";});
+        f.querySelector("[data-na-ok]").addEventListener("click",function(){var t=f.querySelector("#na_t").value.trim();if(!t){toast("Informe o título do aviso.","error");return;}
+          n.title=t;n.date=f.querySelector("#na_d").value.trim();n.eventDate=f.querySelector("#na_e").value||"";n.content=f.querySelector("#na_c").value;n.files=ntFilesRead("na_f");n.highlight=f.querySelector("#na_h").checked;
+          var k=f.querySelector("#na_v").value;n.vis=k==="dept"?{k:"dept",dept:f.querySelector("#na_vd").value}:{k:k};n.visibility=ntVisCompat(n.vis);
+          if(isNew) state.notices.push(n);save();f._allowClose=true;f.close();list();render();toast("Aviso salvo.","success");});});}
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-ne],[data-nd],[data-nm],[data-nt-new]");if(!b) return;
+      if(b.hasAttribute("data-nt-new")) form(null);
+      if(b.hasAttribute("data-ne")) form((state.notices||[]).filter(function(x){return x.id===b.getAttribute("data-ne");})[0]);
+      if(b.hasAttribute("data-nd")){var id=b.getAttribute("data-nd");openConfirm("Excluir este aviso?",function(){state.notices=state.notices.filter(function(x){return x.id!==id;});save();list();render();});}
+      if(b.hasAttribute("data-nm")){var p=b.getAttribute("data-nm").split(":"),i=+p[0],j=i+(+p[1]),N=state.notices;if(j<0||j>=N.length) return;var t=N[i];N[i]=N[j];N[j]=t;save();list();render();}});
+    list();if(focusId){var n0=(state.notices||[]).filter(function(x){return x.id===focusId;})[0];if(n0) form(n0);}});}
+A.noticesEditor=function(){noticesEditor();};
+TOOL_CATALOG.push({k:"avisos",g:"secretaria",ic:"📢",t:"Avisos da secretaria",s:"Mural, avisos do dia e para quem aparece",act:"noticesEditor",ok:function(){return canSecretaria()||isMasterSession();}});
+if(TOOL_DEFAULTS.secretaria.indexOf("avisos")<0) TOOL_DEFAULTS.secretaria.unshift("avisos");
+/* ---------- 2. cultos só pelo calendário ---------- */
+function ccNextDays(n){var out=[],d=new Date();for(var i=0;i<n;i++){var iso=ccIso(d);out.push({iso:iso,E:ccEvents(iso,false)});d.setDate(d.getDate()+1);}return out;}
+cultosSectionHtml=function(){if(!can("verCultos")) return "";var c=state.church,t=theme(),D=ccNextDays(7).filter(function(x){return x.E.length;}),today=nfToday();
+  var rows=D.map(function(x){var I=ccInfo(x.iso),hol=ccHoliday(x.iso),isT=x.iso===today;return '<div style="padding:.65rem .7rem;border-radius:14px;background:'+(isT?t.hexLight:"#fafaf9")+';border:1px solid '+(isT?t.hex:"#e7e5e4")+'"><div style="font-weight:800;font-size:.86rem;'+(I.wd===0||hol?"color:#dc2626":"")+'">'+(isT?"Hoje — ":"")+esc(CC_WD[I.wd]+", "+fmtISO(x.iso).slice(0,5))+(hol?" • "+esc(hol):"")+"</div>"+
+    x.E.map(function(e){return '<div class="help" style="margin:.15rem 0 0"><span class="'+ccTitleClass(e.title)+'" style="font-weight:700">'+esc(e.title)+"</span>"+(e.time?" • "+esc(ccSpan(e.time,e.timeEnd)):"")+(e.place?" • "+esc(e.place):"")+"</div>";}).join("")+"</div>";}).join("");
+  return '<div class="card"><div style="font-weight:800;font-size:1rem">'+esc(c.servicesTitle||"Dias de Cultos")+'</div><p class="help" style="margin:.2rem 0 .75rem">Programação dos próximos 7 dias, conforme o calendário de cultos da igreja.</p><div style="display:flex;flex-direction:column;gap:.5rem">'+(rows||'<p class="help">Nada programado nos próximos dias.</p>')+'</div><button class="btn-soft btn-sm" data-act="cultCal" style="margin-top:.6rem;width:auto">📅 Ver o calendário do mês</button></div>';};
+/* ---------- 3. EBD: lição do domingo e mensagens da semana ---------- */
+function ebdNextSunday(){var d=new Date();d.setHours(0,0,0,0);var add=(7-d.getDay())%7;d.setDate(d.getDate()+add);return ccIso(d);}
+function ebdHasClass(iso){try{return ccEvents(iso,false).some(function(e){return /escola b[ií]blica|\bebd\b/i.test(e.title);});}catch(e){return false;}}
+function ebdLessonNo(iso){try{var P=priv(),C=(P.ebdClasses||[]).filter(classActive);for(var i=0;i<C.length;i++){var r=magFor(C[i].id,iso);if(r&&r.l) return r.l.n;}var r2=magFor("",iso);if(r2&&r2.l) return r2.l.n;}catch(e){}
+  var S=(state.church&&state.church.ebdSched)||{};if(S[iso]) return S[iso];var y=+iso.slice(0,4),q=Math.floor((+iso.slice(5,7)-1)/3),st=new Date(y,q*3,1);while(st.getDay()!==0) st.setDate(st.getDate()+1);return Math.floor((ccDate(iso)-st)/(7*864e5))+1;}
+function ebdWeekMsg(){var t=nfToday(),wd=new Date().getDay();if(wd===0) return null;var sun=ebdNextSunday();if(!ebdHasClass(sun)) return null;var n=ebdLessonNo(sun),dd=fmtISO(sun).slice(0,5);
+  var lead=wd===6?"AMANHÃ, domingo, dia "+dd:"Próximo domingo, dia "+dd;return {title:"📖 Escola Bíblica Dominical — "+(wd===6?"amanhã":"domingo")+", "+dd,text:lead+", lição de número "+n+". Não esqueça de ler a lição, levar suas dúvidas e aprendermos juntos com a Palavra do Senhor."};}
+(function(){var _t=nfTick;nfTick=function(){_t();try{if(!session||!session.identified||ui.welcomePreview) return;var sl=nfSlot();if(!sl) return;var m=ebdWeekMsg();if(!m) return;var k=nfToday()+"_ebd";if(nfSeen(k)) return;nfMark(k);nfShow(m.title,m.text,"adalex-ebd-"+nfToday());}catch(e){}};})();
+(function(){var _ti=todayItems;todayItems=function(){var L=_ti();try{var m=ebdWeekMsg();if(m) L.push({kind:"cal",title:m.title.replace(/^📖 /,""),text:m.text,cls:""});}catch(e){}return L;};})();
+/* ---------- 4. EBD: classes ativas, pasta no Drive e PDF das lições ---------- */
+function classActive(c){return !!c&&c.active!=="0"&&c.active!==false;}
+function ebdQKey(iso){iso=iso||nfToday();return iso.slice(0,4)+"-T"+(Math.floor((+iso.slice(5,7)-1)/3)+1);}
+function ebdPdfs(){var P=priv();P.ebdLessonPdfs=P.ebdLessonPdfs||{};return P.ebdLessonPdfs;}
+function ebdMissing(q){return (priv().ebdClasses||[]).filter(classActive).filter(function(c){return !((ebdPdfs()[c.id]||{})[q]);});}
+function ebdCred(cb){var pw=syncCred();if(pw) return cb(pw);askPassword("Confirme sua senha","Para usar a pasta da EBD no Drive da igreja.",function(p,dd){dd._allowClose=true;dd.close();cb(p);});}
+function ebdRecordSched(m){try{var S=state.church.ebdSched=state.church.ebdSched||{};(m.lessons||[]).forEach(function(l){if(l.date&&l.n) S[l.date]=l.n;});var lim=ccAddDays(nfToday(),-200);Object.keys(S).forEach(function(k){if(k<lim) delete S[k];});}catch(e){}}
+function ebdLessonsTool(){var q=ebdQKey(),qn=quarterLabel(q);
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">📚 Lições da EBD no Drive</div><p class="help" style="margin:0">Cada <b>classe ativa</b> tem sua pasta dentro da pasta <b>EBD</b> do Drive da igreja. Envie o PDF da lição do trimestre: ele fica guardado na pasta da classe e o app usa as lições e datas na chamada e nos avisos.</p><div class="help" style="margin:0">Trimestre atual: <b>'+esc(qn)+'</b></div><div data-el></div><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-ebd-sync style="width:auto">📁 Criar/atualizar as pastas no Drive</button><a class="btn-soft btn-sm" data-ebd-base target="_blank" rel="noopener" style="width:auto;text-decoration:none;display:none">📂 Abrir pasta EBD</a></div></div>',function(d){
+    d.classList.add("dz-dialog");var box=d.querySelector("[data-el]"),P=priv();
+    function draw(){var C=(P.ebdClasses||[]).filter(classActive),off=(P.ebdClasses||[]).length-C.length;
+      box.innerHTML=(C.length?C.map(function(c){var rec=(ebdPdfs()[c.id]||{})[q],fo=(P.ebdFolders||{})[c.id];return '<div class="card" style="display:grid;gap:.3rem;padding:.65rem;border-left:4px solid '+(rec?"#16a34a":"#f59e0b")+'"><b>🏫 '+esc(c.name)+"</b>"+(rec?'<span class="help" style="margin:0">✅ <a href="'+esc(rec.url)+'" target="_blank" rel="noopener">'+esc(rec.name)+"</a> • enviado em "+esc(new Date(rec.at).toLocaleDateString("pt-BR"))+"</span>":'<span class="help" style="margin:0;color:#b45309">⚠️ Falta a lição deste trimestre</span>')+
+        '<div style="display:flex;gap:.3rem;flex-wrap:wrap"><button class="btn-main btn-sm" data-up="'+esc(c.id)+'" style="width:auto">📤 '+(rec?"Trocar":"Enviar")+" PDF da lição</button>"+(fo?'<a class="btn-soft btn-sm" href="'+esc(fo.url)+'" target="_blank" rel="noopener" style="width:auto;text-decoration:none">📂 Pasta da classe</a>':"")+"</div></div>";}).join(""):'<p class="help">Nenhuma classe ativa. Ative as classes em “Classes e professores”.</p>')+(off?'<p class="help" style="margin:0">'+off+" classe(s) desativada(s) não aparecem aqui.</p>":"");
+      var bl=d.querySelector("[data-ebd-base]");if(P.ebdFolderBase){bl.href=P.ebdFolderBase;bl.style.display="";}}
+    function sync(pw,cb){var C=(P.ebdClasses||[]).filter(classActive).map(function(c){return {id:c.id,name:c.name};});
+      gasRun("ebdPastas",[pw,C],function(r){if(!r||!r.ok){toast((r&&r.msg)||"Não foi possível criar as pastas.","error");return;}P.ebdFolders=r.classes||{};P.ebdFolderBase=r.base&&r.base.url;privTouch();draw();cb&&cb();},function(){toast("Servidor indisponível. Publique a nova versão do Codigo.gs.","error");});}
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-up],[data-ebd-sync]");if(!b) return;if(!HAS_SERVER()){toast("Esta opção precisa do servidor da igreja ligado.","error");return;}
+      if(b.hasAttribute("data-ebd-sync")){ebdCred(function(pw){sync(pw,function(){toast("Pastas da EBD prontas no Drive.","success");});});return;}
+      var cid=b.getAttribute("data-up"),c=(P.ebdClasses||[]).filter(function(x){return x.id===cid;})[0];var inp=document.createElement("input");inp.type="file";inp.accept="application/pdf,.pdf";
+      inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;if(f.size>25*1024*1024){toast("PDF muito grande (máximo 25 MB).","error");return;}
+        ebdCred(function(pw){toast("Enviando a lição para o Drive…");f.arrayBuffer().then(function(buf){var u=new Uint8Array(buf),bin="",CH=32768;for(var i=0;i<u.length;i+=CH) bin+=String.fromCharCode.apply(null,u.subarray(i,i+CH));
+          gasRun("ebdLicaoSalvar",[pw,c.name,qn,f.name,btoa(bin)],function(r){if(!r||!r.ok){toast((r&&r.msg)||"Não foi possível enviar.","error");return;}
+            var R=ebdPdfs()[cid]=ebdPdfs()[cid]||{};R[q]={id:r.id,url:r.url,name:r.name,at:new Date().toISOString()};if(r.folder){P.ebdFolders=P.ebdFolders||{};P.ebdFolders[cid]=r.folder;}privTouch();draw();toast("Lição de "+c.name+" guardada no Drive.","success");
+            try{magReadPdfBytes(u).then(function(x){var m=magParse(x.lines,x.meta);if(m&&m.lessons&&m.lessons.length){m.id="mg"+Date.now();m.classId=cid;m.src={drive:r.id,name:r.name};P.ebdMagazines=(P.ebdMagazines||[]).filter(function(o){return !(o.classId===cid&&o.period===m.period&&m.period);});P.ebdMagazines.push(m);ebdRecordSched(m);privTouch();save();toast("Lições lidas do PDF: "+m.lessons.length+" ("+(m.name||c.name)+").","success");}}).catch(function(){});}catch(x){}
+          },function(){toast("Servidor indisponível. Publique a nova versão do Codigo.gs.","error");});});});};inp.click();});
+    draw();});}
+A.ebdLessons=function(){ebdLessonsTool();};
+TOOL_CATALOG.push({k:"ebdlessons",g:"ebd",ic:"📚",t:"Lições da EBD (Drive)",s:"PDF da lição de cada classe por trimestre",act:"ebdLessons",ok:function(){return canEbdTools();}});
+TOOL_DEFAULTS.ebd=TOOL_DEFAULTS.ebd||[];if(TOOL_DEFAULTS.ebd.indexOf("ebdlessons")<0) TOOL_DEFAULTS.ebd.push("ebdlessons");
+(function(){var _ptk=pageToolKeys;pageToolKeys=function(pg){try{var lay=L();if(!lay._v450Tools){lay._v450Tools=true;if(lay.pageTools){if(lay.pageTools.secretaria&&lay.pageTools.secretaria.indexOf("avisos")<0) lay.pageTools.secretaria.unshift("avisos");if(lay.pageTools.ebd&&lay.pageTools.ebd.indexOf("ebdlessons")<0) lay.pageTools.ebd.push("ebdlessons");}}}catch(e){}return _ptk(pg);};})();
+/* início do trimestre: pede a lição de cada classe ativa */
+function ebdQuarterAsk(){try{if(!canEbdTools()||ui.welcomePreview||!HAS_SERVER()) return;var q=ebdQKey(),miss=ebdMissing(q);if(!miss.length) return;var k="adalex_ebdq_"+q+"_"+nfToday();if(localStorage.getItem(k)) return;
+  var tries=0;(function w(){if(document.querySelector("dialog[open]")){if(++tries<40) setTimeout(w,2000);return;}localStorage.setItem(k,"1");
+    openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">📚</div><b>'+esc(quarterLabel(q))+": inclua a lição de cada classe</b><p class=\"help\" style=\"margin:0\">Ainda falta o PDF da lição de: <b>"+esc(miss.map(function(c){return c.name;}).join(", "))+'</b>.</p><button class="btn-main" data-go>📤 Enviar as lições agora</button><button class="btn-soft btn-sm" data-later>Lembrar amanhã</button></div>',function(d){
+      d.querySelector("[data-go]").addEventListener("click",function(){d._allowClose=true;d.close();ebdLessonsTool();});d.querySelector("[data-later]").addEventListener("click",function(){d._allowClose=true;d.close();});});})();}catch(e){}}
+(function(){var _r=render;render=function(){var o=_r.apply(this,arguments);try{if(session&&session.identified&&!window.__v450First){window.__v450First=true;setTimeout(ebdQuarterAsk,9000);}}catch(e){}return o;};})();
+/* ---------- 5. reuniões: tipos, público e eleição local ---------- */
+var MEET_TYPES=[["","Outra (descrever)"],["ob_ord","Reunião Ordinária de Obreiros"],["ob_ext","Reunião Extraordinária de Obreiros"],["dirdep","Reunião de Diretoria e Departamentos"],["eleicao","Eleição Local"]];
+function meetIsOb(m){return m&&(m.mtype==="ob_ord"||m.mtype==="ob_ext");}
+function meetPool(m){var P=memberPool();if(!m||m.kind!=="reuniao") return P;
+  if(meetIsOb(m)) return P.filter(function(u){try{return !!obCargoOf(u);}catch(e){return false;}});
+  if(m.mtype==="dirdep") return P.filter(function(u){return (state.departments||[]).some(function(d){try{return d.active!==false&&tmDeptMatch(d,u);}catch(e){return false;}})||(state.directorate||[]).some(function(e){return e.name&&tmSamePerson(e.name,e.memberCodeRef,u);});});
+  return P;}
+function meetPoolLabel(m){return meetIsOb(m)?"obreiros":(m&&m.mtype==="dirdep"?"da diretoria e departamentos":(m&&m.mtype==="eleicao"?"membros (votantes)":"membros"));}
+function elecHtml(m){var E=m.elec=m.elec||{items:[]},pres=m.present.length;
+  return '<div class="card" style="display:grid;gap:.5rem;padding:.7rem;border:2px solid #c4b5fd;background:#faf5ff"><b>🗳️ Eleição — departamentos/cargos em votação</b><p class="help" style="margin:0">Os presentes registrados abaixo são os <b>VOTANTES PRESENTES</b> ('+pres+'). A porcentagem de cada candidato é calculada sobre eles.</p>'+
+    E.items.map(function(it,ix){var val=it.validos!==""&&it.validos!=null?+it.validos:it.cands.reduce(function(s,c){return s+(+c.votes||0);},0);
+      return '<div class="card" style="display:grid;gap:.35rem;padding:.6rem;background:#fff"><div class="safe-grid-sm"><div><label class="lbl">Departamento</label><select class="fld" data-ei="'+ix+'" data-ek="dept"><option value="">— Igreja / outro —</option>'+(state.departments||[]).map(function(dp){return '<option value="'+esc(dp.id)+'"'+(dp.id===it.dept?" selected":"")+">"+esc(deptShortName(dp))+"</option>";}).join("")+'</select></div><div><label class="lbl">Cargo / função</label><input class="fld" data-ei="'+ix+'" data-ek="cargo" value="'+esc(it.cargo||"")+'" placeholder="Ex.: Líder, Secretário"></div></div>'+
+        '<b style="font-size:.85rem">Candidatos</b>'+(it.cands.length?it.cands.map(function(c,ci){var u=findUser(c.uid)||{name:c.name||"?"},pct=pres?Math.round((+c.votes||0)*1000/pres)/10:0;return '<div style="display:grid;grid-template-columns:minmax(0,1fr) 4.6rem auto auto;gap:.3rem;align-items:center"><span style="font-size:.86rem">'+(c.win?"🏆 <b>":"")+esc(u.name)+(c.win?"</b>":"")+' <small class="help">'+pct+'%</small></span><input class="fld" type="number" min="0" inputmode="numeric" data-ei="'+ix+'" data-ec="'+ci+'" value="'+esc(c.votes||0)+'" aria-label="Votos de '+esc(u.name)+'" style="padding:.35rem"><button type="button" class="btn-soft btn-sm" data-ewin="'+ix+":"+ci+'" style="width:auto">'+(c.win?"✅ Venceu":"Venceu?")+'</button><button type="button" class="btn-soft btn-sm" data-ecdel="'+ix+":"+ci+'" style="width:auto" aria-label="Remover candidato">✕</button></div>';}).join(""):'<p class="help" style="margin:0">Nenhum candidato.</p>')+
+        '<button type="button" class="btn-soft btn-sm" data-ecadd="'+ix+'" style="width:auto;justify-self:start">➕ Candidato (da lista de membros)</button>'+
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem"><div><label class="lbl">Votos válidos</label><input class="fld" type="number" min="0" data-ei="'+ix+'" data-ek="validos" value="'+esc(it.validos!=null&&it.validos!==""?it.validos:"")+'" placeholder="'+val+'"></div><div><label class="lbl">Nulos</label><input class="fld" type="number" min="0" data-ei="'+ix+'" data-ek="nulos" value="'+esc(it.nulos||"")+'"></div><div><label class="lbl">Em branco</label><input class="fld" type="number" min="0" data-ei="'+ix+'" data-ek="brancos" value="'+esc(it.brancos||"")+'"></div></div>'+
+        '<button type="button" class="btn-soft btn-sm" data-edel="'+ix+'" style="width:auto;justify-self:end;color:#b91c1c">🗑 Remover esta votação</button></div>';}).join("")+
+    '<button type="button" class="btn-main btn-sm" data-eadd>➕ Departamento/cargo em votação</button></div>';}
+function elecReportHtml(m){var E=m.elec||{items:[]},pres=m.present.length;if(!E.items.length) return "";
+  return "<h2>🗳️ Resultado da eleição</h2>"+E.items.map(function(it){var dp=(state.departments||[]).filter(function(x){return x.id===it.dept;})[0],sum=it.cands.reduce(function(s,c){return s+(+c.votes||0);},0),val=it.validos!==""&&it.validos!=null?+it.validos:sum;
+    return "<h3>"+esc((dp?deptShortName(dp):"Igreja")+(it.cargo?" — "+it.cargo:""))+"</h3><table><tr><th>Candidato</th><th class=n>Votos</th><th class=n>% dos presentes</th><th class=n>% dos válidos</th><th>Resultado</th></tr>"+it.cands.slice().sort(function(a,b){return (+b.votes||0)-(+a.votes||0);}).map(function(c){var u=findUser(c.uid)||{name:c.name||"?"};return "<tr><td>"+esc(u.name)+"</td><td class=n>"+(+c.votes||0)+"</td><td class=n>"+(pres?(Math.round((+c.votes||0)*1000/pres)/10):0)+"%</td><td class=n>"+(val?(Math.round((+c.votes||0)*1000/val)/10):0)+"%</td><td>"+(c.win?"🏆 Eleito(a)":"")+"</td></tr>";}).join("")+
+      "</table><p class=sub>Votantes presentes: <b>"+pres+"</b> • Votos válidos: <b>"+val+"</b> • Nulos: <b>"+(+it.nulos||0)+"</b> • Em branco: <b>"+(+it.brancos||0)+"</b> • Total apurado: <b>"+(val+(+it.nulos||0)+(+it.brancos||0))+"</b></p>";}).join("");}
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -10137,7 +10255,7 @@ function cultosSectionHtml(){
 
 function avisosHtml(){
   var c=state.church;
-  var items=state.notices.filter(function(n){return visible(n.visibility,session.role);});
+  var items=state.notices.filter(function(n){return noticeVisible(n);});
   var body=items.length
     ?items.map(function(n){return '<div data-edit="notice:'+esc(n.id)+'" style="border-radius:14px;padding:.75rem;background:'+(n.highlight?"#fffbeb":"#fafaf9")+';border:1px solid #e7e5e4"><div style="font-weight:700;font-size:.86rem">'+esc(n.title)+'</div><div class="help">'+esc(n.date)+'</div><p style="font-size:.82rem;margin:.35rem 0 0;line-height:1.45">'+esc(n.content)+"</p>"+ntFilesHtml(n.files)+'<button type="button" class="btn-soft btn-sm" data-nt-share="'+esc(n.id)+'" style="width:auto;margin-top:.45rem">📤 Compartilhar no WhatsApp</button>'+"</div>";}).join("")
     :'<p class="help">Nenhum aviso publicado para o seu acesso ainda.</p>';
@@ -10689,7 +10807,7 @@ function tabNotices(){
   var addN='<div class="card" style="display:grid;gap:.6rem"><div style="font-weight:800">Novo aviso</div>'+field("Título","nt_new_t","")+field("Data/Selo","nt_new_d","")+'<div><label class="lbl" for="nt_new_e">📅 Data do evento (opcional — lembrete às 8h e 18h nesse dia)</label><input class="fld" type="date" id="nt_new_e"></div>'+areaF("Conteúdo","nt_new_c","","",2)+ntFilesField("nt_new_f",[])+'<div><label class="lbl" for="nt_new_v">Visibilidade</label>'+visOptions("todos","nt_new_v")+'</div><button class="btn-main" style="width:100%" data-act="ntAdd">Publicar aviso</button></div>';
   var addL='<div class="card" style="display:grid;gap:.6rem"><div style="font-weight:800">Novo link</div>'+field("Título","lk_new_t","")+field("Link","lk_new_u","https://")+'<div><label class="lbl" for="lk_new_v">Visibilidade</label>'+visOptions("todos","lk_new_v")+'</div><button class="btn-main" style="width:100%" data-act="lkAdd">Adicionar link</button></div>';
   return hd("Avisos & Redes Sociais","Mural de avisos e links exibidos para cada nível.")+
-    '<div class="safe-grid-2"><div style="display:flex;flex-direction:column;gap:.65rem"><div style="font-weight:800">Avisos</div>'+(nRows||'<p class="help">Nenhum aviso publicado.</p>')+addN+'</div><div style="display:flex;flex-direction:column;gap:.65rem"><div style="font-weight:800">Redes e links</div>'+(lRows||'<p class="help">Nenhum link cadastrado.</p>')+addL+"</div></div>";
+    '<div class="safe-grid-2"><div style="display:flex;flex-direction:column;gap:.65rem"><div style="font-weight:800">Avisos</div>'+'<div class="card" style="display:grid;gap:.5rem"><p class="help" style="margin:0">Os avisos agora são cadastrados em um só lugar: <b>📢 Avisos da secretaria</b>, onde você escolhe para quem cada aviso aparece.</p><button class="btn-main" data-act="noticesEditor">📢 Abrir Avisos da secretaria</button></div>'+'</div><div style="display:flex;flex-direction:column;gap:.65rem"><div style="font-weight:800">Redes e links</div>'+(lRows||'<p class="help">Nenhum link cadastrado.</p>')+addL+"</div></div>";
 }
 
 /* tab 8: directorate (customizable slots) & teams */
@@ -13196,7 +13314,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.49.0";var APP_BUILD=1796491340205;
+var APP_VERSION="4.50.0";var APP_BUILD=1796494555673;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";

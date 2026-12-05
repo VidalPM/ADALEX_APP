@@ -574,6 +574,26 @@ function revistaBaixar(senha, fileId) {
   return { ok: true, name: f.getName(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 
+/* ===================== EBD: pasta por classe e PDF das licoes =====================
+   ADALEX_DIGITAL_DADOS / EBD / <classe> / <trimestre> / licao.pdf */
+function ebdBase_() { const b = pasta_(), it = b.getFoldersByName('EBD'); return it.hasNext() ? it.next() : b.createFolder('EBD'); }
+function ebdSub_(pai, nome) { nome = String(nome || 'Sem nome').replace(/[\\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'Sem nome'; const it = pai.getFoldersByName(nome); return it.hasNext() ? it.next() : pai.createFolder(nome); }
+function ebdPastas(senha, classes) {
+  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  const base = ebdBase_(), out = {};
+  (classes || []).forEach(function (c) { if (!c || !c.name) return; const f = ebdSub_(base, c.name); out[c.id] = { id: f.getId(), url: f.getUrl() }; });
+  return { ok: true, base: { id: base.getId(), url: base.getUrl() }, classes: out };
+}
+function ebdLicaoSalvar(senha, classe, trimestre, nome, b64) {
+  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  if (!b64) return { ok: false, msg: 'Arquivo vazio.' };
+  const cf = ebdSub_(ebdBase_(), classe), tf = ebdSub_(cf, trimestre);
+  nome = String(nome || 'licao.pdf'); if (!/\.pdf$/i.test(nome)) nome += '.pdf';
+  const blob = Utilities.newBlob(Utilities.base64Decode(b64), MimeType.PDF, nome);
+  const f = tf.createFile(blob);
+  return { ok: true, id: f.getId(), url: f.getUrl(), name: f.getName(), folder: { id: cf.getId(), url: cf.getUrl() } };
+}
+
 /* ===================== MANTENEDORES DO APP =====================
    O membro escolhe ajudar (12x de R$ 30 ou R$ 300 unico), informa quando pagou e o administrador confirma.
    Confere a senha pessoal (4 digitos) ou a senha pessoal de acesso do membro. */
@@ -654,7 +674,7 @@ function apiGet_(op) {
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
 }
-function apiFns_() { return { mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
