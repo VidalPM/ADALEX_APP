@@ -19,6 +19,7 @@ const PASTA_DADOS   = 'ADALEX_DIGITAL_DADOS';   // pasta criada no seu Google Dr
 const ARQ_DADOS     = 'adalex_dados.json';      // dados publicos do app (CPFs/senhas protegidos)
 const ARQ_REGISTROS = 'adalex_registros.json';  // pedidos de oracao e decisoes (privado)
 const ARQ_APP       = 'Index.html';
+const ARQ_MANT      = 'adalex_mantenedores.json'; // ofertas mensais dos mantenedores do app (so o servidor le)
 const ARQ_PINS      = 'adalex_senhas_pessoais.json'; // senhas pessoais de 4 digitos (so o servidor le)
 const ARQ_PRIVADO   = 'adalex_privado.json';     // matriculas da EBD e rol de dizimistas (privado)             // o aplicativo, enviado para a pasta do Drive
 const DIAS_BACKUP   = 30;                       // copias diarias mantidas na pasta
@@ -573,6 +574,67 @@ function revistaBaixar(senha, fileId) {
   return { ok: true, name: f.getName(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 
+/* ===================== MANTENEDORES DO APP =====================
+   O membro escolhe ajudar (12x de R$ 30 ou R$ 300 unico), informa quando pagou e o administrador confirma.
+   Confere a senha pessoal (4 digitos) ou a senha pessoal de acesso do membro. */
+function mantLer_() { try { return JSON.parse(lerTxt_(ARQ_MANT) || '{}') || {}; } catch (err) { return {}; } }
+function mantGravar_(m) { gravarTxt_(ARQ_MANT, JSON.stringify(m)); }
+function mantCred_(uid, cred) {
+  const u = pinUsuario_(uid); if (!u) return null;
+  const okPass = u.accessPassword && normalizePass_(cred) && confere_(u.accessPassword, cred, passHash_(cred));
+  const okPin = pinValido_(cred) && pinConfere_(u.id, String(cred));
+  return (okPass || okPin) ? u : null;
+}
+function mantStatus(uid) { const s = (mantLer_().subs || {})[uid]; return { ok: true, sub: s || null }; }
+function mantAssinar(uid, cred, plano, dia) {
+  const u = mantCred_(uid, cred); if (!u) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
+  if (['12x', 'unico'].indexOf(plano) < 0) return { ok: false, msg: 'Plano inválido.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const m = mantLer_(); m.subs = m.subs || {};
+    const hoje = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    m.subs[uid] = { name: u.name, plan: plano, day: Math.max(1, Math.min(28, parseInt(dia, 10) || 10)), start: hoje.slice(0, 7), since: hoje, status: 'ativo', pays: {}, log: [{ at: hoje, ev: 'assinou ' + plano }] };
+    mantGravar_(m); return { ok: true, sub: m.subs[uid] };
+  } finally { lock.releaseLock(); }
+}
+function mantPago(uid, cred, parcela) {
+  const u = mantCred_(uid, cred); if (!u) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const m = mantLer_(), s = (m.subs || {})[uid]; if (!s) return { ok: false, msg: 'Contribuição não encontrada.' };
+    s.pays = s.pays || {}; s.pays[parcela] = { status: 'pendente', at: new Date().toISOString() };
+    (s.log = s.log || []).push({ at: new Date().toISOString(), ev: 'informou pagamento ' + parcela });
+    mantGravar_(m); return { ok: true, sub: s };
+  } finally { lock.releaseLock(); }
+}
+function mantDecidir(uid, cred, acao) {
+  const u = mantCred_(uid, cred); if (!u) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const m = mantLer_(), s = (m.subs || {})[uid]; if (!s) return { ok: false };
+    if (acao === 'parar') s.status = 'parado';
+    (s.log = s.log || []).push({ at: new Date().toISOString(), ev: acao === 'parar' ? 'decidiu parar de contribuir' : 'vai pagar depois' });
+    if (acao === 'depois') Object.keys(s.pays || {}).forEach(function (k) { if (s.pays[k].status === 'recusado') s.pays[k].status = 'aberto'; });
+    mantGravar_(m); return { ok: true, sub: s };
+  } finally { lock.releaseLock(); }
+}
+function mantPendentes(senha) {
+  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  const m = mantLer_(), out = [];
+  Object.keys(m.subs || {}).forEach(function (uid) { const s = m.subs[uid]; Object.keys(s.pays || {}).forEach(function (k) { if (s.pays[k].status === 'pendente') out.push({ uid: uid, name: s.name, plan: s.plan, parcela: k, at: s.pays[k].at }); }); });
+  return { ok: true, list: out, subs: m.subs || {} };
+}
+function mantConfirmar(senha, uid, parcela, ok) {
+  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const m = mantLer_(), s = (m.subs || {})[uid]; if (!s || !s.pays || !s.pays[parcela]) return { ok: false, msg: 'Não encontrado.' };
+    s.pays[parcela].status = ok ? 'confirmado' : 'recusado'; s.pays[parcela].checked = new Date().toISOString();
+    (s.log = s.log || []).push({ at: new Date().toISOString(), ev: (ok ? 'confirmado ' : 'nao confirmado ') + parcela });
+    mantGravar_(m); return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
 /* ===================== API (app hospedado fora do Google: GitHub / Vercel) =====================
    GET  ?api=meta   -> { publishedAt, appVersion }
    GET  ?api=dados  -> dados publicos do app (JSON)
@@ -592,7 +654,7 @@ function apiGet_(op) {
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
 }
-function apiFns_() { return { revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
