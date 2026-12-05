@@ -1032,6 +1032,17 @@ html.fs-1 .m-lb,html.fs-2 .m-lb{font-size:13px}
 .vb-sum{margin-top:1.45rem;display:flex;flex-wrap:wrap;gap:.35rem .9rem;font-size:.8rem;color:#44403c}.vb-sum span{display:inline-flex;align-items:center;gap:.3rem}.vb-sum i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .dh-r{grid-template-columns:minmax(0,9rem) minmax(3rem,1fr) auto!important}.dh-v{white-space:nowrap;font-variant-numeric:tabular-nums}
 .gc-t{width:100%;border-collapse:collapse;font-size:.85rem}.gc-t td{padding:.3rem .2rem;border-bottom:1px solid #f0efed}.gc-t td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.gc-t tr.gc-tot td{font-weight:900;border-bottom:0;font-size:.95rem}
+
+#saveBar{position:fixed;inset:0;z-index:4000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.35);padding:1rem}
+#saveBar .sb-card{width:min(420px,100%);background:#fff;border-radius:18px;padding:1.1rem 1.1rem 1rem;box-shadow:0 20px 50px rgba(0,0,0,.3);display:grid;gap:.55rem;text-align:center}
+#saveBar .sb-t{font-weight:900;letter-spacing:.06em;color:#166534;font-size:1rem}
+#saveBar .sb-track{height:16px;border-radius:999px;background:#dcfce7;overflow:hidden;border:1px solid #bbf7d0}#saveBar .sb-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,#16a34a,#22c55e);transition:width .2s ease}
+#saveBar .sb-p{font-weight:800;color:#166534;font-variant-numeric:tabular-nums}
+#saveBar.sb-err .sb-t,#saveBar.sb-err .sb-p{color:#b91c1c}#saveBar.sb-err .sb-track i{background:#ef4444}
+.pi-grid{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));max-height:62vh;overflow:auto;padding:.1rem}
+.pi-col{border:1px solid #e7e5e4;border-radius:14px;padding:.55rem .65rem;background:#fff}.pi-col summary{cursor:pointer;font-size:.9rem;line-height:1.3}
+.pi-list{display:grid;gap:.15rem;margin-top:.45rem}.pi-g{font-weight:800;font-size:.78rem;color:#57534e;margin-top:.45rem}
+.pi-i{display:flex;gap:.5rem;align-items:center;min-height:38px;font-size:.86rem;cursor:pointer;border-radius:8px;padding:0 .2rem}.pi-i:hover{background:#f5f5f4}.pi-i input{width:20px;height:20px;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -7201,14 +7212,14 @@ function drawMemberCard(ctx,ox,oy,k,u,cfg,imgs){
   if(imgs.photo){var p=imgs.photo,sc=Math.min(pw*k/p.naturalWidth,ph*k/p.naturalHeight),dw=p.naturalWidth*sc,dh=p.naturalHeight*sc;ctx.drawImage(p,X(px)+(pw*k-dw)/2,Y(py),dw,dh);ctx.strokeRect(X(px)+(pw*k-dw)/2,Y(py),dw,dh);}
   else{ctx.fillStyle="#f5f5f4";ctx.fillRect(X(px),Y(py),pw*k,ph*k);ctx.strokeRect(X(px),Y(py),pw*k,ph*k);ctx.fillStyle="#a8a29e";ctx.font=F(2);ctx.textAlign="center";ctx.fillText("FOTO",X(px+pw/2),Y(py+ph/2-1));ctx.textAlign="left";}
   /* QR (listas de presença) */
-  drawQr(ctx,memberQrPayload(u),X(31),Y(24.5),20*k);
+  drawQr(ctx,memberQrPayload(u),X(32.5),Y(24),17*k);if(u.memberCode){ctx.textAlign="center";ctx.fillStyle="#44403c";ctx.font=F(1.6);ctx.fillText("CÓDIGO DE MEMBRO",X(41),Y(41.5));ctx.fillStyle="#1c1917";ctx.font=F(2.4,true);ctx.fillText(String(u.memberCode),X(41),Y(43.3));ctx.textAlign="left";}
   /* nome */
   ctx.fillStyle="#1c1917";ctx.font=F(3,true);var nl=txtFit(ctx,u.name||"",47*k,2);nl.forEach(function(l,i){ctx.fillText(l,X(4),Y(46.6+i*3.5));});
   var yy=46.6+nl.length*3.5+.5;
   /* categoria */
   var lab=MC_LABEL[cat.k]+(cat.cargo?" · "+cat.cargo:"");ctx.font=F(2.2,true);var lw=Math.min(47*k,ctx.measureText(lab).width+3*k);
   ctx.fillStyle=col;rrect(ctx,X(4),Y(yy),lw,3.6*k,1.2*k);ctx.fill();ctx.fillStyle="#fff";txtFit(ctx,lab,lw-3*k,1).forEach(function(l){ctx.fillText(l,X(5.5),Y(yy+.75));});
-  ctx.font=F(2.2);ctx.fillStyle="#44403c";var ct=u.memberCode?"Código nº ":"";if(ct){var cx=X(4)+lw+1.5*k;ctx.fillText(ct,cx,Y(yy+.75));ctx.font=F(2.2,true);ctx.fillStyle="#1c1917";ctx.fillText(String(u.memberCode),cx+ctx.measureText(ct).width,Y(yy+.75));}
+  ctx.font=F(2.2);ctx.fillStyle="#44403c";var ct="";if(ct){var cx=X(4)+lw+1.5*k;ctx.fillText(ct,cx,Y(yy+.75));ctx.font=F(2.2,true);ctx.fillStyle="#1c1917";ctx.fillText(String(u.memberCode),cx+ctx.measureText(ct).width,Y(yy+.75));}
   /* selos: aluno da EBD e dizimista */
   var by=yy+4.6,bx=4,badges=[];if(eb) badges.push({img:imgs.ebd,t:"Aluno(a) da EBD",c:"#1d4ed8"});if(isT) badges.push({img:imgs.tes,t:"Dizimista",c:"#15803d"});
   badges.forEach(function(bg){ctx.font=F(1.9,true);var tw=ctx.measureText(bg.t).width,bw=tw+(bg.img?6.2*k:2.2*k);if(X(bx)+bw>X(51)) return;
@@ -8779,7 +8790,7 @@ A.letters=function(pre){
         '<label class="ar-row" style="grid-column:1/-1;cursor:pointer"><input type="checkbox" id="lt_b2"'+(isE?" checked":"")+' style="width:20px;height:20px;flex:0 0 auto"><span style="font-size:.85rem">'+ltG(u,"O referido irmão é aluno frequente","A referida irmã é aluna frequente","O(a) referido(a) irmão(ã) é aluno(a) frequente")+' na Escola Bíblica Dominical</span></label>'+
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_ex">Outras linhas (uma por linha, saem com “-”)</label><textarea class="fld" id="lt_ex" rows="2" placeholder="Ex.: O(a) referido(a) irmão(ã) é membro do coral"></textarea></div>'+
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_bd">Texto da carta (padrão — {MEMBRO} = nome em destaque)</label><textarea class="fld" id="lt_bd" rows="4">'+esc(c.bodyText||LT_BODY_DEF)+'</textarea><button type="button" class="btn-soft btn-sm" data-lt="bdres" style="width:auto;margin-top:.25rem">↺ Texto padrão</button></div>'+
-        '<div style="grid-column:1/-1"><label class="lbl" for="lt_ob">Observações — cargos e funções (automático da ficha)</label><textarea class="fld" id="lt_ob" rows="3">'+esc(ltAutoObs(u))+'</textarea></div>'+
+        '<div style="grid-column:1/-1"><label class="lbl" for="lt_ob">Observações (vêm da ficha do membro — pode ajustar)</label><textarea class="fld" id="lt_ob" rows="3">'+esc(ltObsFicha(u))+'</textarea></div>'+
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_cp">Complemento (entra depois dos cargos e funções)</label><textarea class="fld" id="lt_cp" rows="2" placeholder="Ex.: É REPRESENTANTE DO MECRI."></textarea></div>'+
         '<div><label class="lbl" for="lt_dt">Data de emissão</label><input class="fld" type="date" id="lt_dt" value="'+todayISO()+'"></div><div><label class="lbl" for="lt_ci">Cidade</label><input class="fld" id="lt_ci" value="'+esc(c.city)+'"></div>'+
         '<div style="grid-column:1/-1"><label class="lbl" for="lt_co">Contato da secretaria (sai no rodapé da carta)</label><input class="fld" id="lt_co" value="'+esc(c.contact||ltContactDef())+'" placeholder="Telefone / e-mail"></div>'+
@@ -8794,7 +8805,7 @@ A.letters=function(pre){
       if(d.querySelector("#lt_b1").checked) B.push(ltG(u,"O referido irmão","A referida irmã","O(a) referido(a) irmão(ã)")+" é fiel dizimista na Casa do Senhor");
       if(d.querySelector("#lt_b2").checked) B.push(ltG(u,"O referido irmão é aluno frequente","A referida irmã é aluna frequente","O(a) referido(a) irmão(ã) é aluno(a) frequente")+" na Escola Bíblica Dominical.");
       g("#lt_ex").split(/\n+/).map(function(x){return x.trim();}).filter(Boolean).forEach(function(x){B.push(x);});
-      var ob=g("#lt_ob"),cp=g("#lt_cp");ob=[ob,cp].filter(Boolean).map(function(s){s=s.replace(/\s+/g," ").trim();return /[.!?]$/.test(s)?s:s+".";}).join(" ").toUpperCase();
+      var ob=g("#lt_ob"),cp=g("#lt_cp");ob=[ob,cp].filter(Boolean).map(function(s){return ptFormal(s,ltNameWords(findUser(st.uid)));}).join(" ");
       return {kind:st.kind,body:g("#lt_bd")||LT_BODY_DEF,u:u,photo:ltPhotoOf(u),treat:g("#lt_tr").toUpperCase(),code:g("#lt_cd"),origem:g("#lt_or"),validade:ltValText(d),apresentacao:ltApText(d),destino:g("#lt_de"),prezado:g("#lt_pz").toUpperCase(),bullets:B,obs:ob,date:g("#lt_dt")||todayISO(),city:g("#lt_ci"),contact:g("#lt_co"),dir:sigFrom("dir"),sec:sigFrom("sec"),num:withNum?ltNextNum(st.kind,g("#lt_dt")||todayISO()):"PRÉVIA"};}
     draw();
     d.addEventListener("change",function(e){if(e.target.closest("[data-lt-dsel]")){ltDestApply(d,st.kind,c,true);return;}if(e.target.closest("[data-lt-ap]")){var vt=d.querySelector("#lt_vt");if(e.target.value==="esp"){vt.value="data";ltValSync(d);var vd=d.querySelector("#lt_vd");if(vd) try{vd.focus();}catch(_){}}else{if(vt.value==="data") vt.value="15";ltValSync(d);}return;}if(e.target.closest("[data-lt-vt]")||e.target.id==="lt_dt"){ltValSync(d);if(e.target.value==="data"){var v2=d.querySelector("#lt_vd");if(v2) try{v2.focus();}catch(_){}}}});
@@ -9348,7 +9359,7 @@ A.myPin=function(){if(!isPinSession()){toast("A senha pessoal é para quem entra
         if(o.length!==4||a.length!==4){toast("As senhas têm 4 números.","error");return;}if(a!==b){toast("As novas senhas não são iguais.","error");return;}if(pinWeak(a)){toast("Senha fácil demais. Escolha outra.","error");return;}
         busy(go,true,"Salvando...");pinApi("pinTrocar",[u.id,o,a],function(r){busy(go,false,"Trocar");if(!r.ok){toast(r.msg||"Não foi possível trocar.","error");return;}PIN_MEM=a;session.pinOk=true;saveSession();d._allowClose=true;d.close();toast("Senha pessoal trocada.","success");});});});});};
 A.pinReset=function(){
-  memberPick("🔑 Redefinir senha pessoal de membro",function(u){if(!u) return;
+  memberPick("🔑 Redefinir senha pessoal de membro",function(id){var u=typeof id==="object"?id:findUser(id);if(!u) return;
     openConfirm("Apagar a senha pessoal de "+u.name+"? No próximo acesso, a pessoa cria uma nova.",function(){
       function run(pw){pinApi("pinRedefinir",[pw,u.id],function(r){if(!r.ok){toast(r.msg||"Não foi possível.","error");return;}toast("Senha de "+String(u.name).split(" ")[0]+" apagada. Ela criará uma nova no próximo acesso.","success");});}
       var pw=syncCred();if(pw||!HAS_SERVER()) run(pw);else askPassword("Confirme a sua senha","Para redefinir a senha de um membro.",function(p,dd){dd._allowClose=true;dd.close();run(p);});});});
@@ -9499,6 +9510,93 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
     expenses().push({id:"ex"+Date.now(),date:dt,value:rest,cat:GC_CAT,desc:"Recolhimento "+g.pct+"% dízimos e ofertas regulares — "+ymLbl(ym,true),pay:"Transferência",at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||"",gcYm:ym});
     privTouch();render();toast("Recolhimento registrado nas saídas.","success");});
 });
+/* ===== v4.43 ===== */
+/* ---------- 1. barra verde "SALVANDO DADOS" ---------- */
+var SBAR=null;
+function saveBarStart(){saveBarKill();var w=document.createElement("div");w.id="saveBar";w.setAttribute("role","status");w.setAttribute("aria-live","polite");
+  w.innerHTML='<div class="sb-card"><div class="sb-t">SALVANDO DADOS</div><div class="sb-track"><i></i></div><div class="sb-p">0%</div></div>';document.body.appendChild(w);
+  var p=0;SBAR={el:w,p:0,tm:setInterval(function(){p+=(92-p)*.07;if(p>92) p=92;SBAR.p=p;saveBarPaint();},140)};}
+function saveBarPaint(){if(!SBAR) return;var p=Math.round(SBAR.p);SBAR.el.querySelector(".sb-track i").style.width=p+"%";SBAR.el.querySelector(".sb-p").textContent=p+"%";}
+function saveBarDone(ok,msg){if(!SBAR) return;clearInterval(SBAR.tm);var w=SBAR.el;
+  if(ok){SBAR.p=100;saveBarPaint();w.querySelector(".sb-t").textContent="DADOS ATUALIZADOS COM SUCESSO";w.classList.add("sb-ok");}
+  else{w.classList.add("sb-err");w.querySelector(".sb-t").textContent="NÃO FOI POSSÍVEL SALVAR";w.querySelector(".sb-p").textContent=msg||"Tente novamente.";}
+  var me=SBAR;setTimeout(function(){if(SBAR===me) saveBarKill();},ok?2000:3500);}
+function saveBarKill(){if(SBAR){clearInterval(SBAR.tm);try{SBAR.el.remove();}catch(e){}SBAR=null;}}
+/* publicação feita por pessoa (o automático em segundo plano passa skipPriv=true e não mostra a barra) */
+(function(){var _pn=publishNow;publishNow=function(pw,force,done,skipPriv){if(skipPriv) return _pn(pw,force,done,skipPriv);saveBarStart();
+  return _pn(pw,force,function(r){if(r&&r.ok) saveBarDone(true);else if(r&&r.conflito) saveBarKill();else saveBarDone(false,r&&r.erro);done(r);},skipPriv);};})();
+A.privPush=function(){askPassword("☁️ Salvar no Drive","Digite sua senha (master ou pessoal de gestor).",function(pw,d){d._allowClose=true;d.close();saveBarStart();privPush(pw,function(ok){saveBarDone(ok);});});};
+/* ---------- 2. obreiros ---------- */
+var OBREIRO_CARGOS=["Cooperador local","Cooperador","Diácono","Diácono local","Presbítero","Presbítero local","Evangelista","Evangelista local","Pastor","Pastor local"];
+(function(){var d=FICHA_OPTS_DEF.cargoMinisterial||[];OBREIRO_CARGOS.forEach(function(c){if(d.indexOf(c)<0) d.push(c);});FICHA_OPTS_DEF.cargoMinisterial=d;})();
+function obEnsureOpts(){var o=fichaOptsAll();if(o.cargoMinisterial){OBREIRO_CARGOS.forEach(function(c){if(o.cargoMinisterial.indexOf(c)<0) o.cargoMinisterial.push(c);});}}
+function obCargoOf(u){var f=(fichas()||{})[u.id]||{};var c=String(f.cargoMinisterial||"").trim();if(c&&MC_OBREIRO.test(c)) return c;return ((u.functions||[]).filter(function(x){return MC_OBREIRO.test(x);})[0])||"";}
+function obList(){return state.users.filter(function(u){return u.role!=="visitante"&&u.active!==false&&obCargoOf(u);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});}
+function obRank(c){var n=String(c||"").toLowerCase();var o=["pastor","evangelista","presb","di","cooperador"];for(var i=0;i<o.length;i++) if(n.indexOf(o[i])===0) return i*2+(/local/.test(n)?1:0);return 99;}
+function obSetCargo(u,c){var F=fichas();F[u.id]=F[u.id]||{};F[u.id].cargoMinisterial=c;obEnsureOpts();privTouch();}
+function obCargoSelect(id,v){return '<select class="fld" id="'+id+'"><option value="">— Escolha o cargo —</option>'+OBREIRO_CARGOS.map(function(c){return '<option'+(c===v?" selected":"")+">"+c+"</option>";}).join("")+(v&&OBREIRO_CARGOS.indexOf(v)<0?'<option selected>'+esc(v)+"</option>":"")+"</select>";}
+A.obreiros=function(){if(!canSecretaria()){toast("Ferramenta da secretaria.","error");return;}var q="",fc="",can=canEditMembers&&canEditMembers()&&!isReadOnly();
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🎖️ Obreiros</div><div class="help" style="margin:0">Todos os membros com cargo ministerial. O cargo fica gravado na ficha do membro e já sai na carteira e nas cartas.</div>'+
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap">'+(can?'<button type="button" class="btn-main btn-sm" data-ob="add" style="width:auto">➕ Adicionar obreiro</button>':"")+'<button type="button" class="btn-soft btn-sm" data-ob="print" style="width:auto">🖨️ Lista para imprimir</button></div>'+
+    '<div class="safe-grid-sm"><input class="fld" data-ob-q placeholder="🔎 Buscar nome"><select class="fld" data-ob-f><option value="">Todos os cargos</option>'+OBREIRO_CARGOS.map(function(c){return "<option>"+c+"</option>";}).join("")+'</select></div><div data-ob-l></div></div>',function(d){
+    function draw(){var L2=obList().filter(function(u){var c=obCargoOf(u);return (!q||String(u.name).toLowerCase().indexOf(q)>=0)&&(!fc||c===fc);});
+      var cnt={};obList().forEach(function(u){var c=obCargoOf(u);cnt[c]=(cnt[c]||0)+1;});
+      d.querySelector("[data-ob-l]").innerHTML='<div class="help" style="margin:0 0 .3rem">'+L2.length+" obreiro(s) • "+Object.keys(cnt).sort(function(a,b){return obRank(a)-obRank(b);}).map(function(k){return esc(k)+": "+cnt[k];}).join(" • ")+"</div>"+
+        (L2.length?L2.map(function(u){var c=obCargoOf(u);return '<div style="display:flex;gap:.5rem;align-items:center;padding:.45rem .1rem;border-bottom:1px solid #f0efed"><div style="flex:1;min-width:0"><b style="font-size:.9rem">'+esc(u.name)+'</b><div class="help" style="margin:0">'+esc(c)+(u.memberCode?" • código "+esc(u.memberCode):"")+(u.phone?" • "+esc(u.phone):"")+"</div></div>"+(can?'<button type="button" class="btn-soft btn-sm" data-ob="edit" data-id="'+esc(u.id)+'" style="width:auto">✏️ Cargo</button>':"")+"</div>";}).join(""):'<p class="help">Nenhum obreiro encontrado.</p>');}
+    d.querySelector("[data-ob-q]").addEventListener("input",function(e){q=e.target.value.trim().toLowerCase();draw();});
+    d.querySelector("[data-ob-f]").addEventListener("change",function(e){fc=e.target.value;draw();});
+    function cargoDlg(u,cur){openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem"><div style="font-weight:900">🎖️ Cargo ministerial</div><div><b>'+esc(u.name)+'</b></div><label class="lbl" for="ob_c">Cargo de obreiro</label>'+obCargoSelect("ob_c",cur)+'<button class="btn-main" id="ob_ok">Salvar cargo</button>'+(cur?'<button class="btn-soft btn-sm" id="ob_rm" style="color:#b91c1c">Retirar o cargo (volta a membro)</button>':"")+"</div>",function(d2){
+      d2.querySelector("#ob_ok").addEventListener("click",function(){var c=d2.querySelector("#ob_c").value;if(!c){toast("Escolha o cargo.","error");return;}obSetCargo(u,c);d2._allowClose=true;d2.close();draw();toast(String(u.name).split(" ")[0]+" agora é "+c+".","success");});
+      var rm=d2.querySelector("#ob_rm");if(rm) rm.addEventListener("click",function(){openConfirm("Retirar o cargo de "+u.name+"?",function(){obSetCargo(u,"Membro");u.functions=(u.functions||[]).filter(function(x){return !MC_OBREIRO.test(x);});save();d2._allowClose=true;d2.close();draw();toast("Cargo retirado.");});});});}
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-ob]");if(!b) return;var a=b.getAttribute("data-ob");
+      if(a==="add") memberPick("➕ Adicionar obreiro",function(id){var u=typeof id==="object"?id:findUser(id);if(!u) return;cargoDlg(u,obCargoOf(u));});
+      if(a==="edit"){var u=findUser(b.getAttribute("data-id"));if(u) cargoDlg(u,obCargoOf(u));}
+      if(a==="print"){var L2=obList().slice().sort(function(x,y){return obRank(obCargoOf(x))-obRank(obCargoOf(y))||String(x.name).localeCompare(String(y.name),"pt-BR");});
+        reportPreview("Lista de obreiros",'<table><tr><th class=n>#</th><th>Nome</th><th>Cargo</th><th>Código</th><th>Telefone</th></tr>'+L2.map(function(u,i){return "<tr><td class=n>"+(i+1)+"</td><td>"+esc(u.name)+"</td><td>"+esc(obCargoOf(u))+"</td><td>"+esc(u.memberCode||"")+"</td><td>"+esc(u.phone||"")+"</td></tr>";}).join("")+"</table><p class=\"sub\">Total: "+L2.length+" obreiro(s).</p>","secretaria");}
+    });
+    draw();
+  });};
+(function(){var _ptk=pageToolKeys;pageToolKeys=function(pg){try{var lay=L();if(!lay._obToolV1){lay._obToolV1=true;if(lay.pageTools&&lay.pageTools.secretaria&&lay.pageTools.secretaria.indexOf("obreiros")<0) lay.pageTools.secretaria.push("obreiros");}}catch(e){}return _ptk(pg);};})();
+TOOL_CATALOG.push({k:"obreiros",g:"secretaria",ic:"🎖️",t:"Obreiros",s:"Lista e cargos ministeriais",act:"obreiros",ok:function(){return canSecretaria();}});
+if(TOOL_DEFAULTS.secretaria.indexOf("obreiros")<0) TOOL_DEFAULTS.secretaria.push("obreiros");
+/* ---------- 3. texto formal (observações das cartas) ---------- */
+function ptFormal(s,keepUpper){s=String(s||"").replace(/\s+/g," ").trim();if(!s) return "";
+  var letters=s.replace(/[^A-Za-zÀ-ÿ]/g,""),up=letters.replace(/[^A-ZÀ-Þ]/g,"").length;
+  if(letters.length&&up/letters.length>.6){s=s.toLowerCase();
+    (keepUpper||[]).forEach(function(w){if(!w||w.length<2) return;var re=new RegExp("(^|[^A-Za-zÀ-ÿ])("+w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")(?=[^A-Za-zÀ-ÿ]|$)","g");s=s.replace(re,function(m,a,b){return a+w;});});
+    s=s.replace(/\b(ebd|cpf|rg|ad|cgadb|ieadpe|umadpar|uniaadpar)\b/g,function(m){return m.toUpperCase();});}
+  s=s.replace(/(^|[.!?]\s+)([a-zà-ÿ])/g,function(m,a,b){return a+b.toUpperCase();});
+  if(!/[.!?]$/.test(s)) s+=".";return s;}
+function ltNameWords(u){var W=[];String(u&&u.name||"").split(/\s+/).forEach(function(w){if(w.length>2&&!/^(da|de|do|dos|das)$/i.test(w)) W.push(w.charAt(0).toUpperCase()+w.slice(1).toLowerCase());});W.push("Assembleia de Deus","Alexandra","Senhor","Deus","Jesus","Cristo","Espírito Santo","Igreja");var ch=state.church&&state.church.name;if(ch) W.push(ch);return W;}
+function ltObsFicha(u){var f={};try{f=(fichas()||{})[u.id]||{};}catch(e){}var o=String(f.observacoes||"").trim();if(o) return ptFormal(o,ltNameWords(u));
+  var old=ltAutoObs(u);return old?ptFormal(old,ltNameWords(u)):"";}
+/* ---------- 4. o que aparece em cada página (Gestor) ---------- */
+function piPages(){var L0=[["home","🏠","Início"],["prayer","🙏","Oração"],["secretaria","📁","Secretaria"],["tesouraria","💰","Tesouraria"],["ebd","📖","EBD"],["diretoria","👔","Diretoria"]];
+  (state.departments||[]).forEach(function(d){if(deptHasPage(d)) L0.push(["dep:"+d.id,DEP_ICONS[d.icon]||"🏛️",deptShortName(d)]);});return L0;}
+A.pageItems=function(el){if(!isMasterSession()){toast("Somente na senha master.","error");return;}var focus=el&&el.getAttribute&&el.getAttribute("data-page");
+  var P=piPages(),sel={},btn={};P.forEach(function(p){sel[p[0]]=pageToolKeys(p[0]).slice();});(state.adminButtons||[]).forEach(function(b){btn[b.id]=b.active!==false;});
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">🧩 O que aparece em cada página</div><p class="help" style="margin:0">Marque, em cada página, os arquivos e ferramentas que devem aparecer nela. <b>Só aparece na página o que estiver marcado.</b> Dentro da página, cada pessoa vê apenas o que o acesso dela permite usar.</p>'+
+    '<div class="pi-grid">'+P.map(function(p){var bts=(state.adminButtons||[]).filter(function(b){return b.area===p[0];});
+      return '<details class="pi-col" data-pi-col="'+esc(p[0])+'"'+((focus?focus===p[0]:(window.innerWidth>760||p[0]==="home"))?" open":"")+'><summary><b>'+p[1]+" Arquivos disponíveis da página "+esc(p[2])+'</b> <span class="help" data-pi-n style="margin:0"></span></summary><div class="pi-list">'+
+        TOOL_GROUPS.map(function(g){var it=TOOL_CATALOG.filter(function(x){return x.g===g[0];});if(!it.length) return "";return '<div class="pi-g">'+g[1]+"</div>"+it.map(function(x){return '<label class="pi-i"><input type="checkbox" data-pi="'+esc(p[0])+'" data-k="'+x.k+'"'+(sel[p[0]].indexOf(x.k)>=0?" checked":"")+'><span>'+x.ic+" "+esc(typeof x.t==="function"?x.t():x.t)+"</span></label>";}).join("");}).join("")+
+        (bts.length?'<div class="pi-g">🔘 Botões e formulários da página</div>'+bts.map(function(b){return '<label class="pi-i"><input type="checkbox" data-pib="'+esc(b.id)+'"'+(btn[b.id]?" checked":"")+"><span>"+esc(b.title||"Botão")+"</span></label>";}).join(""):"")+
+        '<div style="display:flex;gap:.3rem;margin-top:.4rem"><button type="button" class="btn-soft btn-sm" data-pi-all="'+esc(p[0])+'" style="width:auto">Marcar todos</button><button type="button" class="btn-soft btn-sm" data-pi-none="'+esc(p[0])+'" style="width:auto">Desmarcar todos</button></div></div></details>';}).join("")+"</div>"+
+    '<button class="btn-main" data-pi-save>💾 Salvar o que aparece em cada página</button></div>',function(d){
+    d.classList.add("dz-dialog");d._guard=EDIT_GUARD_MSG;
+    function counts(){d.querySelectorAll("[data-pi-col]").forEach(function(c){var n=c.querySelectorAll("input:checked").length;c.querySelector("[data-pi-n]").textContent="("+n+" marcado"+(n===1?"":"s")+")";});}
+    d.addEventListener("change",counts);
+    d.addEventListener("click",function(e){var a=e.target.closest("[data-pi-all],[data-pi-none]");if(!a) return;var pg=a.getAttribute("data-pi-all")||a.getAttribute("data-pi-none"),on=a.hasAttribute("data-pi-all");d.querySelector('[data-pi-col="'+pg+'"]').querySelectorAll("input[type=checkbox]").forEach(function(c){c.checked=on;});counts();});
+    d.querySelector("[data-pi-save]").addEventListener("click",function(){var lay=L();lay.pageTools=lay.pageTools||{};lay.toolsHidden=lay.toolsHidden||{};
+      P.forEach(function(p){var pg=p[0],on=[].slice.call(d.querySelectorAll('[data-pi="'+pg+'"]:checked')).map(function(c){return c.getAttribute("data-k");});
+        var keep=sel[pg].filter(function(k){return on.indexOf(k)>=0;});on.forEach(function(k){if(keep.indexOf(k)<0) keep.push(k);});lay.pageTools[pg]=keep;
+        if(lay.toolsHidden[pg]) lay.toolsHidden[pg]=lay.toolsHidden[pg].filter(function(k){return on.indexOf(k)<0;});});
+      d.querySelectorAll("[data-pib]").forEach(function(c){var b=(state.adminButtons||[]).filter(function(x){return x.id===c.getAttribute("data-pib");})[0];if(b) b.active=c.checked;});
+      save();d._allowClose=true;d.close();render();toast("Páginas atualizadas.","success");});
+    counts();if(focus){var c=d.querySelector('[data-pi-col="'+focus+'"]');if(c) setTimeout(function(){try{c.scrollIntoView({block:"start"});}catch(e){}},80);}
+  });};
+A.pageTools=function(el){A.pageItems(el);};
+TOOL_CATALOG.push({k:"pageitems",g:"gestor",ic:"🧩",t:"O que aparece em cada página",s:"Arquivos e ferramentas de todas as páginas",act:"pageItems",ok:function(){return isMasterSession();}});
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -12630,7 +12728,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.42.0";var APP_BUILD=1796428909757;
+var APP_VERSION="4.43.0";var APP_BUILD=1796430127239;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
