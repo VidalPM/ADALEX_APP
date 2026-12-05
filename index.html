@@ -6576,7 +6576,7 @@ A.tesReports=function(){
     '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>🙋 Relatório individual do dizimista</b><span class="help" style="margin:0">Dízimos e ofertas especiais lançados em nome da pessoa.</span><select class="fld" data-tr-who>'+(people.map(function(p){return '<option value="'+esc(p.k)+'">'+esc(p.l)+"</option>";}).join("")||"<option value=''>Nenhum dizimista</option>")+'</select><select class="fld" data-tr-y>'+[y,y-1,y-2].map(function(v){return "<option>"+v+"</option>";}).join("")+'<option value="">Todos os anos</option></select><button class="btn-main btn-sm" data-tr="ind">Gerar relatório individual</button></div>'+
     '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;padding:.75rem"><button class="btn-soft btn-sm" data-tr="out">📤 Lançar saída</button><button class="btn-soft btn-sm" data-tr="col">💰 Lançar entrada</button></div></div>',function(d){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-tr]");if(!b) return;var a=b.getAttribute("data-tr");
-      if(a==="diz") rptDizimistasMes(d.querySelector("[data-tr-ym]").value||ym);
+      if(a==="diz") dizAskType(d.querySelector("[data-tr-ym]").value||ym);
       if(a==="ext"){var ov=parseMoneyIn(d.querySelector("#tr_open").value);if(ov!==(Number(priv().cashOpening)||0)){priv().cashOpening=ov;privTouch();}rptExtrato(d.querySelector("[data-tr-from]").value,d.querySelector("[data-tr-to]").value);}
       if(a==="ind"){var k=d.querySelector("[data-tr-who]").value,yr=d.querySelector("[data-tr-y]").value;if(!k) return;var list,info;
         if(k.indexOf("t:")===0){var t=priv().tithers.filter(function(x){return x.id===k.slice(2);})[0];list=contribs().filter(function(c){return c.titherId===t.id||(t.userId&&c.userId===t.userId);});var u=t.userId?findUser(t.userId):null;info={name:t.name,envelope:t.envelope,memberCode:u&&u.memberCode,since:t.since};}
@@ -9653,12 +9653,12 @@ function sigNeeds(n){var t=sigTokens(n).filter(function(w){return !SIG_PART.test
 function sigShort(n){n=String(n||"").trim();if(!n) return n;var m=sigMap()[sigKey(n)];return m||n;}
 function sigAsk(names,cb){var seen={},pend=names.filter(function(n){n=String(n||"").trim();if(!n||seen[sigKey(n)]) return false;seen[sigKey(n)]=1;return sigNeeds(n)&&!sigMap()[sigKey(n)];});
   if(!pend.length||isReadOnly()||!(isMasterSession()||canSecretaria()&&!isCpfSession())) return cb();
-  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">✍️ Nome nas assinaturas</div><p class="help" style="margin:0">Nas assinaturas sai o <b>primeiro nome e apenas um sobrenome</b>. Escolha qual sobrenome usar (fica gravado para os próximos documentos).</p>'+
+  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">✍️ Nome nas assinaturas</div><p class="help" style="margin:0">Escolha como cada nome sai nas assinaturas: <b>primeiro nome + um sobrenome</b> ou o <b>nome completo</b>. A escolha fica gravada para os próximos documentos.</p>'+
     pend.map(function(n,i){var t=sigTokens(n),first=t[0],sur=t.slice(1).filter(function(w){return !SIG_PART.test(w);});var def=sur[sur.length-1];
-      return '<div class="card" style="display:grid;gap:.35rem;padding:.6rem"><b style="font-size:.9rem">'+esc(properCase(n))+'</b><label class="lbl" for="sg_'+i+'">Sobrenome</label><select class="fld" id="sg_'+i+'" data-sg-n="'+esc(n)+'" data-sg-f="'+esc(first)+'">'+sur.map(function(w){return '<option'+(w===def?" selected":"")+">"+esc(properCase(w))+"</option>";}).join("")+'</select><div class="help" data-sg-pv style="margin:0">Vai sair: <b>'+esc(properCase(first+" "+def))+"</b></div></div>";}).join("")+
+      return '<div class="card" style="display:grid;gap:.35rem;padding:.6rem"><b style="font-size:.9rem">'+esc(properCase(n))+'</b><label class="lbl" for="sg_'+i+'">Como deve sair na assinatura</label><select class="fld" id="sg_'+i+'" data-sg-n="'+esc(n)+'" data-sg-f="'+esc(first)+'">'+sur.map(function(w){return '<option value="'+esc(properCase(w))+'"'+(w===def?" selected":"")+">"+esc(properCase(first+" "+w))+"</option>";}).join("")+'<option value="__full">Nome completo — '+esc(properCase(n))+'</option></select><div class="help" data-sg-pv style="margin:0">Vai sair: <b>'+esc(properCase(first+" "+def))+"</b></div></div>";}).join("")+
     '<button class="btn-main" data-sg-ok>Confirmar e gerar</button></div>',function(d){
-    d.addEventListener("change",function(e){var s=e.target.closest("[data-sg-n]");if(!s) return;s.parentNode.querySelector("[data-sg-pv] b").textContent=properCase(s.getAttribute("data-sg-f")+" "+s.value);});
-    d.querySelector("[data-sg-ok]").addEventListener("click",function(){d.querySelectorAll("[data-sg-n]").forEach(function(s){sigMap()[sigKey(s.getAttribute("data-sg-n"))]=properCase(s.getAttribute("data-sg-f")+" "+s.value);});save();d._allowClose=true;d.close();setTimeout(cb,80);});
+    d.addEventListener("change",function(e){var s=e.target.closest("[data-sg-n]");if(!s) return;s.parentNode.querySelector("[data-sg-pv] b").textContent=s.value==="__full"?properCase(s.getAttribute("data-sg-n")):properCase(s.getAttribute("data-sg-f")+" "+s.value);});
+    d.querySelector("[data-sg-ok]").addEventListener("click",function(){d.querySelectorAll("[data-sg-n]").forEach(function(s){sigMap()[sigKey(s.getAttribute("data-sg-n"))]=s.value==="__full"?properCase(s.getAttribute("data-sg-n")):properCase(s.getAttribute("data-sg-f")+" "+s.value);});save();d._allowClose=true;d.close();setTimeout(cb,80);});
   });}
 function sigRaw(group){try{var x=sgFind(sgDefault(group));return x?x.name:"";}catch(e){return "";}}
 var _ebdSup=ebdSupName,_ebdSec=ebdSecName;ebdSupName=function(){return sigShort(_ebdSup());};ebdSecName=function(){return sigShort(_ebdSec());};
@@ -9726,6 +9726,30 @@ function bkAsk(after){
         d2.querySelector("[data-bk-ok]").addEventListener("click",function(){d2._allowClose=true;d2.close();bkSave(function(){after();});});});},120);});});}
 var _bkLock=A.lockApp;A.lockApp=function(){if(isMasterSession()&&!ui.__bkAsked){ui.__bkAsked=true;bkAsk(function(){_bkLock();ui.__bkAsked=false;});return;}_bkLock();};
 window.addEventListener("beforeunload",function(e){try{if(isMasterSession()&&!bkDoneToday()&&!ui.__bkAsked){e.preventDefault();e.returnValue="";return "";}}catch(_){}});
+/* ===== v4.46 — dizimistas: obreiros × membros e tipo de relatório ===== */
+function dizAskType(ym){openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">👥 Dizimistas — '+esc(ymLbl(ym,true))+'</div><p class="help" style="margin:0">Qual relatório você deseja? As listas saem separadas em <b>Obreiros</b> e <b>Membros</b>.</p>'+
+  '<button class="btn-main" data-dz="completo">📋 Completo — todos os dados</button><button class="btn-soft" data-dz="devolveram">✅ Só quem devolveu o dízimo</button><button class="btn-soft" data-dz="nao">⏳ Só quem não devolveu</button></div>',function(d){
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-dz]");if(!b) return;d._allowClose=true;d.close();rptDizimistas2(ym,b.getAttribute("data-dz"));});});}
+function rptDizimistas2(ym,tipo){
+  var L=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),act=priv().tithers.filter(function(t){if(t.status==="Inativo") return false;var u=t.userId&&findUser(t.userId);return !(u&&u.active===false);});
+  var rows=act.map(function(t){var mine=L.filter(function(c){return c.titherId===t.id||(t.userId&&c.userId===t.userId);});var u=t.userId?findUser(t.userId):null;var cg=u?obCargoOf(u):"";
+    return {t:t,u:u,cargo:cg,ob:!!cg,dz:mine.filter(isDizimo).reduce(function(s,c){return s+c.value;},0),ot:mine.filter(function(c){return !isDizimo(c);}).reduce(function(s,c){return s+c.value;},0),n:mine.filter(isDizimo).length,last:mine.filter(isDizimo).map(function(c){return c.date;}).sort().pop()||"",pay:mine.filter(isDizimo).map(function(c){return c.pay||"";}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;}).join(", ")};})
+    .sort(function(a,b){return String(a.t.name).localeCompare(String(b.t.name),"pt-BR");});
+  var TIT={completo:"Completo",devolveram:"Quem devolveu",nao:"Quem não devolveu"}[tipo];
+  function sect(lab,ic,R){var deu=R.filter(function(r){return r.dz>0;}),nao=R.filter(function(r){return !(r.dz>0);}),tot=deu.reduce(function(s,r){return s+r.dz;},0);
+    var h='<h2>'+ic+" "+lab+" ("+R.length+" no rol)</h2>";
+    if(tipo==="completo") h+='<div class="grid"><div class=box>No rol<b>'+R.length+'</b></div><div class=box>Devolveram<b>'+deu.length+'</b></div><div class=box>Não devolveram<b>'+nao.length+'</b></div><div class=box>Total de dízimos<b>'+money(tot)+"</b></div></div>";
+    if(tipo!=="nao") h+='<h3 style="margin:8px 0 4px">✅ Devolveram ('+deu.length+')</h3><table><tr><th class=n>#</th><th class=n>Env.</th><th>Nome</th>'+(lab==="Obreiros"?"<th>Cargo</th>":"")+'<th class=n>Dízimo</th>'+(tipo==="completo"?'<th class=n>Lanç.</th><th>Forma</th><th class=n>Outras</th>':"")+'<th>Último lanç.</th></tr>'+
+      (deu.map(function(r,i){return "<tr><td class=n>"+(i+1)+"</td><td class=n>"+esc(r.t.envelope||"—")+"</td><td>"+esc(r.t.name)+"</td>"+(lab==="Obreiros"?"<td>"+esc(r.cargo)+"</td>":"")+"<td class=n>"+money(r.dz)+"</td>"+(tipo==="completo"?"<td class=n>"+r.n+"</td><td>"+esc(r.pay||"—")+"</td><td class=n>"+(r.ot?money(r.ot):"—")+"</td>":"")+"<td>"+fmtISO(r.last)+"</td></tr>";}).join("")||'<tr><td colspan=9 class="sub">Nenhum.</td></tr>')+(deu.length?'<tr><th colspan='+(lab==="Obreiros"?4:3)+'>Total</th><th class=n>'+money(tot)+'</th>'+(tipo==="completo"?"<th></th><th></th><th></th>":"")+"<th></th></tr>":"")+"</table>";
+    if(tipo!=="devolveram") h+='<h3 style="margin:8px 0 4px">⏳ Não devolveram ('+nao.length+')</h3><table><tr><th class=n>#</th><th class=n>Env.</th><th>Nome</th>'+(lab==="Obreiros"?"<th>Cargo</th>":"")+(tipo==="completo"?"<th>Telefone</th>":"")+"</tr>"+
+      (nao.map(function(r,i){return "<tr><td class=n>"+(i+1)+"</td><td class=n>"+esc(r.t.envelope||"—")+"</td><td>"+esc(r.t.name)+"</td>"+(lab==="Obreiros"?"<td>"+esc(r.cargo)+"</td>":"")+(tipo==="completo"?"<td>"+esc((r.u&&(r.u.whatsapp||r.u.phone))||"")+"</td>":"")+"</tr>";}).join("")||'<tr><td colspan=5 class="sub">Nenhum.</td></tr>')+"</table>";
+    return h;}
+  var OB=rows.filter(function(r){return r.ob;}),MB=rows.filter(function(r){return !r.ob;});
+  var h='<p class="sub" style="margin:0 0 6px">Relatório: <b>'+TIT+'</b> • Mês: <b>'+esc(ymLbl(ym,true))+"</b></p>"+sect("Obreiros","🎖️",OB)+sect("Membros","👥",MB);
+  if(tipo==="completo"){var av=L.filter(function(c){return isDizimo(c)&&!c.titherId&&!act.some(function(t){return t.userId&&t.userId===c.userId;});});
+    if(av.length) h+="<h2>Dízimos avulsos / de fora do rol ("+av.length+")</h2><table><tr><th>Data</th><th>Nome</th><th class=n>Valor</th></tr>"+av.map(function(c){return "<tr><td>"+fmtISO(c.date)+"</td><td>"+esc(c.name)+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")+"</table>";
+    var tg=rows.reduce(function(s,r){return s+r.dz;},0)+av.reduce(function(s,c){return s+c.value;},0);h+='<p style="margin-top:8px"><b>Total geral de dízimos no mês: '+money(tg)+"</b></p>";}
+  reportPreview("Dizimistas — "+TIT+" — "+ymLbl(ym,true),h,"tesouraria");}
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -12860,7 +12884,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.45.0";var APP_BUILD=1796433970773;
+var APP_VERSION="4.46.0";var APP_BUILD=1796434694221;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -13807,3 +13831,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
+<!--ADALEX_FIM:2642089-->
