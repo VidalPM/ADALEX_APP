@@ -9840,6 +9840,8 @@ function ccIso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"
 function ccDate(iso){return new Date(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10));}
 function ccInfo(iso){var d=ccDate(iso),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return {wd:d.getDay(),nth:Math.ceil(d.getDate()/7),last:d.getDate()+7>dim};}
 function ccSvcWd(s){var n=nfNorm(s.day).slice(0,3);return ["dom","seg","ter","qua","qui","sex","sab"].indexOf(n);}
+function ccSpan(t,te){return te?t+" às "+te+(te<t?" (dia seguinte)":""):t;}
+function ccWhen(e,cap){if(!e.time) return "";return e.timeEnd?(cap?"Das ":"das ")+ccSpan(e.time,e.timeEnd):(cap?"Às ":"às ")+e.time;}
 function ccFem(wd){return wd>=1&&wd<=5;}
 function ccToda(wd){return (ccFem(wd)?"Toda ":"Todo ")+CC_WD[wd].toLowerCase();}
 function ccNthLab(n,wd){if(n==="L") return ccFem(wd)?"última":"último";return n+(ccFem(wd)?"ª":"º");}
@@ -9852,7 +9854,7 @@ function ccEvents(iso,forView){var I=ccInfo(iso),C=ccData(),L=[];
   C.rules.forEach(function(r){if((r.skip||[]).indexOf(iso)>=0) return;var ok=false,pr=1;
     if(r.kind==="weekly"){ok=r.wd===I.wd;pr=1;}else if(r.kind==="nth"){ok=r.wd===I.wd&&(String(r.nth)===String(I.nth)||(r.nth==="L"&&I.last));pr=2;}
     else if(r.kind==="date"){ok=r.date===iso;pr=3;}else if(r.kind==="range"){ok=iso>=r.date&&iso<=r.end&&(r.onlyWd==null||r.onlyWd===""||+r.onlyWd===I.wd);pr=3;}
-    if(ok) L.push({id:r.id,src:"rule",prio:pr,replace:r.replace!==false&&r.kind!=="weekly",title:r.title,time:r.time||"",place:r.place||"",note:r.note||"",rep:ccRepeatLabel(r),rule:r});});
+    if(ok) L.push({id:r.id,src:"rule",prio:pr,replace:r.replace!==false&&r.kind!=="weekly",title:r.title,time:r.time||"",timeEnd:r.timeEnd||"",place:r.place||"",note:r.note||"",rep:ccRepeatLabel(r),rule:r});});
   /* data única substitui tudo do dia; mensal e intervalo substituem só os cultos semanais */
   var single=L.some(function(e){return e.replace&&e.rule&&e.rule.kind==="date";}),repl=L.some(function(e){return e.replace;});
   if(single) L=L.filter(function(e){return e.rule&&e.rule.kind==="date";});else if(repl) L=L.filter(function(e){return e.prio>=2;});
@@ -9861,7 +9863,7 @@ function ccEvents(iso,forView){var I=ccInfo(iso),C=ccData(),L=[];
 nfServicesToday=function(){return ccEvents(nfToday(),false);};
 var _ccTick=nfTick;nfTick=function(){if(!session||!session.identified||ui.welcomePreview) return;var sl=nfSlot();if(!sl) return;var day=nfToday(),S=ccEvents(day,false);
   if(S.length){var k=day+"_c_"+sl;if(!nfSeen(k)){nfMark(k);var main=S.filter(function(e){return e.src==="rule";})[0]||S[0];
-    nfShow("🙌 Alegre-se! Hoje é dia de "+main.title,"Alegre-se, pois hoje é dia de cultuar ao Senhor"+(S.some(function(e){return e.place;})?"":" no Templo")+"! Hoje: "+S.map(function(e){return e.title+(e.time?" às "+e.time:"")+(e.place?" — "+e.place:"");}).join(" • ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
+    nfShow("🙌 Alegre-se! Hoje é dia de "+main.title,"Alegre-se, pois hoje é dia de cultuar ao Senhor"+(S.some(function(e){return e.place;})?"":" no Templo")+"! Hoje: "+S.map(function(e){return e.title+(e.time?" "+ccWhen(e):"")+(e.place?" — "+e.place:"");}).join(" • ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
   nfEventsToday().forEach(function(n){var k=day+"_n_"+n.id+"_"+sl;if(nfSeen(k)) return;nfMark(k);nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").slice(0,180)+" ":"")+"Esperamos por você e sua família.","adalex-ev-"+n.id+"-"+day);});};
 /* tela do calendário */
 function ccCanEdit(){return isMasterSession();}
@@ -9877,7 +9879,7 @@ A.cultCal=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth()
       box.innerHTML=h+"</div>";}
     function dayDlg(iso){var E=ccEvents(iso,true),I=ccInfo(iso);
       openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+esc(CC_WD[I.wd]+", "+fmtISO(iso))+'</div>'+
-        (E.length?E.map(function(e){return '<div class="card" style="display:grid;gap:.2rem;padding:.6rem;'+(e.src==="rule"?"border-left:4px solid #2563eb":"")+'"><b>'+esc(e.title)+(e.time?" — "+esc(e.time):"")+"</b>"+(e.place?'<span class="help" style="margin:0">📍 '+esc(e.place)+"</span>":"")+(e.note?'<span class="help" style="margin:0">'+esc(e.note)+"</span>":"")+'<span class="help" style="margin:0">🔁 '+esc(e.rep)+(e.replace?" • substitui os cultos normais do dia":"")+"</span>"+
+        (E.length?E.map(function(e){return '<div class="card" style="display:grid;gap:.2rem;padding:.6rem;'+(e.src==="rule"?"border-left:4px solid #2563eb":"")+'"><b>'+esc(e.title)+(e.time?" — "+esc(ccSpan(e.time,e.timeEnd)):"")+"</b>"+(e.place?'<span class="help" style="margin:0">📍 '+esc(e.place)+"</span>":"")+(e.note?'<span class="help" style="margin:0">'+esc(e.note)+"</span>":"")+'<span class="help" style="margin:0">🔁 '+esc(e.rep)+(e.replace?" • substitui os cultos normais do dia":"")+"</span>"+
           (ccCanEdit()?'<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+(e.src==="rule"?'<button class="btn-soft btn-sm" data-ev-ed="'+esc(e.id)+'" style="width:auto">✏️ Editar</button>':"")+(e.src==="svc"||(e.rule&&e.rule.kind!=="date")?'<button class="btn-soft btn-sm" data-ev-skip="'+esc(e.src+":"+e.id)+'" style="width:auto">🚫 Não haverá nesta data</button>':"")+(e.src==="rule"?'<button class="btn-soft btn-sm" data-ev-del="'+esc(e.id)+'" style="width:auto;color:#b91c1c">🗑 Excluir '+(e.rule.kind==="date"?"":"(todas as repetições)")+"</button>":"")+"</div>":"")+"</div>";}).join(""):'<p class="help">Nada cadastrado para este dia.</p>')+
         (ccCanEdit()?'<button class="btn-main" data-ev-add>➕ Cadastrar o que acontece neste dia</button>'+ccSkippedHtml(iso):"")+"</div>",function(d2){
         d2.addEventListener("click",function(ev){var b=ev.target.closest("[data-ev-add],[data-ev-ed],[data-ev-del],[data-ev-skip],[data-ev-unskip]");if(!b) return;
@@ -9894,7 +9896,9 @@ A.cultCal=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth()
       var cur=r.kind==="nth"&&r.nth==="L"?"nthL":kind;
       openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+(r.id?"✏️ Editar":"➕ Cadastrar")+" — "+esc(CC_WD[I.wd]+", "+fmtISO(iso))+'</div>'+
         '<label class="lbl" for="cr_t">O que acontece</label><input class="fld" id="cr_t" list="cr_tl" value="'+esc(r.title||"")+'" placeholder="Ex.: Consagração geral"><datalist id="cr_tl">'+["Consagração geral","Culto de Celebração","Culto de Ensino","Culto de Oração","Santa Ceia","Culto de Missões","Culto da Família","Culto de Jovens","Vigília","Culto de Doutrina","Culto das Irmãs (Círculo de Oração)","Campanha de Oração"].map(function(x){return '<option value="'+x+'">';}).join("")+"</datalist>"+
-        '<div class="safe-grid-sm"><div><label class="lbl" for="cr_h">Horário</label><input class="fld" id="cr_h" type="time" value="'+esc(r.time||"19:00")+'"></div><div><label class="lbl" for="cr_p">Local</label><input class="fld" id="cr_p" value="'+esc(r.place||"")+'" placeholder="Ex.: Templo Sede"></div></div>'+
+        '<label class="lbl">Horário</label><div class="vp-chips" style="display:flex;gap:.4rem;flex-wrap:wrap"><label class="vp-chip'+(r.timeEnd?"":" on")+'"><input type="radio" name="cr_hm" value="start"'+(r.timeEnd?"":" checked")+'> Horário de início</label><label class="vp-chip'+(r.timeEnd?" on":"")+'"><input type="radio" name="cr_hm" value="period"'+(r.timeEnd?" checked":"")+'> Período (início e fim)</label></div>'+
+        '<div class="safe-grid-sm"><div><label class="lbl" for="cr_h" data-cr-hl>'+(r.timeEnd?"Início":"Horário de início")+'</label><input class="fld" id="cr_h" type="time" value="'+esc(r.time||"19:00")+'"></div><div data-cr-end style="'+(r.timeEnd?"":"display:none")+'"><label class="lbl" for="cr_h2">Término</label><input class="fld" id="cr_h2" type="time" value="'+esc(r.timeEnd||"")+'"></div></div>'+
+        '<label class="lbl" for="cr_p">Local</label><input class="fld" id="cr_p" value="'+esc(r.place||"")+'" placeholder="Ex.: Templo Sede">'+
         '<label class="lbl" for="cr_n">Observação (opcional)</label><input class="fld" id="cr_n" value="'+esc(r.note||"")+'">'+
         '<label class="lbl" for="cr_k">Repetição</label><select class="fld" id="cr_k">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?" selected":"")+">"+esc(o[1])+"</option>";}).join("")+"</select>"+
         '<div data-cr-range style="display:none;gap:.45rem"><div class="safe-grid-sm"><div><label class="lbl" for="cr_a">De</label><input class="fld" type="date" id="cr_a" value="'+esc(r.date||iso)+'"></div><div><label class="lbl" for="cr_b">Até</label><input class="fld" type="date" id="cr_b" value="'+esc(r.end||"")+'"></div></div><label class="lbl" for="cr_w">Em quais dias</label><select class="fld" id="cr_w"><option value="">Todos os dias do intervalo</option>'+CC_WD.map(function(w,i){return '<option value="'+i+'"'+(String(r.onlyWd)===String(i)?" selected":"")+">Só "+w.toLowerCase()+"</option>";}).join("")+"</select></div>"+
@@ -9902,15 +9906,17 @@ A.cultCal=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth()
         '<button class="btn-main" id="cr_ok">💾 Salvar</button></div>',function(d3){
         function tg(){var k=d3.querySelector("#cr_k").value;d3.querySelector("[data-cr-range]").style.display=k==="range"?"grid":"none";d3.querySelector("#cr_r").closest("label").style.display=k==="weekly"?"none":"flex";}
         d3.querySelector("#cr_k").addEventListener("change",tg);tg();
+        d3.addEventListener("change",function(ev){if(ev.target.name!=="cr_hm") return;var per=ev.target.value==="period";d3.querySelector("[data-cr-end]").style.display=per?"":"none";d3.querySelector("[data-cr-hl]").textContent=per?"Início":"Horário de início";d3.querySelectorAll('input[name="cr_hm"]').forEach(function(x){x.closest("label").classList.toggle("on",x.checked);});if(per) try{d3.querySelector("#cr_h2").focus();}catch(_){}});
         d3.querySelector("#cr_ok").addEventListener("click",function(){var t=d3.querySelector("#cr_t").value.trim(),k=d3.querySelector("#cr_k").value;if(!t){toast("Diga o que acontece.","error");return;}
-          var o=r.id?r:{id:"cc"+Date.now()};o.title=t;o.time=d3.querySelector("#cr_h").value;o.place=d3.querySelector("#cr_p").value.trim();o.note=d3.querySelector("#cr_n").value.trim();o.replace=d3.querySelector("#cr_r").checked;
+          var per=(d3.querySelector('input[name="cr_hm"]:checked')||{}).value==="period",te=d3.querySelector("#cr_h2").value;if(per&&!te){toast("Informe o horário de término.","error");return;}if(per&&te===d3.querySelector("#cr_h").value){toast("O término precisa ser diferente do início.","error");return;}
+          var o=r.id?r:{id:"cc"+Date.now()};o.title=t;o.time=d3.querySelector("#cr_h").value;o.timeEnd=per?te:"";o.place=d3.querySelector("#cr_p").value.trim();o.note=d3.querySelector("#cr_n").value.trim();o.replace=d3.querySelector("#cr_r").checked;
           delete o.date;delete o.end;delete o.onlyWd;delete o.nth;delete o.wd;
           if(k==="nth"||k==="nthL"){o.kind="nth";o.nth=k==="nthL"?"L":I.nth;o.wd=I.wd;}else if(k==="weekly"){o.kind="weekly";o.wd=I.wd;}else if(k==="date"){o.kind="date";o.date=iso;}
           else{o.kind="range";o.date=d3.querySelector("#cr_a").value;o.end=d3.querySelector("#cr_b").value;var w=d3.querySelector("#cr_w").value;o.onlyWd=w===""?"":+w;if(!o.date||!o.end||o.end<o.date){toast("Informe o intervalo (até depois de de).","error");return;}}
           if(!r.id) ccData().rules.push(o);save();d3._allowClose=true;d3.close();draw();toast("Salvo: "+ccRepeatLabel(o)+".","success");});});}
     function rulesList(){var C=ccData();openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem">📋 O que se repete</div>'+
       '<b style="font-size:.88rem">Cultos fixos da semana (cadastro de cultos)</b>'+(state.services||[]).filter(function(s){return s.active!==false;}).map(function(s){return '<div class="help" style="margin:0">• '+esc(s.day+" "+(s.time||"")+" — "+String(s.title).replace(/\.$/,""))+"</div>";}).join("")+
-      '<b style="font-size:.88rem;margin-top:.4rem">Cadastrados no calendário</b>'+(C.rules.length?C.rules.map(function(r){return '<div class="help" style="margin:0">• <b>'+esc(r.title)+"</b>"+(r.time?" "+esc(r.time):"")+" — "+esc(ccRepeatLabel(r))+(r.replace!==false&&r.kind!=="weekly"?" (substitui)":"")+"</div>";}).join(""):'<p class="help">Nada ainda.</p>')+"</div>",function(){});}
+      '<b style="font-size:.88rem;margin-top:.4rem">Cadastrados no calendário</b>'+(C.rules.length?C.rules.map(function(r){return '<div class="help" style="margin:0">• <b>'+esc(r.title)+"</b>"+(r.time?" "+esc(ccSpan(r.time,r.timeEnd)):"")+" — "+esc(ccRepeatLabel(r))+(r.replace!==false&&r.kind!=="weekly"?" (substitui)":"")+"</div>";}).join(""):'<p class="help">Nada ainda.</p>')+"</div>",function(){});}
     d.addEventListener("click",function(e){var b=e.target.closest("[data-cc-m],[data-cc-day],[data-cc-rules]");if(!b) return;
       if(b.hasAttribute("data-cc-m")){ym.m+=+b.getAttribute("data-cc-m");if(ym.m<0){ym.m=11;ym.y--;}if(ym.m>11){ym.m=0;ym.y++;}draw();}
       if(b.hasAttribute("data-cc-day")) dayDlg(b.getAttribute("data-cc-day"));
@@ -13055,7 +13061,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.48.0";var APP_BUILD=1796484130067;
+var APP_VERSION="4.48.1";var APP_BUILD=1796486697390;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
