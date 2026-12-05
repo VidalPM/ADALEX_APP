@@ -1056,6 +1056,13 @@ html.fs-1 .m-lb,html.fs-2 .m-lb{font-size:13px}
 .fs-pick .fs-track{flex:0 1 120px;min-width:80px;height:6px;border-radius:999px;background:rgba(127,127,127,.35);overflow:hidden}
 .fs-pick .fs-track i{display:block;height:100%;background:#22c55e;border-radius:999px;transition:width .25s ease}
 [data-my-area] .fs-pick{justify-content:flex-start}
+
+.cc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cc-h{text-align:center;font-weight:800;font-size:.75rem;color:#78716c;padding:.2rem 0}
+.cc-d{min-height:64px;border:1px solid #e7e5e4;border-radius:8px;background:#fff;padding:2px 3px;display:flex;flex-direction:column;align-items:stretch;gap:1px;cursor:pointer;text-align:left;overflow:hidden;font:inherit;color:inherit}
+.cc-d:hover{background:#f5f5f4}.cc-today{border:2px solid #16a34a}.cc-sp{background:#eff6ff}
+.cc-n{font-weight:800;font-size:.78rem}.cc-ev{font-size:.6rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#57534e}.cc-ev.r{color:#1d4ed8;font-weight:800}
+@media (min-width:760px){.cc-d{min-height:84px}.cc-ev{font-size:.7rem}}@media (max-width:520px){.cc-tt{display:none}.cc-ev{font-size:.66rem}}
 </style>
 </head>
 <body>
@@ -9825,6 +9832,95 @@ function magFor(classId,date){var P=priv(),q=Math.floor((+date.slice(5,7)-1)/3)+
 function magAutoFill(call,force){if(!call||!call.classId||!call.date) return false;if(!force&&(call.lesson||call.title)) return false;var r=magFor(call.classId,call.date);if(!r) return false;
   call.magazine=r.m.name;call.lesson=String(r.l.n);call.title=r.l.title||call.title;call._magAuto=true;return true;}
 
+/* ===== v4.48 — CALENDÁRIO DE CULTOS (o que acontece em cada dia) ===== */
+var CC_WD=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
+var CC_NTH={1:"1º",2:"2º",3:"3º",4:"4º",5:"5º",L:"último"};
+function ccData(){var c=state.church;c.cultCal=c.cultCal||{rules:[],skipSvc:{}};c.cultCal.rules=c.cultCal.rules||[];c.cultCal.skipSvc=c.cultCal.skipSvc||{};if(!c._ccSeedV1){c._ccSeedV1=true;if(!c.cultCal.rules.some(function(r){return r.kind==="nth"&&r.wd===6&&String(r.nth)==="1";})) c.cultCal.rules.push({id:"cc_consag",kind:"nth",nth:1,wd:6,title:"Consagração geral",time:"19:30",place:"Templo Sede",note:"",replace:true});}return c.cultCal;}
+function ccIso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function ccDate(iso){return new Date(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10));}
+function ccInfo(iso){var d=ccDate(iso),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return {wd:d.getDay(),nth:Math.ceil(d.getDate()/7),last:d.getDate()+7>dim};}
+function ccSvcWd(s){var n=nfNorm(s.day).slice(0,3);return ["dom","seg","ter","qua","qui","sex","sab"].indexOf(n);}
+function ccFem(wd){return wd>=1&&wd<=5;}
+function ccToda(wd){return (ccFem(wd)?"Toda ":"Todo ")+CC_WD[wd].toLowerCase();}
+function ccNthLab(n,wd){if(n==="L") return ccFem(wd)?"última":"último";return n+(ccFem(wd)?"ª":"º");}
+function ccRepeatLabel(r){if(r.kind==="weekly") return ccToda(r.wd);if(r.kind==="nth") return (ccFem(r.wd)?"Toda ":"Todo ")+ccNthLab(r.nth,r.wd)+" "+CC_WD[r.wd].toLowerCase()+" do mês";
+  if(r.kind==="range") return "De "+fmtISO(r.date)+" até "+fmtISO(r.end)+(r.onlyWd!=null&&r.onlyWd!==""?" (só "+CC_WD[r.onlyWd].toLowerCase()+")":" (todos os dias)");return "Só em "+fmtISO(r.date);}
+/* eventos de um dia: cultos fixos semanais + calendário (datas e intervalos têm prioridade) */
+function ccEvents(iso,forView){var I=ccInfo(iso),C=ccData(),L=[];
+  (state.services||[]).forEach(function(s){if(s.active===false||ccSvcWd(s)!==I.wd) return;if((C.skipSvc[s.id]||[]).indexOf(iso)>=0) return;if(!forView){try{if(!visible(s.visibility,session.role)) return;}catch(e){}}
+    L.push({id:s.id,src:"svc",prio:0,title:String(s.title||"Culto").replace(/\.$/,""),time:s.time||"",place:s.place||"",note:"",rep:ccToda(I.wd)+" (cultos fixos)"});});
+  C.rules.forEach(function(r){if((r.skip||[]).indexOf(iso)>=0) return;var ok=false,pr=1;
+    if(r.kind==="weekly"){ok=r.wd===I.wd;pr=1;}else if(r.kind==="nth"){ok=r.wd===I.wd&&(String(r.nth)===String(I.nth)||(r.nth==="L"&&I.last));pr=2;}
+    else if(r.kind==="date"){ok=r.date===iso;pr=3;}else if(r.kind==="range"){ok=iso>=r.date&&iso<=r.end&&(r.onlyWd==null||r.onlyWd===""||+r.onlyWd===I.wd);pr=3;}
+    if(ok) L.push({id:r.id,src:"rule",prio:pr,replace:r.replace!==false&&r.kind!=="weekly",title:r.title,time:r.time||"",place:r.place||"",note:r.note||"",rep:ccRepeatLabel(r),rule:r});});
+  /* data única substitui tudo do dia; mensal e intervalo substituem só os cultos semanais */
+  var single=L.some(function(e){return e.replace&&e.rule&&e.rule.kind==="date";}),repl=L.some(function(e){return e.replace;});
+  if(single) L=L.filter(function(e){return e.rule&&e.rule.kind==="date";});else if(repl) L=L.filter(function(e){return e.prio>=2;});
+  return L.sort(function(a,b){return String(a.time)<String(b.time)?-1:(String(a.time)>String(b.time)?1:0);});}
+/* lembretes usam o calendário */
+nfServicesToday=function(){return ccEvents(nfToday(),false);};
+var _ccTick=nfTick;nfTick=function(){if(!session||!session.identified||ui.welcomePreview) return;var sl=nfSlot();if(!sl) return;var day=nfToday(),S=ccEvents(day,false);
+  if(S.length){var k=day+"_c_"+sl;if(!nfSeen(k)){nfMark(k);var main=S.filter(function(e){return e.src==="rule";})[0]||S[0];
+    nfShow("🙌 Alegre-se! Hoje é dia de "+main.title,"Alegre-se, pois hoje é dia de cultuar ao Senhor"+(S.some(function(e){return e.place;})?"":" no Templo")+"! Hoje: "+S.map(function(e){return e.title+(e.time?" às "+e.time:"")+(e.place?" — "+e.place:"");}).join(" • ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
+  nfEventsToday().forEach(function(n){var k=day+"_n_"+n.id+"_"+sl;if(nfSeen(k)) return;nfMark(k);nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").slice(0,180)+" ":"")+"Esperamos por você e sua família.","adalex-ev-"+n.id+"-"+day);});};
+/* tela do calendário */
+function ccCanEdit(){return isMasterSession();}
+A.cultCal=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth()};
+  openDialog('<div style="padding:1rem .9rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">📅 Calendário de cultos</div><p class="help" style="margin:0">Toque num dia para ver'+(ccCanEdit()?" ou cadastrar":"")+' o que acontece. Os <b>cultos fixos</b> da semana vêm do cadastro de cultos; o que for cadastrado aqui para o dia (ex.: <b>1º sábado = Consagração geral</b>) entra no lugar dos cultos normais daquele dia e vale para as mensagens de lembrete.</p><div data-cc></div>'+(ccCanEdit()?'<button class="btn-soft btn-sm" data-cc-rules style="width:auto">📋 Ver tudo o que se repete</button>':"")+"</div>",function(d){
+    d.classList.add("dz-dialog");var box=d.querySelector("[data-cc]");
+    function draw(){var first=new Date(ym.y,ym.m,1),dim=new Date(ym.y,ym.m+1,0).getDate(),pad=first.getDay(),today=nfToday();
+      var h='<div style="display:flex;align-items:center;justify-content:space-between;gap:.4rem"><button class="btn-soft btn-sm" data-cc-m="-1" aria-label="Mês anterior" style="width:auto">‹</button><b style="font-size:1rem">'+esc(["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"][ym.m]+" de "+ym.y)+'</b><button class="btn-soft btn-sm" data-cc-m="1" aria-label="Próximo mês" style="width:auto">›</button></div>';
+      h+='<div class="cc-grid">'+["D","S","T","Q","Q","S","S"].map(function(x){return '<div class="cc-h">'+x+"</div>";}).join("");
+      for(var i=0;i<pad;i++) h+='<div class="cc-e"></div>';
+      for(var dd=1;dd<=dim;dd++){var iso=ccIso(new Date(ym.y,ym.m,dd)),E=ccEvents(iso,true),sp=E.some(function(e){return e.src==="rule";});
+        h+='<button type="button" class="cc-d'+(iso===today?" cc-today":"")+(sp?" cc-sp":"")+'" data-cc-day="'+iso+'"><span class="cc-n">'+dd+"</span>"+E.slice(0,3).map(function(e){return '<span class="cc-ev'+(e.src==="rule"?" r":"")+'">'+(e.src==="rule"?"★ ":"")+esc(e.time?e.time.replace(":00","h").replace(":","h"):"")+'<span class="cc-tt"> '+esc(e.title)+"</span></span>";}).join("")+(E.length>3?'<span class="cc-ev">+'+(E.length-3)+"</span>":"")+"</button>";}
+      box.innerHTML=h+"</div>";}
+    function dayDlg(iso){var E=ccEvents(iso,true),I=ccInfo(iso);
+      openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+esc(CC_WD[I.wd]+", "+fmtISO(iso))+'</div>'+
+        (E.length?E.map(function(e){return '<div class="card" style="display:grid;gap:.2rem;padding:.6rem;'+(e.src==="rule"?"border-left:4px solid #2563eb":"")+'"><b>'+esc(e.title)+(e.time?" — "+esc(e.time):"")+"</b>"+(e.place?'<span class="help" style="margin:0">📍 '+esc(e.place)+"</span>":"")+(e.note?'<span class="help" style="margin:0">'+esc(e.note)+"</span>":"")+'<span class="help" style="margin:0">🔁 '+esc(e.rep)+(e.replace?" • substitui os cultos normais do dia":"")+"</span>"+
+          (ccCanEdit()?'<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+(e.src==="rule"?'<button class="btn-soft btn-sm" data-ev-ed="'+esc(e.id)+'" style="width:auto">✏️ Editar</button>':"")+(e.src==="svc"||(e.rule&&e.rule.kind!=="date")?'<button class="btn-soft btn-sm" data-ev-skip="'+esc(e.src+":"+e.id)+'" style="width:auto">🚫 Não haverá nesta data</button>':"")+(e.src==="rule"?'<button class="btn-soft btn-sm" data-ev-del="'+esc(e.id)+'" style="width:auto;color:#b91c1c">🗑 Excluir '+(e.rule.kind==="date"?"":"(todas as repetições)")+"</button>":"")+"</div>":"")+"</div>";}).join(""):'<p class="help">Nada cadastrado para este dia.</p>')+
+        (ccCanEdit()?'<button class="btn-main" data-ev-add>➕ Cadastrar o que acontece neste dia</button>'+ccSkippedHtml(iso):"")+"</div>",function(d2){
+        d2.addEventListener("click",function(ev){var b=ev.target.closest("[data-ev-add],[data-ev-ed],[data-ev-del],[data-ev-skip],[data-ev-unskip]");if(!b) return;
+          if(b.hasAttribute("data-ev-add")){d2._allowClose=true;d2.close();ruleForm(iso,null);}
+          if(b.hasAttribute("data-ev-ed")){var r=ccData().rules.filter(function(x){return x.id===b.getAttribute("data-ev-ed");})[0];d2._allowClose=true;d2.close();ruleForm(iso,r);}
+          if(b.hasAttribute("data-ev-del")){var id=b.getAttribute("data-ev-del");openConfirm("Excluir este evento"+(" e todas as repetições")+"?",function(){var C=ccData();C.rules=C.rules.filter(function(x){return x.id!==id;});save();d2._allowClose=true;d2.close();draw();toast("Excluído.");});}
+          if(b.hasAttribute("data-ev-skip")){var p=b.getAttribute("data-ev-skip").split(":"),C=ccData();if(p[0]==="svc"){(C.skipSvc[p[1]]=C.skipSvc[p[1]]||[]).push(iso);}else{var r2=C.rules.filter(function(x){return x.id===p[1];})[0];if(r2) (r2.skip=r2.skip||[]).push(iso);}save();d2._allowClose=true;d2.close();draw();dayDlg(iso);toast("Cancelado só nesta data.");}
+          if(b.hasAttribute("data-ev-unskip")){var q=b.getAttribute("data-ev-unskip").split(":"),C2=ccData();if(q[0]==="svc"){C2.skipSvc[q[1]]=(C2.skipSvc[q[1]]||[]).filter(function(x){return x!==iso;});}else{var r3=C2.rules.filter(function(x){return x.id===q[1];})[0];if(r3) r3.skip=(r3.skip||[]).filter(function(x){return x!==iso;});}save();d2._allowClose=true;d2.close();draw();dayDlg(iso);}
+        });});}
+    function ccSkippedHtml(iso){var C=ccData(),I=ccInfo(iso),out=[];(state.services||[]).forEach(function(s){if(ccSvcWd(s)===I.wd&&(C.skipSvc[s.id]||[]).indexOf(iso)>=0) out.push(["svc:"+s.id,s.title]);});C.rules.forEach(function(r){if((r.skip||[]).indexOf(iso)>=0) out.push(["rule:"+r.id,r.title]);});
+      return out.length?'<div class="help" style="margin:0">Cancelados nesta data: '+out.map(function(o){return esc(String(o[1]).replace(/\.$/,""))+' <button class="btn-soft btn-sm" data-ev-unskip="'+esc(o[0])+'" style="width:auto;min-height:32px">desfazer</button>';}).join(" ")+"</div>":"";}
+    function ruleForm(iso,r){var I=ccInfo(iso),nthL=I.last&&I.nth>=4;r=r||{};var kind=r.kind||"nth";
+      var opts=[["nth","Todo mês: "+ccNthLab(I.nth,I.wd)+" "+CC_WD[I.wd].toLowerCase()+" (fixo todos os meses)"]].concat(nthL?[["nthL","Todo mês: "+ccNthLab("L",I.wd)+" "+CC_WD[I.wd].toLowerCase()+" (fixo)"]]:[]).concat([["weekly",ccToda(I.wd)+" (toda semana)"],["date","Só nesta data ("+fmtISO(iso)+")"],["range","De uma data até outra (pode passar do fim do mês)"]]);
+      var cur=r.kind==="nth"&&r.nth==="L"?"nthL":kind;
+      openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+(r.id?"✏️ Editar":"➕ Cadastrar")+" — "+esc(CC_WD[I.wd]+", "+fmtISO(iso))+'</div>'+
+        '<label class="lbl" for="cr_t">O que acontece</label><input class="fld" id="cr_t" list="cr_tl" value="'+esc(r.title||"")+'" placeholder="Ex.: Consagração geral"><datalist id="cr_tl">'+["Consagração geral","Culto de Celebração","Culto de Ensino","Culto de Oração","Santa Ceia","Culto de Missões","Culto da Família","Culto de Jovens","Vigília","Culto de Doutrina","Culto das Irmãs (Círculo de Oração)","Campanha de Oração"].map(function(x){return '<option value="'+x+'">';}).join("")+"</datalist>"+
+        '<div class="safe-grid-sm"><div><label class="lbl" for="cr_h">Horário</label><input class="fld" id="cr_h" type="time" value="'+esc(r.time||"19:00")+'"></div><div><label class="lbl" for="cr_p">Local</label><input class="fld" id="cr_p" value="'+esc(r.place||"")+'" placeholder="Ex.: Templo Sede"></div></div>'+
+        '<label class="lbl" for="cr_n">Observação (opcional)</label><input class="fld" id="cr_n" value="'+esc(r.note||"")+'">'+
+        '<label class="lbl" for="cr_k">Repetição</label><select class="fld" id="cr_k">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?" selected":"")+">"+esc(o[1])+"</option>";}).join("")+"</select>"+
+        '<div data-cr-range style="display:none;gap:.45rem"><div class="safe-grid-sm"><div><label class="lbl" for="cr_a">De</label><input class="fld" type="date" id="cr_a" value="'+esc(r.date||iso)+'"></div><div><label class="lbl" for="cr_b">Até</label><input class="fld" type="date" id="cr_b" value="'+esc(r.end||"")+'"></div></div><label class="lbl" for="cr_w">Em quais dias</label><select class="fld" id="cr_w"><option value="">Todos os dias do intervalo</option>'+CC_WD.map(function(w,i){return '<option value="'+i+'"'+(String(r.onlyWd)===String(i)?" selected":"")+">Só "+w.toLowerCase()+"</option>";}).join("")+"</select></div>"+
+        '<label style="display:flex;gap:.5rem;align-items:center;font-size:.88rem"><input type="checkbox" id="cr_r"'+(r.replace!==false?" checked":"")+' style="width:20px;height:20px"> Substitui os cultos normais deste dia (ex.: a consagração entra no lugar do culto de celebração)</label>'+
+        '<button class="btn-main" id="cr_ok">💾 Salvar</button></div>',function(d3){
+        function tg(){var k=d3.querySelector("#cr_k").value;d3.querySelector("[data-cr-range]").style.display=k==="range"?"grid":"none";d3.querySelector("#cr_r").closest("label").style.display=k==="weekly"?"none":"flex";}
+        d3.querySelector("#cr_k").addEventListener("change",tg);tg();
+        d3.querySelector("#cr_ok").addEventListener("click",function(){var t=d3.querySelector("#cr_t").value.trim(),k=d3.querySelector("#cr_k").value;if(!t){toast("Diga o que acontece.","error");return;}
+          var o=r.id?r:{id:"cc"+Date.now()};o.title=t;o.time=d3.querySelector("#cr_h").value;o.place=d3.querySelector("#cr_p").value.trim();o.note=d3.querySelector("#cr_n").value.trim();o.replace=d3.querySelector("#cr_r").checked;
+          delete o.date;delete o.end;delete o.onlyWd;delete o.nth;delete o.wd;
+          if(k==="nth"||k==="nthL"){o.kind="nth";o.nth=k==="nthL"?"L":I.nth;o.wd=I.wd;}else if(k==="weekly"){o.kind="weekly";o.wd=I.wd;}else if(k==="date"){o.kind="date";o.date=iso;}
+          else{o.kind="range";o.date=d3.querySelector("#cr_a").value;o.end=d3.querySelector("#cr_b").value;var w=d3.querySelector("#cr_w").value;o.onlyWd=w===""?"":+w;if(!o.date||!o.end||o.end<o.date){toast("Informe o intervalo (até depois de de).","error");return;}}
+          if(!r.id) ccData().rules.push(o);save();d3._allowClose=true;d3.close();draw();toast("Salvo: "+ccRepeatLabel(o)+".","success");});});}
+    function rulesList(){var C=ccData();openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem">📋 O que se repete</div>'+
+      '<b style="font-size:.88rem">Cultos fixos da semana (cadastro de cultos)</b>'+(state.services||[]).filter(function(s){return s.active!==false;}).map(function(s){return '<div class="help" style="margin:0">• '+esc(s.day+" "+(s.time||"")+" — "+String(s.title).replace(/\.$/,""))+"</div>";}).join("")+
+      '<b style="font-size:.88rem;margin-top:.4rem">Cadastrados no calendário</b>'+(C.rules.length?C.rules.map(function(r){return '<div class="help" style="margin:0">• <b>'+esc(r.title)+"</b>"+(r.time?" "+esc(r.time):"")+" — "+esc(ccRepeatLabel(r))+(r.replace!==false&&r.kind!=="weekly"?" (substitui)":"")+"</div>";}).join(""):'<p class="help">Nada ainda.</p>')+"</div>",function(){});}
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-cc-m],[data-cc-day],[data-cc-rules]");if(!b) return;
+      if(b.hasAttribute("data-cc-m")){ym.m+=+b.getAttribute("data-cc-m");if(ym.m<0){ym.m=11;ym.y--;}if(ym.m>11){ym.m=0;ym.y++;}draw();}
+      if(b.hasAttribute("data-cc-day")) dayDlg(b.getAttribute("data-cc-day"));
+      if(b.hasAttribute("data-cc-rules")) rulesList();});
+    draw();
+  });};
+TOOL_CATALOG.push({k:"cultcal",g:"secretaria",ic:"📅",t:"Calendário de cultos",s:"O que acontece em cada dia do mês",act:"cultCal",ok:function(){return true;}});
+if(TOOL_DEFAULTS.secretaria.indexOf("cultcal")<0) TOOL_DEFAULTS.secretaria.push("cultcal");
+(function(){var _ptk=pageToolKeys;pageToolKeys=function(pg){try{var lay=L();if(!lay._ccToolV1){lay._ccToolV1=true;if(lay.pageTools&&lay.pageTools.secretaria&&lay.pageTools.secretaria.indexOf("cultcal")<0) lay.pageTools.secretaria.push("cultcal");}}catch(e){}return _ptk(pg);};})();
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -12959,7 +13055,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.47.0";var APP_BUILD=1796439138067;
+var APP_VERSION="4.48.0";var APP_BUILD=1796484130067;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -13906,4 +14002,4 @@ window.__adalexBooted=true;
 </script>
 
 </body></html>
-<!--ADALEX_FIM:2655214-->
+<!--ADALEX_FIM:2672624-->
