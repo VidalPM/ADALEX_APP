@@ -1022,6 +1022,16 @@ body.dep-ov-open{overflow:hidden}
 .lk .fs-pick{color:rgba(255,255,255,.9)}
 html.fs-1{font-size:112.5%}html.fs-2{font-size:125%}
 html.fs-1 .m-lb,html.fs-2 .m-lb{font-size:13px}
+
+.vb{display:grid;gap:.3rem}.vb-top{display:flex;justify-content:space-between;font-size:.72rem;color:#78716c}.vb-top span:last-child{display:none}
+.vb-plot{position:relative;height:150px;display:flex;align-items:stretch;gap:.35rem;border-bottom:1px solid #d6d3d1;background:linear-gradient(#e7e5e4,#e7e5e4) 0 0/100% 1px no-repeat,linear-gradient(#efeeec,#efeeec) 0 50%/100% 1px no-repeat}
+.vb-g{flex:1;display:flex;flex-direction:column;min-width:0}.vb-bars{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px}
+.vb-bars i{display:block;width:min(22px,42%);border-radius:4px 4px 0 0;min-height:0}.vb-bars i:hover{opacity:.8}.vb-bars i{position:relative}.vb-lv{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:.68rem;font-weight:700;color:#1c1917;white-space:nowrap;padding-bottom:1px}.vb-plot{margin-top:.9rem}
+.vb-x{position:absolute;bottom:-1.25rem;font-size:.75rem;color:#78716c;text-align:center;width:100%;left:0}.vb-g{position:relative}
+.vb-cur .vb-x{font-weight:800;color:#1c1917}
+.vb-sum{margin-top:1.45rem;display:flex;flex-wrap:wrap;gap:.35rem .9rem;font-size:.8rem;color:#44403c}.vb-sum span{display:inline-flex;align-items:center;gap:.3rem}.vb-sum i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.dh-r{grid-template-columns:minmax(0,9rem) minmax(3rem,1fr) auto!important}.dh-v{white-space:nowrap;font-variant-numeric:tabular-nums}
+.gc-t{width:100%;border-collapse:collapse;font-size:.85rem}.gc-t td{padding:.3rem .2rem;border-bottom:1px solid #f0efed}.gc-t td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.gc-t tr.gc-tot td{font-weight:900;border-bottom:0;font-size:.95rem}
 </style>
 </head>
 <body>
@@ -4092,7 +4102,7 @@ A.ebdCallDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir
 
 /* ---------- RELATÓRIOS (modelo provisório: o layout final será definido depois) ---------- */
 function offNum(v){return parseFloat(String(v||"0").replace(/\./g,"").replace(",","."))||0;}
-function money(n){return "R$ "+n.toFixed(2).replace(".",",");}
+function money(n){n=Number(n)||0;var neg=n<0,p=Math.abs(n).toFixed(2).split(".");return (neg?"-":"")+"R$ "+p[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+p[1];}
 function callStats(c){var pres=(c.present||[]).length,mat=c.enrolled||ebdStudentsOf(c.classId).length;return {mat:mat,pres:pres,aus:Math.max(0,mat-pres),vis:c.visitors||0,total:pres+(c.visitors||0),freq:mat?Math.round(pres*100/mat):0,off:offNum(c.offering)};}
 function reportShell(title,inner,area){
   /* A4 retrato: a página é ajustada (zoom) para caber numa única folha sempre que possível */
@@ -7726,16 +7736,13 @@ function dashCard(title,body,wide){return '<div class="dc'+(wide?" dc-w":"")+'">
 function legendHtml(S){return '<div class="dl">'+S.map(function(s){return '<span><i style="background:'+s.c+'"></i>'+esc(s.n)+"</span>";}).join("")+"</div>";}
 /* barras verticais agrupadas (1 ou 2 séries); tooltip nativo por barra */
 function vbars(cats,S,fmt,lblFmt){
-  var W=320,H=150,pl=6,pr=6,pt=14,pb=22,iw=W-pl-pr,ih=H-pt-pb,max=0;S.forEach(function(s){s.v.forEach(function(x){if(x>max) max=x;});});if(!max) max=1;
-  var g=iw/cats.length,bw=Math.min(22,(g-6)/S.length-2),h='<svg class="dsvg" viewBox="0 0 '+W+" "+H+'" role="img">';
-  [0.5,1].forEach(function(f){var y=pt+ih-ih*f;h+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="'+DV.grid+'" stroke-width="1"/>';});
-  h+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+(pt+ih)+'" y2="'+(pt+ih)+'" stroke="#d6d3d1" stroke-width="1"/>';
-  cats.forEach(function(c,i){var gx=pl+g*i+(g-(bw+2)*S.length+2)/2;
-    S.forEach(function(s,j){var v=s.v[i]||0,bh=Math.max(v>0?2:0,ih*v/max),x=gx+j*(bw+2),y=pt+ih-bh;
-      h+='<g class="db"><rect x="'+(x-2)+'" y="'+pt+'" width="'+(bw+4)+'" height="'+ih+'" fill="transparent"/><path d="M'+x+","+(pt+ih)+"V"+(y+Math.min(4,bh))+"q0,-"+Math.min(4,bh)+" "+Math.min(4,bw/2)+",-"+Math.min(4,bh)+"H"+(x+bw-Math.min(4,bw/2))+"q"+Math.min(4,bw/2)+",0 "+Math.min(4,bw/2)+","+Math.min(4,bh)+"V"+(pt+ih)+'Z" fill="'+s.c+'"/><title>'+esc(c+" • "+s.n+": "+fmt(v))+"</title></g>";});
-    h+='<text x="'+(pl+g*i+g/2)+'" y="'+(H-7)+'" text-anchor="middle" font-size="10" fill="'+DV.mut+'">'+esc(c)+"</text>";});
-  var li=cats.length-1;S.forEach(function(s,j){var v=s.v[li]||0;if(!v) return;var bh=ih*v/max,x=pl+g*li+(g-(bw+2)*S.length+2)/2+j*(bw+2);h+='<text x="'+(x+bw/2)+'" y="'+(pt+ih-bh-3)+'" text-anchor="middle" font-size="9" font-weight="700" fill="'+DV.ink+'">'+esc((lblFmt||fmt)(v))+"</text>";});
-  return h+'<text x="'+(W-pr)+'" y="'+(pt-4)+'" text-anchor="end" font-size="9" fill="'+DV.mut+'">máx. '+esc((lblFmt||fmt)(max))+"</text></svg>";
+  var max=0;S.forEach(function(s){s.v.forEach(function(x){if(x>max) max=x;});});if(!max) max=1;lblFmt=lblFmt||fmt;
+  var li=cats.length-1;
+  var h='<div class="vb" role="img" aria-label="Gráfico de barras">'+'<div class="vb-top"><span>'+esc(lblFmt(max))+'</span><span>'+esc(lblFmt(max/2))+'</span></div><div class="vb-plot">'+
+    cats.map(function(c,i){return '<div class="vb-g'+(i===li?' vb-cur':'')+'">'+'<div class="vb-bars">'+S.map(function(s){var v=s.v[i]||0;return '<i style="height:'+Math.max(v>0?2:0,v*100/max).toFixed(1)+'%;background:'+s.c+'" title="'+esc(c+" • "+s.n+": "+fmt(v))+'">'+(S.length===1&&v?'<em class="vb-lv">'+esc(lblFmt(v))+"</em>":"")+"</i>";}).join("")+'</div><div class="vb-x">'+esc(c)+"</div></div>";}).join("")+"</div>";
+  if(S.length===1) return h+'<div style="height:1.3rem"></div></div>';
+  h+='<div class="vb-sum">'+esc(cats[li])+': '+S.map(function(s){return '<span><i style="background:'+s.c+'"></i>'+esc(s.n)+' <b>'+esc(fmt(s.v[li]||0))+"</b></span>";}).join("")+"</div>";
+  return h+"</div>";
 }
 /* barras horizontais (uma série) — rótulo e valor em tinta de texto */
 function hbars(rows,c,fmt,limit){
@@ -7769,6 +7776,7 @@ function tesDashboardHtml(){
   function grp(L,f){var o={};L.forEach(function(x){var k=f(x)||"Outros";o[k]=(o[k]||0)+(+x.value||0);});return Object.keys(o).map(function(k){return {l:k,v:o[k]};});}
   var last=inM.map(function(c){return {d:c.date,at:c.at||"",t:"in",l:(c.type||"Entrada")+(c.name?" • "+c.name:""),v:c.value};}).concat(outM.map(function(x){return {d:x.date,at:x.at||"",t:"out",l:(x.cat||"Saída")+(x.desc?" • "+x.desc:""),v:x.value};})).sort(function(a,b){return (a.d+a.at)<(b.d+b.at)?1:-1;}).slice(0,6);
   var body=kp+
+    gcCardHtml(ym,inM,outM)+
     dashCard("Entradas × saídas — últimos 6 meses",legendHtml(S)+vbars(cats,S,money,moneyK),true)+
     dashCard("Entradas por tipo",hbars(grp(inM,function(c){return catGroup(c.type);}),DV.c1,money,6))+
     dashCard("Saídas por categoria",hbars(grp(outM,function(x){return catGroup(x.cat);}),DV.c2,money,6))+
@@ -9466,6 +9474,31 @@ function reportPreview(title,inner,area){
     d.querySelector("[data-rp-print]").addEventListener("click",pr);
     d.querySelector("[data-rp-pdf]").addEventListener("click",function(){toast("Na janela que abrir, escolha “Salvar como PDF”.");setTimeout(pr,300);});
   });}
+/* ===== v4.42 — recolhimento ao Caixa Geral (50% dos dízimos e ofertas regulares) ===== */
+var GC_CAT="Repasses › Recolhimento ao Caixa Geral";
+function gcPct(){var p=Number(priv().gcPct);return p>0&&p<=100?p:50;}
+function gcIsDiz(t){return /d[ií]zimo/i.test(String(t||""));}
+function gcIsReg(t){t=String(t||"");if(gcIsDiz(t)) return false;var sub=t.split(CAT_SEP).pop();return /ofertas? dos cultos|ofertas? regular|^ofertas?$|oferta do culto|ofertas? de culto/i.test(sub.trim());}
+function gcCalc(inM){var d=0,o=0;inM.forEach(function(c){var v=+c.value||0;if(gcIsDiz(c.type)) d+=v;else if(gcIsReg(c.type)) o+=v;});var p=gcPct();return {diz:d,ofr:o,base:d+o,pct:p,val:Math.round((d+o)*p)/100};}
+function gcPaid(outM){return outM.filter(function(x){return /caixa geral/i.test(String(x.cat||""));});}
+function gcCardHtml(ym,inM,outM){var g=gcCalc(inM),pd=gcPaid(outM),paid=pd.reduce(function(s,x){return s+(+x.value||0);},0),rest=Math.round((g.val-paid)*100)/100;
+  var st=!g.base?'<span class="help" style="margin:0">Sem dízimos ou ofertas regulares neste mês.</span>':(rest<=0.004?'<b style="color:'+DV.good+'">✔ Recolhido: '+money(paid)+'</b>'+(pd[0]?' <span class="help" style="margin:0">em '+fmtISO(pd[0].date).slice(0,5)+"</span>":""):(paid?'<b style="color:#a16207">Recolhido '+money(paid)+' • falta '+money(rest)+"</b>":'<b style="color:'+DV.bad+'">⏳ A recolher: '+money(g.val)+"</b>"));
+  return dashCard("🏦 Recolhimento ao Caixa Geral ("+g.pct+"%)",'<table class="gc-t"><tr><td>Dízimos do mês</td><td>'+money(g.diz)+'</td></tr><tr><td>Ofertas regulares (cultos)</td><td>'+money(g.ofr)+'</td></tr><tr><td>Base de cálculo</td><td>'+money(g.base)+'</td></tr><tr class="gc-tot"><td>'+g.pct+'% para o Caixa Geral</td><td>'+money(g.val)+'</td></tr></table>'+
+    '<div style="margin-top:.45rem;display:flex;gap:.45rem;align-items:center;flex-wrap:wrap">'+st+'</div>'+
+    (canCollect()&&!isReadOnly()?'<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">'+(g.base&&rest>0.004?'<button type="button" class="btn-main btn-sm" data-gc-pay="'+ym+'" style="width:auto">🏦 Registrar recolhimento de '+money(rest)+'</button>':"")+'<button type="button" class="btn-soft btn-sm" data-gc-cfg style="width:auto">⚙️ Percentual</button><button type="button" class="btn-soft btn-sm" data-gc-rep="'+ym+'" style="width:auto">📄 Demonstrativo</button></div>':"")+
+    '<p class="help" style="margin:.4rem 0 0">Entram os dízimos e as ofertas dos cultos. Ofertas especiais, missionárias, da EBD, campanhas e doações não entram.</p>',true);}
+function gcEnsureCat(){try{var T=finTree("out"),g=T.filter(function(x){return x.name==="Repasses";})[0];if(!g){g={name:"Repasses",subs:[]};T.push(g);}if(g.subs.indexOf("Recolhimento ao Caixa Geral")<0){g.subs.push("Recolhimento ao Caixa Geral");}}catch(e){}}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-gc-pay],[data-gc-cfg],[data-gc-rep]");if(!b) return;
+  if(b.hasAttribute("data-gc-cfg")){openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem"><div style="font-weight:900">🏦 Percentual do Caixa Geral</div><label class="lbl" for="gc_p">Percentual recolhido dos dízimos e ofertas regulares</label><input class="fld" id="gc_p" type="number" min="1" max="100" step="0.5" value="'+gcPct()+'"><button class="btn-main" id="gc_ok">Salvar</button></div>',function(d){d.querySelector("#gc_ok").addEventListener("click",function(){var v=Number(d.querySelector("#gc_p").value);if(!(v>0&&v<=100)){toast("Informe de 1 a 100.","error");return;}priv().gcPct=v;privTouch();d._allowClose=true;d.close();render();toast("Percentual salvo: "+v+"%.","success");});});return;}
+  var ym=b.getAttribute("data-gc-pay")||b.getAttribute("data-gc-rep"),C=contribs(),E=expenses(),inM=C.filter(function(c){return ymOf(c.date)===ym;}),outM=E.filter(function(x){return ymOf(x.date)===ym;}),g=gcCalc(inM),paid=gcPaid(outM).reduce(function(s,x){return s+(+x.value||0);},0);
+  if(b.hasAttribute("data-gc-rep")){var rows=function(f){var o={};inM.filter(function(c){return f(c.type);}).forEach(function(c){var k=c.type||"—";o[k]=(o[k]||0)+(+c.value||0);});return Object.keys(o).map(function(k){return "<tr><td>"+esc(k)+"</td><td class=n>"+money(o[k])+"</td></tr>";}).join("");};
+    openReport("Recolhimento ao Caixa Geral — "+ymLbl(ym,true),'<table><tr><th colspan=2 style="background:#1e3a5f;color:#fff">DEMONSTRATIVO DE RECOLHIMENTO AO CAIXA GERAL — '+esc(ymLbl(ym,true).toUpperCase())+'</th></tr>'+rows(gcIsDiz)+rows(gcIsReg)+'<tr><th>Base de cálculo (dízimos + ofertas regulares)</th><th class=n>'+money(g.base)+'</th></tr><tr><th>'+g.pct+'% para o Caixa Geral</th><th class=n>'+money(g.val)+'</th></tr><tr><td>Já recolhido no mês</td><td class=n>'+money(paid)+'</td></tr><tr><th>Saldo a recolher</th><th class=n>'+money(Math.max(0,g.val-paid))+'</th></tr></table><p class="sub" style="margin-top:8px">Não entram: ofertas especiais, missionárias, da EBD, campanhas, votos e doações.</p><table style="margin-top:30px;border:0"><tr><td style="border:0;text-align:center;padding-top:30px">______________________________<br>Tesoureiro(a)</td><td style="border:0;text-align:center;padding-top:30px">______________________________<br>Dirigente</td></tr></table>',"tesouraria");return;}
+  var rest=Math.round((g.val-paid)*100)/100;if(rest<=0){toast("Este mês já foi recolhido.");return;}
+  var last=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0"),dt=todayISO()<last?todayISO():last;
+  openConfirm("Registrar a saída de "+money(rest)+" como recolhimento ao Caixa Geral ("+g.pct+"% de "+money(g.base)+") de "+ymLbl(ym,true)+"?",function(){gcEnsureCat();
+    expenses().push({id:"ex"+Date.now(),date:dt,value:rest,cat:GC_CAT,desc:"Recolhimento "+g.pct+"% dízimos e ofertas regulares — "+ymLbl(ym,true),pay:"Transferência",at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||"",gcYm:ym});
+    privTouch();render();toast("Recolhimento registrado nas saídas.","success");});
+});
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -12597,7 +12630,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="4.41.0";var APP_BUILD=1796252218477;
+var APP_VERSION="4.42.0";var APP_BUILD=1796428909757;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
