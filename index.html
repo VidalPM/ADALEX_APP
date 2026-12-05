@@ -9664,7 +9664,7 @@ function nfTick(){if(!session||!session.identified||ui.welcomePreview) return;va
     nfShow("🙌 Alegre-se! Hoje é dia de culto","Alegre-se, pois hoje é dia de cultuar ao Senhor no Templo! "+S.map(function(s){return String(s.title||"Culto").replace(/\.$/,"")+(s.time?" às "+s.time:"");}).join(" • ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
   nfEventsToday().forEach(function(n){var k=day+"_n_"+n.id+"_"+sl;if(nfSeen(k)) return;nfMark(k);
     nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").slice(0,180)+" ":"")+"Esperamos por você e sua família.","adalex-ev-"+n.id+"-"+day);});}
-setInterval(nfTick,60000);
+setInterval(function(){nfTick();},60000);
 function nfAskHtml(){if(!("Notification" in window)||Notification.permission!=="default") return "";try{if(localStorage.getItem("adalex_nf_ask_off")==="1") return "";}catch(e){}
   return '<div class="card" data-nf-ask style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><span style="font-size:1.5rem">🔔</span><div style="flex:1;min-width:12rem"><b>Lembretes dos cultos e eventos</b><div class="help" style="margin:0">Receba um aviso às 8h e às 18h nos dias de culto e nas datas dos eventos.</div></div><button type="button" class="btn-main btn-sm" data-nf-on style="width:auto">Ativar</button><button type="button" class="btn-soft btn-sm" data-nf-off style="width:auto">Agora não</button></div>';}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-ms-toggle]");if(!b) return;ui.showInactive=!ui.showInactive;render();});
@@ -10289,12 +10289,14 @@ function dgFullMembers(){var U=memSortCat(state.users.filter(function(u){return 
 A.dirigente=function(){if(!canDirigente()){toast("Janela do dirigente: acesso só da diretoria.","error");return;}var ym=nfToday().slice(0,7);
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.15rem;padding-right:4.6rem">👔 Janela do Dirigente</div>'+
     '<div class="card" style="display:grid;gap:.45rem;padding:.75rem;border:2px solid #86efac"><b>💰 Relatório financeiro mensal</b><span class="help" style="margin:0">Entradas, repasses ao Caixa Geral, saídas detalhadas, saldo final, ofertas especiais e entradas de campanhas, cantinas e outras.</span><input class="fld" type="month" data-dg-ym value="'+ym+'" aria-label="Mês"><button class="btn-main btn-sm" data-dg="fin">Gerar relatório financeiro</button><span class="help" style="margin:0;font-size:.8rem">Os valores dos relatórios financeiros refletem apenas os lançamentos feitos durante aquele mês, podendo variar.</span></div>'+
-    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>👥 Membros e dizimistas</b>'+[["mem","📋 Relatório completo de membros"],["ob","🎖️ Lista de obreiros ativos"],["obd","🎖️💵 Lista de obreiros dizimistas"],["memd","👥💵 Lista de membros dizimistas"],["nmd","🙋💵 Dizimistas que não são membros"]].map(function(x){return '<button class="btn-soft" data-dg="'+x[0]+'" style="justify-content:flex-start">'+x[1]+"</button>";}).join("")+'</div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>👥 Membros e dizimistas</b><span class="help" style="margin:0">Os relatórios “do mês” usam o mês escolhido acima.</span>'+[["mesd","👥💵 Membros dizimistas do mês"],["obmd","🎖️💵 Obreiros dizimistas do mês"],["obano","📅 Devolução anual de dízimos dos obreiros ("+new Date().getFullYear()+")"],["mem","📋 Relatório completo de membros"],["ob","🎖️ Lista de obreiros ativos"],["obd","🎖️💵 Lista de obreiros dizimistas"],["memd","👥💵 Lista de membros dizimistas"],["nmd","🙋💵 Dizimistas que não são membros"]].map(function(x){return '<button class="btn-soft" data-dg="'+x[0]+'" style="justify-content:flex-start">'+x[1]+"</button>";}).join("")+'</div>'+
     (canCollect()?'<button class="btn-soft" data-dg="camp">🎯 Campanhas e carnês</button>':"")+"</div>",function(d){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-dg]");if(!b) return;var a=b.getAttribute("data-dg");
       if(a==="fin") dgMonthReport(d.querySelector("[data-dg-ym]").value||ym);
       if(a==="mem") dgFullMembers();
       if(a==="camp") A.campaigns();
+      if(a==="mesd"||a==="obmd") dgTitheMonth(d.querySelector("[data-dg-ym]").value||ym,a==="obmd");
+      if(a==="obano") dgTitheYearOb(new Date().getFullYear());
       if(a==="ob") dgList("Obreiros ativos",dgSortName(state.users.filter(function(u){return u.name&&!isInactive(u)&&obCargoOf(u);}),function(u){return u.name;}),[["Nome",function(u){return u.name;}],["Cargo ministerial",function(u){return obCargoOf(u);}],["Cód.",function(u){return u.memberCode;}],["WhatsApp",function(u){return u.whatsapp;}]]);
       var T=dgTithers(),tu=function(t){return t.userId?findUser(t.userId):null;};
       if(a==="obd") dgList("Obreiros dizimistas",dgSortName(T.filter(function(t){var u=tu(t);return u&&obCargoOf(u);}),function(t){return t.name;}),[["Nome",function(t){return t.name;}],["Cargo ministerial",function(t){return obCargoOf(tu(t));}],["Envelope",function(t){return t.envelope;}],["Desde",function(t){return t.since?fmtISO(t.since):"";}]],"dizimistas ativos no cadastro da tesouraria");
@@ -10425,6 +10427,80 @@ document.addEventListener("input",function(e){if(!e.target) return;if(e.target.i
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="lk_pin"){e.preventDefault();lockSubmit();}});
 /* depois de entrar com a senha pessoal certa, não pede de novo nas áreas pessoais */
 (function(){var _r=render;render=function(){var o=_r.apply(this,arguments);try{var pp=window.__pinPre;if(pp&&session&&session.identified&&!ui.welcomePreview&&session.userId===pp.uid){window.__pinPre=null;PIN_MEM=pp.pin;session.pinOk=true;session.pinHas=true;saveSession();}}catch(e){}return o;};})();
+
+/* ===== v5.3 ===== */
+/* ---------- 1. lembretes completos (horário no formato 9h / 19h30) ---------- */
+function hBR(t){t=String(t||"");var m=t.match(/^(\d{1,2}):(\d{2})/);if(!m) return t;var h=parseInt(m[1],10),mi=m[2];return h+"h"+(mi==="00"?"":mi);}
+ccWhen=function(e,cap){if(!e||!e.time) return "";return e.timeEnd?(cap?"Das ":"das ")+hBR(e.time)+" às "+hBR(e.timeEnd)+(e.timeEnd<e.time?" (dia seguinte)":""):(cap?"Às ":"às ")+hBR(e.time);};
+function ccEvText(e){return e.title+(e.place?" no "+e.place:"")+(e.time?" - "+ccWhen(e):"")+(e.note?" ("+String(e.note).replace(/\.$/,"")+")":"");}
+nfTick=function(){if(!session||!session.identified||ui.welcomePreview) return;var sl=nfSlot();if(!sl) return;var day=nfToday(),wd=CC_WD[new Date().getDay()].toLowerCase(),S=[];try{S=ccEvents(day,false);}catch(e){}
+  if(S.length){var k=day+"_c_"+sl;if(!nfSeen(k)){nfMark(k);var main=S.filter(function(e){return e.src==="rule";})[0]||S[0];
+    nfShow("🙌 Alegre-se! Hoje é dia de "+main.title,"Alegre-se, pois hoje é dia de cultuar ao Senhor! Hoje, "+wd+", "+fmtISO(day).slice(0,5)+": "+S.map(ccEvText).join("; ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
+  nfEventsToday().forEach(function(n){var k=day+"_n_"+n.id+"_"+sl;if(nfSeen(k)) return;nfMark(k);
+    nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").trim().replace(/([^.!?])$/,"$1.")+" ":"")+(n.date?"("+n.date+") ":"")+"Esperamos por você e sua família.","adalex-ev-"+n.id+"-"+day);});
+  try{var m=ebdWeekMsg();if(m){var k2=day+"_ebd";if(!nfSeen(k2)){nfMark(k2);nfShow(m.title,m.text,"adalex-ebd-"+day);}}}catch(e){}};
+/* consagração geral: Consagração Geral de 12 horas no Templo Sede - das 9h às 21h */
+(function(){var _cd=ccData;ccData=function(){var C=_cd();try{var c=state.church;if(!c._ccSeedV4){c._ccSeedV4=true;var r=(C.rules||[]).filter(function(x){return x.id==="cc_consag"||(x.kind==="nth"&&String(x.nth)==="1"&&+x.wd===6&&/consagra/i.test(x.title||""));})[0];
+  if(r){r.title="Consagração Geral de 12 horas";r.place="Templo Sede";r.time="09:00";r.timeEnd="21:00";r.note="Sempre no primeiro sábado do mês";}}}catch(e){}return C;};})();
+/* ---------- 2. janela do dirigente: exclusiva do dirigente, com a senha pessoal dele ---------- */
+function dirEntry(re){return (state.directorate||[]).filter(function(e){return e.name&&re.test(String(e.role||"")+" "+String(e.id||""));})[0]||null;}
+function dirDirigente(){return (state.directorate||[]).filter(function(e){return e.name&&(e.id==="dirigente"||/^(pastor\s+)?dirigente$/i.test(String(e.role||"").trim()));})[0]||null;}
+function dirTesoureiro(){return dirEntry(/^1\S*\s*tesour/i)||dirEntry(/tesour/i)||dirEntry(/^1\S*\s*gestor cont/i)||dirEntry(/gestor cont/i);}
+function isDirigente(){var e=dirDirigente(),u=sessionUser&&sessionUser();return !!(e&&u&&session.identified&&isPinSession()&&tmSamePerson(e.name,e.memberCodeRef,u));}
+canDirigente=function(){return isDirigente();};
+var _dgOpen=A.dirigente;
+A.dirigente=function(){if(!isDirigente()){toast("A Janela do Dirigente é exclusiva do Pastor Dirigente: entre com o CPF ou código de membro dele e a senha pessoal.","error");return;}
+  var u=sessionUser();pinApi("pinStatus",[u.id],function(r){if(r&&r.ok&&!r.has) pinCreateDialog(function(){_dgOpen();},false);else pinAskDialog("👔 Janela do Dirigente",function(){_dgOpen();});},function(){toast("Servidor indisponível para conferir a senha pessoal.","error");});};
+TOOL_CATALOG.forEach(function(t){if(t.k==="dirigente") t.ok=function(){return isDirigente();};});
+/* relatórios de dízimos */
+function isTithe(c){return /^d[ií]zimo/i.test(catGroup(c.type||""));}
+function titheWho(c){var uid=c.userId||"";if(!uid&&c.titherId){var t=(priv().tithers||[]).filter(function(x){return x.id===c.titherId;})[0];if(t&&t.userId) uid=t.userId;}var u=uid?findUser(uid):null;return {key:u?u.id:"n:"+nfNorm(c.name||"?"),u:u,name:u?u.name:(c.name||"(sem nome)")};}
+function titheByPerson(L){var M={};L.filter(isTithe).forEach(function(c){var w=titheWho(c),o=M[w.key]=M[w.key]||{u:w.u,name:w.name,n:0,v:0};o.n++;o.v+=+c.value||0;});return Object.keys(M).map(function(k){return M[k];}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR",{sensitivity:"base"});});}
+function dgTitheMonth(ym,ob){var L=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),P=titheByPerson(L).filter(function(p){if(!p.u) return false;var o=!!obCargoOf(p.u);return ob?o:(!o&&p.u.role!=="visitante");});
+  var T=P.reduce(function(s,p){return s+p.v;},0),h='<p class="sub">'+P.length+" dizimista(s) • total "+money(T)+"</p><table><tr><th class=n>#</th><th>Nome</th>"+(ob?"<th>Cargo ministerial</th>":"<th>Cód.</th>")+"<th class=n>Devoluções</th><th class=n>Valor</th></tr>"+P.map(function(p,i){return "<tr><td class=n>"+(i+1)+"</td><td>"+esc(p.name)+"</td><td>"+esc(ob?obCargoOf(p.u):(p.u.memberCode||""))+"</td><td class=n>"+p.n+"</td><td class=n>"+money(p.v)+"</td></tr>";}).join("")+"<tr><th colspan=4>Total</th><th class=n>"+money(T)+"</th></tr></table>";
+  if(ob){var got=P.map(function(p){return p.u.id;}),miss=state.users.filter(function(u){return u.name&&!isInactive(u)&&obCargoOf(u)&&got.indexOf(u.id)<0;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});h+="<h2>Obreiros sem devolução lançada no mês ("+miss.length+")</h2>"+(miss.length?"<table><tr><th>Nome</th><th>Cargo ministerial</th></tr>"+miss.map(function(u){return "<tr><td>"+esc(u.name)+"</td><td>"+esc(obCargoOf(u))+"</td></tr>";}).join("")+"</table>":'<p class="sub">Todos os obreiros ativos têm devolução lançada.</p>');}
+  reportPreview((ob?"Obreiros":"Membros")+" dizimistas — "+ymLabel(ym),h+FIN_NOTE,"tesouraria");}
+function dgTitheYearOb(y){var L=contribs().filter(function(c){return String(c.date).slice(0,4)===String(y)&&isTithe(c);}),O=state.users.filter(function(u){return u.name&&!isInactive(u)&&obCargoOf(u);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}),M=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"],colT=M.map(function(){return 0;}),GT=0;
+  var rows=O.map(function(u){var v=M.map(function(){return 0;});L.forEach(function(c){if(titheWho(c).key===u.id) v[+String(c.date).slice(5,7)-1]+=+c.value||0;});var t=v.reduce(function(a,b){return a+b;},0);v.forEach(function(x,i){colT[i]+=x;});GT+=t;
+    return "<tr><td>"+esc(u.name)+'<br><small style="color:#57534e">'+esc(obCargoOf(u))+"</small></td>"+v.map(function(x){return "<td class=n>"+(x?numBR(x,2):"—")+"</td>";}).join("")+"<td class=n><b>"+money(t)+"</b></td></tr>";}).join("");
+  reportPreview("Devolução anual de dízimos dos obreiros — "+y,'<style>@page{size:A4 landscape}table td,table th{font-size:7.6pt;padding:.8mm 1mm}</style><p class="sub">'+O.length+" obreiro(s) ativo(s) • total do ano "+money(GT)+'</p><table><tr><th>Obreiro</th>'+M.map(function(m){return "<th class=n>"+m+"</th>";}).join("")+"<th class=n>Total</th></tr>"+rows+"<tr><th>Total</th>"+colT.map(function(x){return "<th class=n>"+(x?numBR(x,2):"—")+"</th>";}).join("")+"<th class=n>"+money(GT)+"</th></tr></table>"+FIN_NOTE,"tesouraria");}
+/* ---------- 3. tesouraria: relatório de dizimista (12 meses) ---------- */
+function personFunctions(u){var L=[],ob=obCargoOf(u);if(ob) L.push("Cargo ministerial: "+ob);try{var rl=roleObj(u.role).label;if(rl) L.push("Categoria: "+rl);}catch(e){}
+  (u.functions||[]).forEach(function(f){if(f&&nfNorm(f)!==nfNorm(ob||"")) L.push(f);});
+  (state.directorate||[]).forEach(function(e){if(e.name&&tmSamePerson(e.name,e.memberCodeRef,u)) L.push(e.role+" (Diretoria da igreja)");});
+  (state.departments||[]).forEach(function(d){if(d.active===false) return;try{if(d.leader&&tmSamePerson(d.leader,"",u)) L.push("Líder — "+deptShortName(d));else{var t=(d.team||[]).filter(function(t){return t&&tmSamePerson(t.name,t.memberCodeRef,u);})[0];if(t) L.push((t.role||t.func||"Equipe")+" — "+deptShortName(d));}}catch(e){}});
+  return L.filter(function(x,i,a){return a.indexOf(x)===i;});}
+function titherReport(uid){var u=findUser(uid);if(!u) return;var now=new Date(),M=[];for(var i=11;i>=0;i--){var d=new Date(now.getFullYear(),now.getMonth()-i,1);M.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"));}
+  var L=contribs().filter(function(c){return isTithe(c)&&titheWho(c).key===u.id&&M.indexOf(String(c.date).slice(0,7))>=0;}),T=0,cnt=0;
+  var rows=M.map(function(ym){var X=L.filter(function(c){return String(c.date).slice(0,7)===ym;}),v=X.reduce(function(s,c){return s+(+c.value||0);},0);T+=v;if(X.length) cnt++;return "<tr><td>"+esc(ymLabel(ym))+"</td><td>"+(X.length?X.map(function(c){return fmtISO(c.date).slice(0,5);}).join(", "):"—")+"</td><td class=n>"+(v?money(v):"—")+"</td></tr>";}).join("");
+  var ph=u.photo?imgSrc(u.photo):"",F=personFunctions(u),dg=dirDirigente(),ts=dirTesoureiro();
+  var sig=function(e,lab){return '<div style="flex:1;text-align:center"><div style="border-top:1px solid #111;margin:16mm 6mm 0;padding-top:1.5mm;font-weight:700">'+esc(e?e.name:"")+'</div><div style="font-size:8.5pt;color:#444">'+esc(e?e.role:lab)+"</div></div>";};
+  var h='<div style="display:flex;gap:5mm;align-items:center;border:1px solid #d6d3d1;border-radius:3mm;padding:3mm 4mm;margin-bottom:3mm">'+(ph?'<img src="'+esc(ph)+'" alt="" style="width:28mm;height:28mm;border-radius:2mm;object-fit:cover;border:1px solid #bbb">':'<div style="width:28mm;height:28mm;border:1px dashed #999;border-radius:2mm;display:flex;align-items:center;justify-content:center;font-size:8pt;color:#777">sem foto</div>')+
+    '<div style="flex:1"><div style="font-size:13pt;font-weight:900">'+esc(u.name)+'</div><div>Código de membro: <b>'+esc(u.memberCode||"—")+"</b></div>"+(obCargoOf(u)?"<div>Cargo ministerial: <b>"+esc(obCargoOf(u))+"</b></div>":"")+"</div></div>"+
+    "<h2>Funções exercidas na igreja</h2>"+(F.length?"<ul style=\"margin:0 0 2mm;padding-left:5mm\">"+F.map(function(f){return "<li>"+esc(f)+"</li>";}).join("")+"</ul>":'<p class="sub">Nenhuma função registrada.</p>')+
+    "<h2>Devolução de dízimos — últimos 12 meses</h2><table><tr><th>Mês</th><th>Datas</th><th class=n>Valor</th></tr>"+rows+"<tr><th colspan=2>Total no período ("+cnt+" de 12 meses com devolução)</th><th class=n>"+money(T)+"</th></tr></table>"+FIN_NOTE+
+    '<div style="display:flex;gap:6mm;margin-top:6mm;page-break-inside:avoid">'+sig(dg,"Pastor Dirigente")+sig(ts,"1º Tesoureiro")+"</div>";
+  reportPreview("Relatório de dizimista — "+u.name,h,"tesouraria");}
+A.titherReport=function(){if(!canCollect()){toast("Ferramenta da tesouraria.","error");return;}memberPick("Relatório de dizimista: escolha o membro ou obreiro",function(id){titherReport(id);});};
+TOOL_CATALOG.push({k:"rptdizimista",g:"tesouraria",ic:"🧾",t:"Relatório de dizimista",s:"Últimos 12 meses, com foto e assinaturas",act:"titherReport",ok:function(){return canCollect();}});
+TOOL_DEFAULTS.tesouraria=(TOOL_DEFAULTS.tesouraria||[]).concat(["rptdizimista"]);
+(function(){var _ptk=pageToolKeys;pageToolKeys=function(pg){try{var lay=L();if(!lay._v53Tools){lay._v53Tools=true;if(lay.pageTools&&lay.pageTools.tesouraria&&lay.pageTools.tesouraria.indexOf("rptdizimista")<0) lay.pageTools.tesouraria.push("rptdizimista");}}catch(e){}return _ptk(pg);};})();
+/* botão do dirigente na tela inicial */
+(function(){var _r=render;render=function(){var o=_r.apply(this,arguments);try{if(session&&session.identified&&!ui.welcomePreview&&String(ui.page||"home")==="home"&&isDirigente()){var sec=document.querySelector("#appRoot section");if(sec&&!sec.querySelector("[data-dg-home]")){var w=document.createElement("div");w.setAttribute("data-dg-home","1");
+  w.innerHTML='<button type="button" class="btn-main" data-act="dirigente" style="width:100%;min-height:54px;font-weight:900;letter-spacing:.03em;background:linear-gradient(90deg,#1e3a8a,#2563eb)">👔 JANELA DO DIRIGENTE 🔒</button>';sec.insertBefore(w,sec.children[1]||null);}}}catch(e){}return o;};})();
+/* ---------- 4. administrador: perguntar se salva ao sair ---------- */
+function svPublish(after,fail){var run=function(pw,dd){publishNow(pw,false,function(r){if(r&&r.ok){if(dd){dd._allowClose=true;dd.close();}toast("✅ Alterações salvas.","success");after();}
+    else if(r&&r.conflito){openConfirm("Outra pessoa salvou alterações depois que você abriu o app. Salvar agora vai substituir o que ela salvou. Continuar?",function(){publishNow(pw,true,function(r2){if(r2&&r2.ok){if(dd){dd._allowClose=true;dd.close();}after();}else fail((r2&&r2.erro)||"Não foi possível salvar.");});});}
+    else fail((r&&r.erro)||"Não foi possível salvar.");});};
+  var pw=syncCred();if(pw) run(pw,null);else askPassword("💾 Salvar alterações","Digite a senha para salvar as alterações no Drive da igreja.",function(p,dd){run(p,dd);});}
+var _svLock=A.lockApp;A.lockApp=function(){var dirty=false;try{dirty=isMasterSession()&&HAS_SERVER()&&syncDirty();}catch(e){}
+  if(!dirty||ui.__svAsked) return _svLock();ui.__svAsked=true;
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2rem">💾</div><div style="font-weight:900;font-size:1.08rem">Deseja salvar as alterações realizadas?</div><p class="help" style="margin:0">Há alterações feitas neste aparelho que ainda não foram salvas no Drive da igreja.</p><button class="btn-main" data-sv="yes">💾 Sim, salvar e sair</button><button class="btn-soft" data-sv="no">Não salvar e sair</button><button class="btn-soft btn-sm" data-sv="back">Voltar ao app</button></div>',function(d){
+    d._dirtyHook=true;d.addEventListener("close",function(){setTimeout(function(){ui.__svAsked=false;},300);});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-sv]");if(!b) return;var a=b.getAttribute("data-sv");d._allowClose=true;d.close();
+      if(a==="back") return;if(a==="no"){ui.__svAsked=true;_svLock();setTimeout(function(){ui.__svAsked=false;},500);return;}
+      svPublish(function(){ui.__svAsked=true;_svLock();setTimeout(function(){ui.__svAsked=false;},500);},function(m){toast(m+" As alterações continuam neste aparelho.","error");});});});};
+window.addEventListener("beforeunload",function(e){try{if(isMasterSession()&&HAS_SERVER()&&syncDirty()){e.preventDefault();e.returnValue="";}}catch(x){}});
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -13560,7 +13636,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="5.2";var APP_BUILD=1796500703716;
+var APP_VERSION="5.3";var APP_BUILD=1796505127774;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
