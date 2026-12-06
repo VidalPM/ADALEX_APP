@@ -11226,6 +11226,73 @@ A.syncDiag=function(){
     check();});};
 TOOL_CATALOG.push({k:"syncdiag",g:"gestor",ic:"📡",t:"Diagnóstico de sincronização",s:"Ver se as alterações chegaram ao servidor e aos celulares",act:"syncDiag",ok:function(){return isMasterSession();}});
 
+/* ===== v8.0 — publicação imediata para todos: editores com permissão publicam a parte da ferramenta ===== */
+var SEC_KEYS={cultcal:["church","cultCal"],escala:["church","escala"],ebdescala:["church","ebdEscala"],avisos:["","notices"]};
+var SEC_BK="adalex_secbase_v80";
+function secVal(k,st){st=st||state;var p=SEC_KEYS[k];if(!st) return null;var v=p[0]==="church"?(st.church||{})[p[1]]:st[p[1]];return v===undefined?null:v;}
+function secBaseAll(){try{return JSON.parse(localStorage.getItem(SEC_BK)||"{}")||{};}catch(e){return {};}}
+function secBaseSet(k,h){var b=secBaseAll();b[k]=h;try{localStorage.setItem(SEC_BK,JSON.stringify(b));}catch(e){}}
+function secRecordFrom(st){Object.keys(SEC_KEYS).forEach(function(k){secBaseSet(k,hval(secVal(k,st)));});}
+(function(){var b=secBaseAll();if(!Object.keys(b).length) try{secRecordFrom(EMBEDDED_STATE||state);}catch(e){secRecordFrom(state);}})();
+function secEditable(){return Object.keys(SEC_KEYS).filter(function(k){try{return toolAllowed(k,"edit");}catch(e){return false;}});}
+function secDirty(){var b=secBaseAll();return secEditable().filter(function(k){return b[k]!==hval(secVal(k));});}
+/* gestor completo (publica tudo) x editor de ferramenta (publica só a parte dele) */
+function secFullPublisher(){try{if(isMasterSession()) return true;if(isReadOnly()||isPinSession()) return false;var u=findUser(session.userId)||{};if(u.perms&&u.perms.verDiretoriaAdmin===true) return true;return roleLevel(session.realRole||session.role)>=4;}catch(e){return false;}}
+var _applyRemotePub80=applyRemotePub;
+applyRemotePub=function(o,dirty){var b=secBaseAll(),loc={};Object.keys(SEC_KEYS).forEach(function(k){loc[k]=hval(secVal(k));});
+  var r=_applyRemotePub80.apply(this,arguments);
+  /* o que veio do servidor vira a nova base; o que o editor mudou e ainda não subiu continua pendente */
+  Object.keys(SEC_KEYS).forEach(function(k){var rh=hval(secVal(k,o));if(b[k]===loc[k]||hval(secVal(k))===rh) secBaseSet(k,rh);});
+  return r;};
+var _syncCanSee80=syncCanSee;
+syncCanSee=function(){if(_syncCanSee80()) return true;return !!(session&&session.identified&&session.userId&&secEditable().length);};
+function secCred(cb){
+  var pw0=syncCred();if(pw0){cb({senha:pw0});return;}
+  if(isPinSession()){var u=findUser(session.userId);if(!u){cb(null);return;}
+    if(PIN_MEM){cb({uid:u.id,pin:PIN_MEM});return;}
+    if(AS.pinAsked){cb(null);return;}AS.pinAsked=true;
+    pinAskDialog("📲 Publicar para todos",function(p){AS.pinAsked=false;cb({uid:u.id,pin:p});});return;}
+  var pw=syncCred();if(pw){cb({senha:pw});return;}
+  if(AS.pwAsked){cb(null);return;}AS.pwAsked=true;
+  askPassword("📲 Publicar para todos","Digite a sua senha para que a alteração apareça agora para todos.",function(p,d){AS.pwAsked=false;setSyncCred(p);d._allowClose=true;d.close();cb({senha:p});});}
+function secPublish(done){
+  var list=secDirty();if(!list.length){done&&done(true);return;}
+  if(!HAS_SERVER()){done&&done(false,"Servidor não configurado.");return;}
+  secCred(function(cred){
+    if(!cred){AS.state="need";updateSyncFab();done&&done(false,"Falta a senha.");return;}
+    AS.busy=true;AS.state="busy";AS.err="";updateSyncFab();
+    var i=0,tries=0;
+    function fin(ok,msg){AS.busy=false;AS.state=ok?"ok":"err";AS.err=msg||"";if(ok) AS.lastOk=Date.now();updateSyncFab();
+      try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+      if(ok){toast("📲 Publicado para todos.","success");setTimeout(function(){if(AS.state==="ok"){AS.state="";updateSyncFab();}},3000);}
+      else if(!/permiss|senha/i.test(msg||"")) setTimeout(function(){scheduleAutoSync(0);},20000);
+      if(AS.again){AS.again=false;scheduleAutoSync(600);}
+      done&&done(ok,msg);}
+    function next(){
+      if(i>=list.length){fin(true);return;}
+      var k=list[i],v=secVal(k);
+      gasRun("publicarSecao",[cred,k,JSON.stringify(v),String(state.publishedAt||"")],function(r){
+        if(r&&r.ok){state.publishedAt=r.publishedAt;LOADED_PUBLISHED=String(r.publishedAt);secBaseSet(k,hval(v));
+          try{var b=getBase(BASE_PUB);if(b) setBase(BASE_PUB,pubSnap());}catch(e){}i++;next();return;}
+        if(r&&r.conflito&&tries<3){tries++;fetchDados().then(function(o){applyRemotePub(o,true);render();next();}).catch(function(e){fin(false,(e&&e.message)||"Sem conexão.");});return;}
+        if(r&&r.senha){if(cred.pin){PIN_MEM="";session.pinOk=false;saveSession();}else setSyncCred("");}
+        fin(false,(r&&r.msg)||"Não foi possível publicar.");
+        if(r&&(r.senha||r.permissao)) toast(r.msg,"error");
+      },function(e){fin(false,(e&&e.message)||String(e));});}
+    next();});}
+var _autoSyncNow80=autoSyncNow;
+autoSyncNow=function(){
+  if(secFullPublisher()) return _autoSyncNow80();
+  if(AS.busy){AS.again=true;return;}
+  secPublish();};
+/* o agendamento não pode barrar quem só edita uma ferramenta (a tela dela já liberou a edição) */
+var _sched80=scheduleAutoSync;
+scheduleAutoSync=function(ms){
+  if(!HAS_SERVER()||AS.applyQuiet) return;
+  if(secFullPublisher()) return _sched80(ms==null?1000:ms);
+  if(!secDirty().length) return;
+  clearTimeout(AS.timer);AS.timer=setTimeout(autoSyncNow,ms==null?900:ms);};
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -14364,7 +14431,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="7.8";var APP_BUILD=1796564312520;
+var APP_VERSION="8.0";var APP_BUILD=1796599718345;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";

@@ -718,6 +718,82 @@ function mantConfirmar(senha, uid, parcela, ok) {
   } finally { lock.releaseLock(); }
 }
 
+/* ===================== v8.0 — PUBLICAR UMA SECAO (editores com permissao da ferramenta) =====================
+   Quem recebeu "pode editar" numa ferramenta (Calendario de cultos, Escala de obreiros, Escala da EBD, Avisos)
+   publica so a parte dessa ferramenta, na hora, mesmo sem ser gestor. A permissao e conferida aqui no servidor. */
+const SECOES_ = { cultcal: ['church', 'cultCal'], escala: ['church', 'escala'], ebdescala: ['church', 'ebdEscala'], avisos: ['', 'notices'] };
+function normNome_(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function mesmaPessoa_(nome, cod, u) {
+  if (!u) return false;
+  const uc = String(u.memberCode || '').replace(/\D/g, ''), c = String(cod || '').replace(/\D/g, '');
+  if (c && uc && parseInt(c, 10) === parseInt(uc, 10)) return true;
+  const a = normNome_(nome), b = normNome_(u.name);
+  return !!a && a === b;
+}
+function grupoInclui_(st, g, u) {
+  if (!g || !u) return false;
+  if (g.all && u.role !== 'visitante') return true;
+  if ((g.roles || []).indexOf(u.role) >= 0) return true;
+  if (u.id && (g.users || []).indexOf(u.id) >= 0) return true;
+  return (g.teams || []).some(function (id) {
+    if (id === 'dir') return (st.directorate || []).some(function (e) { return e && mesmaPessoa_(e.name, e.memberCodeRef, u); });
+    const d = (st.departments || []).filter(function (x) { return x.id === id; })[0];
+    if (!d) return false;
+    if (d.leader && mesmaPessoa_(d.leader, '', u)) return true;
+    return (d.team || []).some(function (t) { return t && mesmaPessoa_(t.name, t.memberCodeRef, u); });
+  });
+}
+/* cred: { senha } (senha pessoal, master, de departamento ou de conta) ou { uid, pin } (senha pessoal de 4 numeros) */
+function quemEdita_(st, cred) {
+  cred = cred || {};
+  const us = st.users || [], c = st.church || {};
+  if (cred.uid && cred.pin) {
+    if (!pinConfere_(String(cred.uid), String(cred.pin))) return null;
+    return us.filter(function (u) { return u.id === cred.uid; })[0] || null;
+  }
+  const senha = cred.senha;
+  if (!normalizePass_(senha)) return null;
+  const h = passHash_(senha);
+  if (confere_(c.masterAdminPin, senha, h)) return { id: 'u1', role: 'admin_geral', name: 'Administrador Master', master: true };
+  for (let i = 0; i < us.length; i++) if (us[i].accessPassword && confere_(us[i].accessPassword, senha, h)) return us[i];
+  const dp = c.deptPins || {};
+  const ks = Object.keys(dp);
+  for (let j = 0; j < ks.length; j++) if (dp[ks[j]] && confere_(dp[ks[j]], senha, h)) return { role: ks[j], name: 'Departamento ' + ks[j] };
+  const ac = c.accounts || [];
+  for (let k = 0; k < ac.length; k++) { const a = ac[k] || {}; if (a.active !== false && a.pass && confere_(a.pass, senha, h)) return { role: a.role || 'membro', name: 'Conta ' + (a.name || a.id) }; }
+  return null;
+}
+function podeEditarSecao_(st, u, tool) {
+  if (!u) return false;
+  if (u.master || podePublicar_(st, u)) return true;
+  const P = ((st.church || {}).toolPerms || {})[tool];
+  return !!(P && grupoInclui_(st, P.edit, u));
+}
+function publicarSecao(cred, tool, txt, publicadoBase) {
+  const sec = SECOES_[tool];
+  if (!sec) return { ok: false, msg: 'Ferramenta desconhecida.' };
+  if (!txt || String(txt).length > 3000000) return { ok: false, msg: 'Dados inválidos.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const atual = lerJson_(ARQ_DADOS);
+    if (!atual || !atual.church) return { ok: false, msg: 'Ainda não há dados publicados. O gestor precisa publicar primeiro.' };
+    const u = quemEdita_(atual, cred);
+    if (!u) return { ok: false, senha: true, msg: '❌ Senha incorreta.' };
+    if (!podeEditarSecao_(atual, u, tool)) return { ok: false, permissao: true, msg: '❌ Você não tem permissão para editar esta ferramenta.' };
+    if (String(atual.publishedAt || '') !== String(publicadoBase || '')) return { ok: false, conflito: true, publishedAt: atual.publishedAt };
+    const val = JSON.parse(txt);
+    if (sec[0] === 'church') atual.church[sec[1]] = val; else atual[sec[1]] = val;
+    atual.publishedAt = Date.now();
+    atual.lastEditAt = atual.publishedAt;
+    const t = JSON.stringify(atual);
+    gravarTxt_(ARQ_DADOS, t);
+    backupDiario_(t);
+    CacheService.getScriptCache().remove('meta');
+    return { ok: true, publishedAt: atual.publishedAt, autor: u.name || '' };
+  } finally { lock.releaseLock(); }
+}
+
 /* ===================== API (app hospedado fora do Google: GitHub / Vercel) =====================
    GET  ?api=meta   -> { publishedAt, appVersion }
    GET  ?api=dados  -> dados publicos do app (JSON)
@@ -737,7 +813,7 @@ function apiGet_(op) {
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
 }
-function apiFns_() { return { biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
