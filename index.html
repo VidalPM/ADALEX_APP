@@ -11090,6 +11090,88 @@ A.exitApp=function(){if(!session||!session.identified){A.lockApp();return;}
   if(dirty) svPublish(function(){go();},function(m){openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">⚠️</div><b>Não foi possível salvar no servidor</b><p class="help" style="margin:0">'+esc(m)+' As alterações continuam neste aparelho e vão no backup do pendrive.</p><button class="btn-main" data-a="bk">Gravar no pendrive e sair</button><button class="btn-soft" data-a="back">Voltar ao app</button></div>',function(d){d.addEventListener("click",function(e){var b=e.target.closest("[data-a]");if(!b) return;d._allowClose=true;d.close();if(b.getAttribute("data-a")==="bk") go();});});});
   else{toast("Dados do servidor já estão atualizados.");go();}};
 
+/* ===== v7.5 — permissões por ferramenta (quem acessa / quem edita): por perfil, equipe e pessoa ===== */
+function tpAll(){var c=state.church;c.toolPerms=c.toolPerms||{};return c.toolPerms;}
+function tpOf(k){var P=tpAll();P[k]=P[k]||{};["view","edit"].forEach(function(m){var g=P[k][m]=P[k][m]||{};g.roles=g.roles||[];g.teams=g.teams||[];g.users=g.users||[];});return P[k];}
+function tpTools(){return TOOL_CATALOG.filter(function(t){return t.g!=="gestor";});}
+function tpUser(){try{if(session&&session.simDg&&session.userId) return findUser(session.userId);var u=sessionUser&&sessionUser();if(u) return u;return session&&session.userId?findUser(session.userId):null;}catch(e){return null;}}
+function tpInTeam(id,u){if(!u) return false;if(id==="dir") return (state.directorate||[]).some(function(e){return e.name&&tmSamePerson(e.name,e.memberCodeRef,u);});var d=(state.departments||[]).filter(function(x){return x.id===id;})[0];try{return !!d&&tmDeptMatch(d,u);}catch(e){return false;}}
+function tpMatch(g){if(!g||!session||!session.identified) return false;var u=tpUser();
+  if(g.all&&session.role!=="visitante") return true;if(g.roles.indexOf(session.role)>=0) return true;
+  if(u&&g.users.indexOf(u.id)>=0) return true;if(u&&g.teams.some(function(id){return tpInTeam(id,u);})) return true;return false;}
+function toolAllowed(k,mode){try{if(isMasterSession()) return true;}catch(e){}var P=(state.church.toolPerms||{})[k];if(!P) return false;tpOf(k);if(tpMatch(P.edit)) return true;return mode!=="edit"&&tpMatch(P.view);}
+function tpLabel(g){var L=[];if(!g) return "—";if(g.all) L.push("todos os membros");g.roles.forEach(function(r){try{L.push(roleObj(r).label);}catch(e){L.push(r);}});
+  g.teams.forEach(function(id){if(id==="dir") L.push("Diretoria da igreja");else{var d=(state.departments||[]).filter(function(x){return x.id===id;})[0];if(d) L.push("Equipe "+deptShortName(d));}});
+  g.users.forEach(function(id){var u=findUser(id);if(u) L.push(u.name.split(" ").slice(0,2).join(" "));});return L.length?L.join(", "):"—";}
+/* padrões pedidos: secretaria edita calendário e escala de obreiros; secretário(a) da EBD edita a escala da EBD */
+function tpSeed(){var c=state.church;if(c._tpSeedV1) return;c._tpSeedV1=true;
+  var add=function(k,m,f,v){var g=tpOf(k)[m];if(g[f].indexOf(v)<0) g[f].push(v);};
+  add("cultcal","edit","roles","secretaria");add("escala","edit","roles","secretaria");add("ebdescala","edit","roles","ebd");
+  var ebd=(state.departments||[]).filter(function(d){return /escola b[ií]blica|\bebd\b/i.test(deptShortName(d)+" "+(d.name||""));})[0];
+  if(ebd){(ebd.team||[]).forEach(function(t){if(t&&/secret/i.test(t.role||"")){var u=state.users.filter(function(x){return tmSamePerson(t.name,t.memberCodeRef,x);})[0];if(u) add("ebdescala","edit","users",u.id);}});}}
+/* aplicação nas ferramentas */
+(function(){var o1=ccCanEdit;ccCanEdit=function(){return o1()||toolAllowed("cultcal","edit");};
+  var o2=escCanEdit;escCanEdit=function(){return o2()||(toolAllowed("escala","edit")&&!session.readOnly);};
+  var o3=ebdEscCanEdit;ebdEscCanEdit=function(){return o3()||(toolAllowed("ebdescala","edit")&&!session.readOnly);};
+  var o4=libCanManage;libCanManage=function(){return o4()||(toolAllowed("biblioteca","edit")&&!session.readOnly);};})();
+window.__tg=null;
+(function(){var oS=canSecretaria,oC=canCollect,oE=canEbdTools,oR=isReadOnly;
+  var tg=function(g){var t=window.__tg;return !!(t&&t.g===g);};
+  isReadOnly=function(){return oR()||!!(window.__tg&&!window.__tg.edit&&!isMasterSession());};
+  canSecretaria=function(){return oS()||tg("secretaria");};canCollect=function(){return oC()||tg("tesouraria");};
+  canEbdTools=function(){return oE()||(tg("ebd")&&!isReadOnly());};})();
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-act]");if(!b) return;var act=b.getAttribute("data-act"),t=TOOL_CATALOG.filter(function(x){return x.act===act&&x.g!=="gestor";})[0];if(!t) return;
+  var ok=false;try{window.__tg=null;ok=t.ok();}catch(x){}if(ok) return;if(toolAllowed(t.k,"view")) window.__tg={k:t.k,g:t.g,edit:toolAllowed(t.k,"edit"),t:Date.now()};},true);
+setInterval(function(){var t=window.__tg;if(t&&Date.now()-t.t>2000&&!document.querySelector("dialog[open]")&&!document.querySelector("[data-dep-ov]")) window.__tg=null;},1000);
+pageTiles=function(pg){return pageToolKeys(pg).map(toolByK).filter(function(x){try{return x&&(x.ok()||toolAllowed(x.k,"view"))&&subOk(x.k);}catch(e){return false;}}).map(function(x){return {k:x.k,ic:x.ic,t:(typeof x.t==="function"?x.t():x.t)+(subOnlyList().indexOf(x.k)>=0?" ⭐":""),s:x.s,act:x.act,attrs:x.attrs};});};
+/* tela inicial: ferramentas liberadas para a pessoa */
+function tpMyExtra(){if(!session||!session.identified) return [];var m=false;try{m=isMasterSession();}catch(e){}if(m) return [];return tpTools().filter(function(t){var ok=false;try{ok=t.ok();}catch(e){}return !ok&&toolAllowed(t.k,"view");});}
+(function(){var _r=render;render=function(){try{tpSeed();}catch(e){}var o=_r.apply(this,arguments);try{if(session&&session.identified&&!ui.welcomePreview&&String(ui.page||"home")==="home"){var L=tpMyExtra(),sec=document.querySelector("#appRoot section");if(L.length&&sec&&!sec.querySelector("[data-tp-home]")){var w=document.createElement("div");w.setAttribute("data-tp-home","1");w.className="card";w.style.cssText="display:grid;gap:.45rem;padding:.8rem";
+  w.innerHTML='<b>🔐 Ferramentas liberadas para você</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.4rem">'+L.map(function(t){return '<button type="button" class="btn-soft" data-act="'+esc(t.act)+'" style="min-height:52px;font-weight:800;justify-content:flex-start;text-align:left">'+t.ic+" "+esc(typeof t.t==="function"?t.t():t.t)+(toolAllowed(t.k,"edit")?"":' <small class="help">(ver)</small>')+"</button>";}).join("")+"</div>";
+  var ref=sec.querySelector("[data-util-home]")||sec.querySelector("[data-today-btn]");sec.insertBefore(w,ref?ref.nextSibling:(sec.children[1]||null));}}}catch(e){}return o;};})();
+/* editor por ferramenta */
+var TP_GN={membros:"Membros",secretaria:"Secretaria",tesouraria:"Tesouraria",ebd:"EBD"};
+function tpGrantEditor(k){var t=toolByK(k);if(!t) return;var P=clone(tpOf(k));
+  var teams=[["dir","Diretoria da igreja"]].concat((state.departments||[]).filter(function(d){return d.active!==false;}).map(function(d){return [d.id,"Equipe "+deptShortName(d)];}));
+  function sect(m,title){var g=P[m];return '<div class="card" style="display:grid;gap:.4rem;padding:.7rem"><b>'+title+'</b><label style="display:flex;gap:.5rem;align-items:center;font-size:.9rem"><input type="checkbox" data-tg-all="'+m+'"'+(g.all?" checked":"")+' style="width:20px;height:20px"> Todos os membros identificados</label>'+
+    '<div class="lbl" style="margin:.2rem 0 0">Perfis de acesso (senhas de departamento/contas)</div><div style="display:flex;gap:.3rem;flex-wrap:wrap">'+allRoles().filter(function(r){return r.id!=="admin_geral";}).map(function(r){var on=g.roles.indexOf(r.id)>=0;return '<label class="vp-chip'+(on?" on":"")+'" style="font-size:.8rem"><input type="checkbox" data-tg-role="'+m+'" value="'+esc(r.id)+'"'+(on?" checked":"")+"> "+esc(r.label)+"</label>";}).join("")+"</div>"+
+    '<div class="lbl" style="margin:.2rem 0 0">Equipes (quem está na equipe, identificado pelo CPF ou código)</div><div style="display:flex;gap:.3rem;flex-wrap:wrap">'+teams.map(function(x){var on=g.teams.indexOf(x[0])>=0;return '<label class="vp-chip'+(on?" on":"")+'" style="font-size:.8rem"><input type="checkbox" data-tg-team="'+m+'" value="'+esc(x[0])+'"'+(on?" checked":"")+"> "+esc(x[1])+"</label>";}).join("")+"</div>"+
+    '<div class="lbl" style="margin:.2rem 0 0">Pessoas</div><div data-tg-users="'+m+'" style="display:flex;gap:.3rem;flex-wrap:wrap">'+g.users.map(function(id){var u=findUser(id);return u?'<span class="vp-chip on" style="font-size:.8rem">'+esc(u.name)+' <button type="button" data-tg-rm="'+m+'" data-id="'+esc(id)+'" aria-label="Remover" style="border:0;background:none;cursor:pointer">✕</button></span>':"";}).join("")+'</div><button type="button" class="btn-soft btn-sm" data-tg-add="'+m+'" style="width:auto;justify-self:start">➕ Pessoa</button></div>';}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🔐 '+t.ic+" "+esc(typeof t.t==="function"?t.t():t.t)+'</div><p class="help" style="margin:0">Além de quem já tem acesso pelo padrão do app, libere aqui quem pode <b>acessar</b> (ver) e quem pode <b>editar</b>. Quem edita também acessa. A senha master sempre tem tudo.</p><div data-tg-body></div><button class="btn-main" data-tg-save>💾 Salvar permissões</button></div>',function(d){
+    var body=d.querySelector("[data-tg-body]");function draw(){body.innerHTML=sect("view","👁 Quem pode acessar")+sect("edit","✏️ Quem pode editar");}
+    function pull(){["view","edit"].forEach(function(m){var g=P[m];g.all=!!(d.querySelector('[data-tg-all="'+m+'"]')||{}).checked;g.roles=[].map.call(d.querySelectorAll('[data-tg-role="'+m+'"]:checked'),function(c){return c.value;});g.teams=[].map.call(d.querySelectorAll('[data-tg-team="'+m+'"]:checked'),function(c){return c.value;});});}
+    d.addEventListener("change",function(e){var c=e.target.closest("input[type=checkbox]");if(c&&c.closest("label.vp-chip")) c.closest("label").classList.toggle("on",c.checked);});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-tg-add],[data-tg-rm],[data-tg-save]");if(!b) return;pull();
+      if(b.hasAttribute("data-tg-add")){var m=b.getAttribute("data-tg-add");memberPick("Liberar para quem?",function(id){if(P[m].users.indexOf(id)<0) P[m].users.push(id);draw();});}
+      if(b.hasAttribute("data-tg-rm")){var m2=b.getAttribute("data-tg-rm");P[m2].users=P[m2].users.filter(function(x){return x!==b.getAttribute("data-id");});draw();}
+      if(b.hasAttribute("data-tg-save")){tpAll()[k]=P;save();d._allowClose=true;d.close();render();toast("Permissões de “"+(typeof t.t==="function"?t.t():t.t)+"” salvas.","success");if(window.__tpRedraw) window.__tpRedraw();}});draw();});}
+A.toolPerms=function(){if(!isMasterSession()){toast("Somente na senha master.","error");return;}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">🔐 Quem acessa e quem edita cada ferramenta</div><p class="help" style="margin:0">Toque numa ferramenta para liberar por perfil, por equipe ou por pessoa. Também dá para liberar pela equipe (em Departamentos) e pela pessoa (no cadastro do membro, botão 🔐 Acessos).</p><input class="fld" type="search" data-tp-q placeholder="🔎 Buscar ferramenta"><div data-tp-l style="display:grid;gap:.5rem"></div></div>',function(d){
+    var q="";function draw(){var T=tpTools().filter(function(t){var tt=typeof t.t==="function"?t.t():t.t;return !q||plainName(tt).indexOf(plainName(q))>=0;}),G={};T.forEach(function(t){(G[t.g]=G[t.g]||[]).push(t);});
+      d.querySelector("[data-tp-l]").innerHTML=Object.keys(G).map(function(g){return '<div style="font-weight:900;font-size:.85rem;color:#57534e;margin-top:.3rem">'+esc(TP_GN[g]||g)+"</div>"+G[g].map(function(t){var P=(state.church.toolPerms||{})[t.k],v=P?tpLabel(tpOf(t.k).view):"—",e=P?tpLabel(tpOf(t.k).edit):"—";
+        return '<button type="button" class="card" data-tp-k="'+esc(t.k)+'" style="display:grid;gap:.15rem;padding:.6rem;text-align:left;cursor:pointer;border:1px solid #e7e5e4"><b>'+t.ic+" "+esc(typeof t.t==="function"?t.t():t.t)+'</b><small class="help" style="margin:0">👁 Acessa: '+esc(v)+'</small><small class="help" style="margin:0">✏️ Edita: '+esc(e)+"</small></button>";}).join("");}).join("");}
+    window.__tpRedraw=draw;d.querySelector("[data-tp-q]").addEventListener("input",function(e){q=e.target.value;draw();});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-tp-k]");if(b) tpGrantEditor(b.getAttribute("data-tp-k"));});draw();});};
+TOOL_CATALOG.push({k:"toolperms",g:"gestor",ic:"🔐",t:"Permissões das ferramentas",s:"Quem acessa e quem edita cada ferramenta",act:"toolPerms",ok:function(){return isMasterSession();}});
+/* matriz: o que uma equipe ou uma pessoa pode acessar/editar */
+function tpMatrix(kind,id,label){var T=tpTools(),f=kind==="team"?"teams":"users",G={};T.forEach(function(t){(G[t.g]=G[t.g]||[]).push(t);});
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🔐 Acessos — '+esc(label)+'</div><p class="help" style="margin:0">'+(kind==="team"?"Ferramentas que esta equipe pode usar além da página da própria equipe. Vale para quem está na equipe e entra com o CPF ou código.":"Ferramentas liberadas individualmente para esta pessoa (além do que ela já tem pelo perfil e pelas equipes).")+'</p>'+
+    '<div style="display:grid;grid-template-columns:minmax(0,1fr) 4.2rem 4.2rem;gap:.25rem .4rem;align-items:center;font-size:.86rem"><b>Ferramenta</b><b style="text-align:center">Acessar</b><b style="text-align:center">Editar</b>'+
+    Object.keys(G).map(function(g){return '<div style="grid-column:1/-1;font-weight:900;color:#57534e;margin-top:.35rem">'+esc(TP_GN[g]||g)+"</div>"+G[g].map(function(t){var P=(state.church.toolPerms||{})[t.k],v=!!(P&&P.view&&(P.view[f]||[]).indexOf(id)>=0),e=!!(P&&P.edit&&(P.edit[f]||[]).indexOf(id)>=0);
+      return '<span>'+t.ic+" "+esc(typeof t.t==="function"?t.t():t.t)+'</span><input type="checkbox" data-mx-v="'+esc(t.k)+'"'+(v||e?" checked":"")+' aria-label="Acessar" style="width:22px;height:22px;justify-self:center"><input type="checkbox" data-mx-e="'+esc(t.k)+'"'+(e?" checked":"")+' aria-label="Editar" style="width:22px;height:22px;justify-self:center">';}).join("");}).join("")+'</div><button class="btn-main" data-mx-save>💾 Salvar acessos</button></div>',function(d){
+    d.addEventListener("change",function(e){var c=e.target;if(c.matches("[data-mx-e]")&&c.checked){var v=d.querySelector('[data-mx-v="'+c.getAttribute("data-mx-e")+'"]');if(v) v.checked=true;}if(c.matches("[data-mx-v]")&&!c.checked){var x=d.querySelector('[data-mx-e="'+c.getAttribute("data-mx-v")+'"]');if(x) x.checked=false;}});
+    d.querySelector("[data-mx-save]").addEventListener("click",function(){T.forEach(function(t){var P=tpOf(t.k),v=d.querySelector('[data-mx-v="'+t.k+'"]').checked,e=d.querySelector('[data-mx-e="'+t.k+'"]').checked;
+        P.view[f]=P.view[f].filter(function(x){return x!==id;});P.edit[f]=P.edit[f].filter(function(x){return x!==id;});if(e) P.edit[f].push(id);else if(v) P.view[f].push(id);});
+      save();d._allowClose=true;d.close();render();toast("Acessos de "+label+" salvos.","success");});});}
+A.userPerms=function(el){if(!isMasterSession()){toast("Somente na senha master.","error");return;}var u=findUser(el.getAttribute("data-id"));if(u) tpMatrix("user",u.id,u.name);};
+A.deptPerms=function(el){if(!isMasterSession()){toast("Somente na senha master.","error");return;}var id=el.getAttribute("data-id");if(id==="dir"){tpMatrix("team","dir","Diretoria da igreja");return;}var dp=(state.departments||[]).filter(function(x){return x.id===id;})[0];if(dp) tpMatrix("team",dp.id,"Equipe "+deptShortName(dp));};
+/* notificações da escala da EBD: 1x por dia de segunda a sexta e 3x no sábado (manhã, tarde e noite até 22h) */
+function ebdEscNotifSlot(){var d=new Date(),wd=d.getDay(),h=d.getHours();if(wd===0) return "";if(wd===6) return h>=8&&h<12?"m":(h>=12&&h<18?"t":(h>=18&&h<22?"n":""));return h>=8&&h<22?"d":"";}
+function ebdEscNotifText(){var sun=ebdNextSunday(),R=(ebdEsc().days[sun]||[]).filter(function(x){return x.teacher;});if(!R.length) return null;var wd=new Date().getDay();
+  return {title:"📖 Escala da EBD — "+(wd===6?"amanhã":"domingo")+", "+fmtISO(sun).slice(0,5),text:R.map(function(x){return x.className+": "+ebdNiceName(x.teacher)+(x.aula?" (lição "+x.aula+(x.theme?" — "+x.theme:"")+")":"");}).join(" • ")+". Professores, preparem-se com oração e estudo: seus alunos serão abençoados!"};}
+(function(){var _t=nfTick;nfTick=function(){_t();try{if(!session||!session.identified||ui.welcomePreview) return;var sl=ebdEscNotifSlot();if(!sl) return;var k=nfToday()+"_ebdesc_"+sl;if(nfSeen(k)) return;var m=ebdEscNotifText();if(!m) return;nfMark(k);nfShow(m.title,m.text,"adalex-ebdesc-"+nfToday()+"-"+sl);}catch(e){}};})();
+(function(){var _ti=todayItems;todayItems=function(){var L=_ti();try{var m=ebdEscNotifText();if(m&&new Date().getDay()!==0) L.push({kind:"cal",title:m.title.replace(/^📖 /,""),text:m.text,cls:""});}catch(e){}return L;};})();
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -11411,7 +11493,7 @@ function tabDepts(){
     '<div><label class="lbl">Foto / Logo</label><div style="display:flex;gap:.65rem;align-items:center"><div id="dp_photo_prev">'+avatar(currentPhoto,v.name||"D",56)+'</div><div style="display:flex;flex-wrap:wrap;gap:.4rem"><button class="btn-soft btn-sm" data-act="depPhotoForm">Do aparelho</button><button class="btn-soft btn-sm" data-act="depPhotoLink">Por link</button><button class="btn-danger btn-sm" data-act="depPhotoRemove">Remover</button></div></div></div>'+
     '<div><label class="lbl" for="dp_vis">Visibilidade</label>'+visOptions(v.visibility,"dp_vis",v)+"</div>"+
     '<label style="font-size:.82rem;display:flex;align-items:center;gap:.45rem"><input type="checkbox" id="dp_active"'+(v.active!==false?" checked":"")+'> Departamento ativo no aplicativo</label>'+
-    '<div style="display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end">'+(editing?'<button class="btn-soft" data-act="depCancel">Cancelar</button>':"")+'<button class="btn-main" style="flex:1" data-act="saveDept">Salvar departamento</button></div></div>';
+    '<div style="display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end">'+(editing?'<button class="btn-soft" data-act="depCancel">Cancelar</button>'+(isMasterSession()?'<button class="btn-soft" data-act="deptPerms" data-id="'+editing.id+'">🔐 Ferramentas da equipe</button>':""):"")+'<button class="btn-main" style="flex:1" data-act="saveDept">Salvar departamento</button></div></div>';
 
   var list=state.departments.map(function(d){
     return '<div class="card" style="display:grid;gap:.65rem;padding:.85rem">'+
@@ -11566,7 +11648,7 @@ function tabUsers(){
         '</select>'+
         (!u.memberCode?'<button class="btn-soft btn-sm" data-act="genMemberCode" data-id="'+u.id+'">Gerar Código</button>':"")+
         '<button class="btn-soft btn-sm" data-act="userEdit" data-id="'+u.id+'">Editar</button>'+
-        '<button class="btn-soft btn-sm" data-act="userReports" data-id="'+u.id+'" title="Relatórios do membro">📊 Relatórios</button>'+
+        '<button class="btn-soft btn-sm" data-act="userReports" data-id="'+u.id+'" title="Relatórios do membro">📊 Relatórios</button>'+(isMasterSession()?'<button class="btn-soft btn-sm" data-act="userPerms" data-id="'+u.id+'" title="Ferramentas liberadas para esta pessoa">🔐 Acessos</button>':"")+''+
         '<button class="btn-soft btn-sm" data-act="memberCardOne" data-id="'+u.id+'" title="Carteira de membro">🪪 Carteira</button>'+
         '<button class="btn-danger btn-sm" data-act="userDelete" data-id="'+u.id+'">Excluir</button>'+
       '</div>'+quickFlagsHtml(u)+
@@ -11747,7 +11829,8 @@ function tabDirectorate(){
     return '<div class="card" style="padding:.8rem"><button data-act="teamToggle" data-id="'+dp.id+'" style="width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:.5rem;background:none;border:0;cursor:pointer;font-weight:800;font-size:.86rem;text-align:left"><span>'+esc(dp.name)+'</span><span style="display:flex;gap:.4rem;align-items:center;flex-shrink:0">'+pill((dp.team||[]).length+" integrantes","b-stone")+'<span>'+(open?"▲":"▼")+'</span></span></button>'+
       (open?'<div style="margin-top:.65rem;display:flex;flex-direction:column;gap:.45rem">'+members+'<button class="btn-main" style="width:100%" data-act="teamAdd" data-dep="'+dp.id+'">Adicionar integrante</button></div>':"")+"</div>";
   }).join("");
-  return hd("Diretoria & Equipes","Crie ou edite cargos da diretoria e integrantes de cada departamento.")+status+
+  var permCard=isMasterSession()?'<div class="card" style="display:grid;gap:.45rem"><b>🔐 O que cada equipe pode acessar e editar</b><p class="help" style="margin:0">Além da página da própria equipe, libere outras ferramentas (por exemplo: a secretaria editar o calendário e a escala de obreiros; a secretaria da EBD editar a escala de professores). Para uma pessoa só, use o botão 🔐 Acessos no cadastro do membro.</p><div style="display:flex;gap:.35rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-act="deptPerms" data-id="dir" style="width:auto">👔 Diretoria da igreja</button>'+state.departments.filter(function(d){return d.active!==false&&d.team&&d.team.length;}).map(function(d){return '<button class="btn-soft btn-sm" data-act="deptPerms" data-id="'+d.id+'" style="width:auto">'+esc(deptShortName(d))+"</button>";}).join("")+'</div><button class="btn-main btn-sm" data-act="toolPerms" style="width:auto;justify-self:start">🔐 Ver todas as ferramentas e permissões</button></div>':"";
+  return hd("Diretoria & Equipes","Crie ou edite cargos da diretoria e integrantes de cada departamento.")+status+permCard+
     '<div class="safe-grid-2" style="margin:1rem 0">'+cards+"</div>"+
     '<div style="font-weight:800;margin-bottom:.35rem">Equipes dos departamentos</div>'+
     '<p class="help" style="margin:0 0 .55rem">Estas equipes são exibidas automaticamente nas páginas dos departamentos e nas páginas Secretaria, Tesouraria e EBD. Use a função <b>Dirigente</b>, <b>Líder</b> ou <b>Coordenador</b> para destacar o responsável.</p>'+
@@ -14227,7 +14310,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="7.4";var APP_BUILD=1796535594491;
+var APP_VERSION="7.5";var APP_BUILD=1796558755991;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
