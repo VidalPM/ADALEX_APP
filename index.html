@@ -10850,7 +10850,7 @@ A.ebdEscala=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth
     d.addEventListener("click",function(e){var b=e.target.closest("[data-es-m],[data-es-day],[data-es-fill],[data-es-rep],[data-es-wa]");if(!b) return;
       if(b.hasAttribute("data-es-m")){ym.m+=+b.getAttribute("data-es-m");if(ym.m<0){ym.m=11;ym.y--;}if(ym.m>11){ym.m=0;ym.y++;}draw();}
       if(b.hasAttribute("data-es-day")) dayDlg(b.getAttribute("data-es-day"));
-      if(b.hasAttribute("data-es-rep")) ebdEscReport(ym.y,ym.m);
+      if(b.hasAttribute("data-es-rep")) ebdEscPrintAsk(ym.y,ym.m);
       if(b.hasAttribute("data-es-wa")){var T=ebdEscText(ym.y,ym.m);if(!T.length){toast("Nenhuma escala neste mês.","error");return;}window.open(waShareUrl("👩‍🏫 *Escala de professores da EBD — "+MESES_F[ym.m]+" de "+ym.y+"*\n\n"+T.join("\n\n")+"\n\n— "+((state.church||{}).name||"")),"_blank","noopener");}
       if(b.hasAttribute("data-es-fill")){var has=ebdSundays(ym.y,ym.m).some(function(k){return (E.days[k]||[]).length;});var go=function(ow){var n=ebdEscFill(ym.y,ym.m,ow);save();draw();toast(n?"Escala do mês montada ("+n+" lançamento(s)). Confira e ajuste o que precisar.":"Nada para montar: verifique se há classes ativas e domingos com EBD no calendário.","success");};
         if(has) openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem;text-align:center"><b>Este mês já tem escala</b><p class="help" style="margin:0">Quer apenas completar o que falta ou refazer tudo (revezando os professores de cada classe)?</p><button class="btn-main" data-f="0">Só completar o que falta</button><button class="btn-soft" data-f="1" style="color:#b91c1c">Refazer o mês inteiro</button></div>',function(q){q.addEventListener("click",function(e){var x=e.target.closest("[data-f]");if(!x) return;q._allowClose=true;q.close();go(x.getAttribute("data-f")==="1");});});else go(false);}});
@@ -10906,7 +10906,7 @@ function escDeptObj(en){var N=escDeptIds(en).map(function(id){var d=(state.depar
 function escLouvorDepts(){return (state.departments||[]).filter(function(d){return d.active!==false&&!/d[ií]zimo|ofert|tesour|pix|parcela|campanha|obras?\b|reforma|assist[eê]ncia|patrim|secretar|transporte|limpeza/i.test(deptShortName(d));});}
 /* impressão: 2 escalas por folha A4 */
 function escHalfHtml(y,m){var E=escData(),dim=new Date(y,m+1,0).getDate(),rows=[],F=E.funcs;for(var dd=1;dd<=dim;dd++){var iso=ccIso(new Date(y,m,dd));(E.days[iso]||[]).forEach(function(en){rows.push({iso:iso,en:en});});}
-  var lg=imgSrc(getPageLogo("home")||state.church.logo||"");
+  var lg=imgSrc(state.church.logoUrl||getPageLogo("home")||"");
   return '<div class="half"><div class="inner"><div class="hd">'+(lg?'<img src="'+esc(lg)+'" alt="">':"")+'<div><div class="ch">'+esc(state.church.name||"")+'</div><div class="tt">ESCALA DE OBREIROS — '+esc(MESES_F[m].toUpperCase())+" DE "+y+'</div></div></div>'+
     (rows.length?'<table><tr><th>Data</th><th>Culto / trabalho</th>'+F.map(function(f){return "<th>"+esc(f)+"</th>";}).join("")+"<th>Louvor</th></tr>"+rows.map(function(x){var dp=escDeptObj(x.en),wd=ccDate(x.iso).getDay();
       return "<tr><td class=dt"+(wd===0||ccHoliday(x.iso)?" style=\"color:#b91c1c\"":"")+"><b>"+fmtISO(x.iso).slice(0,5)+"</b> "+CC_WD[wd].slice(0,3).toLowerCase()+"</td><td class=cu>"+esc(x.en.title)+(x.en.time?" • "+esc(hBR(x.en.time)):"")+"</td>"+F.map(function(f){return "<td>"+esc(escName((x.en.roles||{})[f]))+"</td>";}).join("")+"<td>"+esc(dp?deptShortName(dp).replace(/^Departamento\s+/i,""):"")+"</td></tr>";}).join("")+"</table>":'<p class="sub">Nenhuma escala cadastrada neste mês.</p>')+"</div></div>";}
@@ -10922,6 +10922,136 @@ function escPrintAsk(y,m){var nm=MESES_F[m]+"/"+y,n2=MESES_F[(m+1)%12]+"/"+(m===
 
 document.addEventListener("change",function(e){var t=e.target;if(!t||!t.matches||!t.matches('select[data-clf="active"]')||t.value!=="0") return;var card=t.closest("[data-cl]");if(!card) return;var id=card.getAttribute("data-cl"),P=priv(),n=(P.ebdEnroll||[]).filter(function(x){return x.classId===id&&ebdActive(x);}).length;
   if(n) toast("Atenção: esta classe tem "+n+" aluno(s) ativo(s). Transfira-os para outra classe nas matrículas. Toque em Salvar classes para confirmar.","error");else toast("Toque em Salvar classes para confirmar a desativação.");});
+
+/* ===== v7.1 — escala da EBD: impressão por dia, fotos, chamada ao professor e imagem JPG para WhatsApp ===== */
+var EBD_MOT=[
+  {t:"separe tempo para orar e estudar a lição. Quem prepara o coração na presença de Deus leva vida para a sala de aula, e seus alunos serão abençoados!",r:"“Procura apresentar-te a Deus aprovado, como obreiro que não tem de que se envergonhar” — 2 Timóteo 2.15"},
+  {t:"como Esdras, prepare o coração para buscar, viver e ensinar a Palavra. Estude com antecedência, ore por cada aluno pelo nome e confie: o Espírito Santo fará a obra!",r:"Esdras 7.10"},
+  {t:"a Palavra que você ensinar não voltará vazia. Prepare-se com alegria: cada domingo é uma semente lançada na vida dos seus alunos.",r:"Isaías 55.11"},
+  {t:"quem ensina, dedique-se ao ensino. Leia a lição durante a semana, anote exemplos e perguntas e chegue cedo para receber a turma com carinho.",r:"Romanos 12.7"},
+  {t:"você faz parte do ide de Jesus: ensinar a guardar tudo o que Ele ordenou. Prepare a aula em oração; Ele está com você todos os dias!",r:"Mateus 28.19-20"},
+  {t:"não desanime no ensino! O seu preparo faz diferença: uma aula bem estudada e regada em oração transforma vidas e edifica a igreja.",r:"Gálatas 6.9"}];
+function ebdNiceName(n){n=String(n||"").trim();return n&&n===n.toUpperCase()&&/[A-Z]/.test(n)?mcProper(n.toLowerCase()):n;}
+function ebdMotFor(name,iso){var h=0,s=nfNorm(name)+iso;for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0;return EBD_MOT[h%EBD_MOT.length];}
+function ebdTeacherUser(name){var n=nfNorm(name);if(!n) return null;return state.users.filter(function(u){return u.name&&(nfNorm(u.name)===n||nfNorm(escAbbr(u))===n);})[0]||state.users.filter(function(u){return u.name&&nfNorm(u.name).indexOf(n)===0;})[0]||null;}
+function ebdCallText(x,iso){var first=ebdNiceName(String(x.teacher||"").split(" ")[0]),m=ebdMotFor(x.teacher||"",iso),wd=ccDate(iso).getDay()===0?"neste domingo, "+fmtISO(iso).slice(0,5):"no dia "+fmtISO(iso).slice(0,5);
+  return {main:"Professor(a) "+first+", "+wd+" você ministra"+(x.aula?" a lição "+x.aula:" a aula")+(x.theme?" — “"+x.theme+"”":"")+" na classe "+x.className+". Por isso, "+m.t,ref:m.r};}
+function ebdEscDayReport(iso){var R=(ebdEsc().days[iso]||[]).filter(function(x){return x.teacher||x.theme;});if(!R.length){toast("Nenhuma escala neste dia.","error");return;}
+  var ev=null;try{ev=ccEvents(iso,true).filter(function(e){return EBD_RE.test(e.title);})[0];}catch(e){}
+  var h='<p class="sub" style="font-size:10.5pt">'+esc(CC_WD[ccDate(iso).getDay()]+", "+fmtISO(iso))+(ev&&ev.time?" • "+esc(ccWhen(ev))+(ev.place?" • "+esc(ev.place):""):"")+" • "+R.length+" classe(s)</p>"+
+    '<div style="border:1.5px solid #c7d2fe;background:#eef2ff;border-radius:3mm;padding:2.5mm 3.5mm;margin:0 0 3mm;font-size:10pt;line-height:1.45"><b>Querido(a) professor(a),</b> a Escola Bíblica Dominical é o lugar onde a Palavra é ensinada com amor. Estude a lição durante a semana, ore pelos seus alunos e chegue com antecedência. Quando o professor se prepara, os alunos são abençoados!</div>';
+  R.forEach(function(x){var u=ebdTeacherUser(x.teacher),ph=u&&u.photo?imgSrc(u.photo):"",li=ebdLessonInfo(x.classId,iso),c=ebdCallText(x,iso);
+    h+='<div style="display:flex;gap:4mm;align-items:flex-start;border:1px solid #d6d3d1;border-radius:3mm;padding:3mm;margin-bottom:3mm;page-break-inside:avoid">'+(ph?'<img src="'+esc(ph)+'" alt="" style="width:26mm;height:26mm;border-radius:50%;object-fit:cover;border:2px solid #6366f1;flex:0 0 auto">':'<div style="width:26mm;height:26mm;border-radius:50%;border:1.5px dashed #999;display:flex;align-items:center;justify-content:center;font-size:8pt;color:#777;flex:0 0 auto">sem foto</div>')+
+      '<div style="flex:1;min-width:0"><div style="font-size:12.5pt;font-weight:900">'+esc(ebdNiceName(x.teacher)||"(professor a definir)")+'</div><table style="margin:1.2mm 0"><tr><th style="width:24mm">Classe</th><td><b>'+esc(x.className)+'</b></td></tr><tr><th>Lição</th><td>'+esc(x.aula?"nº "+x.aula:"—")+(x.theme?" — "+esc(x.theme):"")+'</td></tr>'+(li.mag?'<tr><th>Revista</th><td>'+esc(li.mag)+"</td></tr>":"")+'</table><div style="font-size:9.8pt;line-height:1.45">'+esc(c.main)+'</div><div style="font-size:8.8pt;color:#4338ca;margin-top:.8mm"><i>'+esc(c.ref)+"</i></div></div></div>";});
+  reportPreview("Escala da EBD — "+fmtISO(iso),h,"ebd");}
+/* imagem JPG 1080x1350 */
+function ebdMakeCard(x,iso){var u=ebdTeacherUser(x.teacher),C=funcColors(),acc=(theme()&&theme().hex)||"#4338ca";
+  return Promise.all([loadImg(u&&u.photo?imgSrc(u.photo):""),loadImg(imgSrc(getPageLogo("ebd")||state.church.logoUrl||getPageLogo("home")||""))]).then(function(I){
+    var W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;var g=cv.getContext("2d"),c=ebdCallText(x,iso),ff="Inter,Segoe UI,Roboto,Arial,sans-serif";
+    var gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,hexMix(acc,"#000000",.35));gr.addColorStop(1,hexMix(acc,"#000000",.65));g.fillStyle=gr;g.fillRect(0,0,W,H);
+    g.globalAlpha=.08;g.fillStyle="#fff";for(var k=0;k<6;k++){g.beginPath();g.arc(W*(k%2?0.9:0.1),180+k*230,160+k*20,0,Math.PI*2);g.fill();}g.globalAlpha=1;
+    var y=70;if(I[1]){var lh=110,lw=I[1].width*lh/I[1].height;g.drawImage(I[1],(W-lw)/2,y,lw,lh);y+=lh+20;}
+    g.textAlign="center";g.fillStyle="#e0e7ff";g.font="700 30px "+ff;g.fillText(String(state.church.name||"").toUpperCase().slice(0,60),W/2,y+30);y+=58;
+    g.fillStyle="#fff";g.font="900 58px "+ff;g.fillText("ESCOLA BÍBLICA DOMINICAL",W/2,y+50);y+=72;
+    g.fillStyle="#fde68a";g.font="800 40px "+ff;g.fillText((ccDate(iso).getDay()===0?"Domingo, ":"")+fmtISO(iso),W/2,y+40);y+=70;
+    var R=150,cx=W/2,cy=y+R;g.save();g.beginPath();g.arc(cx,cy,R,0,Math.PI*2);g.closePath();g.fillStyle="#1e1b4b";g.fill();g.clip();if(I[0]){var s=Math.max(2*R/I[0].width,2*R/I[0].height);g.drawImage(I[0],cx-I[0].width*s/2,cy-I[0].height*s/2,I[0].width*s,I[0].height*s);}else{g.fillStyle="#c7d2fe";g.font="900 120px "+ff;g.textBaseline="middle";g.fillText(String(x.teacher||"?").charAt(0).toUpperCase(),cx,cy+6);g.textBaseline="alphabetic";}g.restore();
+    g.lineWidth=10;g.strokeStyle="#fde68a";g.beginPath();g.arc(cx,cy,R+4,0,Math.PI*2);g.stroke();y=cy+R+70;
+    g.fillStyle="#fff";g.font="900 50px "+ff;var nm=ebdNiceName(x.teacher)||"Professor(a)";while(g.measureText(nm).width>W-120&&g.font) {g.font="900 "+(parseInt(g.font.match(/(\d+)px/)[1],10)-2)+"px "+ff;}g.fillText(nm,W/2,y);y+=50;
+    g.fillStyle="#c7d2fe";g.font="700 34px "+ff;wrapLines(g,"Classe "+x.className,W-140).slice(0,2).forEach(function(l){g.fillText(l.t,W/2,y);y+=44;});if(x.aula){g.fillStyle="#fff";g.font="800 34px "+ff;g.fillText("Lição "+x.aula,W/2,y);y+=48;}y+=8;
+    if(x.theme){g.fillStyle="#fde68a";g.font="800 38px "+ff;wrapLines(g,"“"+x.theme+"”",W-160).slice(0,3).forEach(function(l){g.fillText(l.t,W/2,y);y+=48;});y+=10;}
+    g.fillStyle="rgba(255,255,255,.1)";var bx=70,bw=W-140,bt=y,bodyFont="500 33px "+ff;g.font=bodyFont;var L=wrapLines(g,c.main,bw-70),refF="italic 600 28px "+ff;g.font=refF;var Rf=wrapLines(g,c.ref,bw-70);var bh=L.length*45+Rf.length*38+60;if(bt+bh>H-105){bodyFont="500 28px "+ff;refF="italic 600 24px "+ff;g.font=bodyFont;L=wrapLines(g,c.main,bw-60);g.font=refF;Rf=wrapLines(g,c.ref,bw-60);bh=L.length*38+Rf.length*32+50;}
+    g.beginPath();if(g.roundRect) g.roundRect(bx,bt,bw,bh,30);else g.rect(bx,bt,bw,bh);g.fill();
+    g.fillStyle="#fff";g.font=bodyFont;var sm=/28px/.test(bodyFont),yy=bt+(sm?44:52);L.forEach(function(l){g.fillText(l.t,W/2,yy);yy+=sm?38:45;});g.fillStyle="#fde68a";g.font=refF;yy+=6;Rf.forEach(function(l){g.fillText(l.t,W/2,yy);yy+=sm?32:38;});
+    g.fillStyle="#c7d2fe";g.font="700 26px "+ff;g.fillText("Prepare-se: seus alunos serão abençoados! 🙏",W/2,H-60);
+    return cv;});}
+function ebdCardFile(cv,name){return new Promise(function(res){cv.toBlob(function(b){res(new File([b],name,{type:"image/jpeg"}));},"image/jpeg",.92);});}
+function ebdEscDayImages(iso){var R=(ebdEsc().days[iso]||[]).filter(function(x){return x.teacher;});if(!R.length){toast("Nenhum professor escalado neste dia.","error");return;}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">📷 Imagens para WhatsApp — '+esc(fmtISO(iso))+'</div><p class="help" style="margin:0">Uma imagem por professor, com foto, classe, lição, tema e uma mensagem de motivação. Baixe o JPG ou compartilhe direto.</p><div data-im style="display:grid;gap:.8rem"><p class="help">Gerando imagens…</p></div></div>',function(d){
+    d.classList.add("dz-dialog");var box=d.querySelector("[data-im]"),cvs=[];
+    Promise.all(R.map(function(x){return ebdMakeCard(x,iso);})).then(function(C){cvs=C;box.innerHTML=R.map(function(x,i){return '<div class="card" style="display:grid;gap:.4rem;padding:.6rem"><b>'+esc(x.teacher)+' <small class="help">'+esc(x.className)+'</small></b><img data-pv="'+i+'" alt="Imagem para '+esc(x.teacher)+'" style="width:100%;border-radius:12px;border:1px solid #e7e5e4"><div style="display:flex;gap:.35rem;flex-wrap:wrap"><button class="btn-main btn-sm" data-dl="'+i+'" style="width:auto">⬇️ Baixar JPG</button><button class="btn-soft btn-sm" data-sh="'+i+'" style="width:auto">📤 Compartilhar</button></div></div>';}).join("");
+      C.forEach(function(cv,i){box.querySelector('[data-pv="'+i+'"]').src=cv.toDataURL("image/jpeg",.85);});});
+    var fname=function(i){return "EBD-"+iso+"-"+String(R[i].teacher||"professor").replace(/[^\wÀ-ÿ]+/g,"-")+".jpg";};
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-dl],[data-sh]");if(!b||!cvs.length) return;var i=+(b.getAttribute("data-dl")||b.getAttribute("data-sh"));
+      if(b.hasAttribute("data-dl")){var a=document.createElement("a");a.href=cvs[i].toDataURL("image/jpeg",.92);a.download=fname(i);document.body.appendChild(a);a.click();a.remove();toast("Imagem baixada.","success");return;}
+      ebdCardFile(cvs[i],fname(i)).then(function(f){var txt=ebdCallText(R[i],iso).main;if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],text:txt}).catch(function(){});}else{var a=document.createElement("a");a.href=cvs[i].toDataURL("image/jpeg",.92);a.download=fname(i);document.body.appendChild(a);a.click();a.remove();window.open(waShareUrl(txt),"_blank","noopener");toast("Imagem baixada: anexe-a na conversa do WhatsApp que abriu.");}});});});}
+function ebdEscPrintAsk(y,m){var E=ebdEsc(),days=Object.keys(E.days).filter(function(k){return +k.slice(0,4)===y&&+k.slice(5,7)-1===m&&(E.days[k]||[]).length;}).sort(),t=nfToday(),def=days.filter(function(k){return k>=t;})[0]||days[days.length-1]||"";
+  openDialog('<div style="padding:1.2rem;display:grid;gap:.55rem"><b>🖨️ Imprimir escala da EBD</b><label class="lbl" for="ep_d">Escolha o dia</label><select class="fld" id="ep_d">'+(days.length?days.map(function(k){return '<option value="'+k+'"'+(k===def?" selected":"")+">"+esc(CC_WD[ccDate(k).getDay()]+", "+fmtISO(k))+"</option>";}).join(""):'<option value="">Nenhum dia escalado neste mês</option>')+'</select>'+
+    '<button class="btn-main" data-ep="day">📄 Imprimir o dia (com fotos e chamada aos professores)</button><button class="btn-soft" data-ep="img">📷 Imagem JPG para WhatsApp (todos os professores)</button><button class="btn-soft btn-sm" data-ep="month">Mês inteiro (tabela)</button></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-ep]");if(!b) return;var k=b.getAttribute("data-ep"),iso=d.querySelector("#ep_d").value;if(k!=="month"&&!iso){toast("Não há dia escalado neste mês.","error");return;}d._allowClose=true;d.close();
+      if(k==="day") ebdEscDayReport(iso);else if(k==="img") ebdEscDayImages(iso);else ebdEscReport(y,m);});});}
+
+/* ===== v7.2 — imagem única da escala da EBD (todos os professores, fundo claro com marca d'água) ===== */
+function ebdMakeGroupCard(iso){var R=(ebdEsc().days[iso]||[]).filter(function(x){return x.teacher;});var acc=(theme()&&theme().hex)||"#4338ca",dark=hexMix(acc,"#000000",.45);
+  var logoSrc=imgSrc(state.church.logoUrl||getPageLogo("home")||state.church.logo||"");
+  return Promise.all([loadImg(logoSrc)].concat(R.map(function(x){var u=ebdTeacherUser(x.teacher);return loadImg(u&&u.photo?imgSrc(u.photo):"");}))).then(function(I){
+    var logo=I[0],ph=I.slice(1),W=1080,cols=R.length<=1?1:2,rows=Math.ceil(R.length/cols),cellH=400,top=360,foot=270,H=Math.max(1350,top+rows*cellH+foot),ff="Inter,Segoe UI,Roboto,Arial,sans-serif";
+    var cv=document.createElement("canvas");cv.width=W;cv.height=H;var g=cv.getContext("2d");
+    var gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#ffffff");gr.addColorStop(1,hexMix(acc,"#ffffff",.88));g.fillStyle=gr;g.fillRect(0,0,W,H);
+    if(logo){var lw=Math.min(W*.86,(H*.6)*logo.width/logo.height),lh=lw*logo.height/logo.width;g.globalAlpha=.11;g.drawImage(logo,(W-lw)/2,(H-lh)/2,lw,lh);g.globalAlpha=1;}
+    g.fillStyle=acc;g.fillRect(0,0,W,14);g.fillRect(0,H-14,W,14);
+    var y=60;if(logo){var sh=96,sw=logo.width*sh/logo.height;g.drawImage(logo,(W-sw)/2,y,sw,sh);y+=sh+16;}
+    g.textAlign="center";g.fillStyle="#57534e";g.font="700 28px "+ff;g.fillText(String(state.church.name||"").toUpperCase().slice(0,64),W/2,y+26);y+=54;
+    g.fillStyle=dark;g.font="900 56px "+ff;g.fillText("ESCOLA BÍBLICA DOMINICAL",W/2,y+48);y+=66;
+    g.fillStyle=acc;g.font="800 34px "+ff;g.fillText("Escala de professores • "+(ccDate(iso).getDay()===0?"Domingo, ":"")+fmtISO(iso),W/2,y+34);
+    var gx=60,gw=W-120,cw=gw/cols;
+    R.forEach(function(x,i){var cx=gx+cw*(i%cols)+cw/2,cy=top+Math.floor(i/cols)*cellH+20,r=92;
+      if(cols===2&&R.length%2===1&&i===R.length-1) cx=W/2;
+      g.fillStyle="rgba(255,255,255,.55)";g.beginPath();var bx=cx-cw/2+14,bw=cw-28;if(g.roundRect) g.roundRect(bx,cy,bw,cellH-30,26);else g.rect(bx,cy,bw,cellH-30);g.fill();g.strokeStyle=hexMix(acc,"#ffffff",.6);g.lineWidth=2;g.stroke();
+      var pcY=cy+24+r;g.save();g.beginPath();g.arc(cx,pcY,r,0,Math.PI*2);g.closePath();g.fillStyle=hexMix(acc,"#ffffff",.75);g.fill();g.clip();
+      if(ph[i]){var s=Math.max(2*r/ph[i].width,2*r/ph[i].height);g.drawImage(ph[i],cx-ph[i].width*s/2,pcY-ph[i].height*s/2,ph[i].width*s,ph[i].height*s);}else{g.fillStyle=dark;g.font="900 80px "+ff;g.textBaseline="middle";g.fillText(ebdNiceName(x.teacher).charAt(0),cx,pcY+4);g.textBaseline="alphabetic";}
+      g.restore();g.lineWidth=6;g.strokeStyle=acc;g.beginPath();g.arc(cx,pcY,r+3,0,Math.PI*2);g.stroke();
+      var ty=pcY+r+42,mw=bw-30;g.fillStyle="#1c1917";var nm=ebdNiceName(x.teacher),fs=34;g.font="900 "+fs+"px "+ff;while(fs>22&&g.measureText(nm).width>mw){fs--;g.font="900 "+fs+"px "+ff;}
+      if(g.measureText(nm).width>mw){var p=nm.split(" ");nm=p[0]+" "+p[p.length-1];}g.fillText(nm,cx,ty);ty+=36;
+      g.fillStyle=dark;g.font="700 24px "+ff;wrapLines(g,x.className,mw).slice(0,2).forEach(function(l){g.fillText(l.t,cx,ty);ty+=30;});
+      if(x.aula){g.fillStyle=acc;g.font="800 26px "+ff;g.fillText("Lição "+x.aula,cx,ty+4);}});
+    var fy=top+rows*cellH+30;g.fillStyle=dark;g.font="800 32px "+ff;g.fillText("Professores, preparem-se com oração e estudo:",W/2,fy+20);
+    g.fillStyle="#44403c";g.font="500 28px "+ff;wrapLines(g,"quando o professor se prepara, os alunos são abençoados! Leia a lição durante a semana, ore por cada aluno e chegue com antecedência.",W-160).forEach(function(l,k){g.fillText(l.t,W/2,fy+66+k*38);});
+    g.fillStyle=acc;g.font="italic 600 25px "+ff;g.fillText("“Procura apresentar-te a Deus aprovado…” — 2 Timóteo 2.15",W/2,H-50);
+    return cv;});}
+ebdEscDayImages=function(iso){var R=(ebdEsc().days[iso]||[]).filter(function(x){return x.teacher;});if(!R.length){toast("Nenhum professor escalado neste dia.","error");return;}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">📷 Imagem da escala — '+esc(fmtISO(iso))+'</div><p class="help" style="margin:0">Todos os professores do dia, em formato paisagem: logo da EBD no topo e a logo da igreja como marca d\'água.</p><img data-pv alt="Imagem da escala da EBD" style="width:100%;border-radius:12px;border:1px solid #e7e5e4;min-height:120px;background:#f5f5f4"><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-main" data-dl style="flex:1">⬇️ Baixar JPG</button><button class="btn-soft" data-sh style="flex:1">📤 Compartilhar no WhatsApp</button></div></div>',function(d){
+    d.classList.add("dz-dialog");var cv=null,fn="EBD-escala-"+iso+".jpg",txt="📖 Escala de professores da EBD — "+fmtISO(iso)+"\n"+R.map(function(x){return "• "+x.className+": "+ebdNiceName(x.teacher)+(x.aula?" (lição "+x.aula+")":"");}).join("\n")+"\n\nProfessores, preparem-se com oração e estudo: seus alunos serão abençoados! 🙏";
+    ebdMakeGroupCard(iso).then(function(c){cv=c;d.querySelector("[data-pv]").src=c.toDataURL("image/jpeg",.88);});
+    var dl=function(){var a=document.createElement("a");a.href=cv.toDataURL("image/jpeg",.92);a.download=fn;document.body.appendChild(a);a.click();a.remove();};
+    d.querySelector("[data-dl]").addEventListener("click",function(){if(!cv) return;dl();toast("Imagem baixada.","success");});
+    d.querySelector("[data-sh]").addEventListener("click",function(){if(!cv) return;ebdCardFile(cv,fn).then(function(f){if(navigator.canShare&&navigator.canShare({files:[f]})) navigator.share({files:[f],text:txt}).catch(function(){});else{dl();window.open(waShareUrl(txt),"_blank","noopener");toast("Imagem baixada: anexe-a na conversa do WhatsApp que abriu.");}});});});};
+
+/* ===== v7.3 — imagem da escala da EBD em paisagem, design moderno ===== */
+function rrect(g,x,y,w,h,r){g.beginPath();if(g.roundRect){g.roundRect(x,y,w,h,r);return;}g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+ebdMakeGroupCard=function(iso){var R=(ebdEsc().days[iso]||[]).filter(function(x){return x.teacher;});var acc=(theme()&&theme().hex)||"#4338ca",dark=hexMix(acc,"#000000",.5),deep=hexMix(acc,"#000000",.72);
+  var ebdLogo=imgSrc(getPageLogo("ebd")||""),chLogo=imgSrc(state.church.logoUrl||getPageLogo("home")||"");
+  return Promise.all([loadImg(ebdLogo),loadImg(chLogo)].concat(R.map(function(x){var u=ebdTeacherUser(x.teacher);return loadImg(u&&u.photo?imgSrc(u.photo):"");}))).then(function(I){
+    var eL=I[0],cL=I[1],ph=I.slice(2),n=R.length,cols=n<=3?n:(n<=6?3:4),rows=Math.ceil(n/cols),LP=600,W=1920,pad=40,cardH=430,gap=30,H=Math.max(1080,pad*2+70+rows*cardH+(rows-1)*gap+30),ff="Inter,Segoe UI,Roboto,Arial,sans-serif";
+    var cv=document.createElement("canvas");cv.width=W;cv.height=H;var g=cv.getContext("2d");
+    /* fundo claro da área dos professores + marca d'água da igreja */
+    var bg=g.createLinearGradient(LP,0,W,H);bg.addColorStop(0,"#ffffff");bg.addColorStop(1,hexMix(acc,"#ffffff",.9));g.fillStyle=bg;g.fillRect(0,0,W,H);
+    if(cL){var aw=W-LP,lw=Math.min(aw*.9,H*.85*cL.width/cL.height),lh=lw*cL.height/cL.width;g.globalAlpha=.13;g.drawImage(cL,LP+(aw-lw)/2,(H-lh)/2,lw,lh);g.globalAlpha=1;}
+    /* painel lateral */
+    var pg=g.createLinearGradient(0,0,LP,H);pg.addColorStop(0,deep);pg.addColorStop(1,dark);g.fillStyle=pg;g.fillRect(0,0,LP,H);
+    g.globalAlpha=.10;g.fillStyle="#fff";g.beginPath();g.arc(LP-40,90,190,0,Math.PI*2);g.fill();g.beginPath();g.arc(70,H-80,230,0,Math.PI*2);g.fill();g.globalAlpha=1;
+    g.fillStyle=hexMix(acc,"#ffffff",.25);g.beginPath();g.moveTo(LP,0);g.lineTo(LP+26,0);g.lineTo(LP,H);g.closePath();g.fill();
+    g.textAlign="center";var y=70;
+    if(eL){var es=230,ew=eL.width*es/Math.max(eL.width,eL.height),eh=eL.height*es/Math.max(eL.width,eL.height);g.fillStyle="#fff";g.beginPath();g.arc(LP/2,y+es/2,es/2+22,0,Math.PI*2);g.fill();g.drawImage(eL,LP/2-ew/2,y+(es-eh)/2,ew,eh);y+=es+70;}
+    g.fillStyle="#fff";g.font="900 54px "+ff;g.fillText("ESCOLA BÍBLICA",LP/2,y);y+=60;g.fillText("DOMINICAL",LP/2,y);y+=46;
+    g.fillStyle=hexMix(acc,"#ffffff",.7);g.font="700 30px "+ff;g.fillText("ESCALA DE PROFESSORES",LP/2,y);y+=44;
+    var dt=(ccDate(iso).getDay()===0?"Domingo • ":"")+fmtISO(iso);g.font="900 40px "+ff;var dw=g.measureText(dt).width+70;g.fillStyle="#fde68a";rrect(g,LP/2-dw/2,y,dw,70,35);g.fill();g.fillStyle=deep;g.fillText(dt,LP/2,y+49);y+=120;
+    g.fillStyle="#fff";g.font="600 28px "+ff;wrapLines(g,"Professores, preparem-se com oração e estudo: quando o professor se prepara, os alunos são abençoados!",LP-110).forEach(function(l){g.fillText(l.t,LP/2,y);y+=40;});
+    g.fillStyle="#fde68a";g.font="italic 600 24px "+ff;g.fillText("“Procura apresentar-te a Deus aprovado…”",LP/2,H-92);g.fillStyle=hexMix(acc,"#ffffff",.7);g.font="700 22px "+ff;g.fillText("2 Timóteo 2.15",LP/2,H-60);
+    /* cabeçalho da área */
+    var ax=LP+pad+20,aw2=W-ax-pad;g.textAlign="left";g.fillStyle=dark;g.font="800 30px "+ff;g.fillText(String(state.church.name||"").slice(0,70),ax,pad+36);
+    g.fillStyle=acc;g.fillRect(ax,pad+52,120,6);
+    /* cartões */
+    var top=pad+90,cw=(aw2-(cols-1)*gap)/cols;
+    R.forEach(function(x,i){var r=Math.floor(i/cols),c=i%cols,inRow=Math.min(cols,n-r*cols),off=(cols-inRow)*(cw+gap)/2,cx=ax+off+c*(cw+gap),cy=top+r*(cardH+gap);
+      g.save();g.shadowColor="rgba(0,0,0,.12)";g.shadowBlur=30;g.shadowOffsetY=10;g.fillStyle="rgba(255,255,255,.92)";rrect(g,cx,cy,cw,cardH,30);g.fill();g.restore();
+      g.fillStyle=acc;rrect(g,cx,cy,cw,12,6);g.fill();
+      var rr=96,pcx=cx+cw/2,pcy=cy+40+rr;g.save();g.beginPath();g.arc(pcx,pcy,rr,0,Math.PI*2);g.closePath();g.fillStyle=hexMix(acc,"#ffffff",.78);g.fill();g.clip();
+      if(ph[i]){var s=Math.max(2*rr/ph[i].width,2*rr/ph[i].height);g.drawImage(ph[i],pcx-ph[i].width*s/2,pcy-ph[i].height*s/2,ph[i].width*s,ph[i].height*s);}else{g.fillStyle=dark;g.font="900 84px "+ff;g.textAlign="center";g.textBaseline="middle";g.fillText(ebdNiceName(x.teacher).charAt(0),pcx,pcy+4);g.textBaseline="alphabetic";}
+      g.restore();g.lineWidth=7;g.strokeStyle=acc;g.beginPath();g.arc(pcx,pcy,rr+4,0,Math.PI*2);g.stroke();
+      g.textAlign="center";var ty=pcy+rr+50,mw=cw-40,nm=ebdNiceName(x.teacher),fs=34;g.fillStyle="#1c1917";g.font="900 "+fs+"px "+ff;while(fs>22&&g.measureText(nm).width>mw){fs--;g.font="900 "+fs+"px "+ff;}if(g.measureText(nm).width>mw){var p=nm.split(" ");nm=p[0]+" "+p[p.length-1];}g.fillText(nm,pcx,ty);ty+=36;
+      g.fillStyle="#57534e";g.font="600 23px "+ff;wrapLines(g,x.className,mw).slice(0,2).forEach(function(l){g.fillText(l.t,pcx,ty);ty+=29;});
+      if(x.aula){var lt="LIÇÃO "+x.aula;g.font="900 24px "+ff;var lw2=g.measureText(lt).width+40;g.fillStyle=hexMix(acc,"#ffffff",.85);rrect(g,pcx-lw2/2,cy+cardH-62,lw2,42,21);g.fill();g.fillStyle=dark;g.fillText(lt,pcx,cy+cardH-33);}});
+    return cv;});};
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -14060,7 +14190,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="7.0";var APP_BUILD=1796533548864;
+var APP_VERSION="7.3";var APP_BUILD=1796534607484;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
