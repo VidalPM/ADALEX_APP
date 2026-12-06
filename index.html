@@ -1069,6 +1069,8 @@ html.fs-1 .m-lb,html.fs-2 .m-lb{font-size:13px}
 .cc-ceia{color:#881337!important;font-weight:900!important}
 .cc-natal{color:#b8860b!important;font-weight:900!important;text-shadow:0 0 1px rgba(184,134,11,.35)}
 .cc-silver{color:#8a8f98!important;font-weight:900!important;text-shadow:0 0 1px rgba(120,120,130,.35)}
+
+.exit-btn{display:inline-flex;align-items:center;gap:.3rem;background:#16a34a;color:#fff;border:0;border-radius:999px;padding:.45rem .8rem;font-weight:900;font-size:.85rem;min-height:38px;cursor:pointer;margin-left:.35rem;box-shadow:0 2px 8px rgba(22,163,74,.35)}.exit-btn:hover{background:#15803d}@media(max-width:420px){.exit-btn span{display:none}.exit-btn{padding:.45rem .65rem}}
 </style>
 </head>
 <body>
@@ -2471,7 +2473,7 @@ function renderNav(){
   var label=name?name.split(" ")[0]:"Entrar";
   var updBtn=(L().nav.showUpdBtn!==false)?'<button type="button" class="upd-btn" data-act="checkUpdateNow" title="'+esc(T("upd_btn","Procurar atualização"))+'" aria-label="'+esc(T("upd_btn","Procurar atualização"))+'">'+ico("refresh",16)+'<span>'+esc(T("upd_btn","Procurar atualização"))+"</span></button>":"";
   var lockBtn=session.identified?'<button type="button" class="upd-btn" data-act="lockApp" title="Tela de entrada (pede a senha de novo)" aria-label="Tela de entrada">🏠<span>Tela de entrada</span></button>':"";
-  document.getElementById("navRight").innerHTML=updBtn+lockBtn+'<button class="profile-btn" data-act="profile"><span>'+esc(label)+'</span>'+roleBadge(role)+"</button>";
+  document.getElementById("navRight").innerHTML=updBtn+lockBtn+'<button class="profile-btn" data-act="profile"><span>'+esc(label)+'</span>'+roleBadge(role)+"</button>"+(session.identified?'<button type="button" class="exit-btn" data-act="exitApp" title="Sair (salva tudo e grava o backup no pendrive)" aria-label="Sair">⏻<span>Sair</span></button>':"");
 
   var sim="";
   if(session.realRole==="admin_geral"){
@@ -11053,6 +11055,41 @@ ebdMakeGroupCard=function(iso){var R=(ebdEsc().days[iso]||[]).filter(function(x)
       if(x.aula){var lt="LIÇÃO "+x.aula;g.font="900 24px "+ff;var lw2=g.measureText(lt).width+40;g.fillStyle=hexMix(acc,"#ffffff",.85);rrect(g,pcx-lw2/2,cy+cardH-62,lw2,42,21);g.fill();g.fillStyle=dark;g.fillText(lt,pcx,cy+cardH-33);}});
     return cv;});};
 
+/* ===== v7.4 — botão verde "Sair": salva no servidor e grava HTML + backup JSON no pendrive ===== */
+function pdIdb(){return new Promise(function(res,rej){var r=indexedDB.open("adalex_pd",1);r.onupgradeneeded=function(){r.result.createObjectStore("h");};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
+function pdGet(){return pdIdb().then(function(db){return new Promise(function(res){var t=db.transaction("h","readonly").objectStore("h").get("dir");t.onsuccess=function(){res(t.result||null);};t.onerror=function(){res(null);};});}).catch(function(){return null;});}
+function pdSet(h){return pdIdb().then(function(db){return new Promise(function(res){var t=db.transaction("h","readwrite");t.objectStore("h").put(h,"dir");t.oncomplete=function(){res(true);};t.onerror=function(){res(false);};});}).catch(function(){return false;});}
+function pdStamp(){var d=new Date(),p=function(n){return String(n).padStart(2,"0");};return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"_"+p(d.getHours())+"h"+p(d.getMinutes());}
+function pdBackupJson(){return JSON.stringify(state,null,1);}
+function pdAppHtml(){return fetch(location.href.split("#")[0],{cache:"no-store"}).then(function(r){return r.text();}).then(function(src){var k="var EMBEDDED_STATE=",i=src.indexOf(k);if(i<0) throw new Error("sem app");i+=k.length;
+    var end=i,dep=0,inS=false,esc2=false;for(;end<src.length;end++){var ch=src[end];if(inS){if(esc2) esc2=false;else if(ch==="\\") esc2=true;else if(ch==='"') inS=false;continue;}if(ch==='"'){inS=true;continue;}if(ch==="{") dep++;else if(ch==="}"){dep--;if(dep===0){end++;break;}}}
+    var pub=JSON.parse(JSON.stringify(state));delete pub.priv;pub.submissions=[];(pub.users||[]).forEach(function(u){delete u.email;delete u.whatsapp;});
+    var js=JSON.stringify(pub).replace(/<\/(script)/gi,"<\\/$1").replace(new RegExp("<"+"!--","g"),"<\\!--").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");return src.slice(0,i)+js+src.slice(end);});}
+function pdWrite(dir,name,txt,type){return dir.getFileHandle(name,{create:true}).then(function(fh){return fh.createWritable();}).then(function(w){return w.write(new Blob([txt],{type:type})).then(function(){return w.close();});});}
+function pdDownload(name,txt,type){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
+function pdFinish(){bkMarkDone();ui.__svAsked=true;ui.__bkAsked=true;ui.__dnAsked=true;try{A.lockApp();}finally{setTimeout(function(){ui.__svAsked=false;ui.__bkAsked=false;ui.__dnAsked=false;},800);}}
+function pdInsertDlg(msg,onRetry,onPick){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.4rem">🔌</div><div style="font-weight:900;font-size:1.1rem">Insira o pendrive para poder fechar</div><p class="help" style="margin:0">'+msg+'</p><button class="btn-main" data-pd="retry">✅ Já inseri, salvar agora</button><button class="btn-soft" data-pd="pick">📁 Escolher o pendrive (ou outra pasta)</button><button class="btn-soft btn-sm" data-pd="cancel">Voltar ao app sem sair</button></div>',function(d){d._dirtyHook=true;
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-pd]");if(!b) return;d._allowClose=true;d.close();var a=b.getAttribute("data-pd");if(a==="retry") onRetry();else if(a==="pick") onPick();});});}
+function pdBackupFlow(){var st=pdStamp(),jn="ADALEX_backup_"+st+".json",hn="ADALEX_DIGITAL_"+st.slice(0,10)+".html";
+  var make=function(){return pdAppHtml().then(function(h){return h;},function(){return null;});};
+  if(!window.showDirectoryPicker){make().then(function(h){pdDownload(jn,pdBackupJson(),"application/json");if(h) setTimeout(function(){pdDownload(hn,h,"text/html");},700);
+      openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">💾</div><b>Arquivos baixados</b><p class="help" style="margin:0">Este navegador não grava direto no pendrive. Os arquivos <b>'+esc(jn)+"</b>"+(h?" e <b>"+esc(hn)+"</b>":"")+' foram para a pasta Downloads: copie-os para o pendrive.</p><button class="btn-main" data-x>OK, sair</button></div>',function(d){d.querySelector("[data-x]").addEventListener("click",function(){d._allowClose=true;d.close();pdFinish();});});});return;}
+  var pick=function(){window.showDirectoryPicker({id:"adalex-pendrive",mode:"readwrite"}).then(function(dir){pdSet(dir);run(dir);}).catch(function(e){if(e&&e.name==="AbortError") pdInsertDlg("Escolha a pasta do pendrive para gravar o backup.",retry,pick);else toast("Não foi possível abrir o pendrive: "+(e&&e.message||e),"error");});};
+  var retry=function(){pdGet().then(function(dir){if(!dir){pdInsertDlg("Na janela que vai abrir, escolha o <b>pendrive</b>. Da próxima vez o app já lembra dele.",retry,pick);return;}
+    (dir.queryPermission?dir.queryPermission({mode:"readwrite"}):Promise.resolve("granted")).then(function(p){return p==="granted"?p:dir.requestPermission({mode:"readwrite"});}).then(function(p){if(p!=="granted") throw {name:"NotAllowedError"};run(dir);}).catch(function(){pdInsertDlg("Não consegui acessar o pendrive. Verifique se ele está conectado e permita o acesso.",retry,pick);});});};
+  var run=function(dir){toast("Gravando no pendrive…");var w=document.createElement("div");w.className="adx-save-bar";
+    make().then(function(h){return pdWrite(dir,jn,pdBackupJson(),"application/json").then(function(){return h?pdWrite(dir,hn,h,"text/html"):null;}).then(function(){return h;});}).then(function(h){
+      toast("✅ Backup gravado no pendrive"+(h?" (HTML e JSON)":" (JSON)")+": "+dir.name,"success");if(!h) toast("O HTML não pôde ser copiado deste endereço. Abra o app pelo endereço da Vercel para gravar também o HTML.","error");setTimeout(pdFinish,600);
+    }).catch(function(e){var nm=e&&e.name;pdInsertDlg(nm==="NotFoundError"||nm==="NotReadableError"||nm==="InvalidStateError"?"O pendrive <b>"+esc(dir.name)+"</b> não foi encontrado. Conecte-o e tente de novo.":"Não consegui gravar no pendrive ("+esc(nm||"erro")+"). Conecte-o e tente de novo.",retry,pick);});};
+  retry();}
+A.exitApp=function(){if(!session||!session.identified){A.lockApp();return;}
+  var master=false;try{master=isMasterSession();}catch(e){}
+  if(!master){A.lockApp();return;}
+  var go=function(){pdBackupFlow();};
+  var dirty=false;try{dirty=HAS_SERVER()&&syncDirty();}catch(e){}
+  if(dirty) svPublish(function(){go();},function(m){openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">⚠️</div><b>Não foi possível salvar no servidor</b><p class="help" style="margin:0">'+esc(m)+' As alterações continuam neste aparelho e vão no backup do pendrive.</p><button class="btn-main" data-a="bk">Gravar no pendrive e sair</button><button class="btn-soft" data-a="back">Voltar ao app</button></div>',function(d){d.addEventListener("click",function(e){var b=e.target.closest("[data-a]");if(!b) return;d._allowClose=true;d.close();if(b.getAttribute("data-a")==="bk") go();});});});
+  else{toast("Dados do servidor já estão atualizados.");go();}};
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -14190,7 +14227,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="7.3";var APP_BUILD=1796534607484;
+var APP_VERSION="7.4";var APP_BUILD=1796535594491;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
