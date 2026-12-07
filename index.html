@@ -7337,9 +7337,10 @@ function memberCardAction(list,fname){
   var one=list.length===1,pages=null;
   openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">🪪</div><div style="font-weight:900;font-size:1.05rem">'+(list[0]._func?(one?"Carteira funcional de "+esc(list[0].name)+'<br><small style="font-weight:700">'+esc(list[0]._func.label)+"</small>":list.length+" carteira(s) funcional(is)"):(one?"Carteira de "+esc(list[0].name):list.length+" carteira(s) de membro"))+'</div><div class="help" style="margin:0">5,5 x 8 cm • 9 por folha A4 • linhas tracejadas para recortar</div><div data-mc-view style="display:grid;gap:.4rem;justify-items:center"></div>'+
     '<div style="display:grid;gap:.45rem"><button class="btn-soft" data-mc="view">👁 Visualizar</button><button class="btn-main" data-mc="pdf">⬇️ Gerar PDF para impressão</button><button class="btn-soft btn-sm" data-mc="cfg">✏️ Modelo da carteira</button></div>'+
-    (fnList.length?'<div class="card" style="display:grid;gap:.45rem;padding:.7rem;text-align:left;border:2px solid '+funcColors().band+';background:'+funcColors().bg+'"><b>🎖️ Carteira funcional</b><span class="help" style="margin:0">'+esc(fnList.map(function(x){return (one?"":x.name.split(" ")[0]+": ")+x._func.label+(x._func.others.length?" (+ "+x._func.others.length+(x._func.others.length>1?" outras funções":" outra função")+")":"");}).join(" • "))+'</span>'+(one&&fnList.length&&fnList[0]._func.others.length?'<label class="lbl" style="margin:0" for="mc_fp">Função principal (fica em destaque, em negrito)</label><select class="fld" id="mc_fp">'+[fnList[0]._func.label].concat(fnList[0]._func.others).map(function(l,i){return '<option value="'+esc(l)+'"'+(i===0?" selected":"")+">"+esc(l)+"</option>";}).join("")+'</select><span class="help" style="margin:0">As demais funções aparecem na carteira em “Também exerce”.</span>':"")+'<label class="lbl" style="margin:0">Validade da carteira funcional</label><div style="display:grid;grid-template-columns:1fr 6rem;gap:.35rem"><select class="fld" data-fv-m aria-label="Mês">'+MESES_F.map(function(mm){var cur=String(mcCfg().funcValidity||"Dezembro/"+(new Date().getFullYear()+1)).split("/")[0];return "<option"+(mm===cur?" selected":"")+">"+mm+"</option>";}).join("")+'</select><select class="fld" data-fv-y aria-label="Ano">'+[0,1,2,3,4,5].map(function(i){var y=new Date().getFullYear()+i,cur=String(mcCfg().funcValidity||"/"+(new Date().getFullYear()+1)).split("/")[1];return "<option"+(String(y)===cur?" selected":"")+">"+y+"</option>";}).join("")+'</select></div><button class="btn-main" data-mc="func">🎖️ Gerar carteira'+(fnList.length>1?"s":"")+' funcional'+(fnList.length>1?"is ("+fnList.length+")":"")+'</button></div>':"")+"</div>",function(d){
+    (fnList.length?'<div class="card" style="display:grid;gap:.45rem;padding:.7rem;text-align:left;border:2px solid '+funcColors().band+';background:'+funcColors().bg+'"><b>🎖️ Carteira funcional</b><span class="help" style="margin:0">'+esc(fnList.map(function(x){return (one?"":x.name.split(" ")[0]+": ")+x._func.label+(x._func.others.length?" (+ "+x._func.others.length+(x._func.others.length>1?" outras funções":" outra função")+")":"");}).join(" • "))+'</span>'+(one&&fnList.length&&fnList[0]._func.others.length?'<label class="lbl" style="margin:0" for="mc_fp">Função principal (fica em destaque, em negrito)</label><select class="fld" id="mc_fp">'+[fnList[0]._func.label].concat(fnList[0]._func.others).map(function(l,i){return '<option value="'+esc(l)+'"'+(i===0?" selected":"")+">"+esc(l)+"</option>";}).join("")+'</select><span class="help" style="margin:0">As demais funções aparecem na carteira em “Também exerce”.</span>':"")+(!one&&fnList.some(function(x){return x._func.others.length;})?'<button type="button" class="btn-soft btn-sm" data-mc="fp">⚙️ Escolher a função principal de cada pessoa</button>':"")+'<label class="lbl" style="margin:0">Validade da carteira funcional</label><div style="display:grid;grid-template-columns:1fr 6rem;gap:.35rem"><select class="fld" data-fv-m aria-label="Mês">'+MESES_F.map(function(mm){var cur=String(mcCfg().funcValidity||"Dezembro/"+(new Date().getFullYear()+1)).split("/")[0];return "<option"+(mm===cur?" selected":"")+">"+mm+"</option>";}).join("")+'</select><select class="fld" data-fv-y aria-label="Ano">'+[0,1,2,3,4,5].map(function(i){var y=new Date().getFullYear()+i,cur=String(mcCfg().funcValidity||"/"+(new Date().getFullYear()+1)).split("/")[1];return "<option"+(String(y)===cur?" selected":"")+">"+y+"</option>";}).join("")+'</select></div><button class="btn-main" data-mc="func">🎖️ Gerar carteira'+(fnList.length>1?"s":"")+' funcional'+(fnList.length>1?"is ("+fnList.length+")":"")+'</button></div>':"")+"</div>",function(d){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-mc]");if(!b) return;var a=b.getAttribute("data-mc");
       if(a==="cfg"){d.close();setTimeout(A.memberCardCfg,150);return;}
+      if(a==="fp"){funcPrincipalDlg(list,function(){fnList=funcCardsFor(list);});return;}
       if(a==="func"){var fp=d.querySelector("#mc_fp");if(fp&&one){var F0=fichas();F0[list[0].id]=F0[list[0].id]||{};F0[list[0].id].funcPrincipal=fp.value;fnList=funcCardsFor(list);}var c0=mcCfg();c0.funcValidity=d.querySelector("[data-fv-m]").value+"/"+d.querySelector("[data-fv-y]").value;privTouch();d._allowClose=true;d.close();setTimeout(function(){memberCardAction(fnList,"carteira-funcional"+(one?"-"+String(list[0].name).replace(/[^\w]+/g,"-"):"s")+".pdf");},150);return;}
       if(a==="view"){var box=d.querySelector("[data-mc-view]");box.innerHTML='<div class="help">Gerando…</div>';
         if(one){mcImages(list).then(function(im){var k=12,cv=document.createElement("canvas");cv.width=55*k;cv.height=80*k;drawMemberCard(cv.getContext("2d"),0,0,k,list[0],mcCfg(),{church:im.church,ebd:im.ebd,tes:im.tes,photo:im.photos[0],dept:(im.depts||[])[0]});cv.style.cssText="width:220px;height:auto;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2)";box.innerHTML="";box.appendChild(cv);});}
@@ -7374,7 +7375,7 @@ A.memberCardCfg=function(){
     tf("sig1Role","Assinatura 1 — cargo (padrão: Pastor Dirigente)")+'<div class="help" style="grid-column:1/-1;margin:0">✍️ As assinaturas saem sempre do cadastro da <b>Diretoria da igreja</b>: <b>'+esc(mcSigner("","Pastor Dirigente","dir").n||"(Dirigente não cadastrado)")+'</b> (Pastor Dirigente) e <b>'+esc(mcSigner("","","sec").n||"(1º Secretário não cadastrado)")+'</b> ('+esc(mcSigner("","","sec").r||"1º Secretário")+'). Para trocar, atualize a Diretoria.</div>'+
     cf("cMembro","Cor — Membro")+cf("cObreiro","Cor — Obreiro")+cf("cCongregado","Cor — Congregado")+cf("cKidsM","Cor — Kids (meninos)")+cf("cKidsF","Cor — Kids (meninas)")+'</div>'+
     '<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-mcc="watermark"'+(c.watermark!==false?" checked":"")+'> Marca d’água com a logo da AD Alexandra</label>'+
-    '<p class="help" style="margin:0">Logos: AD Alexandra = logo do app; selo EBD = logo da carteira da EBD; selo Dizimista = logo da página Tesouraria.</p><button class="btn-main" data-mcc-save>Salvar modelo</button></div>',function(d){
+    '<p class="help" style="margin:0">Logos: AD Alexandra = logo do app; selo EBD = logo da carteira da EBD; selo Dizimista = logo da página Tesouraria.</p><button type="button" class="btn-soft" data-act="funcPrincipal">🎖️ Carteira funcional: escolher a função principal de cada pessoa</button><button class="btn-main" data-mcc-save>Salvar modelo</button></div>',function(d){
     d._guard=EDIT_GUARD_MSG;
     var ex=state.users.filter(function(u){return u.name&&memberCategory(u).k!=="kids";})[0]||{id:"x",name:"Nome do Membro",memberCode:"1234"},ek=state.users.filter(function(u){return u.name&&memberCategory(u).k==="kids";})[0]||{id:"y",name:"Criança Exemplo",memberCode:"",_cat:"kids",_sexo:"F"};
     function read(){d.querySelectorAll("[data-mcc]").forEach(function(el){var k=el.getAttribute("data-mcc");c[k]=el.type==="checkbox"?el.checked:el.value;});}
@@ -11769,6 +11770,72 @@ function ptFixAll(){var ch=0,fx=function(v){var n=ptFix(v);if(n!==v) ch++;return
   return ch;}
 try{ptFixAll();}catch(e){}
 (function(){var _r=render;render=function(){var o=_r.apply(this,arguments);try{if(!state.church._ptFixV1&&session&&session.identified&&isMasterSession()&&!isReadOnly()){state.church._ptFixV1=true;ptFixAll();setTimeout(function(){save();},500);}}catch(e){}return o;};})();
+/* ===== v10.5 — carteira funcional: novo layout (foto e QR do mesmo tamanho, código em vermelho ao lado do QR, cabeçalho menor) ===== */
+function drawFuncCard(ctx,ox,oy,k,u,cfg,imgs){
+  function X(mm){return ox+mm*k;}function Y(mm){return oy+mm*k;}function F(mm,b){return (b?"bold ":"")+(mm*k)+"px Arial, Helvetica, sans-serif";}
+  var FN=u._func,cat=memberCategory(u),col=FN.dark,W=55,H=80,isT=memberIsTither(u),eb=memberEbd(u);
+  function fitFont(t,size,min,maxW,bold){var s=size;ctx.font=F(s,bold);while(s>min&&ctx.measureText(t).width>maxW){s-=.05;ctx.font=F(s,bold);}return s;}
+  ctx.save();ctx.textBaseline="top";ctx.fillStyle=FN.bg;ctx.fillRect(X(0),Y(0),W*k,H*k);
+  if(imgs.church&&cfg.watermark!==false){var wm=imgs.church,ws=Math.min(40*k/wm.naturalWidth,40*k/wm.naturalHeight);ctx.save();ctx.globalAlpha=.07;ctx.drawImage(wm,X(27.5)-wm.naturalWidth*ws/2,Y(50)-wm.naturalHeight*ws/2,wm.naturalWidth*ws,wm.naturalHeight*ws);ctx.restore();}
+  /* cabeçalho: faixa de 12 mm, logo menor e textos alinhados */
+  var HB=12;ctx.fillStyle=FN.band;ctx.fillRect(X(0),Y(0),W*k,HB*k);
+  var lg0=imgs.dept||imgs.church;if(lg0){var s0=Math.min(8.6*k/lg0.naturalWidth,8.6*k/lg0.naturalHeight);ctx.drawImage(lg0,X(6.3)-lg0.naturalWidth*s0/2,Y(HB/2)-lg0.naturalHeight*s0/2,lg0.naturalWidth*s0,lg0.naturalHeight*s0);}
+  ctx.fillStyle=FN.bandText;ctx.textAlign="left";var tx0=12.2,tw0=40.6;
+  var t1=String(cfg.title||"").toUpperCase();fitFont(t1,2.6,1.9,tw0*k,true);ctx.fillText(t1,X(tx0),Y(1.9));
+  ctx.font=F(1.7);var sl=txtFit(ctx,cfg.subtitle||"",tw0*k,2);if(sl.length>1){fitFont(sl.join(" "),1.7,1.45,tw0*k*2,false);sl=txtFit(ctx,cfg.subtitle||"",tw0*k,2);}
+  sl.forEach(function(l,i){ctx.fillText(l,X(tx0),Y(5.2+i*2.25));});
+  /* título e função principal */
+  ctx.textAlign="center";ctx.fillStyle=col;ctx.font=F(2.7,true);ctx.fillText("CARTEIRA FUNCIONAL",X(27.5),Y(13.7));
+  ctx.fillStyle="#1c1917";var fs=fitFont(FN.label,2.75,2.1,51*k,true),fl=[FN.label];if(ctx.measureText(FN.label).width>51*k){ctx.font=F(2.3,true);fl=txtFit(ctx,FN.label,51*k,2);fs=2.3;}
+  fl.forEach(function(l,i){ctx.fillText(l,X(27.5),Y(17.3+i*(fs*1.15)));});
+  var top=17.3+fl.length*fs*1.15+1.6;
+  /* foto e QR do mesmo tamanho; código de membro à direita do QR, em vermelho */
+  var S=17,px=4,qx=23.2;ctx.strokeStyle="#a8a29e";ctx.lineWidth=Math.max(1,.25*k);
+  if(imgs.photo){var p=imgs.photo,iw=p.naturalWidth,ih=p.naturalHeight,sq=Math.min(iw,ih),sx=(iw-sq)/2,sy=Math.max(0,(ih-sq)*.25);ctx.drawImage(p,sx,sy,sq,sq,X(px),Y(top),S*k,S*k);}
+  else{ctx.fillStyle="#f5f5f4";ctx.fillRect(X(px),Y(top),S*k,S*k);ctx.fillStyle="#a8a29e";ctx.font=F(2);ctx.fillText("FOTO",X(px+S/2),Y(top+S/2-1));}
+  ctx.strokeRect(X(px),Y(top),S*k,S*k);
+  drawQr(ctx,funcQrPayload(u,FN.label),X(qx),Y(top),S*k);ctx.strokeRect(X(qx),Y(top),S*k,S*k);
+  if(u.memberCode){var cx=X(qx+S+(55-qx-S)/2);ctx.fillStyle="#57534e";ctx.font=F(1.35,true);ctx.fillText("CÓDIGO",cx,Y(top+S/2-4.3));ctx.fillText("DE MEMBRO",cx,Y(top+S/2-2.6));
+    ctx.fillStyle="#dc2626";var cs=fitFont(String(u.memberCode),3.4,1.8,(55-qx-S-1.6)*k,true);ctx.fillText(String(u.memberCode),cx,Y(top+S/2-.4));}
+  /* nome */
+  var ny=top+S+2.3;ctx.textAlign="left";ctx.fillStyle="#1c1917";var nfs=fitFont(u.name||"",2.9,2.3,47*k,true),nl=txtFit(ctx,u.name||"",47*k,2);
+  nl.forEach(function(l,i){ctx.fillText(l,X(4),Y(ny+i*nfs*1.2));});
+  var yy=ny+nl.length*nfs*1.2+.9;
+  /* categoria */
+  var lab=MC_LABEL[cat.k]+(cat.cargo?" · "+cat.cargo:"");ctx.font=F(2.05,true);var lw=Math.min(47*k,ctx.measureText(lab).width+3*k);
+  ctx.fillStyle=col;rrect(ctx,X(4),Y(yy),lw,3.4*k,1.1*k);ctx.fill();ctx.fillStyle="#fff";txtFit(ctx,lab,lw-3*k,1).forEach(function(l){ctx.fillText(l,X(5.5),Y(yy+.7));});
+  var next=yy+3.4+1.3;
+  /* selos */
+  var badges=[];if(eb) badges.push({img:imgs.ebd,t:"Aluno(a) da EBD",c:"#1d4ed8"});if(isT) badges.push({img:imgs.tes,t:"Dizimista",c:"#15803d"});
+  if(badges.length){var bx=4;badges.forEach(function(bg){ctx.font=F(1.8,true);var tw=ctx.measureText(bg.t).width,bw=tw+(bg.img?5.8*k:2.2*k);if(X(bx)+bw>X(51)) return;
+    ctx.fillStyle="#fff";ctx.strokeStyle=bg.c;ctx.lineWidth=Math.max(1,.25*k);rrect(ctx,X(bx),Y(next),bw,4.2*k,1.2*k);ctx.fill();ctx.stroke();
+    var t2=X(bx)+1*k;if(bg.img){var bi=bg.img,ss=Math.min(3.4*k/bi.naturalWidth,3.4*k/bi.naturalHeight);ctx.drawImage(bi,t2+(3.4*k-bi.naturalWidth*ss)/2,Y(next+.4)+(3.4*k-bi.naturalHeight*ss)/2,bi.naturalWidth*ss,bi.naturalHeight*ss);t2+=4.1*k;}
+    ctx.fillStyle=bg.c;ctx.fillText(bg.t,t2,Y(next+1.2));bx+=bw/k+1.4;});next+=4.2+1.3;}
+  /* demais funções */
+  if(FN.others&&FN.others.length){var avail=68.4-next,body=FN.others.join(" • "),fz=1.8,ls,lh2;
+    do{ctx.font=F(fz);ls=wrapLines(ctx,body,47*k).map(function(l){return l.t;});lh2=fz*1.22;if(fz*1.25+ls.length*lh2<=avail) break;fz-=.05;}while(fz>1.3);
+    var mx=Math.max(1,Math.floor((avail-fz*1.25)/lh2));if(ls.length>mx){ls=ls.slice(0,mx);var lt=ls[mx-1];while(lt.length&&ctx.measureText(lt+"…").width>47*k) lt=lt.slice(0,-1);ls[mx-1]=lt+"…";}
+    ctx.fillStyle=col;ctx.font=F(Math.min(1.6,fz),true);ctx.fillText("TAMBÉM EXERCE:",X(4),Y(next));ctx.fillStyle="#1c1917";ctx.font=F(fz);ls.forEach(function(l,i){ctx.fillText(l,X(4),Y(next+fz*1.25+i*lh2));});}
+  /* assinaturas, validade e faixa inferior */
+  ctx.strokeStyle="#78716c";ctx.lineWidth=Math.max(1,.2*k);ctx.beginPath();ctx.moveTo(X(3.5),Y(69.5));ctx.lineTo(X(26),Y(69.5));ctx.moveTo(X(29),Y(69.5));ctx.lineTo(X(51.5),Y(69.5));ctx.stroke();
+  ctx.textAlign="center";ctx.fillStyle="#1c1917";
+  function fitName(t,cxm){var sz=1.85;ctx.font=F(sz,true);while(sz>1.25&&ctx.measureText(t).width>22.5*k){sz-=.05;ctx.font=F(sz,true);}txtFit(ctx,t,22.5*k,1).forEach(function(l){ctx.fillText(l,X(cxm),Y(70.1));});}
+  var s1=mcSigner("",cfg.sig1Role||"Pastor Dirigente","dir"),s2=mcSigner("","","sec");fitName(s1.n,14.75);fitName(s2.n,40.25);ctx.fillStyle="#57534e";ctx.font=F(1.65);ctx.fillText(s1.r,X(14.75),Y(72.6));ctx.fillText(s2.r,X(40.25),Y(72.6));
+  ctx.fillStyle="#1c1917";ctx.font=F(1.75,true);ctx.fillText("Válida até "+(cfg.funcValidity||("Dezembro/"+(new Date().getFullYear()+1))),X(27.5),Y(74.9));
+  ctx.fillStyle=FN.band;ctx.fillRect(X(0),Y(77.5),W*k,2.5*k);
+  ctx.restore();}
+(function(){var _dmc=drawMemberCard;drawMemberCard=function(ctx,ox,oy,k,u,cfg,imgs){try{if(u&&u._func&&memberCategory(u).k!=="kids") return drawFuncCard(ctx,ox,oy,k,u,cfg,imgs);}catch(e){}return _dmc.apply(this,arguments);};})();
+/* escolher a função principal de cada pessoa */
+function funcPrincipalDlg(users,done){
+  var L=(users||state.users).filter(function(u){return u&&u.name&&funcRolesOf(u).length>1;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
+  if(!L.length){toast("Ninguém tem mais de uma função cadastrada.");return;}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🎖️ Função principal na carteira funcional</div><p class="help" style="margin:0">A função escolhida fica em destaque, em negrito, no topo da carteira. As demais aparecem em “Também exerce”.</p>'+
+    L.map(function(u){var R=funcOrdered(u);return '<div class="card" style="display:grid;gap:.3rem;padding:.6rem"><label class="lbl" for="fp_'+esc(u.id)+'" style="margin:0"><b>'+esc(u.name)+'</b></label><select class="fld" id="fp_'+esc(u.id)+'" data-fp="'+esc(u.id)+'">'+R.map(function(f,i){return '<option value="'+esc(f.label)+'"'+(i===0?" selected":"")+">"+esc(f.label)+"</option>";}).join("")+"</select></div>";}).join("")+
+    '<button class="btn-main" data-fp-ok>💾 Salvar</button></div>',function(d){
+    function doSave(){var F0=fichas();d.querySelectorAll("[data-fp]").forEach(function(s){var id=s.getAttribute("data-fp");F0[id]=F0[id]||{};F0[id].funcPrincipal=s.value;});privTouch();save();d._dirty=false;d._allowClose=true;d.close();toast("Funções principais salvas.","success");done&&done();}
+    d._saveFn=doSave;d.querySelector("[data-fp-ok]").addEventListener("click",doSave);});}
+A.funcPrincipal=function(){funcPrincipalDlg(null);};
+
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -14908,7 +14975,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.4";var APP_BUILD=1796618558128;
+var APP_VERSION="10.5";var APP_BUILD=1796621547434;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
