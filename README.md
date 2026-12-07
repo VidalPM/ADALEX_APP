@@ -1,37 +1,41 @@
-# ADALEX Digital — v2.0
+# ADALEX DIGITAL — Igreja Conectada
 
-Aplicativo web (PWA) da **Igreja Evangélica Assembleia de Deus - Alexandra**, pronto para publicação no **GitHub Pages**.
+Aplicativo web (PWA) da **Igreja Evangélica Assembleia de Deus - Alexandra**.
+O site fica no **GitHub** e é publicado pela **Vercel**. Os dados ficam no **Google Drive**,
+através de um **Google Apps Script** que funciona como servidor.
 
-## Arquivos incluídos
+## Como as peças se encaixam
 
-| Arquivo | Finalidade | 
-| ----- | ----- | 
-| `index.html` | Página principal do aplicativo, já configurada com `./logo.png` como logo padrão. | 
-| `logo.png` | Logotipo oficial exibido no cabeçalho do aplicativo e salvo em cache offline. | 
-| `sw.js` | Service Worker extraído do aplicativo para habilitar cache offline e instalação como PWA em HTTPS. | 
-| `.nojekyll` | Desativa o processamento Jekyll no GitHub Pages para garantir entrega direta dos arquivos estáticos. | 
-| `README.md` | Documentação e passo a passo de publicação. | 
+| Peça | Onde fica | O que faz |
+| ----- | ----- | ----- |
+| `index.html`, `sw.js`, `logo.png` | GitHub → Vercel | O aplicativo que as pessoas abrem no celular ou no computador. |
+| `Codigo.gs` | Google Apps Script | O servidor: lê e grava os dados no Google Drive e confere as senhas. |
+| `vercel.json` | GitHub → Vercel | Faz o `sw.js` e o `index.html` sempre chegarem atualizados (sem cache velho). |
+| `.vercelignore` | GitHub → Vercel | Não publica o `Codigo.gs` nem este README no site. |
+| `.nojekyll` | GitHub Pages | Só é usado se um dia publicar também pelo GitHub Pages. |
 
-## Como publicar no GitHub Pages
+O `index.html` chama o Apps Script pelo link `/exec` guardado em `DEFAULT_SERVER_URL`
+(também pode ser trocado dentro do app, no Painel Gestor).
 
-1. **Crie um repositório no GitHub** (ex.: `adalex-digital`), marcado como **Public**.
+## Publicar na Vercel
 
-2. **Envie todos os arquivos** (`index.html`, `logo.png`, `sw.js`, `.nojekyll` e `README.md`) para a raiz do repositório (`main`).
+1. Em [vercel.com](https://vercel.com), clique em **Add New → Project** e escolha o repositório `ADALEX_APP`.
+2. Em **Framework Preset**, deixe **Other**. Não precisa de comando de build nem de pasta de saída.
+3. Clique em **Deploy**.
+4. A partir daí, cada alteração enviada para a branch `main` é publicada sozinha em 1 ou 2 minutos.
 
-3. No repositório, acesse **Settings → Pages**.
+## Atualizar o servidor (Apps Script)
 
-4. Em **Build and deployment → Source**, selecione **Deploy from a branch**.
+Sempre que o `Codigo.gs` mudar:
 
-5. Em **Branch**, escolha `main` e a pasta `/ (root)`, depois clique em **Save**.
+1. Abra o projeto no [Apps Script](https://script.google.com) e cole o conteúdo novo do `Codigo.gs`.
+2. Vá em **Implantar → Gerenciar implantações → editar (lápis) → Versão: Nova versão → Implantar**.
+3. O link `/exec` continua o mesmo, então não precisa mexer no `index.html`.
 
-6. Aguarde cerca de 1 a 2 minutos e acesse o link gerado em `https://<seu-usuario>.github.io/<nome-do-repositorio>/`.
+## Atualizar o aplicativo
 
-## Atualizando personalizações no futuro
+Quando personalizar o app pelo **Painel Gestor**, use a aba **Backup & Publicar** para baixar o
+`index.html` atualizado e substitua o arquivo no GitHub. A Vercel publica a nova versão sozinha.
 
-Sempre que você personalizar cores, textos, departamentos ou cadastros pelo **Painel Gestor** dentro do app:
-
-1. Acesse a aba **Backup & Publicar**.
-
-2. Clique em **Baixar index.html personalizado (pronto p/ GitHub)**.
-
-3. Substitua o `index.html` no seu repositório do GitHub pelo novo arquivo baixado.
+---
+Programação e design: Claude AI • Créditos: Cooperador Edson Vidal
