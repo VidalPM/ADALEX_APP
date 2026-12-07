@@ -794,6 +794,129 @@ function publicarSecao(cred, tool, txt, publicadoBase) {
   } finally { lock.releaseLock(); }
 }
 
+/* ===================== v8.1 — SENHAS DE ACESSO DAS PAGINAS (Secretaria, Tesouraria, EBD, Departamentos...) =====================
+   Quem entra com a senha de uma pagina publica na hora tudo o que essa pagina edita.
+   O servidor so aceita as partes daquela pagina; o resto dos dados fica como esta.
+   Senhas pessoais nao entram aqui (continuam como antes). */
+const AREA_ESC_ = {
+  secretaria: { pub: ['users', 'notices', 'docTemplates', 'church.cultCal', 'church.escala', 'church.library'],
+                priv: ['fichas', 'fichaOpts', 'memberBirth', 'memberCard', 'letters', 'letterCfg', 'letterPhotos', 'letterSeq', 'meetings', 'siglocCodesV', 'contracts', 'contractDefaults', 'contractSeq'] },
+  tesouraria: { pub: [],
+                priv: ['tithers', 'contribs', 'contribSeq', 'contribTypes', 'expenses', 'expenseCats', 'finCats', 'cashOpening', 'payables', 'payablePays', 'campaigns', 'campSeq', 'receiptW', 'receiptMsg', 'gcPct'] },
+  ebd:        { pub: ['church.ebdEscala'],
+                priv: ['ebdClasses', 'ebdEnroll', 'ebdCalls', 'ebdCard', 'ebdCert', 'ebdForm', 'ebdJustifs', 'ebdLessonPdfs', 'ebdLessonsQ', 'ebdMagCfg', 'ebdMagazines', 'ebdFolders', 'ebdFolderBase', 'ebdFolderBaseId'] },
+  diretoria:  { pub: [], priv: [], lerTudo: true }
+};
+const AREA_LER_EXTRA_ = ['memberBirth', 'memberCard', 'fichaOpts'];
+/* Descobre a pagina pela senha: senha de departamento (deptPins) ou conta de acesso (accounts). Nao aceita senha pessoal nem master. */
+function areaDe_(st, senha) {
+  if (!st || !normalizePass_(senha)) return null;
+  const h = passHash_(senha), c = st.church || {};
+  const dp = c.deptPins || {};
+  const ks = Object.keys(dp);
+  for (let j = 0; j < ks.length; j++) if (dp[ks[j]] && confere_(dp[ks[j]], senha, h)) return { nome: 'Senha ' + ks[j], role: ks[j], paginas: [ks[j]] };
+  const ac = c.accounts || [];
+  for (let k = 0; k < ac.length; k++) {
+    const a = ac[k] || {};
+    if (a.active !== false && a.pass && confere_(a.pass, senha, h)) {
+      const pg = (a.pages && a.pages.length) ? a.pages.slice() : [a.role || ''];
+      if (pg.indexOf(a.role) < 0 && AREA_ESC_[a.role]) pg.push(a.role);
+      return { nome: 'Conta ' + (a.name || a.id), role: a.role || 'membro', paginas: pg };
+    }
+  }
+  return null;
+}
+function escopoArea_(st, area) {
+  const e = { pub: [], priv: [], depts: [], lerTudo: false };
+  (area.paginas || []).forEach(function (pg) {
+    pg = String(pg || '');
+    if (pg.indexOf('dep:') === 0) { e.depts.push(pg.slice(4)); return; }
+    const a = AREA_ESC_[pg];
+    if (!a) return;
+    a.pub.forEach(function (x) { if (e.pub.indexOf(x) < 0) e.pub.push(x); });
+    a.priv.forEach(function (x) { if (e.priv.indexOf(x) < 0) e.priv.push(x); });
+    if (a.lerTudo) e.lerTudo = true;
+  });
+  return e;
+}
+function pegaCaminho_(o, k) { if (!o) return undefined; if (k.indexOf('church.') === 0) return (o.church || {})[k.slice(7)]; return o[k]; }
+function poeCaminho_(o, k, v) { if (k.indexOf('church.') === 0) { o.church = o.church || {}; if (v === undefined) delete o.church[k.slice(7)]; else o.church[k.slice(7)] = v; } else { if (v === undefined) delete o[k]; else o[k] = v; } }
+/* membros alterados pela secretaria: cargo de acesso, senha e permissoes continuam os do servidor */
+function usuariosSeguros_(atual, novo) {
+  const velhos = {};
+  (atual || []).forEach(function (u) { if (u && u.id) velhos[u.id] = u; });
+  return (novo || []).filter(function (u) { return u && typeof u === 'object'; }).map(function (u) {
+    const v = velhos[u.id];
+    if (u.cpf && !isHashed_(u.cpf)) u.cpf = cpfHash_(u.cpf);
+    if (v) { u.role = v.role; u.accessPassword = v.accessPassword || ''; if (v.perms) u.perms = v.perms; else delete u.perms; }
+    else { u.accessPassword = ''; delete u.perms; if (u.role !== 'membro' && u.role !== 'visitante') u.role = 'membro'; }
+    return u;
+  });
+}
+function lerArea(senha) {
+  const st = lerJson_(ARQ_DADOS);
+  const area = areaDe_(st, senha);
+  if (!area) return { ok: false, senha: true, msg: '❌ Senha de acesso não reconhecida.' };
+  const esc = escopoArea_(st, area);
+  let p = {};
+  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
+  let out = {};
+  if (esc.lerTudo) out = p;
+  else esc.priv.concat(AREA_LER_EXTRA_).forEach(function (k) { if (p[k] !== undefined) out[k] = p[k]; });
+  return { ok: true, priv: out, escrita: esc.priv, pub: esc.pub, depts: esc.depts, area: area.nome };
+}
+function publicarArea(senha, pubTxt, privTxt, publicadoBase) {
+  if ((pubTxt && String(pubTxt).length > 4000000) || (privTxt && String(privTxt).length > 4000000)) return { ok: false, msg: 'Dados grandes demais.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const atual = lerJson_(ARQ_DADOS);
+    if (!atual || !atual.church) return { ok: false, msg: 'Ainda não há dados publicados. O gestor precisa publicar primeiro.' };
+    const area = areaDe_(atual, senha);
+    if (!area) return { ok: false, senha: true, msg: '❌ Senha de acesso não reconhecida.' };
+    const esc = escopoArea_(atual, area);
+    let mudouPub = false, publishedAt = atual.publishedAt;
+    if (pubTxt && (esc.pub.length || esc.depts.length)) {
+      const novo = JSON.parse(pubTxt);
+      if (String(atual.publishedAt || '') !== String(publicadoBase || '')) return { ok: false, conflito: true, publishedAt: atual.publishedAt };
+      esc.pub.forEach(function (k) {
+        let v = pegaCaminho_(novo, k);
+        if (k === 'users') { if (!Array.isArray(v)) return; v = usuariosSeguros_(atual.users, v); }
+        if (JSON.stringify(v) !== JSON.stringify(pegaCaminho_(atual, k))) { poeCaminho_(atual, k, v); mudouPub = true; }
+      });
+      if (esc.depts.length && Array.isArray(novo.departments)) {
+        atual.departments = (atual.departments || []).map(function (d) {
+          if (!d || esc.depts.indexOf(d.id) < 0) return d;
+          const n = novo.departments.filter(function (x) { return x && x.id === d.id; })[0];
+          if (n && JSON.stringify(n) !== JSON.stringify(d)) { mudouPub = true; return n; }
+          return d;
+        });
+      }
+      if (mudouPub) {
+        atual.publishedAt = Date.now();
+        atual.lastEditAt = atual.publishedAt;
+        const t = JSON.stringify(atual);
+        gravarTxt_(ARQ_DADOS, t);
+        backupDiario_(t);
+        CacheService.getScriptCache().remove('meta');
+        publishedAt = atual.publishedAt;
+      }
+    }
+    let mudouPriv = false;
+    if (privTxt && esc.priv.length) {
+      const np = JSON.parse(privTxt) || {};
+      let p = {};
+      try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
+      esc.priv.forEach(function (k) {
+        if (!(k in np)) return;
+        if (JSON.stringify(np[k]) !== JSON.stringify(p[k])) { p[k] = np[k]; mudouPriv = true; }
+      });
+      if (mudouPriv) { p.updatedAt = Date.now(); gravarTxt_(ARQ_PRIVADO, JSON.stringify(p)); }
+    }
+    return { ok: true, publishedAt: publishedAt, mudouPub: mudouPub, mudouPriv: mudouPriv, area: area.nome };
+  } finally { lock.releaseLock(); }
+}
+
 /* ===================== API (app hospedado fora do Google: GitHub / Vercel) =====================
    GET  ?api=meta   -> { publishedAt, appVersion }
    GET  ?api=dados  -> dados publicos do app (JSON)
@@ -813,7 +936,7 @@ function apiGet_(op) {
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
 }
-function apiFns_() { return { publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
