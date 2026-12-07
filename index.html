@@ -3801,7 +3801,7 @@ function memberFlagsHtml(uid){
     '<label class="vp-chip'+(t?" on":"")+'"><input type="checkbox" id="us_diz"'+(t?" checked":"")+'> 💰 Dizimista'+(t&&t.envelope?" — envelope "+esc(t.envelope):"")+"</label>"+
     (uid&&(t||contribsOfUser(uid).length)?'<button type="button" class="btn-soft btn-sm" data-act="tesIndiv" data-uid="'+uid+'">💰 Extrato de dízimos e ofertas</button>':"")+
     (e?'<button type="button" class="btn-soft btn-sm" data-act="ebdBoletim" data-id="'+e.id+'">📄 Boletim individual da EBD</button>':"")+
-    '<p class="help" style="margin:0">Marcar aqui matricula na EBD / põe no rol de dizimistas (e vice-versa). Os detalhes ficam nas abas “EBD — Matrículas” e “Tesouraria — Dizimistas”.</p></div>';
+    '<p class="help" style="margin:0">Marcar aqui matrícula na EBD / põe no rol de dizimistas (e vice-versa). Os detalhes ficam nas abas “EBD — Matrículas” e “Tesouraria — Dizimistas”.</p></div>';
 }
 function applyMemberFlags(u){
   var eb=document.getElementById("us_ebd"),dz=document.getElementById("us_diz");if(!eb&&!dz) return;
@@ -7304,6 +7304,10 @@ function drawMemberCard(ctx,ox,oy,k,u,cfg,imgs){
     ctx.fillStyle="#fff";ctx.strokeStyle=bg.c;ctx.lineWidth=Math.max(1,.25*k);rrect(ctx,X(bx),Y(by),bw,4.6*k,1.3*k);ctx.fill();ctx.stroke();
     var tx=X(bx)+1.1*k;if(bg.img){var bi=bg.img,ss=Math.min(3.8*k/bi.naturalWidth,3.8*k/bi.naturalHeight);ctx.drawImage(bi,tx+(3.8*k-bi.naturalWidth*ss)/2,Y(by+.4)+(3.8*k-bi.naturalHeight*ss)/2,bi.naturalWidth*ss,bi.naturalHeight*ss);tx+=4.4*k;}
     ctx.fillStyle=bg.c;ctx.fillText(bg.t,tx,Y(by+1.35));bx+=bw/k+1.5;});
+  if(FN&&FN.others&&FN.others.length){var ey=badges.length?by+5.4:yy+4.6,avail=68.6-ey,ttl="TAMBÉM EXERCE:",body=FN.others.join(" • "),fz=1.85,ls,lh2;
+    do{ctx.font=F(fz);ls=wrapLines(ctx,body,47*k).map(function(l){return l.t;});lh2=fz*1.2;if(fz*1.15+ls.length*lh2<=avail) break;fz-=.05;}while(fz>1.3);
+    var mx2=Math.max(1,Math.floor((avail-fz*1.15)/lh2));if(ls.length>mx2){ls=ls.slice(0,mx2);var lt=ls[mx2-1];while(lt.length&&ctx.measureText(lt+"…").width>47*k) lt=lt.slice(0,-1);ls[mx2-1]=lt+"…";}
+    ctx.fillStyle=col;ctx.font=F(Math.min(1.7,fz),true);ctx.fillText(ttl,X(4),Y(ey));ctx.fillStyle="#1c1917";ctx.font=F(fz);ls.forEach(function(l,i){ctx.fillText(l,X(4),Y(ey+fz*1.15+i*lh2));});}
   /* assinaturas */
   ctx.strokeStyle="#78716c";ctx.lineWidth=Math.max(1,.2*k);ctx.beginPath();ctx.moveTo(X(3.5),Y(69.5));ctx.lineTo(X(26),Y(69.5));ctx.moveTo(X(29),Y(69.5));ctx.lineTo(X(51.5),Y(69.5));ctx.stroke();
   ctx.textAlign="center";ctx.fillStyle="#1c1917";
@@ -7333,10 +7337,10 @@ function memberCardAction(list,fname){
   var one=list.length===1,pages=null;
   openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">🪪</div><div style="font-weight:900;font-size:1.05rem">'+(list[0]._func?(one?"Carteira funcional de "+esc(list[0].name)+'<br><small style="font-weight:700">'+esc(list[0]._func.label)+"</small>":list.length+" carteira(s) funcional(is)"):(one?"Carteira de "+esc(list[0].name):list.length+" carteira(s) de membro"))+'</div><div class="help" style="margin:0">5,5 x 8 cm • 9 por folha A4 • linhas tracejadas para recortar</div><div data-mc-view style="display:grid;gap:.4rem;justify-items:center"></div>'+
     '<div style="display:grid;gap:.45rem"><button class="btn-soft" data-mc="view">👁 Visualizar</button><button class="btn-main" data-mc="pdf">⬇️ Gerar PDF para impressão</button><button class="btn-soft btn-sm" data-mc="cfg">✏️ Modelo da carteira</button></div>'+
-    (fnList.length?'<div class="card" style="display:grid;gap:.45rem;padding:.7rem;text-align:left;border:2px solid '+funcColors().band+';background:'+funcColors().bg+'"><b>🎖️ Carteira funcional</b><span class="help" style="margin:0">'+esc(fnList.map(function(x){return (one?"":x.name.split(" ")[0]+": ")+x._func.label;}).join(" • "))+'</span><label class="lbl" style="margin:0">Validade da carteira funcional</label><div style="display:grid;grid-template-columns:1fr 6rem;gap:.35rem"><select class="fld" data-fv-m aria-label="Mês">'+MESES_F.map(function(mm){var cur=String(mcCfg().funcValidity||"Dezembro/"+(new Date().getFullYear()+1)).split("/")[0];return "<option"+(mm===cur?" selected":"")+">"+mm+"</option>";}).join("")+'</select><select class="fld" data-fv-y aria-label="Ano">'+[0,1,2,3,4,5].map(function(i){var y=new Date().getFullYear()+i,cur=String(mcCfg().funcValidity||"/"+(new Date().getFullYear()+1)).split("/")[1];return "<option"+(String(y)===cur?" selected":"")+">"+y+"</option>";}).join("")+'</select></div><button class="btn-main" data-mc="func">🎖️ Gerar carteira'+(fnList.length>1?"s":"")+' funcional'+(fnList.length>1?"is ("+fnList.length+")":"")+'</button></div>':"")+"</div>",function(d){
+    (fnList.length?'<div class="card" style="display:grid;gap:.45rem;padding:.7rem;text-align:left;border:2px solid '+funcColors().band+';background:'+funcColors().bg+'"><b>🎖️ Carteira funcional</b><span class="help" style="margin:0">'+esc(fnList.map(function(x){return (one?"":x.name.split(" ")[0]+": ")+x._func.label+(x._func.others.length?" (+ "+x._func.others.length+(x._func.others.length>1?" outras funções":" outra função")+")":"");}).join(" • "))+'</span>'+(one&&fnList.length&&fnList[0]._func.others.length?'<label class="lbl" style="margin:0" for="mc_fp">Função principal (fica em destaque, em negrito)</label><select class="fld" id="mc_fp">'+[fnList[0]._func.label].concat(fnList[0]._func.others).map(function(l,i){return '<option value="'+esc(l)+'"'+(i===0?" selected":"")+">"+esc(l)+"</option>";}).join("")+'</select><span class="help" style="margin:0">As demais funções aparecem na carteira em “Também exerce”.</span>':"")+'<label class="lbl" style="margin:0">Validade da carteira funcional</label><div style="display:grid;grid-template-columns:1fr 6rem;gap:.35rem"><select class="fld" data-fv-m aria-label="Mês">'+MESES_F.map(function(mm){var cur=String(mcCfg().funcValidity||"Dezembro/"+(new Date().getFullYear()+1)).split("/")[0];return "<option"+(mm===cur?" selected":"")+">"+mm+"</option>";}).join("")+'</select><select class="fld" data-fv-y aria-label="Ano">'+[0,1,2,3,4,5].map(function(i){var y=new Date().getFullYear()+i,cur=String(mcCfg().funcValidity||"/"+(new Date().getFullYear()+1)).split("/")[1];return "<option"+(String(y)===cur?" selected":"")+">"+y+"</option>";}).join("")+'</select></div><button class="btn-main" data-mc="func">🎖️ Gerar carteira'+(fnList.length>1?"s":"")+' funcional'+(fnList.length>1?"is ("+fnList.length+")":"")+'</button></div>':"")+"</div>",function(d){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-mc]");if(!b) return;var a=b.getAttribute("data-mc");
       if(a==="cfg"){d.close();setTimeout(A.memberCardCfg,150);return;}
-      if(a==="func"){var c0=mcCfg();c0.funcValidity=d.querySelector("[data-fv-m]").value+"/"+d.querySelector("[data-fv-y]").value;privTouch();d._allowClose=true;d.close();setTimeout(function(){memberCardAction(fnList,"carteira-funcional"+(one?"-"+String(list[0].name).replace(/[^\w]+/g,"-"):"s")+".pdf");},150);return;}
+      if(a==="func"){var fp=d.querySelector("#mc_fp");if(fp&&one){var F0=fichas();F0[list[0].id]=F0[list[0].id]||{};F0[list[0].id].funcPrincipal=fp.value;fnList=funcCardsFor(list);}var c0=mcCfg();c0.funcValidity=d.querySelector("[data-fv-m]").value+"/"+d.querySelector("[data-fv-y]").value;privTouch();d._allowClose=true;d.close();setTimeout(function(){memberCardAction(fnList,"carteira-funcional"+(one?"-"+String(list[0].name).replace(/[^\w]+/g,"-"):"s")+".pdf");},150);return;}
       if(a==="view"){var box=d.querySelector("[data-mc-view]");box.innerHTML='<div class="help">Gerando…</div>';
         if(one){mcImages(list).then(function(im){var k=12,cv=document.createElement("canvas");cv.width=55*k;cv.height=80*k;drawMemberCard(cv.getContext("2d"),0,0,k,list[0],mcCfg(),{church:im.church,ebd:im.ebd,tes:im.tes,photo:im.photos[0],dept:(im.depts||[])[0]});cv.style.cssText="width:220px;height:auto;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2)";box.innerHTML="";box.appendChild(cv);});}
         else (pages?Promise.resolve(pages):memberCardPages(list)).then(function(pg){pages=pg;box.innerHTML=pg.map(function(p,i){return '<div class="help" style="margin:0">Folha '+(i+1)+" de "+pg.length+'</div><img src="'+p.url+'" style="width:100%;max-width:520px;border:1px solid #e7e5e4">';}).join("");});return;}
@@ -10576,11 +10580,16 @@ window.addEventListener("beforeunload",function(e){try{if(isMasterSession()&&HAS
 function hexMix(a,b,t){var p=function(h){h=String(h||"#000").replace("#","");if(h.length===3) h=h.split("").map(function(c){return c+c;}).join("");return [0,2,4].map(function(i){return parseInt(h.substr(i,2),16)||0;});},A1=p(a),B1=p(b);return "#"+A1.map(function(v,i){return Math.round(v+(B1[i]-v)*t).toString(16).padStart(2,"0");}).join("");}
 function hexLum(h){h=String(h).replace("#","");var c=[0,2,4].map(function(i){var v=parseInt(h.substr(i,2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);});return .2126*c[0]+.7152*c[1]+.0722*c[2];}
 function funcColors(){var a=(theme()&&theme().hex)||"#1e3a5f",band=hexMix(a,"#ffffff",.42);return {band:band,bandText:hexLum(band)>.28?"#1c1917":"#ffffff",bg:hexMix(a,"#ffffff",.9),dark:hexMix(a,"#000000",.28)};}
-function funcGender(lbl,u){var f=/^f/i.test(String(((fichas()||{})[u.id]||{}).sexo||""));if(/\(a\)/i.test(lbl)){lbl=f?lbl.replace(/o\(a\)/gi,"a").replace(/\(a\)/gi,"a").replace(/(\d)º/g,"$1ª"):lbl.replace(/\(a\)/gi,"");}return lbl.replace(/\s+/g," ").trim();}
+/* v10.4 — ortografia dos cargos e funções (dados importados) */
+var PT_SIGLAS={ebd:"EBD",ibadep:"IBADEP",sgebd:"SGEBD",mecri:"MECRI",adalex:"ADALEX",ceadep:"CEADEP"};
+function ptFix(t){t=String(t==null?"":t).replace(/\s+/g," ").trim();if(!t) return t;var caps=t===t.toUpperCase()&&/[A-ZÀ-Ý]{3}/.test(t);
+  if(!caps) t=t.split(" ").map(function(w,i){var core=w.toLowerCase().replace(/[^a-zà-ÿ]/g,"");if(PT_SIGLAS[core]) return w.replace(new RegExp(core,"i"),PT_SIGLAS[core]);if(i>0&&/^(de|da|do|das|dos|e|em|na|no|nas|nos|para|com)$/i.test(w)) return w.toLowerCase();return w;}).join(" ");
+  return t.replace(/\bLide(?= [dD][aeo]s? )/g,"Líder").replace(/\bLider(es)?\b/g,function(m,e){return e?"Líderes":"Líder";}).replace(/\bLIDER\b/g,"LÍDER").replace(/\blider\b/g,"líder").replace(/\bDep(?=\s)/g,"Dep.").replace(/\bMissao\b/g,"Missão").replace(/\bMissoes\b/g,"Missões").replace(/\bSecretario\b/g,"Secretário").replace(/\bDiacono\b/g,"Diácono").replace(/\bPresbitero\b/g,"Presbítero").replace(/\bMusico\b/g,"Músico").replace(/\bMidia\b/g,"Mídia").replace(/\bIntercessao\b/g,"Intercessão").replace(/\bCongregacao\b/g,"Congregação");}
+function funcGender(lbl,u){var f=/^f/i.test(String(((fichas()||{})[u.id]||{}).sexo||""));if(/\(a\)/i.test(lbl)){lbl=f?lbl.replace(/o\(a\)/gi,"a").replace(/\(a\)/gi,"a").replace(/(\d)º/g,"$1ª"):lbl.replace(/\(a\)/gi,"");}return ptFix(lbl.replace(/\s+/g," ").trim());}
 var FUNC_LEAD=/l[ií]der|president|dirigente|coordenador|superintendente|regente|diretor/i;
 function funcRolesOf(u){if(!u) return [];var L=[];
   (state.directorate||[]).forEach(function(e){if(e.name&&e.role&&tmSamePerson(e.name,e.memberCodeRef,u)) L.push({label:funcGender(e.role,u).toUpperCase(),logo:"",kind:"dir"});});
-  (state.departments||[]).forEach(function(d){if(d.active===false) return;var lg=getPageLogo("dep:"+d.id)||d.photo||"",nm=deptShortName(d).toUpperCase();
+  (state.departments||[]).forEach(function(d){if(d.active===false||/d[ií]zimo|ofert|parcela|campanha|\bpix\b/i.test(String(d.name||""))) return;var lg=getPageLogo("dep:"+d.id)||d.photo||"",nm=deptShortName(d).toUpperCase();
     if(d.leader&&tmSamePerson(d.leader,"",u)){L.push({label:"LÍDER – "+nm,logo:lg,kind:"dep"});return;}
     (d.team||[]).forEach(function(t){if(t&&t.role&&FUNC_LEAD.test(t.role)&&tmSamePerson(t.name,t.memberCodeRef,u)) L.push({label:funcGender(t.role,u).toUpperCase()+" – "+nm,logo:lg,kind:"dep"});});});
   return L.filter(function(x,i,a){return a.map(function(y){return y.label;}).indexOf(x.label)===i;});}
@@ -10590,7 +10599,9 @@ function funcFromCode(code){var p=String(code||"").split("|");return p[0]==="ADX
 (function(){var _er=ebdQrResolve;ebdQrResolve=function(code){var p=String(code||"").split("|");if(p[0]==="ADXFUN"||p[0]==="ADXMEM"){var u=memberFromCode(code),en=u?memberEbd(u):null;if(!en) return {err:{ok:false,name:u?u.name:"",msg:u?"❌ "+u.name+" não tem matrícula ativa na EBD.":"Membro não encontrado."}};if(!en.classId) return {err:{ok:false,name:en.name,msg:"❌ "+en.name+" não está matriculado(a) em nenhuma classe."}};return {en:en,cls:ebdClassName(en.classId)||"",photo:ebdPhotoSrc(en)};}return _er(code);};})();
 (function(){var _mi=mcImages;mcImages=function(list){return _mi(list).then(function(im){return Promise.all(list.map(function(u){return u&&u._func&&u._func.logo?loadImg(imgSrc(driveLink(safeUrl(u._func.logo)))):Promise.resolve(null);})).then(function(D){im.depts=D;return im;});});};})();
 var MESES_F=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-function funcCardsFor(list){var C=funcColors(),out=[];list.forEach(function(u){funcRolesOf(u).forEach(function(f){out.push(Object.assign({},u,{_func:{label:f.label,logo:f.logo,band:C.band,bandText:C.bandText,bg:C.bg,dark:C.dark}}));});});return out;}
+function funcRank(f){if(f.kind==="dir") return 0;if(/^L[ÍI]DER\b|^1[ºª]/.test(f.label)) return 1;return 2;}
+function funcOrdered(u){var R=funcRolesOf(u).map(function(f,i){f._i=i;return f;}).sort(function(a,b){return funcRank(a)-funcRank(b)||a._i-b._i;});var pr=((fichas()||{})[u.id]||{}).funcPrincipal;if(pr){var ix=R.map(function(x){return x.label;}).indexOf(pr);if(ix>0) R.unshift(R.splice(ix,1)[0]);}return R;}
+function funcCardsFor(list){var C=funcColors(),out=[];list.forEach(function(u){var R=funcOrdered(u);if(!R.length) return;var f=R[0];out.push(Object.assign({},u,{_func:{label:f.label,others:R.slice(1).map(function(x){return x.label;}),logo:f.logo,band:C.band,bandText:C.bandText,bg:C.bg,dark:C.dark}}));});return out;}
 /* ---------- 2. janela do dirigente: itens configuráveis + botões ---------- */
 var DG_ITEMS=[["fin","💰 Relatório financeiro mensal"],["mesd","👥💵 Membros dizimistas do mês"],["obmd","🎖️💵 Obreiros dizimistas do mês"],["obano","📅 Devolução anual de dízimos dos obreiros"],["mem","📋 Relatório completo de membros"],["ob","🎖️ Lista de obreiros ativos"],["obd","🎖️💵 Lista de obreiros dizimistas"],["memd","👥💵 Lista de membros dizimistas"],["nmd","🙋💵 Dizimistas que não são membros"],["camp","🎯 Campanhas e carnês"]];
 function dgHidden(){return L().dgHide||[];}
@@ -11749,6 +11760,15 @@ function escShareImg(y,m){toast("Gerando a imagem da escala…");
       d.querySelector("[data-ei-tx]").addEventListener("click",function(){var T=escMonthText(y,m);window.open(waShareUrl("🗓️ *Escala de obreiros — "+MESES_F[m]+" de "+y+"*\n\n"+T.join("\n\n")+"\n\n— "+((state.church||{}).name||"")),"_blank","noopener");});
       d.querySelector("[data-ei-sh]").addEventListener("click",function(){Promise.all(cvs.map(function(cv,i){return ebdCardFile(cv,fn(i));})).then(function(files){if(navigator.canShare&&navigator.canShare({files:files})) navigator.share({files:files,text:txt}).catch(function(){});else{dl();window.open(waShareUrl(txt),"_blank","noopener");toast("Imagem baixada: anexe-a na conversa do WhatsApp que abriu.");}});});});});}
 
+/* v10.4 — corrige a grafia dos cargos e funções gravados (o gestor grava a correção para todos) */
+function ptFixAll(){var ch=0,fx=function(v){var n=ptFix(v);if(n!==v) ch++;return n;};
+  (state.directorate||[]).forEach(function(e){if(e&&e.role) e.role=fx(e.role);});
+  (state.departments||[]).forEach(function(d){(d.team||[]).forEach(function(t){if(t&&t.role) t.role=fx(t.role);});});
+  (state.users||[]).forEach(function(u){if(Array.isArray(u.functions)) u.functions=u.functions.map(fx);});
+  try{var Fc=fichas();Object.keys(Fc||{}).forEach(function(id){var f=Fc[id];if(f&&f.cargoMinisterial) f.cargoMinisterial=fx(f.cargoMinisterial);});}catch(e){}
+  return ch;}
+try{ptFixAll();}catch(e){}
+(function(){var _r=render;render=function(){var o=_r.apply(this,arguments);try{if(!state.church._ptFixV1&&session&&session.identified&&isMasterSession()&&!isReadOnly()){state.church._ptFixV1=true;ptFixAll();setTimeout(function(){save();},500);}}catch(e){}return o;};})();
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
   try{history.pushState({adxSec:ui.homeSec},"");}catch(e){}
@@ -14888,7 +14908,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.3";var APP_BUILD=1796617001008;
+var APP_VERSION="10.4";var APP_BUILD=1796618558128;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
