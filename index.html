@@ -9978,7 +9978,7 @@ A.cultCal=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth()
       openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+esc(CC_WD[I.wd]+", "+fmtISO(iso))+'</div>'+(ccHoliday(iso)?'<div style="color:#dc2626;font-weight:800">🎉 Feriado: '+esc(ccHoliday(iso))+"</div>":"")+
         (E.length?E.map(function(e){return '<div class="card" style="display:grid;gap:.2rem;padding:.6rem;'+(e.src==="rule"?"border-left:4px solid #2563eb":"")+'"><b class="'+ccTitleClass(e.title)+'">'+esc(e.title)+(e.time?" — "+esc(ccSpan(e.time,e.timeEnd)):"")+"</b>"+(e.rule&&e.rule.vis&&e.rule.vis.k!=="todos"?'<span class="help" style="margin:0">👁 '+esc(ccVisLabel(e.rule.vis))+"</span>":"")+(e.place?'<span class="help" style="margin:0">📍 '+esc(e.place)+"</span>":"")+(e.note?'<span class="help" style="margin:0">'+esc(e.note)+"</span>":"")+'<span class="help" style="margin:0">🔁 '+esc(e.rep)+(e.replace?" • substitui os cultos normais do dia":"")+"</span>"+
           (ccCanEdit()?'<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+(e.src==="rule"?'<button class="btn-soft btn-sm" data-ev-ed="'+esc(e.id)+'" style="width:auto">✏️ Editar</button>':'<button class="btn-soft btn-sm" data-ev-svc="'+esc(e.id)+'" style="width:auto">✏️ Alterar</button>')+('<button class="btn-soft btn-sm" data-ev-mv="'+esc(e.src+":"+e.id)+'" style="width:auto">📆 Transferir data</button>')+(e.src==="svc"||(e.rule&&e.rule.kind!=="date")?'<button class="btn-soft btn-sm" data-ev-skip="'+esc(e.src+":"+e.id)+'" style="width:auto">🚫 Não haverá nesta data</button>':"")+(e.src==="rule"?'<button class="btn-soft btn-sm" data-ev-del="'+esc(e.id)+'" style="width:auto;color:#b91c1c">🗑 Excluir '+(e.rule.kind==="date"?"":"(todas as repetições)")+"</button>":"")+"</div>":"")+"</div>";}).join(""):'<p class="help">Nada cadastrado para este dia.</p>')+
-        (ccCanEdit()?'<button class="btn-main" data-ev-add>➕ Cadastrar o que acontece neste dia</button>'+ccSkippedHtml(iso):"")+"</div>",function(d2){
+        (ccCanEdit()?'<button class="btn-main" data-ev-add>➕ Cadastrar o que acontece neste dia</button>'+ccSkippedHtml(iso):"")+"</div>",function(d2){d2._noDirty=true;d2._dirty=false;
         d2.addEventListener("click",function(ev){var b=ev.target.closest("[data-ev-mv],[data-ev-svc],[data-ev-add],[data-ev-ed],[data-ev-del],[data-ev-skip],[data-ev-unskip]");if(!b) return;
           if(b.hasAttribute("data-ev-add")){d2._allowClose=true;d2.close();ruleForm(iso,null);}
           if(b.hasAttribute("data-ev-mv")){var mp=b.getAttribute("data-ev-mv").split(":");d2._allowClose=true;d2.close();ccMoveDlg(iso,mp[0],mp.slice(1).join(":"),draw);}
@@ -10044,7 +10044,7 @@ function memCatHead(u,ix,arr){var c=memCat(u);if(ix>0&&memCat(arr[ix-1])===c) re
 /* ---------- 2. confirmação ao tocar fora de uma janela de edição ---------- */
 (function(){var _od=openDialog;openDialog=function(html,onOpen){var r=_od(html,onOpen);try{var ds=document.querySelectorAll("dialog.adalex"),d=ds[ds.length-1];if(d&&!d._dirtyHook){d._dirtyHook=true;d._dirty=false;
   var skip='[data-mp-q],[data-dq],[data-ob-q],[data-ob-f],input[type=search],input[placeholder*="Buscar"],input[placeholder*="🔎"],#pa_1,#ac_code,input[type=password],[inputmode=numeric]';
-  var mark=function(e){if(!e.isTrusted) return;var t=e.target;if(t&&t.matches&&t.matches(skip)) return;if(t&&(t.matches("input,textarea,select")||t.isContentEditable)) d._dirty=true;};
+  var mark=function(e){if(!e.isTrusted||d._noDirty) return;var t=e.target;if(t&&t.matches&&t.matches(skip)) return;if(t&&(t.matches("input,textarea,select")||t.isContentEditable)) d._dirty=true;};
   d.addEventListener("input",mark,true);d.addEventListener("change",mark,true);
   var ask=function(){if(d._saveFn){saveAsk(d);return;}if(d._asking2) return;d._asking2=true;openConfirm("Deseja mesmo sair sem salvar? O que você alterou nesta janela será perdido.",function(){d._dirty=false;d._allowClose=true;d._guard=null;d.close();});setTimeout(function(){d._asking2=false;},400);};
   d.addEventListener("click",function(e){if(e.target===d&&d._dirty&&!d._guard){e.stopImmediatePropagation();e.preventDefault();ask();}},true);
@@ -10448,8 +10448,8 @@ A.escala=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth()}
             var fin=function(){if(work.length) E.days[iso]=work;else delete E.days[iso];save();d2._allowClose=true;d2.close();draw();toast("Escala salva.","success");};
             if(dup.length) openConfirm("Atenção: "+dup.join("; ")+" está em mais de uma função no mesmo culto. Salvar assim mesmo?",fin);else fin();}});
         drawD();if(!L.length&&ed&&cal.length===1){var bt=d2.querySelector('[data-es-cal="0"]');if(bt) bt.click();}});}
-    function funcs(){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🏷️ Atribuições da escala</div><p class="help" style="margin:0">Uma por linha. Você pode acrescentar novas atribuições.</p><textarea class="fld" id="es_f" rows="10">'+esc(E.funcs.join("\n"))+'</textarea><button class="btn-main" data-ok>💾 Salvar atribuições</button></div>',function(f){
-      f.querySelector("[data-ok]").addEventListener("click",function(){var L=f.querySelector("#es_f").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;});if(!L.length){toast("Informe ao menos uma atribuição.","error");return;}E.funcs=L;save();f._allowClose=true;f.close();draw();toast("Atribuições salvas.","success");});});}
+    function funcs(){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🏷️ Atribuições da escala</div><p class="help" style="margin:0">Uma por linha. Você pode acrescentar novas atribuições.</p><textarea class="fld" id="es_f" rows="10">'+esc(E.funcs.join("\n"))+'</textarea><label class="lbl" for="es_lx">🎤 Grupos de louvor que não são departamentos (um por linha)</label><textarea class="fld" id="es_lx" rows="3">'+esc(escLouvorExtra().join("\n"))+'</textarea><button class="btn-main" data-ok>💾 Salvar atribuições</button></div>',function(f){
+      f.querySelector("[data-ok]").addEventListener("click",function(){var L=f.querySelector("#es_f").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;});if(!L.length){toast("Informe ao menos uma atribuição.","error");return;}E.funcs=L;var lxe=f.querySelector("#es_lx");if(lxe) E.louvorExtra=lxe.value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;});save();f._allowClose=true;f.close();draw();toast("Atribuições salvas.","success");});});}
     d.addEventListener("click",function(e){var b=e.target.closest("[data-es-m],[data-es-day],[data-es-fill],[data-es-funcs],[data-es-rep],[data-es-wa]");if(!b) return;
       if(b.hasAttribute("data-es-m")){ym.m+=+b.getAttribute("data-es-m");if(ym.m<0){ym.m=11;ym.y--;}if(ym.m>11){ym.m=0;ym.y++;}draw();}
       if(b.hasAttribute("data-es-day")) dayDlg(b.getAttribute("data-es-day"));
@@ -10968,8 +10968,8 @@ function escTitleSel(i,cur){var T=escTypes(cur),has=T.some(function(x){return x.
 document.addEventListener("change",function(e){var c0=e.target;if(c0&&c0.matches&&c0.matches("[data-edp-c]")){var lb=c0.closest("label");if(lb) lb.classList.toggle("on",c0.checked);return;}var s=e.target;if(!s||!s.matches||!s.matches("select[data-et]")) return;var i=s.getAttribute("data-et"),dlg=s.closest("dialog")||document,o=dlg.querySelector('[data-et-o="'+i+'"]');if(o){o.style.display=s.value==="__outro"?"":"none";if(s.value==="__outro") try{o.focus();}catch(x){}}
   var op=s.options[s.selectedIndex],dep=op&&op.getAttribute("data-dep"),ds=dlg.querySelector('[data-edp="'+i+'"]');if(dep&&ds&&!ds.querySelector("input:checked")){var cb=ds.querySelector('input[value="'+dep+'"]');if(cb){cb.checked=true;cb.closest("label").classList.add("on");toast("Louvor: departamento do culto marcado (pode marcar outros).");}}});
 function escDeptIds(en){return (en&&(en.depts&&en.depts.length?en.depts:(en.dept?[en.dept]:[])))||[];}
-function escDeptObj(en){var N=escDeptIds(en).map(function(id){var d=(state.departments||[]).filter(function(x){return x.id===id;})[0];return d?deptShortName(d):"";}).filter(Boolean);return N.length?{name:joinE(N)}:null;}
-function escLouvorDepts(){return (state.departments||[]).filter(function(d){return d.active!==false&&!/d[ií]zimo|ofert|tesour|pix|parcela|campanha|obras?\b|reforma|assist[eê]ncia|patrim|secretar|transporte|limpeza/i.test(deptShortName(d));});}
+function escDeptObj(en){var N=escDeptIds(en).map(function(id){var lx=escLxName(id);if(lx) return lx;var d=(state.departments||[]).filter(function(x){return x.id===id;})[0];return d?deptShortName(d):"";}).filter(Boolean);return N.length?{name:joinE(N)}:null;}
+function escLouvorDepts(){var D=(state.departments||[]).filter(function(d){return d.active!==false&&!/d[ií]zimo|ofert|tesour|pix|parcela|campanha|obras?\b|reforma|assist[eê]ncia|patrim|secretar|transporte|limpeza/i.test(deptShortName(d));});var names=D.map(function(d){return nfNorm(deptShortName(d));});return D.concat(escLouvorExtra().filter(function(n){return names.indexOf(nfNorm(n))<0;}).map(function(n){return {id:"lx:"+n,name:n};}));}
 /* impressão: 2 escalas por folha A4 */
 function escHalfHtml(y,m){var E=escData(),dim=new Date(y,m+1,0).getDate(),rows=[],F=E.funcs;for(var dd=1;dd<=dim;dd++){var iso=ccIso(new Date(y,m,dd));(E.days[iso]||[]).forEach(function(en){rows.push({iso:iso,en:en});});}
   var lg=imgSrc(state.church.logoUrl||getPageLogo("home")||"");
@@ -11391,7 +11391,7 @@ scheduleAutoSync=function(ms){
 /* v9.1 — depois de salvar, a janela não pergunta mais "Parar de editar?" */
 (function(){var _s91=save;save=function(){var r=_s91.apply(this,arguments);try{document.querySelectorAll("dialog[open]").forEach(function(d){if(d._dirty===true) d._dirty=false;});}catch(e){}return r;};})();
 /* cliques que mudam algo (marcar, escolher, excluir…) também contam como "não salvo" até salvar */
-document.addEventListener("click",function(e){if(!e.isTrusted) return;var d=e.target.closest&&e.target.closest("dialog[open]");if(!d||d._dirty!==false) return;
+document.addEventListener("click",function(e){if(!e.isTrusted) return;var d=e.target.closest&&e.target.closest("dialog[open]");if(!d||d._noDirty||d._dirty!==false) return;
   var b=e.target.closest("button,[role=button],label,input[type=checkbox],input[type=radio],select");if(!b||b.closest("[data-close],.dialog-close-btn,.dialog-home-btn")) return;
   if(/^(✕|🏠|‹|›|▾|▴)$/.test((b.textContent||"").trim())) return;d._dirty=true;},true);
 /* ===== v10.0 — Revistas da EBD pela Biblioteca Digital: envio para as pastas da EBD e acesso só com a senha da EBD ou do gestor ===== */
@@ -11463,12 +11463,14 @@ var CC_FIXOS=[
   {id:"cc_sab4",kind:"nth",nth:4,wd:6,title:"Culto de Jovens",time:"19:30",place:"",note:"",replace:true},
   {id:"cc_consloc",kind:"nth",nth:"L",wd:6,title:"Consagração Local",time:"09:00",timeEnd:"12:00",place:"",note:"Sempre no último sábado do mês.",replace:false}];
 (function(){try{var C=ccData();if(!state.church._ccSeedV101){state.church._ccSeedV101=true;CC_FIXOS.forEach(function(f){if(!C.rules.some(function(r){return r.id===f.id||(r.kind===f.kind&&r.wd===f.wd&&String(r.nth)===String(f.nth)&&r.kind!=="rel")||(f.kind==="rel"&&r.kind==="rel");})) C.rules.push(clone(f));});}}catch(e){}})();
+function ccBase(){var c=state.church;return c.ccFixosBase?c.ccFixosBase:{rules:clone(CC_FIXOS),svcUntil:{}};}
+function ccBaseSave(B){state.church.ccFixosBase=B;}
 function ccIsSingle(r){return !!r&&/^(date|dates|yearly)$/.test(r.kind);}
 var _ccRepLab101=ccRepeatLabel;
 ccRepeatLabel=function(r){if(r&&r.kind==="monthday") return "Todo mês no dia "+r.md+(r.until?" (até "+fmtISO(r.until)+")":"");
   if(r&&r.kind==="yearly") return "Todo ano em "+r.mmdd.slice(3)+"/"+r.mmdd.slice(0,2);
   if(r&&r.kind==="dates"){var L=(r.dates||[]).slice().sort();return L.length===1?"Só em "+fmtISO(L[0]):"Em "+L.length+" datas: "+L.slice(0,6).map(function(x){return fmtISO(x).slice(0,5);}).join(", ")+(L.length>6?"…":"");}
-  var s=_ccRepLab101(r);if(r&&r.until&&(r.kind==="weekly"||r.kind==="nth")) s+=" (até "+fmtISO(r.until)+")";return s;};
+  var s=_ccRepLab101(r);if(r&&r.until&&(r.kind==="weekly"||r.kind==="nth")) s+=" (até "+fmtISO(r.until)+")";if(r&&r.fixed) s+=" • 📌 culto fixo";return s;};
 function cePerms(){var vEsc=false;try{vEsc=escCanEdit()||canSecretaria()||isMasterSession()||toolAllowed("escala","view");}catch(e){}return {cc:ccCanEdit(),es:escCanEdit(),vEsc:vEsc};}
 
 /* ---- janela de salvar ao fechar (editores com d._saveFn) ---- */
@@ -11484,7 +11486,7 @@ function ccToolsFor(draw){
       openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+esc(CC_WD[I.wd]+", "+fmtISO(iso))+'</div>'+(ccHoliday(iso)?'<div style="color:#dc2626;font-weight:800">🎉 Feriado: '+esc(ccHoliday(iso))+"</div>":"")+
         (E.length?E.map(function(e){return '<div class="card" style="display:grid;gap:.2rem;padding:.6rem;'+(e.src==="rule"?"border-left:4px solid #2563eb":"")+'"><b class="'+ccTitleClass(e.title)+'">'+esc(e.title)+(e.time?" — "+esc(ccSpan(e.time,e.timeEnd)):"")+"</b>"+(e.rule&&e.rule.vis&&e.rule.vis.k!=="todos"?'<span class="help" style="margin:0">👁 '+esc(ccVisLabel(e.rule.vis))+"</span>":"")+(e.place?'<span class="help" style="margin:0">📍 '+esc(e.place)+"</span>":"")+(e.note?'<span class="help" style="margin:0">'+esc(e.note)+"</span>":"")+'<span class="help" style="margin:0">🔁 '+esc(e.rep)+(e.replace?" • substitui os cultos normais do dia":"")+"</span>"+
           (ccCanEdit()?'<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+(e.src==="rule"?'<button class="btn-soft btn-sm" data-ev-ed="'+esc(e.id)+'" style="width:auto">✏️ Editar</button>':'<button class="btn-soft btn-sm" data-ev-svc="'+esc(e.id)+'" style="width:auto">✏️ Alterar</button>')+('<button class="btn-soft btn-sm" data-ev-mv="'+esc(e.src+":"+e.id)+'" style="width:auto">📆 Transferir data</button>')+(e.src==="svc"||(e.rule&&e.rule.kind!=="date")?'<button class="btn-soft btn-sm" data-ev-skip="'+esc(e.src+":"+e.id)+'" style="width:auto">🚫 Não haverá nesta data</button>':"")+(e.src==="rule"?'<button class="btn-soft btn-sm" data-ev-del="'+esc(e.id)+'" style="width:auto;color:#b91c1c">🗑 Excluir '+(e.rule.kind==="date"?"":"(todas as repetições)")+"</button>":"")+"</div>":"")+"</div>";}).join(""):'<p class="help">Nada cadastrado para este dia.</p>')+
-        (ccCanEdit()?'<button class="btn-main" data-ev-add>➕ Cadastrar o que acontece neste dia</button>'+ccSkippedHtml(iso):"")+"</div>",function(d2){
+        (ccCanEdit()?'<button class="btn-main" data-ev-add>➕ Cadastrar o que acontece neste dia</button>'+ccSkippedHtml(iso):"")+"</div>",function(d2){d2._noDirty=true;d2._dirty=false;
         d2.addEventListener("click",function(ev){var b=ev.target.closest("[data-ev-mv],[data-ev-svc],[data-ev-add],[data-ev-ed],[data-ev-del],[data-ev-skip],[data-ev-unskip]");if(!b) return;
           if(b.hasAttribute("data-ev-add")){d2._allowClose=true;d2.close();evForm(iso,null,draw);}
           if(b.hasAttribute("data-ev-mv")){var mp=b.getAttribute("data-ev-mv").split(":");d2._allowClose=true;d2.close();ccMoveDlg(iso,mp[0],mp.slice(1).join(":"),draw);}
@@ -11550,8 +11552,8 @@ function escToolsFor(draw){var E=escData(),ed=escCanEdit();
             var fin=function(){if(work.length) E.days[iso]=work;else delete E.days[iso];save();d2._allowClose=true;d2.close();draw();toast("Escala salva.","success");};
             if(dup.length) openConfirm("Atenção: "+dup.join("; ")+" está em mais de uma função no mesmo culto. Salvar assim mesmo?",fin);else fin();}});
         drawD();if(!L.length&&ed&&cal.length===1){var bt=d2.querySelector('[data-es-cal="0"]');if(bt) bt.click();}});}
-    function funcs(){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🏷️ Atribuições da escala</div><p class="help" style="margin:0">Uma por linha. Você pode acrescentar novas atribuições.</p><textarea class="fld" id="es_f" rows="10">'+esc(E.funcs.join("\n"))+'</textarea><button class="btn-main" data-ok>💾 Salvar atribuições</button></div>',function(f){
-      f.querySelector("[data-ok]").addEventListener("click",function(){var L=f.querySelector("#es_f").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;});if(!L.length){toast("Informe ao menos uma atribuição.","error");return;}E.funcs=L;save();f._allowClose=true;f.close();draw();toast("Atribuições salvas.","success");});});}
+    function funcs(){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🏷️ Atribuições da escala</div><p class="help" style="margin:0">Uma por linha. Você pode acrescentar novas atribuições.</p><textarea class="fld" id="es_f" rows="10">'+esc(E.funcs.join("\n"))+'</textarea><label class="lbl" for="es_lx">🎤 Grupos de louvor que não são departamentos (um por linha)</label><textarea class="fld" id="es_lx" rows="3">'+esc(escLouvorExtra().join("\n"))+'</textarea><button class="btn-main" data-ok>💾 Salvar atribuições</button></div>',function(f){
+      f.querySelector("[data-ok]").addEventListener("click",function(){var L=f.querySelector("#es_f").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;});if(!L.length){toast("Informe ao menos uma atribuição.","error");return;}E.funcs=L;var lxe=f.querySelector("#es_lx");if(lxe) E.louvorExtra=lxe.value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;});save();f._allowClose=true;f.close();draw();toast("Atribuições salvas.","success");});});}
     return {dayDlg:dayDlg,funcs:funcs};}
 
 
@@ -11572,10 +11574,14 @@ function evForm(iso,r,draw){r=r||{};iso=iso||r.date||(r.dates&&r.dates[0])||nfTo
     '<div data-ev-range style="display:none;gap:.35rem"><div class="safe-grid-sm"><div><label class="lbl" for="ev_re">Até</label><input class="fld" type="date" id="ev_re" value="'+esc(r.end||"")+'"></div><div><label class="lbl" for="ev_rw">Em quais dias</label><select class="fld" id="ev_rw"><option value="">Todos os dias</option>'+CC_WD.map(function(w,i){return '<option value="'+i+'"'+(String(r.onlyWd)===String(i)?" selected":"")+">Só "+w.toLowerCase()+"</option>";}).join("")+"</select></div></div></div>"+
     '<div data-ev-until style="display:none"><label class="lbl" for="ev_u">Repetir até (opcional — vazio = sempre)</label><input class="fld" type="date" id="ev_u" value="'+esc(r.until||"")+'"></div>'+
     '<label style="display:flex;gap:.5rem;align-items:center;font-size:.88rem"><input type="checkbox" id="ev_r"'+(r.replace===true||(isNew&&false)?" checked":"")+' style="width:20px;height:20px"> Substitui os cultos normais do dia</label>'+
+    '<div data-ev-fix class="card" style="display:none;gap:.4rem;padding:.65rem;border:2px solid #f59e0b;background:#fffbeb"><label style="display:flex;gap:.5rem;align-items:flex-start;font-size:.9rem"><input type="checkbox" id="ev_fx"'+(r.fixed?" checked":"")+' style="width:20px;height:20px;flex:0 0 auto;margin-top:.1rem"> <span>📌 <b>Tornar este o culto fixo</b> a partir desta data. Ele fica <b>pré-cadastrado</b>: ao resetar o calendário, é este culto que aparece.</span></label><div data-ev-fxs style="display:none;gap:.3rem"><label class="lbl" for="ev_fxr">Este culto fixo substitui</label><select class="fld" id="ev_fxr"></select></div></div>'+
     '<button class="btn-main" id="ev_ok">💾 Salvar evento</button></div>',function(d){
     var dl=extra.slice();
-    function fill(){var dt=d.querySelector("#ev_d").value||iso,sel=d.querySelector("#ev_k"),v=sel.value||cur;sel.innerHTML=repOpts(dt).map(function(o){return '<option value="'+o[0]+'"'+(o[0]===v?" selected":"")+">"+esc(o[1])+"</option>";}).join("");if(!sel.value) sel.value="none";tg();}
+    function fillFx(dt){var fx=d.querySelector("#ev_fxr"),cv=fx.value;var L=[];try{L=ccEvents(dt,true).filter(function(e){return e.src==="svc"||(e.rule&&e.rule.id!==r.id&&!ccIsSingle(e.rule)&&e.rule.kind!=="range");});}catch(x){}
+      fx.innerHTML='<option value="">Nenhum (é um culto a mais neste dia)</option>'+L.map(function(e){var k=e.src==="svc"?"svc:"+e.id:"rule:"+e.id;return '<option value="'+esc(k)+'"'+(k===cv?" selected":"")+">"+esc(e.title+(e.time?" — "+e.time:"")+" ("+e.rep+")")+"</option>";}).join("");}
+    function fill(){var dt=d.querySelector("#ev_d").value||iso,sel=d.querySelector("#ev_k"),v=sel.value||cur;fillFx(dt);sel.innerHTML=repOpts(dt).map(function(o){return '<option value="'+o[0]+'"'+(o[0]===v?" selected":"")+">"+esc(o[1])+"</option>";}).join("");if(!sel.value) sel.value="none";tg();}
     function tg(){var k=d.querySelector("#ev_k").value;d.querySelector("[data-ev-dates]").style.display=k==="dates"?"grid":"none";d.querySelector("[data-ev-range]").style.display=k==="range"?"grid":"none";d.querySelector("[data-ev-until]").style.display=/^(weekly|nth|nthL|monthday)$/.test(k)?"":"none";d.querySelector("#ev_vd").style.display=d.querySelector("#ev_v").value==="dept"?"":"none";
+      var rec=/^(weekly|nth|nthL|monthday)$/.test(k);d.querySelector("[data-ev-fix]").style.display=rec?"grid":"none";d.querySelector("[data-ev-fxs]").style.display=rec&&d.querySelector("#ev_fx").checked?"grid":"none";
       d.querySelector("[data-ev-dl]").innerHTML=dl.length?dl.slice().sort().map(function(x){return '<span class="pill" style="display:inline-flex;gap:.3rem;align-items:center">'+esc(fmtISO(x))+' <button type="button" data-ev-drm="'+esc(x)+'" aria-label="Tirar '+esc(fmtISO(x))+'" style="border:0;background:none;cursor:pointer;font-weight:900">✕</button></span>';}).join(""):'<span class="help" style="margin:0">Escolha as outras datas e toque em “Incluir data”.</span>';}
     d.addEventListener("change",function(e){if(e.target.id==="ev_d") fill();else tg();});
     d.addEventListener("click",function(e){if(e.target.closest("[data-ev-dadd]")){var x=d.querySelector("#ev_dx").value;if(!x){toast("Escolha a data.","error");return;}if(x!==d.querySelector("#ev_d").value&&dl.indexOf(x)<0) dl.push(x);d.querySelector("#ev_dx").value="";tg();return;}
@@ -11594,7 +11600,13 @@ function evForm(iso,r,draw){r=r||{};iso=iso||r.date||(r.dates&&r.dates[0])||nfTo
       else if(k==="yearly"){o.kind="yearly";o.mmdd=dt.slice(5);}
       else{o.kind="range";o.date=dt;o.end=d.querySelector("#ev_re").value;var w=d.querySelector("#ev_rw").value;o.onlyWd=w===""?"":+w;if(!o.end||o.end<o.date){toast("Informe até quando (depois da data inicial).","error");return;}}
       if(u&&/^(weekly|nth|monthday)$/.test(o.kind)){if(u<dt){toast("O “repetir até” precisa ser depois da data.","error");return;}o.until=u;}
-      if(isNew) C.rules.push(o);save();d._dirty=false;d._allowClose=true;d.close();draw&&draw();toast("Evento salvo: "+ccRepeatLabel(o)+".","success");}
+      var fxOn=d.querySelector("#ev_fx").checked&&/^(weekly|nth|monthday)$/.test(o.kind),fxr=fxOn?d.querySelector("#ev_fxr").value:"";
+      if(fxOn){o.fixed=true;o.from=dt;delete o.until;var B=ccBase(),cut=ccAddDays(dt,-1);
+        var endIn=function(rules,svcU){if(!fxr) return rules;var pp=fxr.split(":"),id=pp.slice(1).join(":");if(pp[0]==="svc"){svcU[id]=cut;return rules;}return rules.filter(function(x){if(x.id!==id) return true;if(x.from&&x.from>=dt) return false;x.until=cut;return true;});};
+        C.svcUntil=C.svcUntil||{};C.rules=endIn(C.rules,C.svcUntil);B.svcUntil=B.svcUntil||{};B.rules=endIn(B.rules,B.svcUntil);
+        B.rules=B.rules.filter(function(x){return x.id!==o.id;});B.rules.push(clone(o));ccBaseSave(B);}
+      else if(o.fixed&&!d.querySelector("#ev_fx").checked){delete o.fixed;var B2=state.church.ccFixosBase;if(B2){B2.rules=B2.rules.filter(function(x){return x.id!==o.id;});}}
+      if(isNew) C.rules.push(o);save();d._dirty=false;d._allowClose=true;d.close();draw&&draw();toast((fxOn?"📌 Culto fixo salvo: ":"Evento salvo: ")+ccRepeatLabel(o)+".","success");}
     d._saveFn=doSave;d.querySelector("#ev_ok").addEventListener("click",doSave);fill();});}
 
 /* ---- relatório: calendário de cultos do mês ---- */
@@ -11620,15 +11632,16 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden) set
 /* ---- resetar ---- */
 function ceReset(ym,draw){var P=cePerms();if(!P.cc&&!P.es){toast("Somente quem edita o calendário ou a escala pode resetar.","error");return;}
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">♻️ Resetar</div><p class="help" style="margin:0">Escolha o que voltar ao início. Sempre pedimos confirmação antes.</p>'+
-    (P.cc?'<button class="btn-soft" data-rs="cc">📅 Calendário de cultos — voltar aos cultos fixos pré-cadastrados</button>':"")+
+    (P.cc?'<button class="btn-soft" data-rs="cc">📅 Calendário de cultos — voltar aos cultos fixos pré-cadastrados</button>'+(state.church.ccFixosBase?'<div class="help" style="margin:0">📌 Cultos fixos que você criou: '+esc(state.church.ccFixosBase.rules.filter(function(x){return x.fixed;}).map(function(x){return x.title;}).join(", ")||"nenhum")+'</div><button class="btn-soft btn-sm" data-rs="ccorig">↩️ Voltar ao padrão original da igreja</button>':""):"")+
     (P.es?'<button class="btn-soft" data-rs="esm">🗓️ Escala de obreiros de '+esc(MESES_F[ym.m]+"/"+ym.y)+'</button><button class="btn-soft" data-rs="esa">🗓️ Escala de obreiros inteira (todos os meses)</button>':"")+
     '<div class="card" style="display:grid;gap:.4rem;padding:.7rem"><b>📆 Dias específicos</b><div class="safe-grid-sm"><div><label class="lbl" for="rs_a">De</label><input class="fld" type="date" id="rs_a"></div><div><label class="lbl" for="rs_b">Até (opcional)</label><input class="fld" type="date" id="rs_b"></div></div>'+
     (P.cc?'<label style="display:flex;gap:.45rem;align-items:center;font-size:.88rem"><input type="checkbox" id="rs_c" checked style="width:20px;height:20px"> Eventos do calendário nesses dias (volta aos cultos fixos)</label>':"")+
     (P.es?'<label style="display:flex;gap:.45rem;align-items:center;font-size:.88rem"><input type="checkbox" id="rs_e" checked style="width:20px;height:20px"> Escala de obreiros nesses dias</label>':"")+
-    '<button class="btn-danger btn-sm" data-rs="days">♻️ Resetar esses dias</button></div></div>',function(d){
+    '<button class="btn-danger btn-sm" data-rs="days">♻️ Resetar esses dias</button></div></div>',function(d){d._noDirty=true;d._dirty=false;
     d.addEventListener("click",function(e){var b=e.target.closest("[data-rs]");if(!b) return;var k=b.getAttribute("data-rs"),E=escData(),C=ccData();
       var done=function(msg){save();d._dirty=false;d._allowClose=true;d.close();draw&&draw();toast(msg,"success");};
-      if(k==="cc") openConfirm("Apagar tudo o que foi cadastrado ou alterado no calendário de cultos e voltar aos cultos fixos pré-cadastrados?",function(){C.rules=clone(CC_FIXOS);C.skipSvc={};C.svcUntil={};done("Calendário de cultos voltou ao padrão.");});
+      if(k==="cc") openConfirm("Apagar tudo o que foi cadastrado ou alterado no calendário de cultos e voltar aos cultos fixos pré-cadastrados?",function(){var B=ccBase();C.rules=clone(B.rules);C.skipSvc={};C.svcUntil=clone(B.svcUntil||{});done("Calendário de cultos voltou aos cultos fixos pré-cadastrados.");});
+      if(k==="ccorig") openConfirm("Voltar ao padrão original da igreja? Os cultos fixos que você criou deixam de ser pré-cadastrados e o calendário volta ao original.",function(){delete state.church.ccFixosBase;C.rules=clone(CC_FIXOS);C.skipSvc={};C.svcUntil={};done("Calendário voltou ao padrão original.");});
       if(k==="esm") openConfirm("Apagar a escala de obreiros de "+MESES_F[ym.m]+"/"+ym.y+"?",function(){var pre=ym.y+"-"+String(ym.m+1).padStart(2,"0");Object.keys(E.days).forEach(function(iso){if(iso.slice(0,7)===pre) delete E.days[iso];});done("Escala de "+MESES_F[ym.m]+" apagada.");});
       if(k==="esa") openConfirm("Apagar a escala de obreiros de TODOS os meses? As atribuições continuam.",function(){E.days={};done("Escala de obreiros apagada.");});
       if(k==="days"){var a=d.querySelector("#rs_a").value,z=d.querySelector("#rs_b").value||a,wc=(d.querySelector("#rs_c")||{}).checked,we=(d.querySelector("#rs_e")||{}).checked;if(!a){toast("Escolha o dia.","error");return;}if(z<a){toast("O “até” precisa ser depois do “de”.","error");return;}if(!wc&&!we){toast("Marque o que resetar.","error");return;}
@@ -11642,7 +11655,7 @@ function cePrint(ym){var P=cePerms(),nm=MESES_F[ym.m]+"/"+ym.y,n2=MESES_F[(ym.m+
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🖨️ Imprimir — '+esc(nm)+'</div>'+
     '<button class="btn-main" data-pp="cc">📅 Calendário de cultos do mês</button>'+
     (P.vEsc?'<b style="font-size:.9rem;margin-top:.3rem">🗓️ Escala de obreiros</b><button class="btn-soft" data-pp="full">Folha inteira — A4 paisagem</button><button class="btn-soft" data-pp="same">Escala dupla — A4 retrato (2 cópias de '+esc(nm)+')</button><button class="btn-soft" data-pp="next">Escala dupla — A4 retrato ('+esc(nm)+" + "+esc(n2)+')</button>':"")+
-    '<p class="help" style="margin:0">Na visualização, toque em <b>⚙️ Ajustes</b> para mudar margens, letra, espaçamento e colunas.</p></div>',function(d){
+    '<p class="help" style="margin:0">Na visualização, toque em <b>⚙️ Ajustes</b> para mudar margens, letra, espaçamento e colunas.</p></div>',function(d){d._noDirty=true;d._dirty=false;
     d.addEventListener("click",function(e){var b=e.target.closest("[data-pp]");if(!b) return;var k=b.getAttribute("data-pp");d._allowClose=true;d.close();
       if(k==="cc") ccMonthReport(ym.y,ym.m);else if(k==="full") escReport(ym.y,ym.m);else escPrint2(ym.y,ym.m,k);});});}
 
@@ -11652,8 +11665,8 @@ A.cultEsc=function(view){var P=cePerms(),now=new Date(),ym={y:now.getFullYear(),
     (P.vEsc?'<div role="group" aria-label="O que mostrar" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem"><button type="button" data-cv="cultos">📅 Cultos</button><button type="button" data-cv="escala">🗓️ Escala</button><button type="button" data-cv="ambos">📋 Ambos</button></div>':"")+
     '<div data-ce></div><div style="display:flex;gap:.35rem;flex-wrap:wrap">'+(P.cc?'<button class="btn-main btn-sm" data-ce-a="add" style="width:auto">➕ Cadastrar evento</button>':"")+'<button class="btn-soft btn-sm" data-ce-a="print" style="width:auto">🖨️ Imprimir</button>'+(P.cc||P.es?'<button class="btn-soft btn-sm" data-ce-a="reset" style="width:auto">♻️ Resetar</button>':"")+
     (P.cc?'<button class="btn-soft btn-sm" data-ce-a="rules" style="width:auto">📋 O que se repete</button>':"")+(P.es?'<button class="btn-soft btn-sm" data-ce-a="fill" style="width:auto">⚡ Puxar cultos para a escala</button><button class="btn-soft btn-sm" data-ce-a="funcs" style="width:auto">🏷️ Atribuições</button>':"")+(P.vEsc?'<button class="btn-soft btn-sm" data-ce-a="wa" style="width:auto">📤 Escala no WhatsApp</button>':"")+"</div>"+
-    '<p class="help" style="margin:0">Toque num dia para ver'+(P.cc||P.es?", editar o culto ou escalar":"")+'. Os cultos fixos acontecem em todas as semanas do mês, inclusive na 5ª semana. Quem estiver escalado recebe 3 lembretes no dia, antes do horário do culto.</p></div>',function(d){
-    d.classList.add("dz-dialog");var box=d.querySelector("[data-ce]");
+    '<p class="help" style="margin:0">Toque num dia para ver'+(P.cc||P.es?", editar o culto ou escalar":"")+'. Os cultos fixos acontecem em todas as semanas do mês, inclusive na 5ª semana. Quem estiver escalado recebe 3 lembretes no dia, antes do horário do culto.</p><button class="btn-main" data-ce-close>✅ Salvar alterações e fechar</button></div>',function(d){
+    d.classList.add("dz-dialog");d._noDirty=true;d._dirty=false;var box=d.querySelector("[data-ce]");
     function draw(){var E=escData();d.querySelectorAll("[data-cv]").forEach(function(b){var on=b.getAttribute("data-cv")===view;b.className=on?"btn-main btn-sm":"btn-soft btn-sm";b.setAttribute("aria-pressed",on?"true":"false");});
       var first=new Date(ym.y,ym.m,1),dim=new Date(ym.y,ym.m+1,0).getDate(),pad=first.getDay(),today=nfToday();
       var h='<div style="display:flex;align-items:center;justify-content:space-between;gap:.4rem"><button class="btn-soft btn-sm" data-ce-m="-1" aria-label="Mês anterior" style="width:auto">‹</button><b style="font-size:1rem">'+esc(MESES_F[ym.m]+" de "+ym.y)+'</b><button class="btn-soft btn-sm" data-ce-m="1" aria-label="Próximo mês" style="width:auto">›</button></div><div class="cc-grid">'+["D","S","T","Q","Q","S","S"].map(function(x){return '<div class="cc-h">'+x+"</div>";}).join("");
@@ -11670,11 +11683,11 @@ A.cultEsc=function(view){var P=cePerms(),now=new Date(),ym={y:now.getFullYear(),
         '<div class="card" style="display:grid;gap:.3rem;padding:.65rem;border-left:4px solid #2563eb"><b>⛪ Cultos e eventos</b>'+(EV.length?EV.map(function(e){return '<div style="font-size:.9rem"><b class="'+ccTitleClass(e.title)+'">'+esc(e.title)+"</b>"+(e.time?" — "+esc(ccSpan(e.time,e.timeEnd)):"")+(e.place?' <span class="help" style="margin:0">📍 '+esc(e.place)+"</span>":"")+(e.rule&&e.rule.vis&&e.rule.vis.k!=="todos"?' <span class="help" style="margin:0">👁 '+esc(ccVisLabel(e.rule.vis))+"</span>":"")+"</div>";}).join(""):'<span class="help" style="margin:0">Nada cadastrado.</span>')+
           (P2.cc?'<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-ds="cc" style="width:auto">✏️ Editar, transferir ou cancelar</button><button class="btn-soft btn-sm" data-ds="add" style="width:auto">➕ Cadastrar evento neste dia</button></div>':"")+"</div>"+
         (P2.vEsc?'<div class="card" style="display:grid;gap:.3rem;padding:.65rem;border-left:4px solid #16a34a"><b>🗓️ Escala de obreiros</b>'+(ES.length?ES.map(function(en){var dp=escDeptObj(en);return '<div style="font-size:.88rem"><b>'+esc(en.title)+(en.time?" — "+esc(en.time):"")+"</b>"+F.filter(function(f){return en.roles&&en.roles[f];}).map(function(f){return "<br>"+esc(f)+": "+esc(escName(en.roles[f]));}).join("")+(dp?"<br>🎤 Louvor: "+esc(deptShortName(dp)):"")+"</div>";}).join(""):'<span class="help" style="margin:0">Ninguém escalado neste dia.</span>')+
-          (P2.es?'<button class="btn-main btn-sm" data-ds="es" style="width:auto">🗓️ '+(ES.length?"Editar a escala":"Escalar este dia")+"</button>":"")+"</div>":"")+"</div>",function(s){
+          (P2.es?'<button class="btn-main btn-sm" data-ds="es" style="width:auto">🗓️ '+(ES.length?"Editar a escala":"Escalar este dia")+"</button>":"")+"</div>":"")+"</div>",function(s){s._noDirty=true;s._dirty=false;
         s.addEventListener("click",function(e){var b=e.target.closest("[data-ds]");if(!b) return;var k=b.getAttribute("data-ds");s._allowClose=true;s.close();
           var redo=function(){draw();};
           if(k==="cc") ccToolsFor(redo).dayDlg(iso);if(k==="add") evForm(iso,null,redo);if(k==="es") escToolsFor(redo).dayDlg(iso);});});}
-    d.addEventListener("click",function(e){var b=e.target.closest("[data-ce-m],[data-ce-day],[data-cv],[data-ce-a]");if(!b) return;
+    d.addEventListener("click",function(e){if(e.target.closest("[data-ce-close]")){try{save();}catch(x){}d._dirty=false;d._guard=null;d._allowClose=true;d.close();toast("✅ Calendário salvo e publicado.","success");return;}var b=e.target.closest("[data-ce-m],[data-ce-day],[data-cv],[data-ce-a]");if(!b) return;
       if(b.hasAttribute("data-cv")){view=b.getAttribute("data-cv");draw();return;}
       if(b.hasAttribute("data-ce-m")){ym.m+=+b.getAttribute("data-ce-m");if(ym.m<0){ym.m=11;ym.y--;}if(ym.m>11){ym.m=0;ym.y++;}draw();return;}
       if(b.hasAttribute("data-ce-day")){daySheet(b.getAttribute("data-ce-day"));return;}
@@ -11684,7 +11697,7 @@ A.cultEsc=function(view){var P=cePerms(),now=new Date(),ym={y:now.getFullYear(),
       if(a==="reset") ceReset(ym,draw);
       if(a==="rules") ccToolsFor(draw).rulesList();
       if(a==="funcs") escToolsFor(draw).funcs();
-      if(a==="wa"){var T=escMonthText(ym.y,ym.m);if(!T.length){toast("Nenhuma escala neste mês.","error");return;}window.open(waShareUrl("🗓️ *Escala de obreiros — "+MESES_F[ym.m]+" de "+ym.y+"*\n\n"+T.join("\n\n")+"\n\n— "+((state.church||{}).name||"")),"_blank","noopener");}
+      if(a==="wa"){if(!escMonthText(ym.y,ym.m).length){toast("Nenhuma escala neste mês.","error");return;}escShareImg(ym.y,ym.m);}
       if(a==="fill"){var dim=new Date(ym.y,ym.m+1,0).getDate(),n=0;for(var dd=1;dd<=dim;dd++){var iso=ccIso(new Date(ym.y,ym.m,dd)),L=E.days[iso]=E.days[iso]||[];try{ccEvents(iso,true).forEach(function(ev){if(EBD_RE.test(ev.title)) return;if(!L.some(function(en){return en.title===ev.title&&en.time===ev.time;})) L.push({id:"es"+Date.now()+"_"+(n++),title:ev.title,time:ev.time||"",roles:{},dept:""});});}catch(x){}if(!L.length) delete E.days[iso];}
         save();draw();toast(n?n+" culto(s)/trabalho(s) puxados para a escala. Agora é só escalar.":"Os cultos do mês já estão na escala.","success");}});
     /* ao fechar, garante que tudo foi salvo e publicado */
@@ -11693,6 +11706,48 @@ A.cultEsc=function(view){var P=cePerms(),now=new Date(),ym={y:now.getFullYear(),
 A.cultCal=function(){A.cultEsc(cePerms().vEsc?"ambos":"cultos");};
 A.escala=function(){A.cultEsc("escala");};
 TOOL_CATALOG.forEach(function(t){if(t.k==="cultcal"){t.t="Calendário de cultos e escala";t.s="Cultos, eventos e escala de obreiros num só lugar";}if(t.k==="escala"){t.t="Escala de obreiros";t.s="Abre o calendário unificado na escala";}});
+
+/* ===== v10.3 — louvor: grupos que não são departamentos (ex.: Círculo de Oração) + escala do mês em imagem paisagem ===== */
+function escLouvorExtra(){var E=escData();if(!Array.isArray(E.louvorExtra)) E.louvorExtra=["Círculo de Oração"];return E.louvorExtra;}
+function escLxName(id){return String(id||"").indexOf("lx:")===0?String(id).slice(3):"";}
+/* imagem paisagem da escala: logo, título e células de tamanho padrão */
+function escImgPages(y,m){var E=escData(),F=E.funcs,dim=new Date(y,m+1,0).getDate(),rows=[];for(var dd=1;dd<=dim;dd++){var iso=ccIso(new Date(y,m,dd));(E.days[iso]||[]).forEach(function(en){rows.push({iso:iso,en:en});});}
+  var PER=14,pages=[];for(var i=0;i<rows.length;i+=PER) pages.push(rows.slice(i,i+PER));if(!pages.length) pages.push([]);
+  var lgSrc=state.church.logoUrl?imgSrc(state.church.logoUrl):"";
+  return loadImg(lgSrc).then(function(logo){var acc=(theme()&&theme().hex)||"#4a5d78",dark=hexMix(acc,"#000000",.45);
+    return pages.map(function(rs,pi){var W=2400,HEAD=250,TH=86,RH=84,FOOT=64,H=HEAD+TH+RH*Math.max(rs.length,1)+FOOT+40;if(H<W/1.6) H=Math.round(W/1.6);
+      var cv=document.createElement("canvas");cv.width=W;cv.height=H;var g=cv.getContext("2d");
+      g.fillStyle="#ffffff";g.fillRect(0,0,W,H);
+      var gr=g.createLinearGradient(0,0,W,0);gr.addColorStop(0,dark);gr.addColorStop(1,acc);g.fillStyle=gr;g.fillRect(0,0,W,HEAD-30);
+      if(logo){var lh=170,lw=Math.min(300,logo.width*lh/logo.height);g.fillStyle="#ffffff";g.beginPath();if(g.roundRect) g.roundRect(40,20,lw+30,lh+20,24);else g.rect(40,20,lw+30,lh+20);g.fill();g.drawImage(logo,55,30,lw,lh);}
+      g.fillStyle="#ffffff";g.textAlign="center";g.textBaseline="middle";g.font="800 44px Arial, Helvetica, sans-serif";g.fillText(String(state.church.name||"").slice(0,70),W/2+90,72);
+      g.font="900 64px Arial, Helvetica, sans-serif";g.fillText("ESCALA DE OBREIROS — "+MESES_F[m].toUpperCase()+" DE "+y,W/2+90,150);
+      if(pages.length>1){g.font="700 30px Arial";g.textAlign="right";g.fillText("Parte "+(pi+1)+" de "+pages.length,W-40,196);g.textAlign="center";}
+      var X0=40,TW=W-80,cols=[9,19].concat(F.map(function(){return 72/(F.length+1);})).concat([72/(F.length+1)]),xs=[X0];cols.forEach(function(c){xs.push(xs[xs.length-1]+TW*c/100);});
+      var heads=["Data","Culto / trabalho"].concat(F).concat(["Louvor"]),y0=HEAD;
+      function cell(txt,x,yy,w,h,opt){opt=opt||{};var fs=opt.fs||30,min=opt.min||17,pad=10,lines;txt=String(txt||"");
+        do{g.font=(opt.bold?"800 ":"500 ")+fs+"px Arial, Helvetica, sans-serif";lines=wrapLines(g,txt,w-pad*2).map(function(l){return l.t;});if(lines.length*fs*1.12<=h-pad*1.2&&lines.every(function(l){return g.measureText(l).width<=w-pad*2;})) break;fs-=1;}while(fs>min);
+        var maxL=Math.max(1,Math.floor((h-pad)/(fs*1.12)));if(lines.length>maxL){lines=lines.slice(0,maxL);var lt=lines[maxL-1];while(lt.length&&g.measureText(lt+"…").width>w-pad*2) lt=lt.slice(0,-1);lines[maxL-1]=lt+"…";}
+        g.fillStyle=opt.color||"#1c1917";g.textAlign="center";g.textBaseline="middle";var lh=fs*1.12,st=yy+h/2-(lines.length-1)*lh/2;lines.forEach(function(l,k){g.fillText(l,x+w/2,st+k*lh);});}
+      g.fillStyle=hexMix(acc,"#ffffff",.82);g.fillRect(X0,y0,TW,TH);
+      heads.forEach(function(hd,k){cell(String(hd).toUpperCase(),xs[k],y0,xs[k+1]-xs[k],TH,{bold:true,fs:24,min:15,color:dark});});
+      rs.forEach(function(x,ri){var yy=y0+TH+ri*RH;if(ri%2){g.fillStyle="#f7f7f5";g.fillRect(X0,yy,TW,RH);}var wd=ccDate(x.iso).getDay(),red=wd===0||ccHoliday(x.iso),dp=escDeptObj(x.en);
+        var vals=[fmtISO(x.iso).slice(0,5)+" "+CC_WD[wd].slice(0,3),x.en.title+(x.en.time?" "+x.en.time:"")].concat(F.map(function(f){return escName((x.en.roles||{})[f]);})).concat([dp?dp.name:""]);
+        vals.forEach(function(v,k){cell(v,xs[k],yy,xs[k+1]-xs[k],RH,{bold:k<2,color:k===0&&red?"#b91c1c":"#1c1917"});});});
+      if(!rs.length){g.font="600 34px Arial";g.fillStyle="#57534e";g.textAlign="center";g.fillText("Nenhuma escala cadastrada neste mês.",W/2,y0+TH+RH/2);}
+      var yEnd=y0+TH+RH*Math.max(rs.length,1);g.strokeStyle="#a8a29e";g.lineWidth=2;
+      for(var r2=0;r2<=Math.max(rs.length,1)+1;r2++){var yy2=r2===0?y0:y0+TH+RH*(r2-1);g.beginPath();g.moveTo(X0,yy2);g.lineTo(X0+TW,yy2);g.stroke();}
+      xs.forEach(function(xx){g.beginPath();g.moveTo(xx,y0);g.lineTo(xx,yEnd);g.stroke();});
+      g.fillStyle="#78716c";g.font="500 26px Arial";g.textAlign="center";g.fillText("Deus abençoe o seu serviço! • "+String(state.church.name||""),W/2,H-FOOT/2-10);
+      return cv;});});}
+function escShareImg(y,m){toast("Gerando a imagem da escala…");
+  escImgPages(y,m).then(function(cvs){var base="Escala-obreiros-"+MESES_F[m]+"-"+y,fn=function(i){return base+(cvs.length>1?"-parte"+(i+1):"")+".jpg";},txt="🗓️ *Escala de obreiros — "+MESES_F[m]+" de "+y+"*\n— "+((state.church||{}).name||"");
+    openDialog('<div style="padding:1rem .9rem 1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">📤 Escala de '+esc(MESES_F[m]+"/"+y)+' em imagem</div><div data-ei style="display:grid;gap:.5rem"></div><button class="btn-main" data-ei-sh style="background:#16a34a;border-color:#16a34a">📲 Compartilhar no WhatsApp</button><button class="btn-soft" data-ei-dl>⬇️ Baixar imagem'+(cvs.length>1?"ns":"")+'</button><button class="btn-soft btn-sm" data-ei-tx style="width:auto">Enviar só o texto</button></div>',function(d){
+      d._noDirty=true;d._dirty=false;var box=d.querySelector("[data-ei]");cvs.forEach(function(cv){var im=document.createElement("img");im.src=cv.toDataURL("image/jpeg",.9);im.alt="Escala de obreiros";im.style.cssText="width:100%;border:1px solid #e7e5e4;border-radius:10px";box.appendChild(im);});
+      function dl(){cvs.forEach(function(cv,i){var a=document.createElement("a");a.href=cv.toDataURL("image/jpeg",.92);a.download=fn(i);document.body.appendChild(a);a.click();a.remove();});}
+      d.querySelector("[data-ei-dl]").addEventListener("click",dl);
+      d.querySelector("[data-ei-tx]").addEventListener("click",function(){var T=escMonthText(y,m);window.open(waShareUrl("🗓️ *Escala de obreiros — "+MESES_F[m]+" de "+y+"*\n\n"+T.join("\n\n")+"\n\n— "+((state.church||{}).name||"")),"_blank","noopener");});
+      d.querySelector("[data-ei-sh]").addEventListener("click",function(){Promise.all(cvs.map(function(cv,i){return ebdCardFile(cv,fn(i));})).then(function(files){if(navigator.canShare&&navigator.canShare({files:files})) navigator.share({files:files,text:txt}).catch(function(){});else{dl();window.open(waShareUrl(txt),"_blank","noopener");toast("Imagem baixada: anexe-a na conversa do WhatsApp que abriu.");}});});});});}
 
 A.homeOpen=function(el){
   ui.homeSec=el.getAttribute("data-id");
@@ -14833,7 +14888,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.1";var APP_BUILD=1796611693732;
+var APP_VERSION="10.3";var APP_BUILD=1796617001008;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
