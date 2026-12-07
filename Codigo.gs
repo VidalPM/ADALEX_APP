@@ -1,207 +1,89 @@
 /**
- * ADALEX DIGITAL - servidor do Web App (Google Apps Script)
- * Igreja Evangelica Assembleia de Deus - Alexandra
+ * ADALEX DIGITAL - Igreja Conectada — servidor do Web App (Google Apps Script).
+ * Serve para qualquer app criado a partir da "Base para Apps" (quartel, igreja, órgão, seção...).
  *
- * Como funciona
- * - Todos os dados do app ficam em UM arquivo JSON no Google Drive de quem publicou,
- *   dentro da pasta PASTA_DADOS. Quem abre o link recebe sempre a versao mais recente.
- * - "Publicar para todos" (Painel Gestor) grava nesse arquivo. O servidor confere a senha:
- *   so a senha master ou a senha pessoal de quem tem acesso ao Painel Gestor podem publicar.
- * - CPFs e senhas ficam guardados protegidos (codigo irreversivel), como no GitHub.
- * - Pedidos de oracao e decisoes enviados pelo app vao para um arquivo PRIVADO
- *   (ARQ_REGISTROS), que so o administrador carrega, com senha, na aba Registros.
+ * Todos os dados ficam em UM ÚNICO arquivo JSON no Google Drive de quem publicou o app,
+ * dentro da pasta PASTA_DADOS. Quem acessa pelo link nunca recebe acesso direto ao arquivo:
+ * tudo passa por este script, que confere login e senha no servidor.
  *
- * Programacao e design: Claude AI - Creditos: Cooperador Edson Vidal
+ * >>> ANTES DE PUBLICAR, TROQUE O CÓDIGO DE RECUPERAÇÃO ABAIXO <<<
+ * Ele é usado no botão "🆘 Restaurar acesso" da tela de login. Só quem tem acesso a
+ * este editor do Apps Script consegue vê-lo.
  */
+const CODIGO_RECUPERACAO = 'TROQUE-ESTE-CODIGO';
 
-/* ===================== CONFIGURACOES ===================== */
-const PASTA_DADOS   = 'ADALEX_DIGITAL_DADOS';   // pasta criada no seu Google Drive
-const ARQ_DADOS     = 'adalex_dados.json';      // dados publicos do app (CPFs/senhas protegidos)
-const ARQ_REGISTROS = 'adalex_registros.json';  // pedidos de oracao e decisoes (privado)
-const ARQ_APP       = 'Index.html';
-const ARQ_MANT      = 'adalex_mantenedores.json'; // ofertas mensais dos mantenedores do app (so o servidor le)
-const ARQ_PINS      = 'adalex_senhas_pessoais.json'; // senhas pessoais de 4 digitos (so o servidor le)
-const ARQ_PRIVADO   = 'adalex_privado.json';     // matriculas da EBD e rol de dizimistas (privado)             // o aplicativo, enviado para a pasta do Drive
-const DIAS_BACKUP   = 30;                       // copias diarias mantidas na pasta
-const MAX_REGISTROS = 3000;
+const PASTA_DADOS = 'ADALEX_DIGITAL_DADOS';      // troque o nome se for publicar mais de um app na mesma conta
+const NOME_ARQUIVO = 'adalex_digital_banco.json';
+const DIAS_BACKUP = 30;          // cópias diárias mantidas na pasta
+const SESSAO_SEG = 6 * 60 * 60;  // sessão de login: 6 horas (renovada a cada uso)
 
-
-/* Opcional: e-mail que recebe um aviso a cada pedido de oracao/decisao (deixe '' para nao enviar). */
-const EMAIL_AVISO = '';
-
-/* Recuperacao: se esquecer a senha master, escreva uma nova aqui, execute a funcao
-   redefinirSenhaMaster() pelo editor (\u25b6 Executar) e depois apague a senha daqui. */
-const NOVA_SENHA_MASTER = '';
-
-/* Nao altere: precisa ser igual ao do aplicativo (protecao de CPFs e senhas). */
-const HASH_SALT = 'adalex-ad-alexandra-v1';
-const HASH_ROUNDS = 3000;
-
-/* ===================== PAGINA ===================== */
-/* O link abre uma pagina leve que busca o app e os dados pelo google.script.run
-   e monta tudo no navegador. Assim o Google n\u00e3o precisa servir um HTML gigante. */
-const RX_BLOCO = /\/\*__CUSTOM_STATE_START__\*\/[\s\S]*?\/\*__CUSTOM_STATE_END__\*\//;
-const RX_FIM = /<!--ADALEX_FIM:(\d+)-->\s*$/;
-
-/* Le o aplicativo: de preferencia o Index.html enviado para a pasta do Drive
-   (upload n\u00e3o corta nada); se n\u00e3o houver, o arquivo Index colado no projeto. */
-function lerIndex_() {
-  let t = null, origem = '';
-  const f = arquivo_(ARQ_APP);
-  if (f) {
-    if (String(f.getMimeType()).indexOf('google-apps') >= 0) {
-      return { erro: 'O arquivo <b>' + ARQ_APP + '</b> da pasta ' + PASTA_DADOS + ' foi convertido para Documento Google. Apague-o e envie de novo (sem converter).' };
-    }
-    t = f.getBlob().getDataAsString('UTF-8'); origem = 'Drive';
-  } else {
-    try { t = HtmlService.createHtmlOutputFromFile('Index').getContent(); origem = 'projeto'; } catch (err) {}
-  }
-  if (!t) return { erro: 'Envie o arquivo <b>' + ARQ_APP + '</b> para a pasta <b>' + PASTA_DADOS + '</b> do seu Google Drive (Novo \u2192 Upload de arquivo).' };
-  const m = t.match(RX_FIM);
-  if (!m) return { erro: 'O arquivo <b>' + ARQ_APP + '</b> (' + origem + ', ' + t.length + ' caracteres) est\u00e1 incompleto ou \u00e9 uma vers\u00e3o antiga. ' +
-    (origem === 'projeto' ? 'Em vez de colar no editor, envie o Index.html para a pasta <b>' + PASTA_DADOS + '</b> do Drive.' : 'Apague-o da pasta e envie de novo.') };
-  const corpo = t.slice(0, m.index).replace(/\r\n?/g, '\n');
-  const esperado = Number(m[1]);
-  if (Math.abs(corpo.length - esperado) > 2) {
-    return { erro: 'O arquivo <b>' + ARQ_APP + '</b> (' + origem + ') est\u00e1 com partes faltando (' + corpo.length + ' de ' + esperado + ' caracteres). Envie de novo.' };
-  }
-  if (!RX_BLOCO.test(corpo)) return { erro: 'O arquivo <b>' + ARQ_APP + '</b> n\u00e3o \u00e9 o do ADALEX.' };
-  return { html: corpo, origem: origem };
-}
-
-/* Dados da igreja: arquivo do Drive; na primeira vez, copia os que vieram no Index. */
-function lerDadosTxt_(indexHtml) {
-  let txt = lerTxt_(ARQ_DADOS);
-  if (txt) return txt;
-  const m = (indexHtml || '').match(/\/\*__CUSTOM_STATE_START__\*\/var EMBEDDED_STATE=([\s\S]*?);\/\*__CUSTOM_STATE_END__\*\//);
-  if (!m || m[1].trim() === 'null') return null;
+/* ===================== PÁGINA ===================== */
+function doGet() {
+  let titulo = 'ADALEX DIGITAL - Igreja Conectada';
   try {
-    const o = JSON.parse(m[1]);
-    o.submissions = [];
-    txt = JSON.stringify(o);
-    gravarTxt_(ARQ_DADOS, txt);
-    return txt;
-  } catch (err) { return null; }
-}
-
-function paginaAviso_(titulo, linhas) {
-  const h = '<!DOCTYPE html><html><head><meta charset="utf-8"></head>' +
-    '<body style="font:16px/1.5 system-ui,sans-serif;background:#f3f6f8;color:#1d2b36;padding:24px">' +
-    '<div style="max-width:640px;margin:auto;background:#fff;border:1px solid #d8e1e8;border-radius:14px;padding:22px">' +
-    '<h2 style="margin-top:0">\u26a0\ufe0f ' + titulo + '</h2><ul>' + linhas.map(function (l) { return '<li>' + l + '</li>'; }).join('') +
-    '</ul><p style="opacity:.7">Depois de corrigir, salve e atualize esta p\u00e1gina.</p></div></body></html>';
-  return HtmlService.createHtmlOutput(h).setTitle('ADALEX Digital').addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-}
-
-function doGet(e) {
-  if (e && e.parameter && e.parameter.api) return apiGet_(e.parameter.api);
-  const ix = lerIndex_();
-  if (ix.erro) return paginaAviso_('O aplicativo ainda n\u00e3o est\u00e1 completo no Apps Script', [ix.erro]);
-  const txt = lerDadosTxt_(ix.html);
-  if (!txt) return paginaAviso_('Faltam os dados da igreja', ['O Index.html colado n\u00e3o tem os dados embutidos e n\u00e3o h\u00e1 <b>' + ARQ_DADOS + '</b> na pasta <b>' + PASTA_DADOS + '</b> do Drive.']);
-
-  let titulo = 'ADALEX Digital';
-  try { const o = JSON.parse(txt); if (o && o.church && o.church.name) titulo = o.church.name; } catch (err) {
-    return paginaAviso_('Arquivo de dados danificado', ['Apague o arquivo <b>' + ARQ_DADOS + '</b> da pasta ' + PASTA_DADOS + ' e abra o link de novo.']);
-  }
-  const cfg = {
-    url: ScriptApp.getService().getUrl() || '',
-    page: String((e && e.parameter && e.parameter.pagina) || '').replace(/[^\w-]/g, '')
-  };
-  const t = HtmlService.createTemplate(CARREGADOR_);
-  t.cfg = JSON.stringify(cfg).replace(/</g, '\\u003c');
-  return t.evaluate()
+    const db = lerDb_();
+    if (db && db.config && db.config.titulo) titulo = db.config.titulo;
+  } catch (e) {}
+  return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle(titulo)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-/* Chamadas feitas pela pagina leve. */
-function appCodigo() {
-  const ix = lerIndex_();
-  if (ix.erro) throw new Error(ix.erro.replace(/<[^>]+>/g, ''));
-  return ix.html.replace(RX_BLOCO, '/*__CUSTOM_STATE_START__*/var EMBEDDED_STATE=null;/*__CUSTOM_STATE_END__*/');
-}
-function appDados() {
-  return lerTxt_(ARQ_DADOS) || 'null';
-}
-
-const CARREGADOR_ = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><base target="_top">' +
-  '<style>body{margin:0;background:#eef3f6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#24323d}' +
-  '#adxLoad{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}' +
-  '#adxLoad .sp{width:42px;height:42px;border-radius:50%;border:4px solid #c9d6df;border-top-color:#4a7a96;animation:r 1s linear infinite}' +
-  '@keyframes r{to{transform:rotate(360deg)}}#adxLoad button{padding:10px 18px;border-radius:10px;border:1px solid #9fb4c2;background:#fff;font-size:15px}</style></head>' +
-  '<body><div id="adxLoad"><div class="sp"></div><div><b>ADALEX Digital</b><br><small>Carregando o aplicativo\u2026</small></div></div>' +
-  '<script>(function(){' +
-  'var CFG=<?!= cfg ?>;var codigo=null,dados=null,parou=false;' +
-  'function erro(m){if(parou)return;parou=true;var d=document.getElementById("adxLoad")||document.body.appendChild(document.createElement("div"));d.id="adxLoad";' +
-  'd.innerHTML="<div><b>N\\u00e3o foi poss\\u00edvel abrir o aplicativo.</b><br><small></small></div><button>Tentar de novo</button>";' +
-  'd.querySelector("small").textContent=String(m&&m.message||m||"");d.querySelector("button").onclick=function(){location.reload();};}' +
-  'function pronto(){if(codigo===null||dados===null||parou)return;try{montar();}catch(e){erro(e);}}' +
-  'function montar(){var doc=new DOMParser().parseFromString(codigo,"text/html");' +
-  'Array.prototype.forEach.call(doc.documentElement.attributes,function(a){document.documentElement.setAttribute(a.name,a.value);});' +
-  'Array.prototype.forEach.call(doc.head.querySelectorAll("style,link"),function(n){document.head.appendChild(document.importNode(n,true));});' +
-  'var exec=[];Array.prototype.forEach.call(doc.body.querySelectorAll("script"),function(s){var tp=(s.getAttribute("type")||"").toLowerCase();if(!tp||tp==="text/javascript"){exec.push(s.textContent);s.parentNode.removeChild(s);}});' +
-  'Array.prototype.forEach.call(doc.body.attributes,function(a){document.body.setAttribute(a.name,a.value);});' +
-  'window.__ADX_STATE=JSON.parse(dados);window.__ADX_CFG=CFG;document.body.innerHTML=doc.body.innerHTML;' +
-  'exec.forEach(function(t){t=t.replace(/\\/\\*__CUSTOM_STATE_START__\\*\\/[\\s\\S]*?\\/\\*__CUSTOM_STATE_END__\\*\\//,"var EMBEDDED_STATE=window.__ADX_STATE;var GAS_CONFIG=window.__ADX_CFG;");' +
-  'var el=document.createElement("script");el.text=t;document.body.appendChild(el);});' +
-  'setTimeout(function(){if(!window.__adalexBooted)erro("O c\\u00f3digo do aplicativo n\\u00e3o iniciou. Cole o Index.html de novo.");},1500);}' +
-  'google.script.run.withSuccessHandler(function(t){codigo=t;pronto();}).withFailureHandler(erro).appCodigo();' +
-  'google.script.run.withSuccessHandler(function(t){dados=t;pronto();}).withFailureHandler(erro).appDados();' +
-  'setTimeout(function(){if(codigo===null||dados===null)erro("O servidor demorou demais para responder. Verifique a internet e tente de novo.");},90000);' +
-  '})();<\/script></body></html>';
-
-/* ===================== ARQUIVOS NO DRIVE ===================== */
+/* ===================== ARQUIVO ÚNICO NO DRIVE ===================== */
 function props_() { return PropertiesService.getScriptProperties(); }
 
 function pasta_() {
   const p = props_();
   const id = p.getProperty('PASTA_ID');
-  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (err) {} }
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
   const it = DriveApp.getFoldersByName(PASTA_DADOS);
   const f = it.hasNext() ? it.next() : DriveApp.createFolder(PASTA_DADOS);
   p.setProperty('PASTA_ID', f.getId());
   return f;
 }
 
-function arquivo_(nome) {
-  const p = props_(), chave = 'ARQ_' + nome;
-  const id = p.getProperty(chave);
-  if (id) { try { const f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (err) {} }
-  const it = pasta_().getFilesByName(nome);
-  let melhor = null;
-  while (it.hasNext()) { const f = it.next(); if (!melhor || f.getLastUpdated() > melhor.getLastUpdated()) melhor = f; }
-  if (melhor) p.setProperty(chave, melhor.getId());
-  return melhor;
+function arquivo_() {
+  const p = props_();
+  const id = p.getProperty('ARQ_ID');
+  if (id) { try { const f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const it = pasta_().getFilesByName(NOME_ARQUIVO);
+  if (it.hasNext()) { const f = it.next(); p.setProperty('ARQ_ID', f.getId()); return f; }
+  return null;
 }
 
-function lerTxt_(nome) {
-  const f = arquivo_(nome);
+function lerTxt_() {
+  const f = arquivo_();
   if (!f) return null;
   const t = f.getBlob().getDataAsString('UTF-8');
   return t && t.trim() ? t : null;
 }
 
-function lerJson_(nome) { const t = lerTxt_(nome); return t ? JSON.parse(t) : null; }
+function lerDb_() { const t = lerTxt_(); return t ? JSON.parse(t) : null; }
 
-function gravarTxt_(nome, txt) {
-  let f = arquivo_(nome);
+function versao_() { return Number(props_().getProperty('VERSAO') || 0); }
+
+function gravarDb_(db) {
+  const txt = JSON.stringify(db);
+  let f = arquivo_();
   if (!f) {
-    f = pasta_().createFile(nome, txt, 'application/json');
-    props_().setProperty('ARQ_' + nome, f.getId());
+    f = pasta_().createFile(NOME_ARQUIVO, txt, 'application/json');
+    props_().setProperty('ARQ_ID', f.getId());
   } else {
     f.setContent(txt);
   }
+  const v = versao_() + 1;
+  props_().setProperty('VERSAO', String(v));
+  backupDiario_(txt);
+  return v;
 }
 
-/* Uma copia por dia na mesma pasta, apagando as mais antigas que DIAS_BACKUP. */
+/* Uma cópia por dia na mesma pasta (com senhas), apagando as mais antigas que DIAS_BACKUP. */
 function backupDiario_(txt) {
   const hoje = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'America/Sao_Paulo', 'yyyy-MM-dd');
   if (props_().getProperty('ULT_BACKUP') === hoje) return;
   const pasta = pasta_();
-  pasta.createFile('backup_' + hoje + '_' + ARQ_DADOS, txt, 'application/json');
+  pasta.createFile('backup_' + hoje + '_' + NOME_ARQUIVO, txt, 'application/json');
   props_().setProperty('ULT_BACKUP', hoje);
   const limite = Date.now() - DIAS_BACKUP * 86400000;
   const it = pasta.getFiles();
@@ -211,831 +93,207 @@ function backupDiario_(txt) {
   }
 }
 
-/* ===================== PROTECAO DE SENHAS (igual ao app) ===================== */
-function sha256hex_(s) {
-  const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
-  return b.map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
-}
-function secretHash_(v) {
-  let h = sha256hex_(HASH_SALT + '|' + v);
-  for (let i = 0; i < HASH_ROUNDS; i++) h = sha256hex_(h + HASH_SALT);
-  return 'h1:' + h;
-}
-function isHashed_(v) { return /^h1:[0-9a-f]{64}$/.test(String(v || '')); }
-function normalizePass_(s) { return String(s == null ? '' : s).replace(/[\u200b\u200d\ufeff\u00a0]/g, '').trim(); }
-function passHash_(p) { return secretHash_('pw:' + normalizePass_(p)); }
-function cpfHash_(v) { return secretHash_('cpf:' + String(v || '').replace(/\D/g, '').replace(/^0+/, '')); }
-
-function confere_(guardada, digitada, hashDigitada) {
-  if (!guardada || !normalizePass_(digitada)) return false;
-  return isHashed_(guardada) ? guardada === hashDigitada : normalizePass_(guardada) === normalizePass_(digitada);
+/* ===================== SEGURANÇA ===================== */
+/* Mesmo critério do app: com domínio configurado, "fulano" vira "fulano@dominio"; sem domínio, vale o que foi digitado. */
+function normEmail_(v, db) {
+  let s = String(v || '').toLowerCase().trim().replace(/\s+/g, '');
+  const dm = String((db && db.config && db.config.dominioEmail) || '').trim().toLowerCase().replace(/^@/, '');
+  if (!dm) return s.replace(/^@/, '');
+  const suf = '@' + dm;
+  if (s.slice(-suf.length) === suf) s = s.slice(0, -suf.length);
+  s = s.replace(/^@/, '');
+  if (s.indexOf('@') !== -1) return s;
+  return s ? s + suf : '';
 }
 
-/* Quem pode publicar: senha master, ou senha pessoal de quem acessa o Painel Gestor. */
-function podePublicar_(st, u) {
-  const r = (st.roles || []).filter(function (x) { return x.id === u.role; })[0];
-  const nivel = r ? Number(r.level) || 0 : 0;
-  if (u.role === 'admin_geral' || nivel >= 4) return true;
-  if (u.perms && u.perms.verDiretoriaAdmin === true) return true;
-  if (u.perms && u.perms.verDiretoriaAdmin === false) return false;
-  const p = st.permissions && st.permissions.verDiretoriaAdmin;
-  return !!(p && p[u.role]);
-}
-function autorizadoEm_(st, senha) {
-  if (!st || !normalizePass_(senha)) return null;
-  const h = passHash_(senha);
-  const c = st.church || {};
-  if (confere_(c.masterAdminPin, senha, h)) return { name: 'Administrador Master' };
-  const us = st.users || [];
-  for (let i = 0; i < us.length; i++) {
-    if (us[i].accessPassword && confere_(us[i].accessPassword, senha, h) && podePublicar_(st, us[i])) return us[i];
-  }
-  /* senha propria de cada departamento (Secretaria, Tesouraria, EBD, Lideranca, Diretoria) */
-  const dp = c.deptPins || {};
-  const ks = Object.keys(dp);
-  for (let j = 0; j < ks.length; j++) {
-    if (dp[ks[j]] && confere_(dp[ks[j]], senha, h) && podePublicar_(st, { role: ks[j] })) return { name: 'Departamento ' + ks[j], role: ks[j] };
-  }
-  /* contas de acesso (uma senha por area: Secretaria, Tesouraria, EBD, departamentos...) */
-  const ac = c.accounts || [];
-  for (let k = 0; k < ac.length; k++) {
-    const a = ac[k] || {};
-    if (a.active !== false && a.pass && confere_(a.pass, senha, h) && podePublicar_(st, { role: a.role || 'membro' })) return { name: 'Conta ' + (a.name || a.id), role: a.role };
-  }
-  return null;
+/* As senhas nunca saem do servidor: o navegador recebe só "temSenha". */
+function semSenhas_(db) {
+  const c = JSON.parse(JSON.stringify(db));
+  (c.usuarios || []).forEach(function (u) { u.temSenha = !!u.senha; u.senha = ''; });
+  return JSON.stringify(c);
 }
 
-/* Confere a senha nos dados publicados e, se nao achar, nos dados que vieram no Index.html
-   (o arquivo que s\u00f3 o dono do Drive envia). */
-function autorizado_(st, senha) {
-  const a = autorizadoEm_(st, senha);
-  if (a) return a;
-  try {
-    const ix = lerIndex_();
-    const m = ix.html && ix.html.match(/\/\*__CUSTOM_STATE_START__\*\/var EMBEDDED_STATE=([\s\S]*?);\/\*__CUSTOM_STATE_END__\*\//);
-    if (m && m[1].trim() !== 'null') return autorizadoEm_(JSON.parse(m[1]), senha);
-  } catch (err) {}
-  return null;
+function criarSessao_(userId) {
+  const token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
+  CacheService.getScriptCache().put('tk_' + token, userId, SESSAO_SEG);
+  return token;
 }
 
-/* ===================== FUNCOES CHAMADAS PELO APP ===================== */
-
-/* Versao publicada (para o aviso "Nova atualizacao disponivel"). */
-function getMeta() {
+function usuarioDaSessao_(token, db) {
+  if (!token) return null;
   const cache = CacheService.getScriptCache();
-  const c = cache.get('meta');
-  if (c) return JSON.parse(c);
-  const st = lerJson_(ARQ_DADOS) || {};
-  let av = cache.get('appv');
-  if (!av) {
-    const html = lerIndex_().html || '';
-    av = (html.match(/var APP_VERSION="([^"]+)"/) || [])[1] || '';
-    cache.put('appv', av, 600);
-  }
-  const meta = { publishedAt: String(st.publishedAt || ''), appVersion: av, updateInfo: st.updateInfo || null };
-  cache.put('meta', JSON.stringify(meta), 300);
-  return meta;
+  const id = cache.get('tk_' + token);
+  if (!id) return null;
+  cache.put('tk_' + token, id, SESSAO_SEG); // renova
+  const u = ((db && db.usuarios) || []).filter(function (x) { return x.id === id; })[0];
+  return u && u.ativo ? u : null;
 }
 
-/* Grava os dados enviados pelo Painel Gestor ("Publicar para todos"). */
-function publicar(senha, txt, publicadoBase, forcar) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    const atual = lerJson_(ARQ_DADOS);
-    let autor = autorizado_(atual, senha);
-    /* primeira publicacao (ainda nao ha dados nem Index no Drive): vale a senha master dos dados enviados */
-    if (!autor && !atual) { try { const ini = JSON.parse(txt); autor = autorizadoEm_(ini, senha); } catch (err) {} }
-    if (!autor) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o para publicar.' };
-    if (!forcar && atual && String(atual.publishedAt || '') !== String(publicadoBase || '')) {
-      return { ok: false, conflito: true, publishedAt: atual.publishedAt };
-    }
-    const novo = JSON.parse(txt);
-    if (!novo || !novo.church || !Array.isArray(novo.users)) return { ok: false, msg: 'Dados inv\u00e1lidos.' };
-    // garantia extra: nada sensivel legivel no arquivo publicado
-    novo.users.forEach(function (u) {
-      if (u.cpf && !isHashed_(u.cpf)) u.cpf = cpfHash_(u.cpf);
-      if (u.accessPassword && !isHashed_(u.accessPassword)) u.accessPassword = passHash_(u.accessPassword);
-    });
-    if (novo.church.masterAdminPin && !isHashed_(novo.church.masterAdminPin)) novo.church.masterAdminPin = passHash_(novo.church.masterAdminPin);
-    if (!novo.church.masterAdminPin && atual && atual.church) novo.church.masterAdminPin = atual.church.masterAdminPin;
-    novo.submissions = [];
-    novo.publishedAt = Date.now();
-    novo.lastEditAt = novo.publishedAt;
-    const t = JSON.stringify(novo);
-    gravarTxt_(ARQ_DADOS, t);
-    backupDiario_(t);
-    CacheService.getScriptCache().remove('meta');
-    return { ok: true, publishedAt: novo.publishedAt, autor: autor.name || '' };
-  } finally { lock.releaseLock(); }
-}
-
-/* Pedido de oracao / decisao por Cristo enviados por qualquer pessoa. */
-function registrar(txt) {
-  if (!txt || String(txt).length > 40000) return { ok: false };
-  let o;
-  try { o = JSON.parse(txt); } catch (err) { return { ok: false }; }
-  const reg = {
-    id: String(o.id || ('s' + Date.now())).slice(0, 40),
-    type: String(o.type || 'Registro').slice(0, 60),
-    name: String(o.name || '').slice(0, 120),
-    message: String(o.message || '').slice(0, 4000),
-    date: String(o.date || '').slice(0, 40),
-    recebidoEm: new Date().toISOString()
+function dbInicial_() {
+  return {
+    usuarios: [{
+      id: 'adm' + Date.now().toString(36), nome: 'Administrador', posto: 'Administrador',
+      email: 'admin', senha: 'admin123', foto: '', nivel: 5, ativo: true,
+      podeEditar: true, manual: false, botoesPermitidos: [], trocarSenha: true
+    }],
+    _salvoEm: Date.now()
   };
-  /* dados do formulario (para gerar documentos) */
-  if (o.docType) reg.docType = String(o.docType).slice(0, 120);
-  if (o.data && typeof o.data === 'object') {
-    reg.data = {};
-    Object.keys(o.data).slice(0, 40).forEach(function (k) { reg.data[String(k).slice(0, 80)] = String(o.data[k] == null ? '' : o.data[k]).slice(0, 1000); });
-  }
+}
+
+/* ===================== FUNÇÕES CHAMADAS PELO APP ===================== */
+
+/* Dados mínimos para desenhar a tela de login (sem nenhum dado pessoal). */
+function infoPublica() {
+  const db = lerDb_();
+  if (!db || !db.config) return null;
+  const c = db.config, o = {};
+  ['titulo', 'subtituloLogin', 'brasao', 'brasaoCache', 'brasaoCacheUrl', 'cores', 'rodape', 'colunas', 'termos', 'dominioEmail']
+    .forEach(function (k) { if (c[k] !== undefined) o[k] = c[k]; });
+  return o;
+}
+
+function entrar(email, senha) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    let lista = lerJson_(ARQ_REGISTROS) || [];
-    if (lista.some(function (x) { return x.id === reg.id; })) return { ok: true };
-    lista.unshift(reg);
-    if (lista.length > MAX_REGISTROS) lista = lista.slice(0, MAX_REGISTROS);
-    gravarTxt_(ARQ_REGISTROS, JSON.stringify(lista));
+    let db = lerDb_();
+    if (!db) { db = dbInicial_(); gravarDb_(db); }
+    const e = normEmail_(email, db);
+    const u = (db.usuarios || []).filter(function (x) { return normEmail_(x.email, db) === e; })[0];
+    if (!u) return { ok: false, msg: '❌ E-mail não encontrado: ' + e };
+    if (!u.ativo) return { ok: false, msg: '🚫 Conta desativada.' };
+    if (!u.senha || String(u.senha) !== String(senha || '').trim()) return { ok: false, msg: '❌ Senha incorreta.' };
+    return { ok: true, token: criarSessao_(u.id), userId: u.id, versao: versao_(), dados: semSenhas_(db) };
   } finally { lock.releaseLock(); }
-  if (EMAIL_AVISO) {
-    try {
-      MailApp.sendEmail(EMAIL_AVISO, 'ADALEX \u2022 ' + reg.type + (reg.name ? ' \u2014 ' + reg.name : ''),
-        reg.type + '\nNome: ' + (reg.name || 'An\u00f4nimo') + '\nData: ' + reg.date + '\n\n' + reg.message);
-    } catch (err) {}
-  }
-  return { ok: true };
 }
 
-function listarRegistros(senha) {
-  const st = lerJson_(ARQ_DADOS);
-  if (!autorizado_(st, senha)) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o.' };
-  return { ok: true, registros: lerJson_(ARQ_REGISTROS) || [] };
+function retomar(token) {
+  const db = lerDb_();
+  const u = usuarioDaSessao_(token, db);
+  if (!u) return { ok: false };
+  return { ok: true, token: token, userId: u.id, versao: versao_(), dados: semSenhas_(db) };
 }
 
-function limparRegistros(senha) {
-  const st = lerJson_(ARQ_DADOS);
-  if (!autorizado_(st, senha)) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o.' };
+function sair(token) {
+  if (token) CacheService.getScriptCache().remove('tk_' + token);
+  return true;
+}
+
+function versao(token) {
+  const db = lerDb_();
+  const u = usuarioDaSessao_(token, db);
+  return { valido: !!u, versao: versao_() };
+}
+
+function carregar(token) {
+  const db = lerDb_();
+  const u = usuarioDaSessao_(token, db);
+  if (!u) return { ok: false, expirada: true };
+  return { ok: true, versao: versao_(), dados: semSenhas_(db) };
+}
+
+/**
+ * Salva o banco inteiro. Se outra pessoa salvou antes (versão diferente), devolve
+ * "conflito" com os dados atuais; o app mescla as alterações e tenta de novo.
+ */
+function salvar(token, txt, versaoBase) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const atual = lerTxt_(ARQ_REGISTROS);
-    if (atual) pasta_().createFile('backup_registros_' + Date.now() + '.json', atual, 'application/json');
-    gravarTxt_(ARQ_REGISTROS, '[]');
-  } finally { lock.releaseLock(); }
-  return { ok: true };
-}
+    const atual = lerDb_() || dbInicial_();
+    const u = usuarioDaSessao_(token, atual);
+    if (!u) return { ok: false, expirada: true };
+    const v = versao_();
+    if (Number(versaoBase) !== v) return { ok: false, conflito: true, versao: v, dados: semSenhas_(atual) };
 
+    const novo = JSON.parse(txt);
+    if (!novo || !Array.isArray(novo.usuarios)) return { ok: false, msg: 'Dados inválidos.' };
+    let usuariosRestaurados = false;
+    const antigos = {};
+    (atual.usuarios || []).forEach(function (x) { antigos[x.id] = x; });
 
-/* Dados privados (matriculas da EBD e rol de dizimistas): nunca vao para o link publico. */
-function salvarPrivado(senha, txt) {
-  const st = lerJson_(ARQ_DADOS);
-  if (!autorizado_(st, senha)) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o.' };
-  if (!txt || String(txt).length > 3000000) return { ok: false, msg: 'Dados inv\u00e1lidos.' };
-  try { JSON.parse(txt); } catch (err) { return { ok: false, msg: 'Dados inv\u00e1lidos.' }; }
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try { gravarTxt_(ARQ_PRIVADO, txt); } finally { lock.releaseLock(); }
-  return { ok: true };
-}
-function lerPrivado(senha) {
-  const st = lerJson_(ARQ_DADOS);
-  if (!autorizado_(st, senha)) return { ok: false, msg: '\u274c Senha incorreta ou sem permiss\u00e3o.' };
-  return { ok: true, txt: lerTxt_(ARQ_PRIVADO) || '' };
-}
-
-
-/* Membro consulta as proprias contribuicoes (dizimos e ofertas) com a senha pessoal ou o CPF.
-   Devolve somente os lancamentos dele; nada mais dos dados privados sai do servidor. */
-function minhasContribuicoes(userId, cred) {
-  const st = lerJson_(ARQ_DADOS) || {};
-  const us = st.users || [];
-  const u = us.filter(function (x) { return x.id === userId; })[0];
-  if (!u || !normalizePass_(cred)) return { ok: false, msg: '\u274c Dados de acesso incorretos.' };
-  const h = passHash_(cred);
-  const dig = String(cred).replace(/\D/g, '');
-  const okPass = u.accessPassword && confere_(u.accessPassword, cred, h);
-  const okCpf = dig.length >= 11 && u.cpf && (isHashed_(u.cpf) ? u.cpf === cpfHash_(dig) : String(u.cpf).replace(/\D/g, '') === dig);
-  const okPin = /^\d{4}$/.test(String(cred)) && pinConfere_(u.id, String(cred));
-  if (!okPass && !okPin) return { ok: false, msg: '\u274c Senha incorreta.' };
-  let p = {};
-  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
-  const tithers = (p.tithers || []).filter(function (t) { return t.userId === u.id; });
-  const tids = tithers.map(function (t) { return t.id; });
-  const list = (p.contribs || []).filter(function (c) { return c.userId === u.id || (c.titherId && tids.indexOf(c.titherId) >= 0); })
-    .map(function (c) { return { date: c.date, value: c.value, type: c.type, pay: c.pay || '', num: c.num || '', envelope: c.envelope || '' }; });
-  const t0 = tithers[0] || {};
-  return { ok: true, list: list, envelope: t0.envelope || '', since: t0.since || '' };
-}
-
-/* ===================== SENHA PESSOAL DE 4 DIGITOS =====================
-   Fica num arquivo separado que so o servidor le (nunca vai para os dados publicos).
-   Tentativas erradas sao limitadas para impedir adivinhacao. */
-function estadoAtual_() {
-  let st = lerJson_(ARQ_DADOS);
-  if (st) return st;
-  try { const ix = lerIndex_(); const m = ix.html && ix.html.match(/\/\*__CUSTOM_STATE_START__\*\/var EMBEDDED_STATE=([\s\S]*?);\/\*__CUSTOM_STATE_END__\*\//); if (m && m[1].trim() !== 'null') return JSON.parse(m[1]); } catch (err) {}
-  return {};
-}
-function pinsLer_() { try { return JSON.parse(lerTxt_(ARQ_PINS) || '{}') || {}; } catch (err) { return {}; } }
-function pinHash_(uid, pin) { return secretHash_('pin:' + uid + ':' + String(pin || '').replace(/\D/g, '')); }
-function pinValido_(pin) { return /^\d{4}$/.test(String(pin || '')); }
-function pinUsuario_(uid) { return ((estadoAtual_().users) || []).filter(function (x) { return x.id === uid; })[0] || null; }
-/* confere CPF ou codigo de membro da pessoa */
-function pinIdent_(u, cred) {
-  const dig = String(cred || '').replace(/\D/g, '');
-  if (!u || !dig) return false;
-  if (dig.length >= 11 && u.cpf) return isHashed_(u.cpf) ? u.cpf === cpfHash_(dig) : String(u.cpf).replace(/\D/g, '') === dig;
-  const c = String(u.memberCode || '').replace(/\D/g, '');
-  return !!c && parseInt(c, 10) === parseInt(dig, 10);
-}
-function pinTentativas_(uid) { return Number(CacheService.getScriptCache().get('pinf_' + uid) || 0); }
-function pinErro_(uid) { const c = CacheService.getScriptCache(); c.put('pinf_' + uid, String(pinTentativas_(uid) + 1), 900); }
-function pinConfere_(uid, pin) {
-  if (!pinValido_(pin)) return false;
-  if (pinTentativas_(uid) >= 5) return false;
-  const p = pinsLer_()[uid];
-  const ok = !!(p && p.h === pinHash_(uid, pin));
-  if (ok) CacheService.getScriptCache().remove('pinf_' + uid); else pinErro_(uid);
-  return ok;
-}
-function pinGravar_(uid, pin) {
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try { const p = pinsLer_(); if (pin === null) delete p[uid]; else p[uid] = { h: pinHash_(uid, pin), at: Date.now() }; gravarTxt_(ARQ_PINS, JSON.stringify(p)); } finally { lock.releaseLock(); }
-}
-function pinStatus(uid) {
-  if (!uid) return { ok: false };
-  let ebd = false;
-  try { const p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; ebd = (p.ebdEnroll || []).some(function (e) { return e.userId === uid && e.status !== 'Inativo' && e.status !== 'Transferido'; }); } catch (err) {}
-  return { ok: true, has: !!pinsLer_()[uid], ebd: ebd };
-}
-function pinCriar(uid, cred, pin) {
-  if (!pinValido_(pin)) return { ok: false, msg: 'A senha precisa ter 4 números.' };
-  const u = pinUsuario_(uid);
-  if (!u) return { ok: false, msg: 'Cadastro não encontrado.' };
-  if (!pinIdent_(u, cred)) return { ok: false, msg: 'Confirme com o seu CPF ou código de membro.' };
-  if (pinsLer_()[uid]) return { ok: false, existe: true, msg: 'Você já tem uma senha pessoal. Use “Trocar senha” ou peça à secretaria para redefinir.' };
-  pinGravar_(uid, pin);
-  return { ok: true };
-}
-function pinConferir(uid, pin) {
-  if (pinTentativas_(uid) >= 5) return { ok: false, bloqueado: true, msg: 'Muitas tentativas erradas. Aguarde 15 minutos ou procure a secretaria.' };
-  if (!pinsLer_()[uid]) return { ok: false, semSenha: true, msg: 'Você ainda não criou a sua senha pessoal.' };
-  const ok = pinConfere_(uid, pin);
-  return ok ? { ok: true } : { ok: false, msg: '❌ Senha pessoal incorreta. Restam ' + Math.max(0, 5 - pinTentativas_(uid)) + ' tentativa(s).' };
-}
-function pinTrocar(uid, atual, nova) {
-  if (!pinValido_(nova)) return { ok: false, msg: 'A nova senha precisa ter 4 números.' };
-  const r = pinConferir(uid, atual);
-  if (!r.ok) return r;
-  pinGravar_(uid, nova);
-  return { ok: true };
-}
-function pinRedefinir(senha, uid) {
-  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
-  pinGravar_(uid, null);
-  CacheService.getScriptCache().remove('pinf_' + uid);
-  return { ok: true };
-}
-
-/* Carteira de membro: devolve so os dados da propria pessoa necessarios para desenhar a carteira
-   (modelo da carteira, ficha, nascimento, dizimista, matricula na EBD), conferindo a senha pessoal. */
-function minhaCarteira(userId, cred) {
-  const u = pinUsuario_(userId);
-  if (!u || !normalizePass_(cred)) return { ok: false, msg: '❌ Dados de acesso incorretos.' };
-  const okPass = u.accessPassword && confere_(u.accessPassword, cred, passHash_(cred));
-  const okPin = pinValido_(cred) && pinConfere_(u.id, String(cred));
-  if (!okPass && !okPin) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
-  let p = {};
-  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
-  const ficha = (p.fichas || {})[u.id] || null;
-  const enr = (p.ebdEnroll || []).filter(function (e) { return e.userId === u.id; });
-  const birth = (p.memberBirth || {})[u.id] || ((enr.filter(function (e) { return e.birth; })[0] || {}).birth) || '';
-  const tither = (p.tithers || []).some(function (t) { return t.userId === u.id && t.status !== 'Inativo'; });
-  return { ok: true, cfg: p.memberCard || {}, ficha: ficha, birth: birth, tither: tither, ebd: enr, ebdLogo: (p.ebdCard || {}).logo || '' };
-}
-
-/* Boletim da EBD do proprio aluno: so as chamadas da classe dele, com a presenca e as justificativas DELE. */
-function meuBoletim(userId, cred) {
-  const u = pinUsuario_(userId);
-  if (!u || !normalizePass_(cred)) return { ok: false, msg: '❌ Dados de acesso incorretos.' };
-  const okPass = u.accessPassword && confere_(u.accessPassword, cred, passHash_(cred));
-  const okPin = pinValido_(cred) && pinConfere_(u.id, String(cred));
-  if (!okPass && !okPin) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
-  let p = {};
-  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
-  const enr = (p.ebdEnroll || []).filter(function (e) { return e.userId === u.id; });
-  if (!enr.length) return { ok: false, semMatricula: true, msg: 'Você não está matriculado(a) na EBD.' };
-  const ids = enr.map(function (e) { return e.id; });
-  const cls = enr.map(function (e) { return e.classId; });
-  const calls = (p.ebdCalls || []).filter(function (c) {
-    if (cls.indexOf(c.classId) >= 0) return true;
-    return (c.present || []).some(function (x) { return ids.indexOf(x) >= 0; }) || Object.keys(c.justif || {}).some(function (x) { return ids.indexOf(x) >= 0; });
-  }).map(function (c) {
-    const j = {};
-    Object.keys(c.justif || {}).forEach(function (k) { if (ids.indexOf(k) >= 0) j[k] = c.justif[k]; });
-    return { id: c.id, classId: c.classId, date: c.date, lesson: c.lesson || '', title: c.title || '', teacher: c.teacher || '', teacherPresent: c.teacherPresent || '', substitute: c.substitute || '',
-      enrolled: c.enrolled || 0, present: (c.present || []).filter(function (x) { return ids.indexOf(x) >= 0; }), justif: j };
-  });
-  const classes = (p.ebdClasses || []).filter(function (c) { return cls.indexOf(c.id) >= 0 || calls.some(function (x) { return x.classId === c.id; }); })
-    .map(function (c) { return { id: c.id, name: c.name, teachers: c.teachers || (c.teacher ? [c.teacher] : []), teacher: c.teacher || '' }; });
-  return { ok: true, enroll: enr, calls: calls, classes: classes, form: p.ebdForm || null, justifs: p.ebdJustifs || null, card: { superintendent: ((p.ebdCard || {}).superintendent) || '' } };
-}
-
-/* ===================== REVISTAS DA EBD (PDF no Drive) =====================
-   Lista os PDFs de uma pasta (padrao: REVISTAS_EBD dentro da pasta de dados) e entrega o PDF escolhido
-   para o app ler o nome da revista e as licoes. So para quem tem senha de gestor/equipe. */
-function revPasta_(ref) {
-  ref = String(ref || '').trim();
-  const m = ref.match(/folders\/([\w-]{10,})/) || ref.match(/[?&]id=([\w-]{10,})/) || (/^[\w-]{20,}$/.test(ref) ? [0, ref] : null);
-  if (m) return DriveApp.getFolderById(m[1]);
-  return pastaUnica_(pasta_(), 'REVISTAS_EBD');
-}
-function revistasListar(senha, ref) {
-  const quem = ebdAut_(lerJson_(ARQ_DADOS), senha);
-  if (!quem) return { ok: false, msg: '❌ Sem permissão.' };
-  if (quem === 'ebd') ref = '';
-  let pasta;
-  try { pasta = revPasta_(ref); } catch (err) { return { ok: false, msg: 'Não consegui abrir a pasta. Confira o link e se ela está no mesmo Google Drive do app.' }; }
-  const out = [];
-  function varre(f, cam, nivel) {
-    const fs = f.getFilesByType(MimeType.PDF);
-    while (fs.hasNext()) { const a = fs.next(); if (!a.isTrashed()) out.push({ id: a.getId(), name: a.getName(), path: cam, size: a.getSize(), updated: a.getLastUpdated().toISOString() }); }
-    if (nivel < 2) { const sub = f.getFolders(); while (sub.hasNext()) { const s = sub.next(); varre(s, (cam ? cam + ' / ' : '') + s.getName(), nivel + 1); } }
-  }
-  varre(pasta, '', 0);
-  out.sort(function (a, b) { return a.updated < b.updated ? 1 : -1; });
-  return { ok: true, folder: { id: pasta.getId(), name: pasta.getName(), url: pasta.getUrl() }, files: out };
-}
-function revistaBaixar(senha, fileId) {
-  if (!ebdAut_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
-  let f;
-  try { f = DriveApp.getFileById(fileId); } catch (err) { return { ok: false, msg: 'Arquivo não encontrado.' }; }
-  if (ebdAut_(lerJson_(ARQ_DADOS), senha) === 'ebd' && !ebdNaPasta_(f)) return { ok: false, msg: '❌ Este arquivo não está nas pastas da EBD.' };
-  if (f.getSize() > 30 * 1024 * 1024) return { ok: false, msg: 'PDF muito grande (mais de 30 MB). Envie pelo aparelho.' };
-  return { ok: true, name: f.getName(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
-}
-
-/* ===================== PASTAS SEM DUPLICAR =====================
-   Se houver mais de uma pasta com o mesmo nome no mesmo lugar, fica so a que o app usa
-   (a guardada, a indicada pelo app ou a que tem mais conteudo). O conteudo das outras e
-   movido para ela e as duplicadas vao para a lixeira do Drive (recuperaveis por 30 dias). */
-var PU_REMOVIDAS = 0;
-function pastaUnica_(pai, nome, keepId) {
-  const chave = 'PU_' + pai.getId() + '_' + nome, p = props_(), L = [], it = pai.getFoldersByName(nome);
-  while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) L.push(f); }
-  if (!L.length) { const n = pai.createFolder(nome); p.setProperty(chave, n.getId()); return n; }
-  let keep = null;
-  const guard = p.getProperty(chave);
-  [keepId, guard].forEach(function (id) { if (!keep && id) keep = L.filter(function (f) { return f.getId() === id; })[0] || null; });
-  if (!keep) {
-    let best = -1;
-    L.forEach(function (f) { let n = 0; const a = f.getFiles(); while (a.hasNext() && n < 500) { a.next(); n++; } const b = f.getFolders(); while (b.hasNext() && n < 500) { b.next(); n++; } if (n > best) { best = n; keep = f; } });
-  }
-  L.forEach(function (f) {
-    if (f.getId() === keep.getId()) return;
-    try {
-      const a = f.getFiles(); while (a.hasNext()) a.next().moveTo(keep);
-      const b = f.getFolders(); while (b.hasNext()) b.next().moveTo(keep);
-      f.setTrashed(true); PU_REMOVIDAS++;
-    } catch (err) {}
-  });
-  if (L.length > 1) { const nomes = {}, sub = keep.getFolders(); while (sub.hasNext()) { const s = sub.next(); if (nomes[s.getName()]) pastaUnica_(keep, s.getName()); nomes[s.getName()] = 1; } }
-  p.setProperty(chave, keep.getId());
-  return keep;
-}
-
-/* ===================== DECLARACAO DE FE e BIBLIOTECA DIGITAL =====================
-   ADALEX_DIGITAL_DADOS / DECLARACAO_DE_FE (vale o PDF mais recente)
-   ADALEX_DIGITAL_DADOS / BIBLIOTECA_DIGITAL_AD_ALEXANDRA / <categoria> / *.pdf
-   Os PDFs ficam com acesso "qualquer pessoa com o link pode ver" para os membros abrirem no app. */
-function bibCompart_(f) { try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) {} }
-function bibInfo_(f, cat) { return { id: f.getId(), name: f.getName().replace(/\.pdf$/i, ''), cat: cat || '', updated: f.getLastUpdated().toISOString(), size: f.getSize() }; }
-function biblioteca(senha) {
-  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: 'Sem permissao.' };
-  PU_REMOVIDAS = 0;
-  const base = pasta_(), dp = pastaUnica_(base, 'DECLARACAO_DE_FE'), bp = pastaUnica_(base, 'BIBLIOTECA_DIGITAL_AD_ALEXANDRA');
-  let decl = null; const a = dp.getFilesByType(MimeType.PDF);
-  while (a.hasNext()) { const f = a.next(); if (f.isTrashed()) continue; if (!decl || f.getLastUpdated() > decl.getLastUpdated()) decl = f; }
-  if (decl) bibCompart_(decl);
-  const itens = [];
-  function varre(f, cat) { const fs = f.getFilesByType(MimeType.PDF); while (fs.hasNext()) { const x = fs.next(); if (x.isTrashed()) continue; bibCompart_(x); itens.push(bibInfo_(x, cat)); } }
-  varre(bp, 'Geral');
-  const sub = bp.getFolders(); while (sub.hasNext()) { const s = sub.next(); if (!s.isTrashed()) varre(s, s.getName()); }
-  itens.sort(function (x, y) { return (x.cat + x.name).localeCompare(y.cat + y.name); });
-  return { ok: true, decl: decl ? bibInfo_(decl, '') : null, items: itens, folders: { decl: dp.getUrl(), lib: bp.getUrl() }, removidas: PU_REMOVIDAS };
-}
-function bibliotecaEnviar(senha, destino, categoria, nome, b64) {
-  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: 'Sem permissao.' };
-  if (!b64) return { ok: false, msg: 'Arquivo vazio.' };
-  const base = pasta_();
-  let pasta = destino === 'decl' ? pastaUnica_(base, 'DECLARACAO_DE_FE') : pastaUnica_(base, 'BIBLIOTECA_DIGITAL_AD_ALEXANDRA');
-  categoria = String(categoria || '').replace(/[\\\/:*?"<>|]+/g, '-').trim().slice(0, 60);
-  if (destino !== 'decl' && categoria && categoria !== 'Geral') pasta = pastaUnica_(pasta, categoria);
-  nome = String(nome || 'documento.pdf'); if (!/\.pdf$/i.test(nome)) nome += '.pdf';
-  const f = pasta.createFile(Utilities.newBlob(Utilities.base64Decode(b64), MimeType.PDF, nome));
-  bibCompart_(f);
-  return { ok: true, item: bibInfo_(f, destino === 'decl' ? '' : (categoria || 'Geral')) };
-}
-
-/* ===================== EBD: pasta por classe e PDF das licoes =====================
-   ADALEX_DIGITAL_DADOS / EBD / <classe> / <trimestre> / licao.pdf */
-function ebdBase_(keep) { return pastaUnica_(pasta_(), 'EBD', keep); }
-function ebdSub_(pai, nome, keep) { nome = String(nome || 'Sem nome').replace(/[\\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'Sem nome'; return pastaUnica_(pai, nome, keep); }
-function ebdPastas(senha, classes, baseKeep) {
-  if (!ebdAut_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
-  PU_REMOVIDAS = 0;
-  const base = ebdBase_(baseKeep), out = {};
-  (classes || []).forEach(function (c) { if (!c || !c.name) return; const f = ebdSub_(base, c.name, c.folderId); out[c.id] = { id: f.getId(), url: f.getUrl() }; });
-  try { pastaUnica_(pasta_(), 'REVISTAS_EBD'); } catch (err) {}
-  return { ok: true, base: { id: base.getId(), url: base.getUrl() }, classes: out, removidas: PU_REMOVIDAS };
-}
-function ebdLicaoSalvar(senha, classe, trimestre, nome, b64) {
-  if (!ebdAut_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
-  if (!b64) return { ok: false, msg: 'Arquivo vazio.' };
-  const cf = ebdSub_(ebdBase_(), classe), tf = ebdSub_(cf, trimestre);
-  nome = String(nome || 'licao.pdf'); if (!/\.pdf$/i.test(nome)) nome += '.pdf';
-  const blob = Utilities.newBlob(Utilities.base64Decode(b64), MimeType.PDF, nome);
-  const f = tf.createFile(blob);
-  ebdRestrito_(f);
-  return { ok: true, id: f.getId(), url: f.getUrl(), name: f.getName(), folder: { id: cf.getId(), url: cf.getUrl() } };
-}
-
-/* ===================== v10.0 — REVISTAS DA EBD: so com a senha da EBD ou do gestor =====================
-   ADALEX_DIGITAL_DADOS / EBD / <classe> / <trimestre> / *.pdf  e  ADALEX_DIGITAL_DADOS / REVISTAS_EBD / ... / *.pdf
-   Os PDFs ficam RESTRITOS (sem link publico). O app abre pelo servidor, depois de conferir a senha. */
-function ebdAut_(st, senha) {
-  if (autorizado_(st, senha)) return 'gestor';
-  const a = areaDe_(st, senha);
-  if (a && (a.role === 'ebd' || (a.paginas || []).indexOf('ebd') >= 0)) return 'ebd';
-  return '';
-}
-function ebdRestrito_(f) { try { if (f.getSharingAccess() !== DriveApp.Access.PRIVATE) f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); } catch (err) {} }
-function ebdNaPasta_(f) {
-  const ok = {};
-  try { ok[ebdBase_().getId()] = 1; } catch (err) {}
-  try { ok[pastaUnica_(pasta_(), 'REVISTAS_EBD').getId()] = 1; } catch (err) {}
-  let nivel = [f], n = 0;
-  while (nivel.length && n < 4) {
-    const prox = [];
-    for (let i = 0; i < nivel.length; i++) { const ps = nivel[i].getParents(); while (ps.hasNext()) { const p = ps.next(); if (ok[p.getId()]) return true; prox.push(p); } }
-    nivel = prox; n++;
-  }
-  return false;
-}
-function ebdRevistas(senha) {
-  if (!ebdAut_(lerJson_(ARQ_DADOS), senha)) return { ok: false, senha: true, msg: '❌ Somente a senha da EBD ou do gestor abre as revistas.' };
-  const out = [];
-  function varre(f, classe, tri, nivel, origem) {
-    const fs = f.getFilesByType(MimeType.PDF);
-    while (fs.hasNext()) { const a = fs.next(); if (a.isTrashed()) continue; ebdRestrito_(a); out.push({ id: a.getId(), name: a.getName().replace(/\.pdf$/i, ''), classe: classe, tri: tri, origem: origem, size: a.getSize(), updated: a.getLastUpdated().toISOString() }); }
-    if (nivel < 2) { const sub = f.getFolders(); while (sub.hasNext()) { const s = sub.next(); if (s.isTrashed()) continue; if (nivel === 0) varre(s, s.getName(), '', 1, origem); else varre(s, classe, s.getName(), 2, origem); } }
-  }
-  const base = ebdBase_(), rv = pastaUnica_(pasta_(), 'REVISTAS_EBD');
-  varre(base, '', '', 0, 'EBD');
-  varre(rv, '', '', 0, 'REVISTAS_EBD');
-  out.sort(function (x, y) { return (y.updated || '').localeCompare(x.updated || ''); });
-  return { ok: true, items: out, folders: { ebd: base.getUrl(), revistas: rv.getUrl() } };
-}
-
-/* ===================== MANTENEDORES DO APP =====================
-   O membro escolhe ajudar (12x de R$ 30 ou R$ 300 unico), informa quando pagou e o administrador confirma.
-   Confere a senha pessoal (4 digitos) ou a senha pessoal de acesso do membro. */
-function mantLer_() { try { return JSON.parse(lerTxt_(ARQ_MANT) || '{}') || {}; } catch (err) { return {}; } }
-function mantGravar_(m) { gravarTxt_(ARQ_MANT, JSON.stringify(m)); }
-function mantCred_(uid, cred) {
-  const u = pinUsuario_(uid); if (!u) return null;
-  const okPass = u.accessPassword && normalizePass_(cred) && confere_(u.accessPassword, cred, passHash_(cred));
-  const okPin = pinValido_(cred) && pinConfere_(u.id, String(cred));
-  return (okPass || okPin) ? u : null;
-}
-function mantStatus(uid) { const s = (mantLer_().subs || {})[uid]; return { ok: true, sub: s || null }; }
-function mantAssinar(uid, cred, plano, dia) {
-  const u = mantCred_(uid, cred); if (!u) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
-  if (['12x', 'unico'].indexOf(plano) < 0) return { ok: false, msg: 'Plano inválido.' };
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try {
-    const m = mantLer_(); m.subs = m.subs || {};
-    const hoje = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-    m.subs[uid] = { name: u.name, plan: plano, day: Math.max(1, Math.min(28, parseInt(dia, 10) || 10)), start: hoje.slice(0, 7), since: hoje, status: 'ativo', pays: {}, log: [{ at: hoje, ev: 'assinou ' + plano }] };
-    mantGravar_(m); return { ok: true, sub: m.subs[uid] };
-  } finally { lock.releaseLock(); }
-}
-function mantPago(uid, cred, parcela) {
-  const u = mantCred_(uid, cred); if (!u) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try {
-    const m = mantLer_(), s = (m.subs || {})[uid]; if (!s) return { ok: false, msg: 'Contribuição não encontrada.' };
-    s.pays = s.pays || {}; s.pays[parcela] = { status: 'pendente', at: new Date().toISOString() };
-    (s.log = s.log || []).push({ at: new Date().toISOString(), ev: 'informou pagamento ' + parcela });
-    mantGravar_(m); return { ok: true, sub: s };
-  } finally { lock.releaseLock(); }
-}
-function mantDecidir(uid, cred, acao) {
-  const u = mantCred_(uid, cred); if (!u) return { ok: false, msg: '❌ Senha pessoal incorreta.' };
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try {
-    const m = mantLer_(), s = (m.subs || {})[uid]; if (!s) return { ok: false };
-    if (acao === 'parar') s.status = 'parado';
-    (s.log = s.log || []).push({ at: new Date().toISOString(), ev: acao === 'parar' ? 'decidiu parar de contribuir' : 'vai pagar depois' });
-    if (acao === 'depois') Object.keys(s.pays || {}).forEach(function (k) { if (s.pays[k].status === 'recusado') s.pays[k].status = 'aberto'; });
-    mantGravar_(m); return { ok: true, sub: s };
-  } finally { lock.releaseLock(); }
-}
-function mantPendentes(senha) {
-  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
-  const m = mantLer_(), out = [];
-  Object.keys(m.subs || {}).forEach(function (uid) { const s = m.subs[uid]; Object.keys(s.pays || {}).forEach(function (k) { if (s.pays[k].status === 'pendente') out.push({ uid: uid, name: s.name, plan: s.plan, parcela: k, at: s.pays[k].at }); }); });
-  return { ok: true, list: out, subs: m.subs || {} };
-}
-function mantConfirmar(senha, uid, parcela, ok) {
-  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try {
-    const m = mantLer_(), s = (m.subs || {})[uid]; if (!s || !s.pays || !s.pays[parcela]) return { ok: false, msg: 'Não encontrado.' };
-    s.pays[parcela].status = ok ? 'confirmado' : 'recusado'; s.pays[parcela].checked = new Date().toISOString();
-    (s.log = s.log || []).push({ at: new Date().toISOString(), ev: (ok ? 'confirmado ' : 'nao confirmado ') + parcela });
-    mantGravar_(m); return { ok: true };
-  } finally { lock.releaseLock(); }
-}
-
-/* ===================== v8.0 — PUBLICAR UMA SECAO (editores com permissao da ferramenta) =====================
-   Quem recebeu "pode editar" numa ferramenta (Calendario de cultos, Escala de obreiros, Escala da EBD, Avisos)
-   publica so a parte dessa ferramenta, na hora, mesmo sem ser gestor. A permissao e conferida aqui no servidor. */
-const SECOES_ = { cultcal: ['church', 'cultCal'], escala: ['church', 'escala'], ebdescala: ['church', 'ebdEscala'], avisos: ['', 'notices'] };
-function normNome_(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
-function mesmaPessoa_(nome, cod, u) {
-  if (!u) return false;
-  const uc = String(u.memberCode || '').replace(/\D/g, ''), c = String(cod || '').replace(/\D/g, '');
-  if (c && uc && parseInt(c, 10) === parseInt(uc, 10)) return true;
-  const a = normNome_(nome), b = normNome_(u.name);
-  return !!a && a === b;
-}
-function grupoInclui_(st, g, u) {
-  if (!g || !u) return false;
-  if (g.all && u.role !== 'visitante') return true;
-  if ((g.roles || []).indexOf(u.role) >= 0) return true;
-  if (u.id && (g.users || []).indexOf(u.id) >= 0) return true;
-  return (g.teams || []).some(function (id) {
-    if (id === 'dir') return (st.directorate || []).some(function (e) { return e && mesmaPessoa_(e.name, e.memberCodeRef, u); });
-    const d = (st.departments || []).filter(function (x) { return x.id === id; })[0];
-    if (!d) return false;
-    if (d.leader && mesmaPessoa_(d.leader, '', u)) return true;
-    return (d.team || []).some(function (t) { return t && mesmaPessoa_(t.name, t.memberCodeRef, u); });
-  });
-}
-/* cred: { senha } (senha pessoal, master, de departamento ou de conta) ou { uid, pin } (senha pessoal de 4 numeros) */
-function quemEdita_(st, cred) {
-  cred = cred || {};
-  const us = st.users || [], c = st.church || {};
-  if (cred.uid && cred.pin) {
-    if (!pinConfere_(String(cred.uid), String(cred.pin))) return null;
-    return us.filter(function (u) { return u.id === cred.uid; })[0] || null;
-  }
-  const senha = cred.senha;
-  if (!normalizePass_(senha)) return null;
-  const h = passHash_(senha);
-  if (confere_(c.masterAdminPin, senha, h)) return { id: 'u1', role: 'admin_geral', name: 'Administrador Master', master: true };
-  for (let i = 0; i < us.length; i++) if (us[i].accessPassword && confere_(us[i].accessPassword, senha, h)) return us[i];
-  const dp = c.deptPins || {};
-  const ks = Object.keys(dp);
-  for (let j = 0; j < ks.length; j++) if (dp[ks[j]] && confere_(dp[ks[j]], senha, h)) return { role: ks[j], name: 'Departamento ' + ks[j] };
-  const ac = c.accounts || [];
-  for (let k = 0; k < ac.length; k++) { const a = ac[k] || {}; if (a.active !== false && a.pass && confere_(a.pass, senha, h)) return { role: a.role || 'membro', name: 'Conta ' + (a.name || a.id) }; }
-  return null;
-}
-function podeEditarSecao_(st, u, tool) {
-  if (!u) return false;
-  if (u.master || podePublicar_(st, u)) return true;
-  const P = ((st.church || {}).toolPerms || {})[tool];
-  return !!(P && grupoInclui_(st, P.edit, u));
-}
-function publicarSecao(cred, tool, txt, publicadoBase) {
-  const sec = SECOES_[tool];
-  if (!sec) return { ok: false, msg: 'Ferramenta desconhecida.' };
-  if (!txt || String(txt).length > 3000000) return { ok: false, msg: 'Dados inválidos.' };
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    const atual = lerJson_(ARQ_DADOS);
-    if (!atual || !atual.church) return { ok: false, msg: 'Ainda não há dados publicados. O gestor precisa publicar primeiro.' };
-    const u = quemEdita_(atual, cred);
-    if (!u) return { ok: false, senha: true, msg: '❌ Senha incorreta.' };
-    if (!podeEditarSecao_(atual, u, tool)) return { ok: false, permissao: true, msg: '❌ Você não tem permissão para editar esta ferramenta.' };
-    if (String(atual.publishedAt || '') !== String(publicadoBase || '')) return { ok: false, conflito: true, publishedAt: atual.publishedAt };
-    const val = JSON.parse(txt);
-    if (sec[0] === 'church') atual.church[sec[1]] = val; else atual[sec[1]] = val;
-    atual.publishedAt = Date.now();
-    atual.lastEditAt = atual.publishedAt;
-    const t = JSON.stringify(atual);
-    gravarTxt_(ARQ_DADOS, t);
-    backupDiario_(t);
-    CacheService.getScriptCache().remove('meta');
-    return { ok: true, publishedAt: atual.publishedAt, autor: u.name || '' };
-  } finally { lock.releaseLock(); }
-}
-
-/* ===================== v8.1 — SENHAS DE ACESSO DAS PAGINAS (Secretaria, Tesouraria, EBD, Departamentos...) =====================
-   Quem entra com a senha de uma pagina publica na hora tudo o que essa pagina edita.
-   O servidor so aceita as partes daquela pagina; o resto dos dados fica como esta.
-   Senhas pessoais nao entram aqui (continuam como antes). */
-const AREA_ESC_ = {
-  secretaria: { pub: ['users', 'notices', 'docTemplates', 'church.cultCal', 'church.escala', 'church.library'],
-                priv: ['fichas', 'fichaOpts', 'memberBirth', 'memberCard', 'letters', 'letterCfg', 'letterPhotos', 'letterSeq', 'meetings', 'siglocCodesV', 'contracts', 'contractDefaults', 'contractSeq'] },
-  tesouraria: { pub: [],
-                priv: ['tithers', 'contribs', 'contribSeq', 'contribTypes', 'expenses', 'expenseCats', 'finCats', 'cashOpening', 'payables', 'payablePays', 'campaigns', 'campSeq', 'receiptW', 'receiptMsg', 'gcPct'] },
-  ebd:        { pub: ['church.ebdEscala'],
-                priv: ['ebdClasses', 'ebdEnroll', 'ebdCalls', 'ebdCard', 'ebdCert', 'ebdForm', 'ebdJustifs', 'ebdLessonPdfs', 'ebdLessonsQ', 'ebdMagCfg', 'ebdMagazines', 'ebdFolders', 'ebdFolderBase', 'ebdFolderBaseId'] },
-  diretoria:  { pub: [], priv: [], lerTudo: true }
-};
-const AREA_LER_EXTRA_ = ['memberBirth', 'memberCard', 'fichaOpts'];
-/* Descobre a pagina pela senha: senha de departamento (deptPins) ou conta de acesso (accounts). Nao aceita senha pessoal nem master. */
-function areaDe_(st, senha) {
-  if (!st || !normalizePass_(senha)) return null;
-  const h = passHash_(senha), c = st.church || {};
-  const dp = c.deptPins || {};
-  const ks = Object.keys(dp);
-  for (let j = 0; j < ks.length; j++) if (dp[ks[j]] && confere_(dp[ks[j]], senha, h)) return { nome: 'Senha ' + ks[j], role: ks[j], paginas: [ks[j]] };
-  const ac = c.accounts || [];
-  for (let k = 0; k < ac.length; k++) {
-    const a = ac[k] || {};
-    if (a.active !== false && a.pass && confere_(a.pass, senha, h)) {
-      const pg = (a.pages && a.pages.length) ? a.pages.slice() : [a.role || ''];
-      if (pg.indexOf(a.role) < 0 && AREA_ESC_[a.role]) pg.push(a.role);
-      return { nome: 'Conta ' + (a.name || a.id), role: a.role || 'membro', paginas: pg };
-    }
-  }
-  return null;
-}
-function escopoArea_(st, area) {
-  const e = { pub: [], priv: [], depts: [], lerTudo: false };
-  (area.paginas || []).forEach(function (pg) {
-    pg = String(pg || '');
-    if (pg.indexOf('dep:') === 0) { e.depts.push(pg.slice(4)); return; }
-    const a = AREA_ESC_[pg];
-    if (!a) return;
-    a.pub.forEach(function (x) { if (e.pub.indexOf(x) < 0) e.pub.push(x); });
-    a.priv.forEach(function (x) { if (e.priv.indexOf(x) < 0) e.priv.push(x); });
-    if (a.lerTudo) e.lerTudo = true;
-  });
-  return e;
-}
-function pegaCaminho_(o, k) { if (!o) return undefined; if (k.indexOf('church.') === 0) return (o.church || {})[k.slice(7)]; return o[k]; }
-function poeCaminho_(o, k, v) { if (k.indexOf('church.') === 0) { o.church = o.church || {}; if (v === undefined) delete o.church[k.slice(7)]; else o.church[k.slice(7)] = v; } else { if (v === undefined) delete o[k]; else o[k] = v; } }
-/* membros alterados pela secretaria: cargo de acesso, senha e permissoes continuam os do servidor */
-function usuariosSeguros_(atual, novo) {
-  const velhos = {};
-  (atual || []).forEach(function (u) { if (u && u.id) velhos[u.id] = u; });
-  return (novo || []).filter(function (u) { return u && typeof u === 'object'; }).map(function (u) {
-    const v = velhos[u.id];
-    if (u.cpf && !isHashed_(u.cpf)) u.cpf = cpfHash_(u.cpf);
-    if (v) { u.role = v.role; u.accessPassword = v.accessPassword || ''; if (v.perms) u.perms = v.perms; else delete u.perms; }
-    else { u.accessPassword = ''; delete u.perms; if (u.role !== 'membro' && u.role !== 'visitante') u.role = 'membro'; }
-    return u;
-  });
-}
-function lerArea(senha) {
-  const st = lerJson_(ARQ_DADOS);
-  const area = areaDe_(st, senha);
-  if (!area) return { ok: false, senha: true, msg: '❌ Senha de acesso não reconhecida.' };
-  const esc = escopoArea_(st, area);
-  let p = {};
-  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
-  let out = {};
-  if (esc.lerTudo) out = p;
-  else esc.priv.concat(AREA_LER_EXTRA_).forEach(function (k) { if (p[k] !== undefined) out[k] = p[k]; });
-  return { ok: true, priv: out, escrita: esc.priv, pub: esc.pub, depts: esc.depts, area: area.nome };
-}
-function publicarArea(senha, pubTxt, privTxt, publicadoBase) {
-  if ((pubTxt && String(pubTxt).length > 4000000) || (privTxt && String(privTxt).length > 4000000)) return { ok: false, msg: 'Dados grandes demais.' };
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    const atual = lerJson_(ARQ_DADOS);
-    if (!atual || !atual.church) return { ok: false, msg: 'Ainda não há dados publicados. O gestor precisa publicar primeiro.' };
-    const area = areaDe_(atual, senha);
-    if (!area) return { ok: false, senha: true, msg: '❌ Senha de acesso não reconhecida.' };
-    const esc = escopoArea_(atual, area);
-    let mudouPub = false, publishedAt = atual.publishedAt;
-    if (pubTxt && (esc.pub.length || esc.depts.length)) {
-      const novo = JSON.parse(pubTxt);
-      if (String(atual.publishedAt || '') !== String(publicadoBase || '')) return { ok: false, conflito: true, publishedAt: atual.publishedAt };
-      esc.pub.forEach(function (k) {
-        let v = pegaCaminho_(novo, k);
-        if (k === 'users') { if (!Array.isArray(v)) return; v = usuariosSeguros_(atual.users, v); }
-        if (JSON.stringify(v) !== JSON.stringify(pegaCaminho_(atual, k))) { poeCaminho_(atual, k, v); mudouPub = true; }
+    if (u.nivel !== 5) {
+      // só o Administrador Total altera usuários, níveis e senhas
+      const a = JSON.parse(semSenhas_({ usuarios: atual.usuarios })).usuarios;
+      const b = novo.usuarios.map(function (x) { const y = JSON.parse(JSON.stringify(x)); y.temSenha = !!(x.senha || x.temSenha); y.senha = ''; return y; });
+      usuariosRestaurados = JSON.stringify(a) !== JSON.stringify(b);
+      novo.usuarios = atual.usuarios;
+    } else {
+      novo.usuarios.forEach(function (x) {
+        if (!x.senha) x.senha = antigos[x.id] ? antigos[x.id].senha : '';
+        delete x.temSenha;
       });
-      if (esc.depts.length && Array.isArray(novo.departments)) {
-        atual.departments = (atual.departments || []).map(function (d) {
-          if (!d || esc.depts.indexOf(d.id) < 0) return d;
-          const n = novo.departments.filter(function (x) { return x && x.id === d.id; })[0];
-          if (n && JSON.stringify(n) !== JSON.stringify(d)) { mudouPub = true; return n; }
-          return d;
-        });
-      }
-      if (mudouPub) {
-        atual.publishedAt = Date.now();
-        atual.lastEditAt = atual.publishedAt;
-        const t = JSON.stringify(atual);
-        gravarTxt_(ARQ_DADOS, t);
-        backupDiario_(t);
-        CacheService.getScriptCache().remove('meta');
-        publishedAt = atual.publishedAt;
+      if (!novo.usuarios.some(function (x) { return x.nivel === 5 && x.ativo; })) {
+        return { ok: false, msg: 'Mantenha ao menos um administrador ativo.' };
       }
     }
-    let mudouPriv = false;
-    if (privTxt && esc.priv.length) {
-      const np = JSON.parse(privTxt) || {};
-      let p = {};
-      try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
-      esc.priv.forEach(function (k) {
-        if (!(k in np)) return;
-        if (JSON.stringify(np[k]) !== JSON.stringify(p[k])) { p[k] = np[k]; mudouPriv = true; }
-      });
-      if (mudouPriv) { p.updatedAt = Date.now(); gravarTxt_(ARQ_PRIVADO, JSON.stringify(p)); }
-    }
-    return { ok: true, publishedAt: publishedAt, mudouPub: mudouPub, mudouPriv: mudouPriv, area: area.nome };
+    const nv = gravarDb_(novo);
+    // se a importação de backup trocou o id do usuário logado, mantém a sessão pelo e-mail
+    const mesmo = novo.usuarios.filter(function (x) { return x.id === u.id; })[0] ||
+      novo.usuarios.filter(function (x) { return normEmail_(x.email, novo) === normEmail_(u.email, atual); })[0];
+    if (mesmo && mesmo.id !== u.id) CacheService.getScriptCache().put('tk_' + token, mesmo.id, SESSAO_SEG);
+    return { ok: true, versao: nv, usuariosRestaurados: usuariosRestaurados };
   } finally { lock.releaseLock(); }
 }
 
-/* ===================== API (app hospedado fora do Google: GitHub / Vercel) =====================
-   GET  ?api=meta   -> { publishedAt, appVersion }
-   GET  ?api=dados  -> dados publicos do app (JSON)
-   POST {fn, args}  -> publicar, registrar, listarRegistros, limparRegistros, salvarPrivado, lerPrivado, minhasContribuicoes
-   As funcoes que alteram dados continuam exigindo a senha master ou de gestor. */
-function json_(o) {
-  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
-}
-function apiGet_(op) {
+/* Troca obrigatória da senha provisória no primeiro acesso (ou após redefinição). */
+function trocarSenha(token, nova) {
+  nova = String(nova || '').trim();
+  if (nova.length < 6) return { ok: false, msg: '⚠️ A nova senha deve ter pelo menos 6 caracteres.' };
+  if (nova.toLowerCase() === 'admin123') return { ok: false, msg: '⚠️ Não use a senha padrão.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
   try {
-    if (op === 'meta') { const m = getMeta(); return json_({ ok: true, out: { publishedAt: m.publishedAt, appVersion: m.appVersion } }); }
-    if (op === 'dados') {
-      let txt = lerTxt_(ARQ_DADOS);
-      if (!txt) { const ix = lerIndex_(); if (ix.html) txt = lerDadosTxt_(ix.html); }
-      return ContentService.createTextOutput(txt || 'null').setMimeType(ContentService.MimeType.JSON);
-    }
-    return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
-  } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
-}
-function apiFns_() { return { ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
-function doPost(e) {
-  try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const fns = apiFns_();
-    if (!fns[body.fn]) return json_({ ok: false, msg: 'Fun\u00e7\u00e3o n\u00e3o permitida.' });
-    const out = fns[body.fn].apply(null, body.args || []);
-    return json_({ ok: true, out: out });
-  } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
+    const db = lerDb_();
+    const u = usuarioDaSessao_(token, db);
+    if (!u) return { ok: false, msg: '⏱️ Sessão expirada. Entre novamente.' };
+    if (String(u.senha) === nova) return { ok: false, msg: '⚠️ A nova senha deve ser diferente da senha provisória.' };
+    u.senha = nova;
+    u.trocarSenha = false;
+    return { ok: true, versao: gravarDb_(db) };
+  } finally { lock.releaseLock(); }
 }
 
-/* ===================== EXECUTAR PELO EDITOR ===================== */
+/* Chamado ao clicar em "Sair": grava uma cópia de segurança (no máximo uma por hora). */
+function backupSaida(token) {
+  const db = lerDb_();
+  if (!usuarioDaSessao_(token, db)) return { ok: false };
+  const txt = lerTxt_();
+  if (!txt) return { ok: false };
+  const quando = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'America/Sao_Paulo', "yyyy-MM-dd_HH'h'");
+  const nome = 'backup_' + quando + '_saida_' + NOME_ARQUIVO;
+  const pasta = pasta_();
+  const it = pasta.getFilesByName(nome);
+  if (it.hasNext()) it.next().setContent(txt);
+  else pasta.createFile(nome, txt, 'application/json');
+  return { ok: true, arquivo: nome };
+}
 
-/* > Execute uma vez para autorizar o acesso ao Drive e conferir se esta tudo certo. */
+/* Botão "🆘 Restaurar acesso": exige o CODIGO_RECUPERACAO definido no topo deste arquivo. */
+function recuperar(codigo, email) {
+  if (!CODIGO_RECUPERACAO || CODIGO_RECUPERACAO.indexOf('TROQUE-ESTE') === 0) {
+    return { ok: false, msg: 'Defina o CODIGO_RECUPERACAO no Apps Script antes de usar esta função.' };
+  }
+  if (String(codigo || '').trim() !== CODIGO_RECUPERACAO) return { ok: false, msg: '❌ Código de recuperação incorreto.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const db = lerDb_() || dbInicial_();
+    const e = normEmail_(email, db);
+    const u = (db.usuarios || []).filter(function (x) { return normEmail_(x.email, db) === e; })[0];
+    if (!u) return { ok: false, msg: '❌ E-mail não encontrado: ' + e };
+    const ch = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let s = '';
+    for (let i = 0; i < 8; i++) s += ch.charAt(Math.floor(Math.random() * ch.length));
+    u.senha = s; u.ativo = true; u.nivel = 5; u.podeEditar = true; u.trocarSenha = true;
+    gravarDb_(db);
+    return { ok: true, senha: s, email: u.email };
+  } finally { lock.releaseLock(); }
+}
+
+/* Execute uma vez pelo editor (▶ Executar) para autorizar o acesso ao Drive e criar a pasta. */
 function configurarPrimeiraVez() {
   const f = pasta_();
-  Logger.log('Pasta de dados: ' + f.getName() + ' \u2192 ' + f.getUrl());
-  const ix = lerIndex_();
-  if (ix.erro) { Logger.log('\u26a0\ufe0f ' + ix.erro.replace(/<[^>]+>/g, '')); return; }
-  Logger.log('\u2705 Aplicativo completo (' + ix.origem + ', ' + ix.html.length + ' caracteres).');
-  const txt = lerDadosTxt_(ix.html);
-  const a = arquivo_(ARQ_DADOS);
-  Logger.log(txt && a ? '\u2705 Dados da igreja prontos: ' + a.getUrl() : '\u26a0\ufe0f Dados da igreja n\u00e3o encontrados.');
-  if (txt) { try { const o = JSON.parse(txt); Logger.log('   ' + (o.users || []).length + ' cadastros \u2022 ' + Math.round(txt.length / 1024) + ' KB \u2022 publicado em ' + new Date(Number(o.publishedAt) || 0).toLocaleString('pt-BR')); } catch (err) {} }
-}
-
-/* > Volta os dados do Drive para os que vieram dentro do Index.html (guarda uma copia dos atuais antes). */
-function restaurarDadosDoIndex() {
-  const ix = lerIndex_();
-  if (ix.erro) throw new Error(ix.erro.replace(/<[^>]+>/g, ''));
-  const m = ix.html.match(/\/\*__CUSTOM_STATE_START__\*\/var EMBEDDED_STATE=([\s\S]*?);\/\*__CUSTOM_STATE_END__\*\//);
-  if (!m || m[1].trim() === 'null') throw new Error('Este Index.html n\u00e3o tem dados embutidos.');
-  const o = JSON.parse(m[1]);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    const atual = lerTxt_(ARQ_DADOS);
-    if (atual) pasta_().createFile('backup_antes_de_restaurar_' + Date.now() + '.json', atual, 'application/json');
-    o.submissions = [];
-    o.publishedAt = Date.now();
-    gravarTxt_(ARQ_DADOS, JSON.stringify(o));
-    CacheService.getScriptCache().remove('meta');
-  } finally { lock.releaseLock(); }
-  Logger.log('\u2705 Dados restaurados do Index.html: ' + (o.users || []).length + ' cadastros. Abra o app de novo.');
-}
-
-/* > Recuperacao da senha master (veja NOVA_SENHA_MASTER no topo). */
-function redefinirSenhaMaster() {
-  if (!normalizePass_(NOVA_SENHA_MASTER)) throw new Error('Escreva a nova senha em NOVA_SENHA_MASTER (no topo) antes de executar.');
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    const st = lerJson_(ARQ_DADOS);
-    if (!st) throw new Error('Arquivo de dados n\u00e3o encontrado. Execute configurarPrimeiraVez().');
-    st.church = st.church || {};
-    st.church.masterAdminPin = passHash_(NOVA_SENHA_MASTER);
-    st.publishedAt = Date.now();
-    gravarTxt_(ARQ_DADOS, JSON.stringify(st));
-    CacheService.getScriptCache().remove('meta');
-  } finally { lock.releaseLock(); }
-  Logger.log('Senha master redefinida. Agora apague a senha de NOVA_SENHA_MASTER e salve o projeto.');
+  Logger.log('Pasta de dados: ' + f.getName() + ' (' + f.getUrl() + ')');
+  Logger.log('Arquivo de dados: ' + (arquivo_() ? arquivo_().getUrl() : 'será criado no primeiro login'));
 }
