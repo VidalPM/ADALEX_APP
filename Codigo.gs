@@ -552,7 +552,9 @@ function revPasta_(ref) {
   return pastaUnica_(pasta_(), 'REVISTAS_EBD');
 }
 function revistasListar(senha, ref) {
-  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  const quem = ebdAut_(lerJson_(ARQ_DADOS), senha);
+  if (!quem) return { ok: false, msg: '❌ Sem permissão.' };
+  if (quem === 'ebd') ref = '';
   let pasta;
   try { pasta = revPasta_(ref); } catch (err) { return { ok: false, msg: 'Não consegui abrir a pasta. Confira o link e se ela está no mesmo Google Drive do app.' }; }
   const out = [];
@@ -566,9 +568,10 @@ function revistasListar(senha, ref) {
   return { ok: true, folder: { id: pasta.getId(), name: pasta.getName(), url: pasta.getUrl() }, files: out };
 }
 function revistaBaixar(senha, fileId) {
-  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  if (!ebdAut_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
   let f;
   try { f = DriveApp.getFileById(fileId); } catch (err) { return { ok: false, msg: 'Arquivo não encontrado.' }; }
+  if (ebdAut_(lerJson_(ARQ_DADOS), senha) === 'ebd' && !ebdNaPasta_(f)) return { ok: false, msg: '❌ Este arquivo não está nas pastas da EBD.' };
   if (f.getSize() > 30 * 1024 * 1024) return { ok: false, msg: 'PDF muito grande (mais de 30 MB). Envie pelo aparelho.' };
   return { ok: true, name: f.getName(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
@@ -640,7 +643,7 @@ function bibliotecaEnviar(senha, destino, categoria, nome, b64) {
 function ebdBase_(keep) { return pastaUnica_(pasta_(), 'EBD', keep); }
 function ebdSub_(pai, nome, keep) { nome = String(nome || 'Sem nome').replace(/[\\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'Sem nome'; return pastaUnica_(pai, nome, keep); }
 function ebdPastas(senha, classes, baseKeep) {
-  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  if (!ebdAut_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
   PU_REMOVIDAS = 0;
   const base = ebdBase_(baseKeep), out = {};
   (classes || []).forEach(function (c) { if (!c || !c.name) return; const f = ebdSub_(base, c.name, c.folderId); out[c.id] = { id: f.getId(), url: f.getUrl() }; });
@@ -648,13 +651,51 @@ function ebdPastas(senha, classes, baseKeep) {
   return { ok: true, base: { id: base.getId(), url: base.getUrl() }, classes: out, removidas: PU_REMOVIDAS };
 }
 function ebdLicaoSalvar(senha, classe, trimestre, nome, b64) {
-  if (!autorizado_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
+  if (!ebdAut_(lerJson_(ARQ_DADOS), senha)) return { ok: false, msg: '❌ Sem permissão.' };
   if (!b64) return { ok: false, msg: 'Arquivo vazio.' };
   const cf = ebdSub_(ebdBase_(), classe), tf = ebdSub_(cf, trimestre);
   nome = String(nome || 'licao.pdf'); if (!/\.pdf$/i.test(nome)) nome += '.pdf';
   const blob = Utilities.newBlob(Utilities.base64Decode(b64), MimeType.PDF, nome);
   const f = tf.createFile(blob);
+  ebdRestrito_(f);
   return { ok: true, id: f.getId(), url: f.getUrl(), name: f.getName(), folder: { id: cf.getId(), url: cf.getUrl() } };
+}
+
+/* ===================== v10.0 — REVISTAS DA EBD: so com a senha da EBD ou do gestor =====================
+   ADALEX_DIGITAL_DADOS / EBD / <classe> / <trimestre> / *.pdf  e  ADALEX_DIGITAL_DADOS / REVISTAS_EBD / ... / *.pdf
+   Os PDFs ficam RESTRITOS (sem link publico). O app abre pelo servidor, depois de conferir a senha. */
+function ebdAut_(st, senha) {
+  if (autorizado_(st, senha)) return 'gestor';
+  const a = areaDe_(st, senha);
+  if (a && (a.role === 'ebd' || (a.paginas || []).indexOf('ebd') >= 0)) return 'ebd';
+  return '';
+}
+function ebdRestrito_(f) { try { if (f.getSharingAccess() !== DriveApp.Access.PRIVATE) f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); } catch (err) {} }
+function ebdNaPasta_(f) {
+  const ok = {};
+  try { ok[ebdBase_().getId()] = 1; } catch (err) {}
+  try { ok[pastaUnica_(pasta_(), 'REVISTAS_EBD').getId()] = 1; } catch (err) {}
+  let nivel = [f], n = 0;
+  while (nivel.length && n < 4) {
+    const prox = [];
+    for (let i = 0; i < nivel.length; i++) { const ps = nivel[i].getParents(); while (ps.hasNext()) { const p = ps.next(); if (ok[p.getId()]) return true; prox.push(p); } }
+    nivel = prox; n++;
+  }
+  return false;
+}
+function ebdRevistas(senha) {
+  if (!ebdAut_(lerJson_(ARQ_DADOS), senha)) return { ok: false, senha: true, msg: '❌ Somente a senha da EBD ou do gestor abre as revistas.' };
+  const out = [];
+  function varre(f, classe, tri, nivel, origem) {
+    const fs = f.getFilesByType(MimeType.PDF);
+    while (fs.hasNext()) { const a = fs.next(); if (a.isTrashed()) continue; ebdRestrito_(a); out.push({ id: a.getId(), name: a.getName().replace(/\.pdf$/i, ''), classe: classe, tri: tri, origem: origem, size: a.getSize(), updated: a.getLastUpdated().toISOString() }); }
+    if (nivel < 2) { const sub = f.getFolders(); while (sub.hasNext()) { const s = sub.next(); if (s.isTrashed()) continue; if (nivel === 0) varre(s, s.getName(), '', 1, origem); else varre(s, classe, s.getName(), 2, origem); } }
+  }
+  const base = ebdBase_(), rv = pastaUnica_(pasta_(), 'REVISTAS_EBD');
+  varre(base, '', '', 0, 'EBD');
+  varre(rv, '', '', 0, 'REVISTAS_EBD');
+  out.sort(function (x, y) { return (y.updated || '').localeCompare(x.updated || ''); });
+  return { ok: true, items: out, folders: { ebd: base.getUrl(), revistas: rv.getUrl() } };
 }
 
 /* ===================== MANTENEDORES DO APP =====================
@@ -936,7 +977,7 @@ function apiGet_(op) {
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
 }
-function apiFns_() { return { lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
