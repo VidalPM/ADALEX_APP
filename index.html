@@ -2129,6 +2129,11 @@ function applyVarsIn(root,ctx){
 function toast(msg,type){
   msg=fillVars(msg);
   var c=document.getElementById("toastContainer");
+  /* com uma janela aberta, o aviso aparece dentro dela (senão fica escondido atrás da janela) */
+  try{var ds=document.querySelectorAll("dialog.adalex[open]"),dl=ds[ds.length-1];
+    if(dl){var h=null;for(var ci=0;ci<dl.children.length;ci++){if(dl.children[ci].classList.contains("dlg-toast")){h=dl.children[ci];break;}}
+      if(!h){h=document.createElement("div");h.className="toast-container dlg-toast";h.setAttribute("role","status");h.setAttribute("aria-live","polite");dl.appendChild(h);}
+      c=h;}}catch(e){}
   var t=document.createElement("div");
   t.className="toast-item";
   if(type==="error") t.style.background="#9f1239";
@@ -10303,12 +10308,13 @@ function campForm(c){var isNew=!c,P=priv();c=c?clone(c):{id:"cp"+Date.now(),name
       if(b.hasAttribute("data-px")){c.parts.splice(+b.getAttribute("data-px"),1);draw();}
       if(b.hasAttribute("data-cp-free")){c.parts.push({id:"pp"+Date.now(),uid:"",name:"",total:0});draw();}
       if(b.hasAttribute("data-cp-mem")) memberPick("Participante da campanha",function(id){var u=findUser(id);if(!u) return;if(c.parts.some(function(p){return p.uid===id;})){toast(u.name+" já participa.","error");return;}c.parts.push({id:"pp"+Date.now(),uid:id,name:u.name,total:0});draw();});});
-    d.querySelector("[data-cp-ok]").addEventListener("click",function(){pull();c.name=d.querySelector("#cp_n").value.trim();c.desc=d.querySelector("#cp_d").value.trim();c.cat=d.querySelector("#cp_c").value;c.start=d.querySelector("#cp_s").value;c.parcelas=Math.max(1,Math.min(60,parseInt(d.querySelector("#cp_p").value,10)||1));c.day=Math.max(1,Math.min(31,parseInt(d.querySelector("#cp_v").value,10)||10));c.pix=d.querySelector("#cp_x").value.trim();
-      if(!c.name){toast("Informe o nome da campanha.","error");return;}if(!c.start){toast("Informe o mês da 1ª parcela.","error");return;}c.parts=c.parts.filter(function(p){return p.name;});
-      if(!c.parts.length){toast("Inclua ao menos um participante.","error");return;}if(c.parts.some(function(p){return !(+p.total>0);})){toast("Informe o valor total de cada participante.","error");return;}
+    d.querySelector("[data-cp-ok]").addEventListener("click",function(){pull();c.name=d.querySelector("#cp_n").value.trim();c.desc=d.querySelector("#cp_d").value.trim();c.cat=d.querySelector("#cp_c").value;c.start=String(d.querySelector("#cp_s").value||"").trim();var mY=c.start.match(/^(\d{1,2})\s*[\/.-]\s*(\d{4})$/);if(mY) c.start=mY[2]+"-"+("0"+mY[1]).slice(-2);c.parcelas=Math.max(1,Math.min(60,parseInt(d.querySelector("#cp_p").value,10)||1));c.day=Math.max(1,Math.min(31,parseInt(d.querySelector("#cp_v").value,10)||10));c.pix=d.querySelector("#cp_x").value.trim();
+      function fx(sel){var el=d.querySelector(sel);if(el){try{el.focus();el.scrollIntoView({block:"center"});}catch(x){}}}
+      if(!c.name){toast("Informe o nome da campanha.","error");fx("#cp_n");return;}if(!/^\d{4}-\d{2}$/.test(c.start||"")){toast("Informe o mês da 1ª parcela.","error");fx("#cp_s");return;}c.parts=c.parts.filter(function(p){return p.name;});draw();
+      if(!c.parts.length){toast("Inclua ao menos um participante.","error");fx("[data-cp-mem]");return;}var bad=c.parts.findIndex(function(p){return !(+p.total>0);});if(bad>=0){toast("Informe o valor total de "+(c.parts[bad].name||"cada participante")+".","error");fx('[data-pv="'+bad+'"]');return;}
       if(isNew){P.campSeq=(+P.campSeq||0)+1;c.seq=P.campSeq;campaigns().push(c);}else{var i=campaigns().findIndex(function(x){return x.id===c.id;});campaigns()[i]=c;}
       privTouch();d._allowClose=true;d.close();if(window.__campRedraw) window.__campRedraw();toast("Campanha salva.","success");
-      openConfirm("Gerar agora os carnês (folha A4) de todos os participantes?",function(){reportPreview("Carnês — "+c.name,campCarneHtml(c),"tesouraria");});});
+      openConfirm("✅ Campanha salva! Gerar agora os carnês (folha A4) de todos os participantes?",function(){reportPreview("Carnês — "+c.name,campCarneHtml(c),"tesouraria");});});
     draw();});}
 function campPays(c){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">💰 Parcelas — '+esc(c.name)+'</div><p class="help" style="margin:0">Toque numa parcela para dar baixa (lança a entrada na tesouraria) ou desfazer.</p><div data-cpy></div></div>',function(d){
   var box=d.querySelector("[data-cpy]");c.paid=c.paid||{};
