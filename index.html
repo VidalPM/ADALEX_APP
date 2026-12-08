@@ -6355,7 +6355,7 @@ function contribsHtml(){
   mo.forEach(function(c){byT[c.type]=(byT[c.type]||0)+c.value;tot+=c.value;});
   return '<details class="card" style="margin-bottom:.7rem"'+(L.length?" open":"")+'><summary style="font-weight:800;cursor:pointer">💵 Lançamentos de contribuições</summary><div style="display:grid;gap:.45rem;margin-top:.6rem">'+
     '<div class="help" style="margin:0"><b>Este mês:</b> '+money(tot)+(Object.keys(byT).length?" — "+Object.keys(byT).map(function(k){return esc(k)+": "+money(byT[k]);}).join(" • "):"")+'</div>'+
-    (L.slice(0,40).map(function(c){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(c.name)+'</b><div class="help" style="margin:0">'+fmtISO(c.date)+" • "+esc(c.type)+" • env. "+esc(c.envelope||"—")+(c.note?" • "+esc(c.note):"")+'</div></div><b style="white-space:nowrap">'+money(c.value)+'</b><button class="btn-soft btn-sm" data-act="contribReceipt" data-id="'+c.id+'" title="Comprovante">🧾</button><button class="btn-danger btn-sm" data-act="contribDel" data-id="'+c.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhum lançamento ainda. Leia o QR de um envelope ou toque em 💵 ao lado do dizimista.</p>')+
+    (L.slice(0,40).map(function(c){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(c.name)+'</b><div class="help" style="margin:0">'+fmtISO(c.date)+" • "+esc(c.type)+" • env. "+esc(c.envelope||"—")+(c.note?" • "+esc(c.note):"")+'</div></div><b style="white-space:nowrap">'+money(c.value)+'</b><button class="btn-soft btn-sm" data-act="contribReceipt" data-id="'+c.id+'" title="Comprovante">🧾</button>'+(c.name!=="Anônimo"?'<button class="btn-soft btn-sm" data-act="contribWa" data-id="'+c.id+'" title="Enviar comprovante pelo WhatsApp" aria-label="Enviar comprovante pelo WhatsApp">📲</button>':"")+'<button class="btn-danger btn-sm" data-act="contribDel" data-id="'+c.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhum lançamento ainda. Leia o QR de um envelope ou toque em 💵 ao lado do dizimista.</p>')+
     "</div></details>";
 }
 
@@ -6420,7 +6420,10 @@ function printReceiptImage(url,mmW){
   catch(e){try{fr.remove();}catch(x){}var nw=window.open("","_blank");if(nw){nw.document.open();nw.document.write(html);nw.document.close();}else toast("Não foi possível abrir a impressão.","error");}
 }
 /* ---------- envio do comprovante pelo WhatsApp do contribuinte ---------- */
-function receiptPhone(c){var t=c.titherId?priv().tithers.filter(function(x){return x.id===c.titherId;})[0]:null,uid=(t&&t.userId)||c.userId,u=uid?findUser(uid):null;return String((t&&t.phone)||(u&&(u.whatsapp||u.phone))||"").trim();}
+function waResolveUser(uid,tid,name){var t=tid?priv().tithers.filter(function(x){return x.id===tid;})[0]:null,u=uid?findUser(uid):null;if(!u&&t&&t.userId) u=findUser(t.userId);if(!u&&name&&name!=="Anônimo") u=findMemberByName(name);return {u:u,t:t};}
+function personPhone(uid,tid,name){var R=waResolveUser(uid,tid,name),u=R.u,t=R.t,f={};if(u){try{f=(fichas()||{})[u.id]||{};}catch(e){}}
+  var L=[u&&u.whatsapp,t&&t.phone,u&&u.phone,f.whatsapp,f.celular,f.telefone];for(var i=0;i<L.length;i++){var v=String(L[i]||"").trim();if(waNumberOf(v).length>=12) return v;}return "";}
+function receiptPhone(c){return personPhone(c.userId,c.titherId,c.name);}
 function receiptWaText(c){
   var ch=state.church||{},first=String(c.name||"").trim().split(/\s+/)[0]||"";
   return (c.name&&c.name!=="Anônimo"?"Olá, "+first+"! A paz do Senhor.\n\n":"")+
@@ -6430,27 +6433,36 @@ function receiptWaText(c){
     "\n\nLançado em "+new Date(c.at||Date.now()).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+(c.by?" por "+c.by:"")+"\n\n"+String(priv().receiptMsg||"Deus ama a quem dá com alegria. 2 Co 9:7");
 }
 function openWaHref(href){var a=document.createElement("a");a.href=href;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1000);}
-function sendReceiptWa(c,cv){
+/* envia um comprovante/recibo pelo WhatsApp da ficha da pessoa; pergunta o número se não houver */
+function waSendTo(o){
   function go(phone){
     var copied=false;
-    try{if(navigator.clipboard&&window.ClipboardItem){cv.toBlob(function(bl){try{navigator.clipboard.write([new ClipboardItem({"image/png":bl})]).then(function(){copied=true;}).catch(function(){});}catch(e){}});}}catch(e){}
-    openWaHref(waBuild(phone,receiptWaText(c)));
-    setTimeout(function(){toast(copied?"WhatsApp aberto com o comprovante em texto. A imagem também foi copiada: toque e segure no campo de mensagem e escolha Colar.":"WhatsApp aberto com o comprovante.","success");},700);
+    if(o.cv){try{if(navigator.clipboard&&window.ClipboardItem){o.cv.toBlob(function(bl){try{navigator.clipboard.write([new ClipboardItem({"image/png":bl})]).then(function(){copied=true;}).catch(function(){});}catch(e){}});}}catch(e){}}
+    openWaHref(waBuild(phone,o.text));
+    setTimeout(function(){toast(copied?"WhatsApp aberto com o "+(o.what||"comprovante")+" em texto. A imagem também foi copiada: toque e segure no campo de mensagem e escolha Colar.":"WhatsApp aberto com o "+(o.what||"comprovante")+".","success");},700);
   }
-  var ph=receiptPhone(c);
-  if(waNumberOf(ph).length>=12){go(ph);return;}
-  var t=c.titherId?priv().tithers.filter(function(x){return x.id===c.titherId;})[0]:null;
-  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📲 Enviar comprovante</div>'+
-    '<p class="help" style="margin:0">'+esc(c.name||"Este contribuinte")+' não tem WhatsApp cadastrado. Digite o número com DDD:</p>'+
-    '<input class="fld" id="rw_ph" inputmode="tel" placeholder="(41) 99999-9999">'+
-    (t?'<label class="vp-chip on"><input type="checkbox" id="rw_save" checked> Salvar este número na ficha do dizimista</label>':"")+
-    '<button class="btn-main" id="rw_go">Abrir WhatsApp</button></div>',function(d){
-    setTimeout(function(){try{d.querySelector("#rw_ph").focus();}catch(e){}},150);
-    d.querySelector("#rw_go").addEventListener("click",function(){var v=d.querySelector("#rw_ph").value.trim();if(waNumberOf(v).length<12){toast("Número inválido. Digite com DDD.","error");return;}
-      var sv=d.querySelector("#rw_save");if(t&&sv&&sv.checked){t.phone=v;privTouch();}
+  var ph=personPhone(o.uid,o.tid,o.name);
+  if(ph&&!o.pick){go(ph);return;}
+  var R=waResolveUser(o.uid,o.tid,o.name),cur=R.u;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📲 Enviar '+esc(o.what||"comprovante")+' pelo WhatsApp</div>'+
+    (o.pick?'<div><label class="lbl" for="rw_who">Para quem (membro)</label><input class="fld" id="rw_who" list="rw_list" value="'+esc(cur?cur.name:"")+'" placeholder="Digite ou escolha o nome" autocomplete="off">'+memberDatalist("rw_list")+'</div>'
+      :'<p class="help" style="margin:0">'+esc(o.name||"Esta pessoa")+' não tem WhatsApp cadastrado na ficha. Digite o número com DDD:</p>')+
+    '<div><label class="lbl" for="rw_ph">WhatsApp (com DDD)</label><input class="fld" id="rw_ph" inputmode="tel" placeholder="(41) 99999-9999" value="'+esc(ph)+'"></div>'+
+    '<label class="vp-chip on" data-rw-sv style="display:none"><input type="checkbox" id="rw_save" checked> <span data-rw-svl>Salvar este número na ficha</span></label>'+
+    '<button class="btn-main" id="rw_go" style="background:#16a34a;border-color:#16a34a">Abrir WhatsApp</button></div>',function(d){
+    var phEl=d.querySelector("#rw_ph"),who=d.querySelector("#rw_who"),t=R.t;
+    function svUpd(){var has=waNumberOf(personPhone(cur&&cur.id,cur?"":(t&&t.id),""))||"",show=(cur||t)&&!has&&waNumberOf(phEl.value).length>=12;
+      d.querySelector("[data-rw-sv]").style.display=show?"":"none";d.querySelector("[data-rw-svl]").textContent=cur?"Salvar este número na ficha de "+cur.name:"Salvar este número na ficha do dizimista";}
+    if(who) who.addEventListener("change",function(){cur=findMemberByName(who.value.trim());t=null;var p2=cur?personPhone(cur.id,"",""):"";if(p2) phEl.value=p2;svUpd();});
+    phEl.addEventListener("input",svUpd);svUpd();
+    setTimeout(function(){try{(ph?d.querySelector("#rw_go"):phEl).focus();}catch(e){}},150);
+    d.querySelector("#rw_go").addEventListener("click",function(){var v=phEl.value.trim();if(waNumberOf(v).length<12){toast("Número inválido. Digite com DDD.","error");return;}
+      var sv=d.querySelector("#rw_save"),box=d.querySelector("[data-rw-sv]");
+      if(sv&&sv.checked&&box.style.display!=="none"){if(cur){if(!String(cur.whatsapp||"").trim()){cur.whatsapp=v;save();}}else if(t){t.phone=v;privTouch();}}
       d.close();go(v);});
   });
 }
+function sendReceiptWa(c,cv){waSendTo({uid:c.userId,tid:c.titherId,name:c.name,text:receiptWaText(c),cv:cv,what:"comprovante"});}
 function showReceipt(c,onExit){
   var mm=receiptW(),cv=drawReceipt(c,mm),url=cv.toDataURL("image/png");
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🧾 Comprovante</div>'+
@@ -6470,6 +6482,7 @@ function showReceipt(c,onExit){
     });
   });
 }
+A.contribWa=function(el){var c=contribs().filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(c) sendReceiptWa(c,drawReceipt(c,receiptW()));};
 A.contribReceipt=function(el){var c=contribs().filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(c) showReceipt(c);};
 
 /* ===================== RECOLHIMENTO DE CONTRIBUIÇÕES ===================== */
@@ -6575,6 +6588,15 @@ A.tesExpense=function(el){
     });
   });
 };
+function expenseWaText(x){var ch=state.church||{};
+  return "*RECIBO DE PAGAMENTO*"+(x.doc?" nº "+x.doc:"")+"\n"+(ch.name||"")+(ch.cnpj?"\nCNPJ "+ch.cnpj:"")+"\n\n"+
+    "📅 Data: "+fmtISO(x.date)+"\n🏷️ Categoria: "+String(x.cat||"")+(x.desc?"\n📝 Descrição: "+x.desc:"")+(x.pay?"\n💳 Forma: "+x.pay:"")+
+    "\n💰 *Valor: "+money(x.value)+"* ("+numExtenso(x.value)+")"+
+    (x.at?"\n\nLançado em "+new Date(x.at).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+(x.by?" por "+x.by:""):"")+"\n\nTesouraria — "+(ch.name||"");}
+function expensePayee(x){var d=String(x.desc||"").toLowerCase(),best=null;if(!d) return null;var ex=findMemberByName(x.desc);if(ex) return ex;
+  state.users.forEach(function(u){var n=String(u.name||"").trim().toLowerCase();if(n.split(/\s+/).length>=2&&d.indexOf(n)>=0&&(!best||n.length>String(best.name).length)) best=u;});return best;}
+A.tesExpenseWa=function(el){var x=expenses().filter(function(e){return e.id===el.getAttribute("data-id");})[0];if(!x) return;var u=expensePayee(x);
+  waSendTo({uid:u?u.id:"",name:u?u.name:"",text:expenseWaText(x),what:"recibo",pick:true});};
 A.tesExpenseDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta saída?",function(){priv().expenses=expenses().filter(function(e){return e.id!==id;});privTouch();render();});};
 /* ---------- relatórios ---------- */
 function rptDizimistasMes(ym){
@@ -6665,7 +6687,7 @@ A.myContribs=function(){
 function tesExpensesHtml(){
   var L=expenses().slice().sort(function(a,b){return a.date<b.date?1:-1;}),ym=todayISO().slice(0,7),tm=L.filter(function(e){return String(e.date).slice(0,7)===ym;}).reduce(function(s,e){return s+e.value;},0);
   return '<details class="card" style="margin-bottom:.7rem"><summary style="font-weight:800;cursor:pointer">📤 Saídas (despesas)</summary><div style="display:grid;gap:.45rem;margin-top:.6rem"><div class="help" style="margin:0"><b>Este mês:</b> '+money(tm)+'</div><button class="btn-soft btn-sm" data-act="tesExpense" style="justify-self:start">📤 Lançar saída</button>'+
-    (L.slice(0,30).map(function(e){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(e.desc||e.cat)+'</b><div class="help" style="margin:0">'+fmtISO(e.date)+" • "+esc(e.cat)+" • "+esc(e.pay||"")+(e.doc?" • nº "+esc(e.doc):"")+'</div></div><b style="white-space:nowrap;color:#b91c1c">'+money(e.value)+'</b><button class="btn-soft btn-sm" data-act="tesExpense" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="tesExpenseDel" data-id="'+e.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhuma saída lançada.</p>')+"</div></details>";
+    (L.slice(0,30).map(function(e){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(e.desc||e.cat)+'</b><div class="help" style="margin:0">'+fmtISO(e.date)+" • "+esc(e.cat)+" • "+esc(e.pay||"")+(e.doc?" • nº "+esc(e.doc):"")+'</div></div><b style="white-space:nowrap;color:#b91c1c">'+money(e.value)+'</b><button class="btn-soft btn-sm" data-act="tesExpenseWa" data-id="'+e.id+'" title="Enviar recibo pelo WhatsApp" aria-label="Enviar recibo pelo WhatsApp">📲</button><button class="btn-soft btn-sm" data-act="tesExpense" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="tesExpenseDel" data-id="'+e.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhuma saída lançada.</p>')+"</div></details>";
 }
 
 /* ===================== SECRETARIA: presença em Reunião Local e Culto de Ceia + relatórios do membro ===================== */
@@ -10396,10 +10418,12 @@ function campParcPay(c){var K=campPayK(c),PAYS=["Dinheiro","Pix","Cartão","Tran
     var box=d.querySelector("[data-cpp-l]"),selK=d.querySelector("#cpp_k");
     function draw(){var k=+selK.value,np=0,vp=0,vq=0;box.innerHTML=c.parts.map(function(p,i){var on=!!((c.paid[p.id]||{})[k]),val=campParc(+p.total||0,+c.parcelas,k);if(on){np++;vp+=val;}else vq+=val;var late=!on&&campDue(c,k)<nfToday();
       return '<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem;align-items:center;padding:.5rem .6rem;border:1.5px solid '+(on?"#86efac":(late?"#fca5a5":"#e7e5e4"))+';border-radius:12px;background:'+(on?"#f0fdf4":"#fff")+'"><div><b style="font-size:.92rem">'+esc(p.name)+'</b><div class="help" style="margin:0">'+money(val)+" • "+(on?'<span style="color:#15803d;font-weight:800">✓ Pago em '+fmtISO((c.paid[p.id][k]||{}).date)+"</span>":'<span style="color:'+(late?"#b91c1c":"#a16207")+';font-weight:800">⏳ Pendente'+(late?" (vencida)":"")+"</span>")+'</div></div>'+
-        (on?'<button type="button" class="btn-soft btn-sm" data-cpp-u="'+i+'" style="width:auto">↩️ Desfazer</button>':'<button type="button" class="btn-main btn-sm" data-cpp-p="'+i+'" style="width:auto;padding-left:1rem;padding-right:1rem">✅ Pago</button>')+"</div>";}).join("");
+        (on?'<span style="display:flex;gap:.3rem"><button type="button" class="btn-soft btn-sm" data-cpp-wa="'+i+'" style="width:auto" title="Enviar comprovante pelo WhatsApp" aria-label="Enviar comprovante de '+esc(p.name)+' pelo WhatsApp">📲</button><button type="button" class="btn-soft btn-sm" data-cpp-r="'+i+'" style="width:auto" title="Comprovante" aria-label="Comprovante de '+esc(p.name)+'">🧾</button><button type="button" class="btn-soft btn-sm" data-cpp-u="'+i+'" style="width:auto">↩️ Desfazer</button></span>':'<button type="button" class="btn-main btn-sm" data-cpp-p="'+i+'" style="width:auto;padding-left:1rem;padding-right:1rem">✅ Pago</button>')+"</div>";}).join("");
       d.querySelector("[data-cpp-sum]").innerHTML="Parcela "+k+": "+np+" pago(s) ("+money(vp)+") • "+(c.parts.length-np)+" pendente(s) ("+money(vq)+")";}
     selK.addEventListener("change",draw);
-    d.addEventListener("click",function(e){var b=e.target.closest("[data-cpp-p],[data-cpp-u]");if(!b) return;if(isReadOnly()){toast("Acesso só de visualização.","error");return;}if(c.closed){toast("Campanha finalizada. Reabra a campanha para alterar parcelas.","error");return;}
+    d.addEventListener("click",function(e){var rb=e.target.closest("[data-cpp-wa],[data-cpp-r]");if(rb){var pr=c.parts[+(rb.getAttribute("data-cpp-wa")||rb.getAttribute("data-cpp-r"))],kk=+selK.value,ci=((c.paid[pr.id]||{})[kk]||{}).contribId,ct0=ci?contribs().filter(function(x){return x.id===ci;})[0]:null;
+        if(!ct0){toast("Lançamento desta parcela não encontrado na tesouraria.","error");return;}if(rb.hasAttribute("data-cpp-wa")) sendReceiptWa(ct0,drawReceipt(ct0,receiptW()));else showReceipt(ct0);return;}
+      var b=e.target.closest("[data-cpp-p],[data-cpp-u]");if(!b) return;if(isReadOnly()){toast("Acesso só de visualização.","error");return;}if(c.closed){toast("Campanha finalizada. Reabra a campanha para alterar parcelas.","error");return;}
       var k=+selK.value,i=+(b.getAttribute("data-cpp-p")||b.getAttribute("data-cpp-u")),p=c.parts[i],P=c.paid[p.id]=c.paid[p.id]||{};
       if(b.hasAttribute("data-cpp-u")){openConfirm("Desfazer o pagamento da parcela "+k+" de "+p.name+"? A entrada lançada será excluída.",function(){priv().contribs=contribs().filter(function(x){return x.id!==(P[k]||{}).contribId;});delete P[k];privTouch();draw();if(window.__campRedraw) window.__campRedraw();});return;}
       if(P[k]){draw();return;}var dt=String(d.querySelector("#cpp_d").value||"")||nfToday(),fp=d.querySelector("#cpp_f").value||"Dinheiro",val=campParc(+p.total||0,+c.parcelas,k);
@@ -15105,7 +15129,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.8";var APP_BUILD=1796729658277;
+var APP_VERSION="10.9";var APP_BUILD=1796731610093;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
