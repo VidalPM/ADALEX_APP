@@ -11915,10 +11915,11 @@ function visLocal(){var P=priv();if(!Array.isArray(P.visitors)) P.visitors=[];re
 function visMerge(date){var L=(VIS.items[date]||[]).slice();visPend().forEach(function(o){if(o.data!==date) return;L=L.filter(function(x){return x.id!==o.id;});var c=JSON.parse(JSON.stringify(o));c._pend=true;L.push(c);});
   if(!HAS_SERVER()) L=visLocal().filter(function(x){return x.data===date;});
   return L.sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0);});}
+function visErr(e){var m=String((e&&e.message)||e||"");if(/n[ãa]o permitida|desconhecida|is not a function|not found|antigo/i.test(m)) return "⚠️ O servidor ainda está na versão antiga: cole o novo Codigo.gs no Apps Script e faça Implantar → Nova versão. Os cadastros ficam guardados neste aparelho e serão enviados depois.";return "Sem conexão com o servidor. Tentando de novo…"+(m?" ("+m+")":"");}
 function visFlush(pw,cb){var P=visPend();if(!P.length||!HAS_SERVER()) return cb&&cb();var o=P[0];
-  gasRun("visitanteSalvar",[pw,JSON.stringify(o)],function(r){if(r&&r.ok){visPendSet(visPend().filter(function(x){return x.id!==o.id;}));visFlush(pw,cb);}else{VIS.err=(r&&r.msg)||"";if(r&&r.senha) setSyncCred("");cb&&cb();}},function(){cb&&cb();});}
+  gasRun("visitanteSalvar",[pw,JSON.stringify(o)],function(r){if(r&&r.ok){visPendSet(visPend().filter(function(x){return x.id!==o.id;}));visFlush(pw,cb);}else{VIS.err=(r&&r.msg)||"";if(r&&r.senha) setSyncCred("");cb&&cb();}},function(e){VIS.err=visErr(e);cb&&cb();});}
 function visFetch(date,force,cb){if(!HAS_SERVER()){cb&&cb();return;}if(VIS.busy) return;if(!force&&VIS.at[date]&&Date.now()-VIS.at[date]<8000){cb&&cb();return;}
-  visCred(function(pw){VIS.busy=true;visFlush(pw,function(){gasRun("visitantesListar",[pw,date],function(r){VIS.busy=false;if(r&&r.ok){VIS.err="";VIS.items[date]=(r.items||[]).filter(function(x){return x.data===date;});VIS.at[date]=Date.now();}else{VIS.err=(r&&r.msg)||"Não foi possível carregar.";if(r&&r.senha) setSyncCred("");}cb&&cb();},function(e){VIS.busy=false;VIS.err="Sem conexão com o servidor. Tentando de novo…";cb&&cb();});});});}
+  visCred(function(pw){VIS.busy=true;visFlush(pw,function(){gasRun("visitantesListar",[pw,date],function(r){VIS.busy=false;if(r&&r.ok){VIS.err="";VIS.items[date]=(r.items||[]).filter(function(x){return x.data===date;});VIS.at[date]=Date.now();}else{VIS.err=(r&&r.msg)||"Não foi possível carregar.";if(r&&r.senha) setSyncCred("");}cb&&cb();},function(e){VIS.busy=false;VIS.err=visErr(e);cb&&cb();});});});}
 function visDate(){return ui.visDate||todayISO();}
 function visSection(inner){return '<section style="max-width:56rem;margin:-1.35rem auto 0;padding:0 .85rem;width:100%;display:grid;gap:.7rem">'+inner+"</section>";}
 function visField(lbl,html){return '<div><label class="lbl">'+lbl+"</label>"+html+"</div>";}
@@ -15584,7 +15585,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.25";var APP_BUILD=1796796403286;
+var APP_VERSION="10.26";var APP_BUILD=1796796713879;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
