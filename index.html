@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.60";var APP_BUILD=1796849287064;
+var APP_VERSION="10.61";var APP_BUILD=1796849495616;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17550,6 +17550,35 @@ function mphOpen(u){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;g
   '<div style="display:grid;gap:.45rem;width:100%"><button class="btn-main" data-mp2="cam">📷 Tirar foto agora</button><button class="btn-soft" data-mp2="gal">🖼️ Escolher da galeria</button></div></div>',function(d){
   d.addEventListener("click",function(e){var b=e.target.closest("[data-mp2]");if(!b) return;var a=b.getAttribute("data-mp2");d._allowClose=true;d.close();mphPick(u,a==="cam"?"environment":"");});});}
 A.memberPhotoTool=function(){if(!canEditMembers()){toast("Sem permissão para editar membros.","error");return;}memberPick("📸 Atualizar foto de qual membro?",function(id){var u=findUser(id);if(u) setTimeout(function(){mphOpen(u);},120);});};
+
+
+/* ===================== v10.61 — LINK COMPARTILHADO INSTALA O APP (autorização, Android/iPhone, atalho e agradecimento) ===================== */
+(function(){var _su=appShareUrl;appShareUrl=function(){var u=_su.apply(this,arguments);try{if(IS_GAS) return u;return u+(u.indexOf("?")>=0?"&":"?")+"instalar=1";}catch(e){return u;}};})();
+function aiMobile(){return /android|iphone|ipad|ipod/i.test(navigator.userAgent||"")||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
+function aiThanks(){openDialog('<div style="padding:1.4rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2.4rem">🙏</div><div style="font-weight:900;font-size:1.15rem">Obrigado por instalar!</div><p style="margin:0;line-height:1.5">O atalho do <b>ADALEX DIGITAL</b> está na tela de início do seu celular.</p><p style="margin:0;line-height:1.5;font-weight:700;color:#15803d">Que Deus abençoe muito a sua vida através do nosso APP!</p>'+
+  '<button class="btn-soft" data-ai-perm>✅ Permitir câmera e notificações</button><div class="help" data-ai-st style="margin:0"></div><button class="btn-main" data-close>Continuar</button></div>',function(d){
+  var stx=d.querySelector("[data-ai-st]");d.querySelector("[data-ai-perm]").addEventListener("click",function(){var out=[];stx.textContent="Pedindo as permissões…";
+    var cam=(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){s.getTracks().forEach(function(t){t.stop();});out.push("📷 câmera liberada");}).catch(function(){out.push("📷 câmera não liberada");}):Promise.resolve();
+    cam.then(function(){if(!("Notification" in window)) return;return Promise.resolve(Notification.requestPermission()).then(function(r){out.push(r==="granted"?"🔔 notificações liberadas":"🔔 notificações não liberadas");}).catch(function(){});}).then(function(){stx.textContent=out.join(" • ")||"Pronto.";});});});}
+function aiAndroid(){if(pwa.deferredPrompt){var p=pwa.deferredPrompt;p.prompt();p.userChoice.then(function(c){pwa.deferredPrompt=null;try{renderNav();}catch(e){}if(c&&c.outcome==="accepted") setTimeout(aiThanks,600);else toast("Instalação cancelada. Toque em “Compartilhar o app” ou abra o link de novo quando quiser.");});return;}
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:left"><div style="font-weight:900;font-size:1.1rem;text-align:center">🤖 Instalar no Android</div><ol style="margin:0;padding-left:1.2rem;line-height:1.7"><li>Abra este link no <b>Google Chrome</b>.</li><li>Toque nos <b>três pontinhos ⋮</b> no canto de cima.</li><li>Toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b> e confirme.</li></ol><p class="help" style="margin:0">O atalho do ADALEX DIGITAL vai aparecer na tela de início.</p><button class="btn-main" data-ai-ok>✅ Pronto, instalei</button><button class="btn-soft btn-sm" data-close>Fazer depois</button></div>',function(d){
+    d.querySelector("[data-ai-ok]").addEventListener("click",function(){d._allowClose=true;d.close();setTimeout(aiThanks,200);});});}
+function aiIos(){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:left"><div style="font-weight:900;font-size:1.1rem;text-align:center">🍎 Instalar no iPhone</div><ol style="margin:0;padding-left:1.2rem;line-height:1.7"><li>Abra este link no <b>Safari</b>.</li><li>Toque no botão <b>Compartilhar</b> (quadrado com seta ⬆️) na barra de baixo.</li><li>Role e toque em <b>“Adicionar à Tela de Início”</b>.</li><li>Toque em <b>“Adicionar”</b> no canto de cima.</li></ol><p class="help" style="margin:0">O iPhone não deixa nenhum site instalar sozinho; são só esses toques. O atalho do ADALEX DIGITAL vai aparecer na tela de início.</p><button class="btn-main" data-ai-ok>✅ Pronto, adicionei</button><button class="btn-soft btn-sm" data-close>Fazer depois</button></div>',function(d){
+  d.querySelector("[data-ai-ok]").addEventListener("click",function(){d._allowClose=true;d.close();setTimeout(aiThanks,200);});});}
+function aiChooseOs(){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">📱</div><div style="font-weight:900;font-size:1.1rem">Qual é o seu celular?</div><button class="btn-main" data-ai-os="android" style="background:linear-gradient(90deg,#16a34a,#15803d)">🤖 Android</button><button class="btn-main" data-ai-os="ios" style="background:linear-gradient(90deg,#111827,#374151)">🍎 iPhone (iOS)</button></div>',function(d){
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-ai-os]");if(!b) return;var o=b.getAttribute("data-ai-os");d._allowClose=true;d.close();setTimeout(o==="ios"?aiIos:aiAndroid,150);});});}
+appInstallFlow=function(){var st=false;try{st=isStandalone();}catch(e){}if(st){toast("O app ADALEX DIGITAL já está instalado neste celular. 🙏","success");return;}
+  var au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
+  openDialog('<div style="padding:1.35rem 1.1rem;display:grid;gap:.65rem;text-align:center">'+(typeof lockLogoHtml==="function"?'<div style="display:flex;justify-content:center">'+lockLogoHtml(84)+'</div>':'<div style="font-size:2.2rem">📲</div>')+'<div style="font-weight:900;font-size:1.15rem">Instalar o ADALEX DIGITAL</div>'+
+    '<p style="margin:0;line-height:1.55;font-size:.93rem;text-align:left">Este app foi <b>projetado e programado por '+au+'</b> e está <b>livre de vírus</b> e de qualquer tipo de acesso não autorizado pelo usuário.</p>'+
+    '<p style="margin:0;line-height:1.55;font-size:.93rem;text-align:left">Permita que o app seja instalado e faça parte da <b>evolução administrativa e eclesiástica</b> de ADALEX DIGITAL.</p>'+
+    '<button class="btn-main" data-ai-yes style="background:linear-gradient(90deg,#16a34a,#15803d)">✅ Autorizar a instalação</button><button class="btn-soft btn-sm" data-close>Agora não</button></div>',function(d){
+    d.querySelector("[data-ai-yes]").addEventListener("click",function(){d._allowClose=true;d.close();var os=/android/i.test(navigator.userAgent||"")?"android":(/iphone|ipad|ipod/i.test(navigator.userAgent||"")||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)?"ios":"");
+      setTimeout(function(){if(os==="android"&&pwa.deferredPrompt) aiAndroid();else aiChooseOs();},150);});});};
+window.addEventListener("appinstalled",function(){setTimeout(function(){try{if(!document.querySelector("dialog[open] [data-ai-perm]")) aiThanks();}catch(e){}},800);});
+/* quem abre o app pelo navegador do celular (sem estar instalado) recebe o convite uma vez por dia */
+setTimeout(function(){try{if(window.__instalar||IS_GAS||!aiMobile()) return;if(isStandalone()) return;var k="adalex_ai_day",t=nfToday();if(localStorage.getItem(k)===t) return;localStorage.setItem(k,t);
+  (function wait(n){if(document.querySelector("dialog[open]")&&n<30){setTimeout(function(){wait(n+1);},2000);return;}appInstallFlow();})(0);}catch(e){}},2500);
 
 
 setupPwa();
