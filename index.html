@@ -2482,7 +2482,7 @@ function renderNav(){
   var role=session.role;
   var label=name?name.split(" ")[0]:"Entrar";
   var updBtn=(L().nav.showUpdBtn!==false)?'<button type="button" class="upd-btn" data-act="checkUpdateNow" title="'+esc(T("upd_btn","Procurar atualização"))+'" aria-label="'+esc(T("upd_btn","Procurar atualização"))+'">'+ico("refresh",16)+'<span>'+esc(T("upd_btn","Procurar atualização"))+"</span></button>":"";
-  var lockBtn=session.identified?'<button type="button" class="upd-btn" data-act="lockApp" title="Tela de entrada (pede a senha de novo)" aria-label="Tela de entrada">🏠<span>Tela de entrada</span></button>':"";
+  var lockBtn=session.identified?'<button type="button" class="upd-btn" data-act="lockApp" title="Tela de entrada (pede a senha de novo)" aria-label="Tela de entrada">🏠<span>Tela de entrada</span></button>':"";if(lkCanLock()) lockBtn+='<button type="button" class="upd-btn" data-act="lockNow" title="Bloquear o app (pede a senha para voltar)" aria-label="Bloquear">🔒<span>Bloquear</span></button>';
   document.getElementById("navRight").innerHTML=updBtn+lockBtn+'<button class="profile-btn" data-act="profile"><span>'+esc(label)+'</span>'+roleBadge(role)+"</button>"+(session.identified?'<button type="button" class="exit-btn" data-act="exitApp" title="Sair (salva tudo e grava o backup no pendrive)" aria-label="Sair">⏻<span>Sair</span></button>':"");
 
   var sim="";
@@ -2541,7 +2541,7 @@ A.mobileMore=function(){
   }).join("");
   rows+='<button type="button" class="m-more-row" data-act="checkUpdateNow"><span class="m-ic">🔄</span><span>'+esc(T("upd_btn","Procurar atualização"))+'</span></button>';
   rows+='<button type="button" class="m-more-row" data-act="shareApp"><span class="m-ic">📲</span><span>'+esc(T("m_share","Compartilhar o app"))+'</span></button>';
-  rows+='<button type="button" class="m-more-row" data-act="lockApp"><span class="m-ic">🏠</span><span>Tela de entrada (pedir senha)</span></button>';
+  if(lkCanLock()) rows+='<button type="button" class="m-more-row" data-act="lockNow"><span class="m-ic">🔒</span><span>Bloquear o app (pedir senha)</span></button>';rows+='<button type="button" class="m-more-row" data-act="lockApp"><span class="m-ic">🏠</span><span>Tela de entrada (pedir senha)</span></button>';if(session.identified) rows+='<button type="button" class="m-more-row" data-act="exitApp"><span class="m-ic">⏻</span><span>Sair do app (salvar e desligar/bloquear)</span></button>';if(isMasterSession()) rows+='<button type="button" class="m-more-row" data-act="fkConfig"><span class="m-ic">⚙️</span><span>Desligar o celular ao sair (FreeKiosk)</span></button>';
   rows+='<button type="button" class="m-more-row" data-act="changeAccess"><span class="m-ic">👤</span><span>'+esc(T("m_change","Trocar acesso / sair"))+'</span></button>';
   var sim="";
   if(session.realRole==="admin_geral"){
@@ -11440,12 +11440,8 @@ function pdBusy(msg){var dd=null;openDialog('<div style="padding:1.6rem 1.1rem;d
 function pdClosedScreen(){var d=document.createElement("dialog");d.style.cssText="border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#0f172a;color:#fff";
   d.innerHTML='<div style="height:100%;display:grid;place-content:center;gap:1rem;text-align:center;padding:1.5rem;font-family:inherit"><div style="font-size:3.2rem">✅</div><div style="font-weight:900;font-size:1.35rem">Backup salvo. O app foi fechado.</div><p style="margin:0;opacity:.8">Já pode retirar o pendrive e fechar esta janela.</p><button type="button" style="margin-top:.6rem;padding:.7rem 1.2rem;border-radius:.8rem;border:1px solid #fff4;background:transparent;color:#fff;font-weight:700;cursor:pointer">Abrir o app de novo</button></div>';
   d.addEventListener("cancel",function(e){e.preventDefault();});d.querySelector("button").addEventListener("click",function(){location.reload();});document.body.appendChild(d);try{d.showModal();}catch(e){d.setAttribute("open","");}}
-function pdClose(){pdFinish();setTimeout(function(){try{window.close();}catch(e){}setTimeout(pdClosedScreen,350);},150);}
-function pdSuccess(title,detail){var left=5,tm=null;openDialog('<div style="padding:1.5rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.8rem">✅</div><div style="font-weight:900;font-size:1.2rem">'+title+'</div><p class="help" style="margin:0">'+detail+'</p><button class="btn-main" data-cl>Fechar o app agora</button><p class="help" style="margin:0;font-size:.8rem" data-cd>O app fecha sozinho em 5 segundos…</p></div>',function(d){
-    var x=d.querySelector(".dialog-close-btn");if(x) x.style.display="none";var cd=d.querySelector("[data-cd]");
-    var fin=function(){if(tm){clearInterval(tm);tm=null;}d._allowClose=true;try{d.close();}catch(e){}pdClose();};
-    d.addEventListener("cancel",function(e){e.preventDefault();});d.querySelector("[data-cl]").addEventListener("click",fin);
-    tm=setInterval(function(){left--;if(left<=0){fin();return;}cd.textContent="O app fecha sozinho em "+left+" segundo"+(left>1?"s":"")+"…";},1000);});}
+function pdClose(){exitChoice("Backup salvo!","");}
+function pdSuccess(title,detail){exitChoice(title,detail);}
 function pdInsertDlg(msg,onRetry,onPick,onSave){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.4rem">🔌</div><div style="font-weight:900;font-size:1.1rem">Insira o pendrive para poder fechar</div><p class="help" style="margin:0">'+msg+'</p><button class="btn-main" data-pd="retry">✅ Já inseri, salvar agora</button><button class="btn-soft" data-pd="pick">📁 Escolher a pasta do pendrive</button>'+(onSave?'<button class="btn-soft" data-pd="save">💾 Salvar o arquivo de backup onde eu escolher</button>':'')+'<p class="help" style="margin:0;font-size:.8rem">Dica: o navegador não deixa usar a raiz do pendrive (ex.: <b>E:\\</b>). Na janela, entre no pendrive, crie ou escolha uma pasta como <b>ADALEX_BACKUP</b> e clique em <b>Selecionar pasta</b>.</p><button class="btn-soft btn-sm" data-pd="cancel">Voltar ao app sem sair</button></div>',function(d){d._dirtyHook=true;
   d.addEventListener("click",function(e){var b=e.target.closest("[data-pd]");if(!b) return;d._allowClose=true;d.close();var a=b.getAttribute("data-pd");if(a==="retry") onRetry();else if(a==="pick") onPick();else if(a==="save"&&onSave) onSave();});});}
 function pdErrTxt(e){var nm=(e&&e.name)||"",m=(e&&e.message)||(typeof e==="string"?e:"");return esc((nm&&nm!=="Error"?nm+": ":"")+(m||"erro desconhecido"));}
@@ -11477,7 +11473,7 @@ function pdBackupFlow(){var st=pdStamp(),jn="ADALEX_backup_"+st+".json",hn="ADAL
   retry();}
 A.exitApp=function(){if(!session||!session.identified){A.lockApp();return;}
   var master=false;try{master=isMasterSession();}catch(e){}
-  if(!master){A.lockApp();return;}
+  if(!master){exSave(function(){exitChoice("Tudo salvo!","");});return;}
   var go=function(){pdBackupFlow();};
   var dirty=false;try{dirty=HAS_SERVER()&&syncDirty();}catch(e){}
   if(dirty) svPublish(function(){go();},function(m){openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">⚠️</div><b>Não foi possível salvar no servidor</b><p class="help" style="margin:0">'+esc(m)+' As alterações continuam neste aparelho e vão no backup do pendrive.</p><button class="btn-main" data-a="bk">Gravar no pendrive e sair</button><button class="btn-soft" data-a="back">Voltar ao app</button></div>',function(d){d.addEventListener("click",function(e){var b=e.target.closest("[data-a]");if(!b) return;d._allowClose=true;d.close();if(b.getAttribute("data-a")==="bk") go();});});});
@@ -15492,7 +15488,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.24";var APP_BUILD=1796785229027;
+var APP_VERSION="10.25";var APP_BUILD=1796791812083;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16424,6 +16420,139 @@ function updateOnlineStatus(){
 window.addEventListener("online",updateOnlineStatus);
 window.addEventListener("offline",updateOnlineStatus);
 
+/* ===== v10.25 — 🔒 BLOQUEAR (pede a senha para voltar) + SAIR: desligar o celular ou só sair e bloquear ===== */
+function lkCanLock(){return !!(session&&session.identified&&session.authBy!=="visitor"&&session.role!=="visitante");}
+function lkPinOnly(){return !!(session&&(session.authBy==="cpf"||session.authBy==="code"));}
+var LK={dlg:null,fails:0,until:0};
+/* confere a senha de quem está usando: senha pessoal (4 números), senha do departamento/conta, senha pessoal da equipe ou a senha master */
+function lkVerify(raw,cb){
+  var np=normalizePass(raw);if(!np) return cb(false,"Digite a sua senha.");
+  try{if(passMatches(state.church.masterAdminPin,np)) return cb(true);}catch(e){}
+  var u=null;try{u=session.userId?findUser(session.userId):null;}catch(e){}
+  try{if(u&&u.accessPassword&&passMatches(u.accessPassword,np)) return cb(true);}catch(e){}
+  try{var dr=deptRoleForPass(np);if(dr&&(dr===session.realRole||dr===session.role||dr===session.dept)) return cb(true);}catch(e){}
+  try{var a=acctSession();if(a&&a.pass&&passMatches(a.pass,np)) return cb(true);}catch(e){}
+  if(u&&u.id&&/^\d{4}$/.test(np)){
+    pinApi("pinConferir",[u.id,np],function(r){if(r&&r.ok){PIN_MEM=np;session.pinOk=true;return cb(true);}cb(false,(r&&r.semSenha)?"Você ainda não criou a senha pessoal. Use “Entrar com outro acesso”.":"Senha incorreta.");},function(){cb(false,"Sem conexão para conferir a senha pessoal. Tente de novo.");});
+    return;}
+  cb(false,"Senha incorreta.");
+}
+function lkHtml(){
+  var c=state.church,u=null;try{u=session.userId?findUser(session.userId):null;}catch(e){}
+  var nm=(u&&u.name)||session.visitorName||"",pin=lkPinOnly();
+  var who=nm?'<div><div class="lk-hi">Em uso por</div><div class="lk-full" style="font-size:1.2rem">'+esc(nm)+'</div></div>':"";
+  return '<section class="lk" style="'+lockBg()+'"><form class="lk-card" onsubmit="return false" autocomplete="off">'+lockLogoHtml(110)+
+    '<div><div class="lk-app">'+esc(T("lock_app","ADALEX DIGITAL"))+'</div><div class="lk-name">'+esc(c.name)+'</div></div>'+
+    '<div style="font-size:2.6rem;line-height:1">🔒</div><div style="color:#fff;font-weight:900;font-size:1.2rem">App bloqueado</div>'+who+
+    '<div class="lk-fields" style="width:100%"><label class="lk-lbl" for="lk_unlock">'+(pin?"Senha pessoal (4 números)":"Digite a sua senha para desbloquear")+'</label>'+
+      '<input class="fld lk-in" id="lk_unlock" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"'+(pin?' inputmode="numeric" maxlength="4" style="text-align:center;letter-spacing:.6rem;font-size:1.4rem!important"':' style="text-align:center"')+' placeholder="'+(pin?"••••":"Senha")+'">'+
+      '<div id="lk_uerr" hidden class="lk-err"></div>'+
+      '<button type="button" class="btn-main lk-go" data-lk-unlock>🔓 Desbloquear</button>'+
+      '<button type="button" class="lk-back" data-lk-other style="margin-top:.3rem">Entrar com outro acesso</button>'+
+    '</div><div class="lk-hint">A senha master do administrador também desbloqueia.</div></form></section>';
+}
+function lkShow(){
+  if(!lkCanLock()) return;
+  session.locked=true;saveSession();
+  if(LK.dlg&&LK.dlg.open) return;
+  try{closeAllDialogs();}catch(e){}
+  var d=document.createElement("dialog");d.className="adx-lock";
+  d.style.cssText="border:0;padding:0;margin:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;background:transparent;overflow:auto";
+  d.innerHTML=lkHtml();document.body.appendChild(d);LK.dlg=d;
+  var inp=d.querySelector("#lk_unlock"),go=d.querySelector("[data-lk-unlock]"),er=d.querySelector("#lk_uerr");
+  function err(m){er.textContent=m||"";er.hidden=!m;}
+  function fire(){
+    var now=Date.now();if(LK.until>now){err("Muitas tentativas. Aguarde "+Math.ceil((LK.until-now)/1000)+" segundos.");return;}
+    if(!normalizePass(inp.value)){err(lkPinOnly()?"Digite os 4 números da sua senha pessoal.":"Digite a sua senha.");return;}
+    go.disabled=true;go.textContent="Conferindo…";
+    lkVerify(inp.value,function(ok,msg){go.disabled=false;go.textContent="🔓 Desbloquear";
+      if(ok){LK.fails=0;lkHide();toast("App desbloqueado.","success");return;}
+      LK.fails++;if(LK.fails>=5){LK.fails=0;LK.until=Date.now()+30000;msg="Senha incorreta 5 vezes. Aguarde 30 segundos.";}
+      err(msg||"Senha incorreta.");inp.value="";try{inp.focus();}catch(e){}});}
+  go.addEventListener("click",fire);
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();fire();}});
+  inp.addEventListener("input",function(){err("");if(lkPinOnly()&&String(inp.value).replace(/\D/g,"").length===4) fire();});
+  d.querySelector("[data-lk-other]").addEventListener("click",function(){lkHide(true);ui.__svAsked=true;ui.__bkAsked=true;ui.__dnAsked=true;try{A.lockApp();}finally{setTimeout(function(){ui.__svAsked=false;ui.__bkAsked=false;ui.__dnAsked=false;},800);}});
+  d.addEventListener("cancel",function(e){e.preventDefault();});
+  /* se o navegador fechar a tela à força (ex.: Esc repetido), ela volta */
+  d.addEventListener("close",function(){if(session&&session.locked&&LK.dlg===d){setTimeout(function(){if(d.parentNode) d.remove();LK.dlg=null;lkShow();},30);}});
+  try{d.showModal();}catch(e){d.setAttribute("open","");}
+  setTimeout(function(){try{inp.focus();}catch(e){}},150);
+}
+function lkHide(skipRender){
+  if(session){session.locked=false;saveSession();}
+  var d=LK.dlg;LK.dlg=null;if(d){try{d.close();}catch(e){}if(d.parentNode) d.remove();}
+  if(!skipRender){try{render();}catch(e){}}
+}
+A.lockNow=function(){if(!lkCanLock()){A.lockApp();return;}lkShow();};
+/* se outra janela/diálogo tentar ficar por cima da tela de bloqueio, ela volta para a frente */
+setInterval(function(){if(!session||!session.locked) return;if(!lkCanLock()){lkHide(true);return;}
+  if(!LK.dlg||!LK.dlg.open){lkShow();return;}
+  var open=document.querySelectorAll("dialog.adalex[open]");if(open.length){try{closeAllDialogs();}catch(e){}}},1500);
+
+/* ---- FreeKiosk: apagar/travar o celular pela API local (precisa da "REST API" ligada no FreeKiosk) ---- */
+var FK_K="adalex_freekiosk";
+function fkCfg(){var c={};try{c=JSON.parse(localStorage.getItem(FK_K)||"{}")||{};}catch(e){}c.port=Number(c.port)||8080;c.key=c.key||"";c.action=c.action==="reboot"?"reboot":"lock";return c;}
+function fkSave(c){try{localStorage.setItem(FK_K,JSON.stringify(c));}catch(e){}}
+function fkLikely(){var c=fkCfg();return !!c.on||/;\s*wv\)|FreeKiosk/i.test(navigator.userAgent||"");}
+function fkCall(path,c,ok,fail){c=c||fkCfg();var h={};if(c.key) h["X-Api-Key"]=c.key;
+  var ctl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctl) ctl.abort();},6000);
+  fetch("http://127.0.0.1:"+c.port+path,{method:"GET",headers:h,cache:"no-store",signal:ctl?ctl.signal:undefined}).then(function(r){clearTimeout(t);
+    return r.text().then(function(txt){var j=null;try{j=JSON.parse(txt);}catch(e){}if(!r.ok||(j&&j.success===false)) throw new Error((j&&(j.error||j.message))||("HTTP "+r.status));ok(j);});
+  }).catch(function(e){clearTimeout(t);fail((e&&e.name==="AbortError")?"o FreeKiosk não respondeu":((e&&e.message)||String(e)));});}
+function fkManualDlg(why){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2.4rem">⏻</div><div style="font-weight:900;font-size:1.1rem">Desligue o celular pelo botão</div><p class="help" style="margin:0">O app já foi fechado e bloqueado. Para desligar, segure o <b>botão lateral</b> do celular e toque em <b>Desligar</b>.</p>'+(why?'<p class="help" style="margin:0;font-size:.78rem;opacity:.75">Não consegui desligar automaticamente: '+esc(why)+'.</p>':"")+'<button class="btn-main" data-x>OK</button></div>',function(d){d.querySelector("[data-x]").addEventListener("click",function(){d._allowClose=true;d.close();});});}
+function fkPowerOff(){var c=fkCfg();if(!fkLikely()){fkManualDlg("");return;}
+  var main=c.action==="reboot"?"/api/reboot":"/api/lock";
+  fkCall(main,c,function(){},function(m1){if(main==="/api/reboot"){fkManualDlg(m1);return;}
+    fkCall("/api/screen/off",c,function(){},function(m2){fkManualDlg(m2||m1);});});}
+A.fkConfig=function(){
+  if(!isMasterSession()){toast("Somente o administrador (senha master) configura o desligamento.","error");return;}
+  var c=fkCfg();
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.4rem">⏻ Desligar o celular ao sair (FreeKiosk)</div>'+
+    '<p class="help" style="margin:0">Vale só para <b>este aparelho</b>. No FreeKiosk, ligue <b>REST API</b> e <b>permitir controle</b> (aba Avançado). O Android não deixa um app desligar o celular de verdade: o mais próximo é <b>apagar a tela e travar</b> o celular (ou reiniciar).</p>'+
+    '<label style="display:flex;gap:.45rem;align-items:center"><input type="checkbox" data-f="on"'+(c.on?" checked":"")+' style="width:18px;height:18px"> Usar o FreeKiosk neste aparelho</label>'+
+    '<div><label class="lbl">Ação ao “Sair e desligar”</label><select class="fld" data-f="action"><option value="lock"'+(c.action==="lock"?" selected":"")+'>Apagar a tela e travar o celular (recomendado)</option><option value="reboot"'+(c.action==="reboot"?" selected":"")+'>Reiniciar o celular</option></select></div>'+
+    '<div style="display:grid;grid-template-columns:1fr 2fr;gap:.5rem"><div><label class="lbl">Porta</label><input class="fld" data-f="port" inputmode="numeric" value="'+esc(String(c.port))+'"></div><div><label class="lbl">Chave da API (se tiver)</label><input class="fld" data-f="key" type="password" autocomplete="off" value="'+esc(c.key)+'"></div></div>'+
+    '<div id="fk_res" class="help" style="margin:0"></div>'+
+    '<button class="btn-soft" data-fk="test">🔌 Testar conexão</button><button class="btn-main" data-fk="save">Salvar</button></div>',function(d){
+    function rd(){return {on:d.querySelector('[data-f="on"]').checked,action:d.querySelector('[data-f="action"]').value,port:Number(d.querySelector('[data-f="port"]').value)||8080,key:d.querySelector('[data-f="key"]').value.trim()};}
+    var res=d.querySelector("#fk_res");
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-fk]");if(!b) return;
+      if(b.getAttribute("data-fk")==="save"){fkSave(rd());d._allowClose=true;d.close();toast("Configuração salva neste aparelho.","success");return;}
+      res.textContent="Testando…";fkCall("/api/status",rd(),function(){res.innerHTML="✅ FreeKiosk respondeu. Pode salvar.";},function(m){res.innerHTML="❌ Não conectou: "+esc(m)+". Confira se a REST API está ligada e a porta/chave.";});});});};
+
+/* ---- salvar antes de sair (equipe com sincronização automática) ---- */
+function exSave(done){
+  var can=false;try{can=HAS_SERVER()&&syncCanSee()&&!!syncCred()&&!isReadOnly();}catch(e){}
+  if(!can) return done(true);
+  var stop=null,t0=Date.now();try{stop=pdBusy("Salvando as alterações…");}catch(e){}
+  try{clearTimeout(AS.timer);if(!AS.busy) autoSyncNow();}catch(e){if(stop) stop();return done(true);}
+  var iv=setInterval(function(){if(AS.busy&&Date.now()-t0<45000) return;clearInterval(iv);if(stop) stop();
+    var ok=AS.state!=="err"&&!AS.busy;if(!ok) toast("Não consegui salvar tudo agora. As alterações continuam neste aparelho e serão enviadas depois.","error");done(ok);},400);
+}
+/* ---- depois de salvar: escolher como sair ---- */
+function exFinish(mode){
+  ui.__svAsked=true;ui.__bkAsked=true;ui.__dnAsked=true;
+  try{if(isMasterSession()) bkMarkDone();}catch(e){}
+  try{lkHide(true);}catch(e){}
+  try{A.lockApp();}finally{setTimeout(function(){ui.__svAsked=false;ui.__bkAsked=false;ui.__dnAsked=false;},800);}
+  if(mode==="off") setTimeout(fkPowerOff,450);
+}
+function exitChoice(title,detail){
+  var master=false;try{master=isMasterSession();}catch(e){}
+  openDialog('<div style="padding:1.4rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.6rem">✅</div><div style="font-weight:900;font-size:1.15rem">'+(title||"Tudo salvo!")+'</div>'+(detail?'<p class="help" style="margin:0">'+detail+'</p>':"")+
+    '<div style="font-weight:800;margin-top:.3rem">Como deseja sair?</div>'+
+    '<button class="btn-main" data-ex="off" style="background:#b91c1c;border-color:#b91c1c">⏻ Sair e desligar o celular</button>'+
+    '<button class="btn-main" data-ex="lock">🔒 Só sair e bloquear</button>'+
+    '<button class="btn-soft btn-sm" data-ex="back">Voltar ao app</button>'+
+    (master?'<button type="button" class="btn-soft btn-sm" data-ex="cfg" style="opacity:.8">⚙️ Configurar o desligamento (FreeKiosk)</button>':"")+'</div>',function(d){
+    var x=d.querySelector(".dialog-close-btn");if(x) x.style.display="none";
+    d.addEventListener("cancel",function(e){e.preventDefault();});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-ex]");if(!b) return;var a=b.getAttribute("data-ex");
+      if(a==="cfg"){A.fkConfig();return;}
+      d._allowClose=true;d.close();if(a==="back") return;exFinish(a);});});
+}
+
 /* ---------- initial render ---------- */
 setupPwa();
 registerInlineServiceWorker();
@@ -16433,6 +16562,7 @@ render();
 initUpdateChecker();
 startRemoteSync();
 window.__adalexBooted=true;
+try{if(session&&session.locked) lkShow();}catch(e){}
 
 })();
 </script>
