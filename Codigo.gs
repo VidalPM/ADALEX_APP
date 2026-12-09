@@ -1025,7 +1025,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.28';
+const CODIGO_VERSAO = '10.32';
 function visAcesso_(st, senha) {
   if (!normalizePass_(senha)) return null;
   if (autorizado_(st, senha)) return { add: true, ver: true, nome: 'Gestor' };
@@ -1087,7 +1087,72 @@ function visitanteExcluir(senha, id) {
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
-function apiFns_() { return { visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+/* ===================== v10.32 — AVISOS POR PÁGINA =====================
+   Cada página (Secretaria, Tesouraria, EBD, Diretoria, departamentos) publica os seus próprios avisos.
+   Só mexe no aviso enviado; o resto dos dados fica como está. */
+const AVISO_CATS_ = { secretaria: /secret/i, tesouraria: /tesour|cont[aá]b|financ/i, ebd: /ensino|superint|ebd/i, diretoria: /./ };
+function avisoPode_(st, cred, cat) {
+  cred = (typeof cred === 'string') ? { senha: cred } : (cred || {});
+  cat = String(cat || '');
+  if (cred.senha && autorizado_(st, cred.senha)) return { nome: 'Gestor' };
+  if (cat === 'igreja' || !cat) return null;
+  const a = cred.senha ? areaDe_(st, cred.senha) : null;
+  if (a && (a.paginas || []).indexOf(cat) >= 0) return { nome: a.nome };
+  const u = quemEdita_(st, cred);
+  if (!u) return null;
+  if (u.master || podePublicar_(st, u)) return { nome: u.name || '' };
+  if (u.role === cat) return { nome: u.name || '' };
+  const dir = st.directorate || [];
+  if (AVISO_CATS_[cat] && dir.some(function (e) { return e && e.name && (AVISO_CATS_[cat].test(e.role || '') || e.id === 'dirigente' || e.id === 'vice_dirigente') && mesmaPessoa_(e.name, e.memberCodeRef, u); })) return { nome: u.name || '' };
+  if (cat.indexOf('dep:') === 0) {
+    const d = (st.departments || []).filter(function (x) { return x && x.id === cat.slice(4); })[0];
+    if (d && ((d.leader && mesmaPessoa_(d.leader, '', u)) || (d.team || []).some(function (t) { return t && mesmaPessoa_(t.name, t.memberCodeRef, u); }))) return { nome: u.name || '' };
+  }
+  return null;
+}
+function avisoGravar_(cred, fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const atual = lerJson_(ARQ_DADOS);
+    if (!atual || !atual.church) return { ok: false, msg: 'Ainda não há dados publicados. O gestor precisa publicar primeiro.' };
+    if (!Array.isArray(atual.notices)) atual.notices = [];
+    const r = fn(atual);
+    if (!r.ok) return r;
+    atual.publishedAt = Date.now();
+    atual.lastEditAt = atual.publishedAt;
+    const t = JSON.stringify(atual);
+    gravarTxt_(ARQ_DADOS, t);
+    backupDiario_(t);
+    CacheService.getScriptCache().remove('meta');
+    r.publishedAt = atual.publishedAt;
+    return r;
+  } finally { lock.releaseLock(); }
+}
+function avisoSalvar(cred, txt) {
+  let n;
+  try { n = JSON.parse(txt); } catch (err) { return { ok: false, msg: 'Aviso inválido.' }; }
+  if (!n || !n.id || !String(n.title || '').trim() || String(txt).length > 200000) return { ok: false, msg: 'Aviso inválido.' };
+  return avisoGravar_(cred, function (st) {
+    const i = st.notices.findIndex(function (x) { return x && x.id === n.id; });
+    const quem = avisoPode_(st, cred, n.cat);
+    if (!quem) return { ok: false, permissao: true, msg: '❌ Sem permissão para publicar avisos desta página.' };
+    if (i >= 0 && !avisoPode_(st, cred, st.notices[i].cat || 'igreja')) return { ok: false, permissao: true, msg: '❌ Este aviso é de outra página.' };
+    n.by = n.by || quem.nome; n.at = Date.now();
+    if (i >= 0) st.notices[i] = n; else st.notices.push(n);
+    return { ok: true, item: n };
+  });
+}
+function avisoExcluir(cred, id) {
+  return avisoGravar_(cred, function (st) {
+    const i = st.notices.findIndex(function (x) { return x && x.id === id; });
+    if (i < 0) return { ok: true };
+    if (!avisoPode_(st, cred, st.notices[i].cat || 'igreja')) return { ok: false, permissao: true, msg: '❌ Sem permissão para excluir este aviso.' };
+    st.notices.splice(i, 1);
+    return { ok: true };
+  });
+}
+function apiFns_() { return { avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');

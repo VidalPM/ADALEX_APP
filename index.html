@@ -10579,7 +10579,7 @@ TOOL_CATALOG.push({k:"campaigns",g:"tesouraria",ic:"🎯",t:"Campanhas e cantina
 todayDialog=function(auto){var L=todayItems();if(!L.length){if(!auto) toast("Nenhum aviso para hoje.");return;}var i=0;
   openDialog('<div data-td style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"></div>',function(d){d._guard=null;var box=d.querySelector("[data-td]");
     function draw(){var x=L[i],last=i===L.length-1;
-      box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding-right:4.6rem"><b style="font-size:1.05rem">📢 Aviso '+(i+1)+" de "+L.length+'</b></div><div class="help" style="margin:0">'+esc(CC_WD[new Date().getDay()]+", "+fmtISO(nfToday()))+"</div>"+
+      box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding-right:4.6rem"><b style="font-size:1.05rem">📢 '+esc(x.catLabel||"Avisos da Igreja")+' <span style="font-weight:600;font-size:.85rem;color:#57534e">'+(i+1)+" de "+L.length+'</span></b></div><div class="help" style="margin:0">'+esc(CC_WD[new Date().getDay()]+", "+fmtISO(nfToday()))+"</div>"+
         '<div class="card" style="display:grid;gap:.35rem;padding:.8rem;'+(x.kind==="cal"?"border-left:4px solid #2563eb":"border-left:4px solid #f59e0b")+'"><b class="'+(x.cls||"")+'" style="font-size:1rem">'+(x.kind==="cal"?"⛪ ":"📌 ")+esc(x.title)+"</b>"+(x.text?'<div style="font-size:.92rem;line-height:1.5">'+esc(x.text)+"</div>":"")+(x.files&&x.files.length?ntFilesHtml(x.files):"")+
         '<a class="btn-soft btn-sm" href="'+esc(waShareUrl(shareText(x.title,x.text)))+'" target="_blank" rel="noopener" style="width:auto;justify-self:start;text-decoration:none">📤 Compartilhar no WhatsApp</a></div>'+
         '<div style="display:flex;gap:.3rem;justify-content:center">'+L.map(function(_,j){return '<span style="width:8px;height:8px;border-radius:50%;background:'+(j<=i?"#16a34a":"#d6d3d1")+'"></span>';}).join("")+"</div>"+
@@ -12088,6 +12088,54 @@ function dgFill(){var box=document.getElementById("dgPage");if(!box||box.getAttr
     t.innerHTML='<button class="nav-btn '+(ui.page==="dirigente"?"on":"")+'" data-act="go" data-page="dirigente"><span aria-hidden="true">👔</span><span>Dirigente</span></button>';var hb=nl.querySelector('[data-page="home"]');if(hb&&hb.nextSibling) nl.insertBefore(t.firstChild,hb.nextSibling);else nl.appendChild(t.firstChild);}catch(e){}};
   var _mnD=mobileNavItems;mobileNavItems=function(){var it=_mnD.apply(this,arguments);try{if(dgPageOk()&&!it.some(function(x){return x.page==="dirigente";})) it.splice(1,0,{page:"dirigente",label:"Dirigente",icon:'<span style="font-size:1.25rem;line-height:1">👔</span>'});}catch(e){}return it;};
 })();
+/* ===== v10.32 — avisos por categoria: boas-vindas primeiro, um grupo por página e uma aba de avisos em cada página ===== */
+var NT_CATS=["secretaria","tesouraria","ebd","diretoria"];
+function ntCatOf(n){return (n&&n.cat)||"igreja";}
+function ntCatLabel(c){c=c||"igreja";if(c==="igreja") return "Avisos da Igreja";if(c==="secretaria") return "Avisos da Secretaria";if(c==="tesouraria") return "Avisos da Tesouraria";if(c==="ebd") return "Avisos da EBD";if(c==="diretoria") return "Avisos da Diretoria";
+  if(c.indexOf("dep:")===0){var d=(state.departments||[]).filter(function(x){return x.id===c.slice(4);})[0];return "Avisos do departamento "+(d?deptShortName(d):"");}return "Avisos";}
+function ntCatRank(c){if(c==="igreja") return 0;var i=NT_CATS.indexOf(c);if(i>=0) return 1+i;if(c.indexOf("dep:")===0){var D=state.departments||[];for(var k=0;k<D.length;k++) if("dep:"+D[k].id===c) return 10+k;}return 99;}
+function ntIsWelcome(x){return /bem[\s-]*vind/i.test(String(x&&x.title||""));}
+function ntPageCat(pg){pg=String(pg||"");return NT_CATS.indexOf(pg)>=0||pg.indexOf("dep:")===0?pg:"";}
+function ntCanEdit(cat){try{if(!session||!session.identified||isReadOnly()) return false;if(isMasterSession()||isManager()) return true;
+  if(session.acct){var A2=acctAllowed()||[];if(A2.indexOf(cat)>=0) return true;}
+  if(session.role===cat) return true;var u=sessionUser();if(!u) return false;
+  if(cat.indexOf("dep:")===0){var d=(state.departments||[]).filter(function(x){return x.id===cat.slice(4);})[0];return tmDeptMatch(d,u);}
+  return !!TM_DIR_RE[cat]&&tmDirMatch(cat,u);}catch(e){return false;}}
+(function(){var _tiC=todayItems;todayItems=function(){var L=_tiC();try{var N={};(state.notices||[]).forEach(function(n){if(n&&n.id) N[n.id]=n;});
+  L.forEach(function(x,i){x._i=i;var c=x.kind==="nt"&&N[x.id]?ntCatOf(N[x.id]):"igreja";x._w=x.kind==="nt"&&ntIsWelcome(x);x._r=x._w?-1:ntCatRank(c);x.catLabel=x._w?"Seja bem-vindo(a)":ntCatLabel(c);});
+  L.sort(function(a,b){return a._r-b._r||a._i-b._i;});}catch(e){}return L;};})();
+function ntActive(n){try{return !ntExpired(n,nfToday());}catch(e){return true;}}
+function ntApply(n,del){var L=state.notices=state.notices||[];var i=-1;L.forEach(function(x,j){if(x&&x.id===(del||n.id)) i=j;});if(del){if(i>=0) L.splice(i,1);}else if(i>=0) L[i]=n;else L.push(n);}
+function ntSend(fn,arg,localDo,done){
+  if(isMasterSession()||!HAS_SERVER()){localDo();save();render();done&&done(true);return;}
+  secCred(function(cred){if(!cred){toast("Falta a senha para publicar.","error");return;}
+    gasRun(fn,[cred,arg],function(r){if(r&&r.ok){localDo();if(r.publishedAt){state.publishedAt=r.publishedAt;LOADED_PUBLISHED=String(r.publishedAt);}try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}render();done&&done(true);return;}
+      if(r&&r.senha){if(cred.pin){PIN_MEM="";session.pinOk=false;saveSession();}else setSyncCred("");}
+      toast((r&&r.msg)||"Não foi possível publicar o aviso.","error");},
+      function(e){var m=String((e&&e.message)||e||"");toast(/n[ãa]o permitida|antigo/i.test(m)?"O servidor está com o Codigo.gs antigo: cole o novo e faça Implantar → Nova versão.":"Sem conexão com o servidor. Tente de novo.","error");});});}
+function ntForm(cat,n){var e=n?JSON.parse(JSON.stringify(n)):{id:"",title:"",content:"",validity:"ate",until:"",eventDate:""},t=nfToday();
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">📢 '+(n?"Editar aviso":"Novo aviso")+'</div><p class="help" style="margin:0">'+esc(ntCatLabel(cat))+'. Aparece para todos nos avisos de abertura do app.</p>'+
+    '<label class="lbl" for="ntf_t">Título *</label><input class="fld" id="ntf_t" value="'+esc(e.title||"")+'">'+
+    '<label class="lbl" for="ntf_c">Texto</label><textarea class="fld" id="ntf_c" rows="4">'+esc(e.content||"")+'</textarea>'+
+    '<label class="lbl" for="ntf_v">Por quanto tempo aparece</label><select class="fld" id="ntf_v"><option value="ate"'+(e.validity==="ate"?" selected":"")+'>De hoje até a data escolhida</option><option value="dia"'+(e.validity==="dia"?" selected":"")+'>Só no dia escolhido</option><option value="indet"'+(e.validity==="indet"?" selected":"")+'>Sem prazo (até eu tirar)</option></select>'+
+    '<div id="ntf_db"><label class="lbl" for="ntf_d">Data</label><input class="fld" type="date" id="ntf_d" value="'+esc(e.validity==="dia"?(e.eventDate||t):(e.until||t))+'"></div>'+
+    '<button class="btn-main" id="ntf_go">📢 Publicar aviso</button></div>',function(d){
+      var sel=d.querySelector("#ntf_v"),db=d.querySelector("#ntf_db");function sync(){db.style.display=sel.value==="indet"?"none":"block";}sel.addEventListener("change",sync);sync();
+      d.querySelector("#ntf_go").addEventListener("click",function(){var ti=d.querySelector("#ntf_t").value.trim();if(!ti){toast("Escreva o título do aviso.","error");return;}var v=sel.value,dt=d.querySelector("#ntf_d").value;
+        if(v!=="indet"&&!dt){toast("Escolha a data.","error");return;}if(v==="ate"&&dt<t){toast("A data final já passou.","error");return;}
+        var o=Object.assign({},n||{},{id:e.id||("n"+Date.now()),title:ti,content:d.querySelector("#ntf_c").value.trim(),validity:v,cat:cat,visibility:(n&&n.visibility)||"todos"});
+        delete o.until;delete o.eventDate;delete o.from;if(v==="ate"){o.from=(n&&n.from&&n.from<=t)?n.from:t;o.until=dt;}if(v==="dia") o.eventDate=dt;
+        if(!o.by){var u=sessionUser();o.by=u?u.name:(acctSession()?acctSession().name:"");}
+        ntSend("avisoSalvar",JSON.stringify(o),function(){ntApply(o);},function(){d._allowClose=true;d.close();toast("📢 Aviso publicado.","success");});});});}
+A.ntNew=function(el){var c=el.getAttribute("data-cat");if(!ntCanEdit(c)) return;ntForm(c,null);};
+A.ntEdit=function(el){var id=el.getAttribute("data-id"),n=(state.notices||[]).filter(function(x){return x.id===id;})[0];if(!n||!ntCanEdit(ntCatOf(n))) return;ntForm(ntCatOf(n),n);};
+A.ntDel=function(el){var id=el.getAttribute("data-id"),n=(state.notices||[]).filter(function(x){return x.id===id;})[0];if(!n||!ntCanEdit(ntCatOf(n))) return;
+  openConfirm("Excluir o aviso “"+(n.title||"")+"”?",function(){ntSend("avisoExcluir",id,function(){ntApply(null,id);},function(){toast("Aviso excluído.","success");});});};
+function ntPageCard(cat){var can=ntCanEdit(cat),L=(state.notices||[]).filter(function(n){return n&&ntCatOf(n)===cat&&ntActive(n);});if(!L.length&&!can) return "";
+  return '<div class="card" data-nt-page="'+esc(cat)+'" style="display:grid;gap:.45rem;padding:.75rem;border-left:5px solid #f59e0b"><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:10rem">📢 '+esc(ntCatLabel(cat))+' <span class="help" style="margin:0">('+L.length+')</span></b>'+(can?'<button class="btn-main btn-sm" data-act="ntNew" data-cat="'+esc(cat)+'" style="width:auto">➕ Novo aviso</button>':"")+"</div>"+
+    (L.length?L.map(function(n){return '<div style="display:grid;gap:.15rem;padding:.45rem .55rem;border:1px solid #e7e5e4;border-radius:10px"><div style="display:flex;gap:.4rem;align-items:center"><b style="flex:1;min-width:0">'+esc(n.title||"Aviso")+"</b>"+(can?'<button class="btn-soft btn-sm" data-act="ntEdit" data-id="'+esc(n.id)+'" style="width:auto">✏️</button><button class="btn-danger btn-sm" data-act="ntDel" data-id="'+esc(n.id)+'" style="width:auto">✕</button>':"")+"</div>"+(n.content?'<div style="font-size:.88rem;line-height:1.4;white-space:pre-wrap">'+esc(n.content)+"</div>":"")+'<div class="help" style="margin:0">'+esc(ntValLabel(n))+(n.by?" • por "+esc(n.by):"")+"</div></div>";}).join(""):'<p class="help" style="margin:0">Nenhum aviso desta página. Toque em “Novo aviso” para publicar um; ele aparece nos avisos de abertura, no grupo desta página.</p>')+"</div>";}
+(function(){var _rdN=render;render=function(){var r=_rdN.apply(this,arguments);try{var cat=ntPageCat(ui.page);if(cat&&session&&session.identified&&!ui.welcomePreview){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-nt-page]")){var h=ntPageCard(cat);if(h){var t=document.createElement("div");t.innerHTML=h;var sec=root.querySelector("section");
+  if(sec) sec.insertBefore(t.firstChild,sec.children[1]||null);else root.prepend(t.firstChild);}}}}catch(e){}return r;};})();
 /* ===== v10.20 — questionário da lição como IMAGEM tratada (tipo "scan"), guardada no Drive da EBD e anexada no fim do relatório da aula ===== */
 /* v10.21 — tratamento com fundo por "máximo local" (não apaga letras) + ajuste fino */
 var QZ_DEF={mode:"scan",dark:50,clean:50,bold:false,rot:0};
@@ -15681,7 +15729,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.31";var APP_BUILD=1796818829057;
+var APP_VERSION="10.32";var APP_BUILD=1796819402523;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
