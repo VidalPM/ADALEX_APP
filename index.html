@@ -12003,6 +12003,33 @@ document.addEventListener("change",function(e){var t=e.target;if(!t||!t.closest)
   var _rd=render;render=function(){var r=_rd.apply(this,arguments);try{if((ui.page==="recepcao"||ui.page==="apresentacao")&&visPageOk(ui.page)) visFetch(visDate(),false,visRefreshList);}catch(e){}return r;};
   setInterval(function(){try{if((ui.page==="apresentacao"||ui.page==="recepcao")&&document.visibilityState==="visible"&&visPageOk(ui.page)&&!document.querySelector("dialog[open]")){if(ui.page==="recepcao"&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest("[data-vf]")) {visFetch(visDate(),true,function(){var b=document.getElementById("visList");if(b) visRefreshList();});return;}visFetch(visDate(),true,visRefreshList);}}catch(e){}},15000);
 })();
+/* ===== v10.29 — login pelo CPF: quem é administrador escolhe entrar como MEMBRO (senha de 4 dígitos) ou como ADMINISTRADOR (senha master) ===== */
+function isAdminUser(u){return !!(u&&!isInactive(u)&&(u.role==="admin_geral"||roleLevel(u.role)>=4));}
+(function(){
+  var _lbcAdm=loginByCpf;
+  loginByCpf=function(raw){
+    var dg=String(raw||"").replace(/\D/g,"");
+    var usr=dg.length>=9?state.users.find(function(u){return cpfMatches(u.cpf,dg);}):null;
+    if(!usr||!isAdminUser(usr)) return _lbcAdm(raw);
+    var first=String(usr.name||"").split(" ")[0];
+    openDialog('<div style="padding:1.25rem;display:grid;gap:.75rem"><div style="font-weight:900;font-size:1.1rem;padding-right:2.2rem">Paz do Senhor, '+esc(first)+'!</div>'+
+      '<p class="help" style="margin:0">Seu cadastro também é de <b>administrador</b>. Como você quer entrar?</p>'+
+      '<button class="btn-soft" id="adm_mem" style="width:100%;padding:.85rem;font-size:1rem;display:flex;flex-direction:column;align-items:center;gap:.15rem">👤 Entrar como membro <small style="display:block;font-weight:500;opacity:.8">senha pessoal de 4 dígitos</small></button>'+
+      '<button class="btn-main" id="adm_adm" style="width:100%;padding:.85rem;font-size:1rem;display:flex;flex-direction:column;align-items:center;gap:.15rem">🛡️ Entrar como administrador <small style="display:block;font-weight:500;opacity:.85">senha master</small></button>'+
+      '<div id="adm_box" style="display:none;gap:.55rem"><label class="lbl" for="adm_pass">Senha master</label><input class="fld" id="adm_pass" type="password" autocomplete="current-password" autocapitalize="none">'+
+      '<button class="btn-main" id="adm_go" style="width:100%">Entrar como administrador</button></div></div>',function(d){
+        function shut(){d._allowClose=true;try{d.close();}catch(e){}if(d.parentNode) d.parentNode.removeChild(d);}
+        d.querySelector("#adm_mem").addEventListener("click",function(){shut();_lbcAdm(raw);});
+        d.querySelector("#adm_adm").addEventListener("click",function(){var b=d.querySelector("#adm_box");b.style.display="grid";this.style.display="none";var i=d.querySelector("#adm_pass");if(i) i.focus();});
+        function go(){var pw=normalizePass(d.querySelector("#adm_pass").value);if(!pw){toast("Digite a senha master.","error");return;}
+          if(!(passMatches(state.church.masterAdminPin,pw)||(usr.accessPassword&&passMatches(usr.accessPassword,pw)))){toast("Senha master incorreta.","error");d.querySelector("#adm_pass").value="";return;}
+          shut();loginStaff(pw);}
+        d.querySelector("#adm_go").addEventListener("click",go);
+        d.querySelector("#adm_pass").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}});
+      });
+    return true;
+  };
+})();
 /* ===== v10.20 — questionário da lição como IMAGEM tratada (tipo "scan"), guardada no Drive da EBD e anexada no fim do relatório da aula ===== */
 /* v10.21 — tratamento com fundo por "máximo local" (não apaga letras) + ajuste fino */
 var QZ_DEF={mode:"scan",dark:50,clean:50,bold:false,rot:0};
@@ -15596,7 +15623,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.28";var APP_BUILD=1796817284459;
+var APP_VERSION="10.29";var APP_BUILD=1796818160906;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
