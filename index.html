@@ -3652,7 +3652,7 @@ A.openAdminTab=function(el){ui.page="admin-panel";ui.adminTab=el.getAttribute("d
 A.ebdLessonsPhoto=function(){if(!canEbdTools()) return;ebdForm();ebdMagImport();};
 function tabEbdAula(){var P=priv();
   return hd("EBD — Chamada, ofertas e relatórios","Chamada da Escola Bíblica (por QR ou pela lista da classe), coleta de ofertas e relatórios.")+privNoteHtml()+
-    '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.45rem;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas</button><button class="btn-soft" data-act="ebdLessonsPhoto">📷 Lições do trimestre</button></div>'+
+    '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.45rem;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdLessonsPhoto">📷 Lições do trimestre</button><button class="btn-soft" data-act="ebdQuizzes">❓ Questionários</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas cadastradas</button></div>'+
     (Array.isArray(P.ebdCalls)?ebdRecentCallsHtml():"")+'<p class="help" style="margin:.4rem 0 0">'+(P.ebdEnroll||[]).filter(ebdActive).length+" aluno(s) ativo(s) em "+(P.ebdClasses||[]).filter(classActive).length+" classe(s).</p>";}
 function ebdRecentCallsHtml(){
   var L=priv().ebdCalls.slice().sort(function(a,b){return b.date<a.date?-1:(b.date>a.date?1:0);}).slice(0,6);
@@ -11761,6 +11761,35 @@ document.addEventListener("click",function(e){var a=e.target.closest&&e.target.c
 TOOL_CATALOG.push({k:"ebdrevistas",g:"ebd",ic:"📘",t:"Revistas da EBD",s:"Enviar e abrir as revistas (só EBD e gestor)",act:"ebdRevistas",ok:function(){return revCanSee();}});
 TOOL_DEFAULTS.ebd=TOOL_DEFAULTS.ebd||[];if(TOOL_DEFAULTS.ebd.indexOf("ebdrevistas")<0) TOOL_DEFAULTS.ebd.push("ebdrevistas");
 (function(){var _ptk=pageToolKeys;pageToolKeys=function(pg){try{var lay=L();if(!lay._v100Tools){lay._v100Tools=true;if(lay.pageTools&&lay.pageTools.ebd&&lay.pageTools.ebd.indexOf("ebdrevistas")<0) lay.pageTools.ebd.push("ebdrevistas");}}catch(e){}return _ptk(pg);};})();
+/* ===== v10.16 — EBD mais limpa (sem "Lições no Drive" e "Revistas da EBD" na página) + questionário de cada lição no relatório da aula ===== */
+(function(){var _k=pageToolKeys;pageToolKeys=function(pg){var r=_k(pg);if(pg==="ebd") r=r.filter(function(k){return k!=="ebdlessons"&&k!=="ebdrevistas";});return r;};})();
+function ebdLessonOf(c){if(!c||!c.classId) return null;var r=null;try{r=magFor(c.classId,c.date);}catch(e){}
+  if(r&&(!c.lesson||String(r.l.n)===String(c.lesson))) return r.l;
+  var n=parseInt(c.lesson,10);if(!n) return r?r.l:null;var M=(priv().ebdMagazines||[]).filter(function(m){return magHasClass(m,c.classId)&&m.lessons&&m.lessons.length;});
+  var byName=M.filter(function(m){return c.magazine&&m.name===c.magazine;}).concat(M);for(var i=0;i<byName.length;i++){var l=byName[i].lessons.filter(function(x){return x.n===n;})[0];if(l) return l;}return null;}
+function quizHtml(q){return String(q||"").split(/\r?\n/).map(function(l){var t=esc(l);if(/^\s*(r\s*[:.)-]|resp(osta)?\s*[:.)-])/i.test(l)) return '<div style="margin:0 0 .45rem 1rem;color:#166534"><b>'+t+"</b></div>";if(!l.trim()) return "";return '<div style="margin:.35rem 0 .1rem;font-weight:700">'+t+"</div>";}).join("");}
+(function(){var _rl=reportLesson;reportLesson=function(c){var l=ebdLessonOf(c),_or=openReport;
+  if(l&&l.quiz&&String(l.quiz).trim()) openReport=function(t,inner,a){return _or(t,inner+'<h2>❓ Perguntas da lição '+esc(String(l.n))+(l.title?" — "+esc(l.title):"")+'</h2><p class="sub">Para a secretaria perguntar à classe durante a leitura do relatório. As respostas estão em verde.</p>'+quizHtml(l.quiz),a);};
+  try{return _rl(c);}finally{openReport=_or;}};})();
+A.ebdQuizzes=function(){if(!canEbdTools()) return;ebdForm();var P=priv(),M=(P.ebdMagazines||[]).filter(function(m){return m.lessons&&m.lessons.length;});
+  if(!M.length){toast("Cadastre primeiro as lições do trimestre (📷 Lições do trimestre).","error");return;}
+  var cur=(Math.floor(new Date().getMonth()/3)+1)+"º/"+new Date().getFullYear();M.sort(function(a,b){return (String(b.period)===cur?1:0)-(String(a.period)===cur?1:0);});
+  var mi=0,open=-1;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">❓ Questionários das lições</div><p class="help" style="margin:0">Tire a foto do questionário de cada lição (perguntas e respostas). Ele aparece no fim do <b>relatório da aula</b> daquela lição, para a secretaria perguntar à classe. Respostas começando com <b>R:</b> ou <b>Resposta:</b> ficam em destaque.</p><select class="fld" data-qz-m>'+M.map(function(m,i){return '<option value="'+i+'">'+esc(m.name+(m.subtitle?" — "+m.subtitle:"")+" ("+(m.period||"")+") • "+magClassLabel(m))+"</option>";}).join("")+'</select><div data-qz-l style="display:grid;gap:.4rem"></div></div>',function(d){
+    var box=d.querySelector("[data-qz-l]");
+    function draw(){var m=M[mi];box.innerHTML=m.lessons.map(function(l,i){var has=!!(l.quiz&&String(l.quiz).trim());
+      return '<div class="card" style="display:grid;gap:.35rem;padding:.55rem .65rem'+(has?";border-color:#86efac;background:#f0fdf4":"")+'"><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><b style="flex:1 1 10rem;min-width:0;font-size:.88rem">'+l.n+"ª — "+esc(l.title||"(sem título)")+(l.date?' <span class="help" style="font-weight:400">'+esc(fmtISO(l.date))+"</span>":"")+'</b><span class="help" style="margin:0">'+(has?"✅ com questionário":"sem questionário")+'</span><button type="button" class="btn-soft btn-sm" data-qz-photo="'+i+'">📷 Foto</button><button type="button" class="btn-soft btn-sm" data-qz-edit="'+i+'">'+(open===i?"Fechar":"✏️ Editar")+"</button></div>"+
+        (open===i?'<div data-qz-prog class="help" style="margin:0"></div><textarea class="fld" data-qz-t="'+i+'" rows="9" placeholder="1. Pergunta…&#10;R: Resposta…">'+esc(l.quiz||"")+'</textarea><button type="button" class="btn-main btn-sm" data-qz-save="'+i+'">💾 Salvar questionário</button>':"")+"</div>";}).join("");}
+    draw();
+    d.querySelector("[data-qz-m]").addEventListener("change",function(e){mi=+e.target.value;open=-1;draw();});
+    d.addEventListener("click",function(e){var b;
+      if(b=e.target.closest("[data-qz-edit]")){var i=+b.getAttribute("data-qz-edit");open=open===i?-1:i;draw();return;}
+      if(b=e.target.closest("[data-qz-save]")){var j=+b.getAttribute("data-qz-save"),t=box.querySelector('[data-qz-t="'+j+'"]');M[mi].lessons[j].quiz=t.value.trim();privTouch();open=-1;draw();toast("Questionário da lição "+M[mi].lessons[j].n+" salvo.","success");return;}
+      if(b=e.target.closest("[data-qz-photo]")){var k=+b.getAttribute("data-qz-photo"),ip=document.createElement("input");ip.type="file";ip.accept="image/*";ip.multiple=true;
+        ip.onchange=function(){var fs=[].slice.call(ip.files||[]);if(!fs.length) return;open=k;draw();var pr=box.querySelector("[data-qz-prog]"),ta=box.querySelector('[data-qz-t="'+k+'"]');pr.textContent="Preparando a leitura da foto… (na primeira vez demora um pouco)";
+          ocrImages(fs,function(t){pr.textContent=t;}).then(function(txt){txt=String(txt||"").replace(/\n{3,}/g,"\n\n").trim();ta.value=(ta.value.trim()?ta.value.trim()+"\n\n":"")+txt;pr.textContent="✅ Lido. Confira o texto, corrija se precisar e toque em Salvar.";}).catch(function(err){pr.textContent="Não consegui ler a foto ("+((err&&err.message)||err)+"). Você pode digitar o questionário.";});};ip.click();return;}
+    });
+  });};
 
 /* ===== v10.1 — Calendário de cultos e escala de obreiros num só lugar ===== */
 /* cultos fixos pré-cadastrados (padrão da igreja; o "resetar" volta para eles) */
@@ -15275,7 +15304,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.15";var APP_BUILD=1796778039917;
+var APP_VERSION="10.16";var APP_BUILD=1796778321954;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
