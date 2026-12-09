@@ -9848,7 +9848,7 @@ function nfTick(){if(!session||!session.identified||ui.welcomePreview) return;va
   var S=nfServicesToday();if(S.length){var k=day+"_c_"+sl;if(!nfSeen(k)){nfMark(k);
     nfShow("🙌 Alegre-se! Hoje é dia de culto","Alegre-se, pois hoje é dia de cultuar ao Senhor no Templo! "+S.map(function(s){return String(s.title||"Culto").replace(/\.$/,"")+(s.time?" às "+s.time:"");}).join(" • ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
   nfEventsToday().forEach(function(n){var k=day+"_n_"+n.id+"_"+sl;if(nfSeen(k)) return;nfMark(k);
-    nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").slice(0,180)+" ":"")+"Esperamos por você e sua família.","adalex-ev-"+n.id+"-"+day);});}
+    nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").slice(0,180):"")||"Aviso da igreja.","adalex-ev-"+n.id+"-"+day);});}
 setInterval(function(){nfTick();},60000);
 function nfAskHtml(){if(!("Notification" in window)||Notification.permission!=="default") return "";try{if(localStorage.getItem("adalex_nf_ask_off")==="1") return "";}catch(e){}
   return '<div class="card" data-nf-ask style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><span style="font-size:1.5rem">🔔</span><div style="flex:1;min-width:12rem"><b>Lembretes dos cultos e eventos</b><div class="help" style="margin:0">Receba um aviso às 8h e às 18h nos dias de culto e nas datas dos eventos.</div></div><button type="button" class="btn-main btn-sm" data-nf-on style="width:auto">Ativar</button><button type="button" class="btn-soft btn-sm" data-nf-off style="width:auto">Agora não</button></div>';}
@@ -10115,7 +10115,7 @@ nfServicesToday=function(){return ccEvents(nfToday(),false);};
 var _ccTick=nfTick;nfTick=function(){if(!session||!session.identified||ui.welcomePreview) return;var sl=nfSlot();if(!sl) return;var day=nfToday(),S=ccEvents(day,false);
   if(S.length){var k=day+"_c_"+sl;if(!nfSeen(k)){nfMark(k);var main=S.filter(function(e){return e.src==="rule";})[0]||S[0];
     nfShow("🙌 Alegre-se! Hoje é dia de "+main.title,"Alegre-se, pois hoje é dia de cultuar ao Senhor"+(S.some(function(e){return e.place;})?"":" no Templo")+"! Hoje, "+fmtISO(day).slice(0,5)+": "+S.map(function(e){return e.title+(e.time?" "+ccWhen(e):"")+(e.place?" — "+e.place:"");}).join(" • ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
-  nfEventsToday().forEach(function(n){var k=day+"_n_"+n.id+"_"+sl;if(nfSeen(k)) return;nfMark(k);nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").slice(0,180)+" ":"")+"Esperamos por você e sua família.","adalex-ev-"+n.id+"-"+day);});};
+  nfEventsToday().forEach(function(n){var k=day+"_n_"+n.id+"_"+sl;if(nfSeen(k)) return;nfMark(k);nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").slice(0,180):"")||"Aviso da igreja.","adalex-ev-"+n.id+"-"+day);});};
 /* tela do calendário */
 function ccCanEdit(){return isMasterSession();}
 A.cultCal=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth()};
@@ -10794,7 +10794,7 @@ nfTick=function(){if(!session||!session.identified||ui.welcomePreview) return;va
   if(S.length){var k=day+"_c_"+sl;if(!nfSeen(k)){nfMark(k);var main=S.filter(function(e){return e.src==="rule";})[0]||S[0];
     nfShow("🙌 Alegre-se! Hoje é dia de "+main.title,"Alegre-se, pois hoje é dia de cultuar ao Senhor! Hoje, "+wd+", "+fmtISO(day).slice(0,5)+": "+S.map(ccEvText).join("; ")+". Esperamos por você e sua família.","adalex-culto-"+day);}}
   nfEventsToday().forEach(function(n){var k=day+"_n_"+n.id+"_"+sl;if(nfSeen(k)) return;nfMark(k);
-    nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").trim().replace(/([^.!?])$/,"$1.")+" ":"")+(n.date?"("+n.date+") ":"")+"Esperamos por você e sua família.","adalex-ev-"+n.id+"-"+day);});
+    nfShow("📢 "+(n.title||"Aviso da igreja"),(n.content?String(n.content).replace(/\s+/g," ").trim().replace(/([^.!?])$/,"$1."):"")+(n.date?" ("+n.date+")":""),"adalex-ev-"+n.id+"-"+day);});
   try{var m=ebdWeekMsg();if(m){var k2=day+"_ebd";if(!nfSeen(k2)){nfMark(k2);nfShow(m.title,m.text,"adalex-ebd-"+day);}}}catch(e){}};
 /* consagração geral: Consagração Geral de 12 horas no Templo Sede - das 9h às 21h */
 (function(){var _cd=ccData;ccData=function(){var C=_cd();try{var c=state.church;if(!c._ccSeedV4){c._ccSeedV4=true;var r=(C.rules||[]).filter(function(x){return x.id==="cc_consag"||(x.kind==="nth"&&String(x.nth)==="1"&&+x.wd===6&&/consagra/i.test(x.title||""));})[0];
@@ -15765,7 +15765,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.48";var APP_BUILD=1796843028048;
+var APP_VERSION="10.49";var APP_BUILD=1796843124603;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17298,6 +17298,22 @@ function ntDestRead(root,id){var el=root&&root.querySelector&&root.querySelector
 var _ntLerCtx=false;
 (function(){var _nv=noticeVisible;noticeVisible=function(n){if(!_ntLerCtx&&n&&ntDest(n)==="ler") return false;return _nv(n);};
   var _avN=avNotices;avNotices=function(){_ntLerCtx=true;try{return _avN.apply(this,arguments).filter(function(n){return ntDest(n)!=="mural";});}finally{_ntLerCtx=false;}};})();
+
+
+/* ===================== v10.49 — FECHO DO AVISO: SÓ O QUE FOI DIGITADO + SUGESTÃO AO SALVAR ===================== */
+var NT_FECHOS=["Esperamos por você e sua família.","Contamos com a sua presença!","Participe!","Deus abençoe a todos!"];
+function ntFechoField(btn){var root=btn.closest("dialog")||document,id="";
+  if(btn.matches("[data-na-ok]")) id="na_c";else if(btn.id==="ntf_go") id="ntf_c";else if(btn.getAttribute("data-act")==="ntAdd") id="nt_new_c";else if(btn.getAttribute("data-act")==="ntSave") id="nt_c_"+btn.getAttribute("data-id");
+  return id?(root.querySelector("#"+CSS.escape(id))||document.getElementById(id)):null;}
+function ntHasFecho(t){t=String(t||"").trim().toLowerCase();return NT_FECHOS.some(function(f){return t.slice(-f.length)===f.toLowerCase();});}
+window.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest('[data-na-ok],#ntf_go,[data-act="ntAdd"],[data-act="ntSave"]');if(!b||b._ntFechoOk) return;
+  if(b.getAttribute("data-act")==="ntSave"&&!document.getElementById("nt_c_"+b.getAttribute("data-id"))) return;
+  var ta=ntFechoField(b);if(!ta) return;var txt=String(ta.value||"").trim();if(!txt||ntHasFecho(txt)) return;
+  e.preventDefault();e.stopImmediatePropagation();
+  function go(f){if(f){ta.value=txt.replace(/([^.!?…])$/,"$1.")+" "+f;}b._ntFechoOk=true;try{b.click();}finally{setTimeout(function(){b._ntFechoOk=false;},0);}}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">✍️ Fecho do aviso</div><p class="help" style="margin:0">Quer terminar o aviso com uma frase comum? O aviso mostra só o que estiver escrito.</p><div style="font-size:.88rem;line-height:1.4;white-space:pre-wrap;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:.5rem .6rem;max-height:9rem;overflow:auto">'+esc(txt)+'</div>'+
+    NT_FECHOS.map(function(f,i){return '<button class="btn-soft" data-fc="'+i+'" style="text-align:left">➕ '+esc(f)+'</button>';}).join("")+'<button class="btn-main" data-fc="-1">Não, salvar sem fecho</button></div>',function(d){
+      d.addEventListener("click",function(ev){var x=ev.target.closest("[data-fc]");if(!x) return;var i=+x.getAttribute("data-fc");d._allowClose=true;d.close();setTimeout(function(){go(i>=0?NT_FECHOS[i]:"");},60);});});},true);
 
 
 setupPwa();
