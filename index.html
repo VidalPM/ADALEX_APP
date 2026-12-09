@@ -7605,8 +7605,9 @@ document.addEventListener("change",function(e){var s=e.target;if(!s||!s.matches|
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-fi-edit]");if(!b) return;e.preventDefault();var k=b.getAttribute("data-fi-edit"),s=document.querySelector('select[data-fi-sel="'+k+'"]');if(s) s.setAttribute("data-prev",s.value);fichaEditList(k);});
 
 /* ===================== EDIÇÃO NA PRÓPRIA PÁGINA + "QUEM VÊ" AO SALVAR ===================== */
+function inlineAllowed(tab){if(canAccessAdminPanel()&&!isReadOnly()) return true;try{return tab==="ebd_mat"&&canEbdTools();}catch(e){return false;}}
 function openInline(tab,prep,targetId){
-  if(!canAccessAdminPanel()||isReadOnly()) return;
+  if(!inlineAllowed(tab)) return;
   if(!ui.inlineTab) ui.inlinePrevTab=ui.adminTab;
   ui.adminTab=tab;ui.inlineTab=tab;ui.ieScroll=0;if(prep) prep();
   render();
@@ -7619,7 +7620,7 @@ A.inlineClose=function(){ui.inlineTab=null;ui.userModal=false;if(ui.inlinePrevTa
 var _gotoAdminEditOrig=gotoAdminEdit;
 gotoAdminEdit=function(tab,targetId,prep){if(ui.page!=="admin-panel"&&canAccessAdminPanel()&&!isReadOnly()){openInline(tab,prep,targetId);return;}_gotoAdminEditOrig(tab,targetId,prep);};
 function inlineOverlayHtml(){
-  if(!ui.inlineTab||ui.page==="admin-panel"||!canAccessAdminPanel()) return "";
+  if(!ui.inlineTab||ui.page==="admin-panel"||!inlineAllowed(ui.inlineTab)) return "";
   var body="";try{body=adminTabBody(ui.inlineTab);}catch(e){body=errorBox("Erro ao carregar: "+e.message);}
   return '<div class="um-ov ie-ov" data-ie-ov data-novars role="dialog" aria-modal="true"><div class="um-box"><div class="ie-head"><span style="flex:1;min-width:0;font-weight:900">✏️ '+esc(((ADMIN_TABS.filter(function(t){return t[0]===ui.inlineTab;})[0]||[])[1]||"Editar").replace(/^[\d.]+\s*/,""))+'</span><button type="button" class="btn-soft btn-sm" data-go-home title="Voltar ao início">🏠</button><button type="button" class="btn-main btn-sm" data-act="inlineClose">✔ Concluir</button></div><div style="padding:.85rem">'+body+"</div></div></div>";
 }
@@ -7793,7 +7794,7 @@ var TOOL_CATALOG=[
   {k:"ebd_off",g:"ebd",ic:"💰",t:"Coletar ofertas",s:"Por classe",act:"ebdOffer",ok:canEbdTools},
   {k:"ebd_rep",g:"ebd",ic:"📊",t:"Relatórios da EBD",s:"Aula, dia, trimestre, certificados",act:"ebdReports",ok:canEbdTools},
   {k:"ebd_cards",g:"ebd",ic:"🪪",t:"Carteiras de aluno",s:"Impressão em lote",act:"ebdCardsBatch",ok:canEbdTools},
-  {k:"ebd_mat",g:"ebd",ic:"📚",t:"Matrículas e classes",s:"Alunos, classes, professores",act:"toolInline",attrs:' data-tab="ebd_mat"',ok:function(){return canEbdTools()&&canGestorTools();}},
+  {k:"ebd_mat",g:"ebd",ic:"📚",t:"Matrículas e classes",s:"Alunos, classes, professores",act:"toolInline",attrs:' data-tab="ebd_mat"',ok:function(){return canEbdTools();}},
   {k:"g_notices",g:"gestor",ic:"🔗",t:"Redes e links",s:"Links úteis da igreja",act:"toolInline",attrs:' data-tab="notices"',ok:canGestorTools},
   {k:"g_services",g:"gestor",ic:"🗓️",t:"Cultos",s:"Dias e horários",act:"toolInline",attrs:' data-tab="services"',ok:canGestorTools},
   {k:"g_depts",g:"gestor",ic:"💠",t:"Departamentos e Pix",s:"Cadastro e chaves Pix",act:"toolInline",attrs:' data-tab="depts"',ok:canGestorTools},
@@ -7802,7 +7803,7 @@ var TOOL_CATALOG=[
   {k:"g_roles",g:"gestor",ic:"🎖️",t:"Cargos e funções",s:"Níveis de acesso",act:"toolInline",attrs:' data-tab="rolesfuncs"',ok:canGestorTools},
   {k:"g_church",g:"gestor",ic:"⛪",t:"Igreja e aparência",s:"Nome, logo, cores, textos",act:"toolInline",attrs:' data-tab="church"',ok:canGestorTools}
 ];
-var TOOL_DEFAULTS={secretaria:["m_add","m_edit","docs","m_rep","m_list","m_imp","reuniao","ceia","freq","cards"],tesouraria:["collect","reports","expense","mine"]};
+var TOOL_DEFAULTS={ebd:["ebd_mat","ebd_qr","ebd_off","ebd_rep","ebd_cards"],secretaria:["m_add","m_edit","docs","m_rep","m_list","m_imp","reuniao","ceia","freq","cards"],tesouraria:["collect","reports","expense","mine"]};
 function toolByK(k){return TOOL_CATALOG.filter(function(x){return x.k===k;})[0];}
 function pageToolKeys(pg){var P=L().pageTools||{};return (P[pg]||TOOL_DEFAULTS[pg]||[]).filter(toolByK);}
 function pageTiles(pg){return pageToolKeys(pg).map(toolByK).filter(function(x){try{return x.ok();}catch(e){return false;}}).map(function(x){return {k:x.k,ic:x.ic,t:typeof x.t==="function"?x.t():x.t,s:x.s,act:x.act,attrs:x.attrs};});}
@@ -11401,6 +11402,8 @@ function tpMatrix(kind,id,label){var T=tpTools(),f=kind==="team"?"teams":"users"
       save();d._allowClose=true;d.close();render();toast("Acessos de "+label+" salvos.","success");});});}
 A.userPerms=function(el){if(!isMasterSession()){toast("Somente na senha master.","error");return;}var u=findUser(el.getAttribute("data-id"));if(u) tpMatrix("user",u.id,u.name);};
 A.deptPerms=function(el){if(!isMasterSession()){toast("Somente na senha master.","error");return;}var id=el.getAttribute("data-id");if(id==="dir"){tpMatrix("team","dir","Diretoria da igreja");return;}var dp=(state.departments||[]).filter(function(x){return x.id===id;})[0];if(dp) tpMatrix("team",dp.id,"Equipe "+deptShortName(dp));};
+/* v10.12: a página da EBD sempre oferece matrículas, chamada e relatórios (o gestor pode esconder em ✥ Organizar ou bloquear em 🔐 Acessos) */
+(function(){var _k=pageToolKeys;pageToolKeys=function(pg){var r=_k(pg);if(pg==="ebd"){r=r.slice();["ebd_mat","ebd_qr","ebd_rep"].forEach(function(k){if(r.indexOf(k)<0&&toolByK(k)) r.push(k);});}return r;};})();
 /* ===== v10.11 — 🔐 Acessos desta página: um painel único, dentro de cada página, para o administrador
    escolher o perfil e ligar/desligar o que ele VÊ e o que ele USA ou EDITA. Grava nas mesmas estruturas já
    existentes (permissions, visibility, toolPerms) + duas listas novas por ferramenta: block.roles e viewOnly.roles. ===== */
@@ -15223,7 +15226,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.11";var APP_BUILD=1796775481119;
+var APP_VERSION="10.12";var APP_BUILD=1796776330433;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
