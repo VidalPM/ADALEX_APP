@@ -11906,7 +11906,11 @@ function visPageOk(pg){if(!session||!session.identified) return false;if(isManag
   return ["secretaria","diretoria","admin_geral"].indexOf(session.role)>=0;}
 function visCanAdd(){if(!session||!session.identified) return false;if(isManager()) return true;if(session.acct){var A2=acctAllowed()||[];return A2.indexOf("recepcao")>=0||A2.indexOf("secretaria")>=0||A2.indexOf("diretoria")>=0;}return ["secretaria","diretoria","admin_geral"].indexOf(session.role)>=0;}
 function visWho(){var u=sessionUser();if(u&&u.name) return u.name;var a=acctSession();if(a) return a.name||"Recepção";return session.visitorName||(isMasterSession()?"Gestor":"");}
-function visCred(cb){var pw=syncCred();if(pw) return cb(pw);askPassword("🔒 Visitantes","Digite a senha da sua página (Recepção, Apresentação ou gestor).",function(p,dd){setSyncCred(p);dd._allowClose=true;dd.close();cb(p);});}
+var VIS_PW_K="adalex_vis_pw";
+function visPw(){try{var v=localStorage.getItem(VIS_PW_K);if(v) return deobfS(v);}catch(e){}return "";}
+function visPwSet(p){try{if(p) localStorage.setItem(VIS_PW_K,obfS(p));else localStorage.removeItem(VIS_PW_K);}catch(e){}}
+function visBadPw(){visPwSet("");VIS.badPw=true;}
+function visCred(cb){var pw=VIS.badPw?"":(visPw()||syncCred());if(pw) return cb(pw);VIS.badPw=false;askPassword("🔒 Visitantes","Digite a senha da conta Recepção ou Apresentação, a sua senha pessoal (secretaria/diretoria) ou a senha master. Contas novas só funcionam depois de “Publicar para todos”.",function(p,dd){visPwSet(p);dd._allowClose=true;dd.close();cb(p);});}
 var VIS={items:{},at:{},busy:false,err:""};
 function visPend(){try{return JSON.parse(localStorage.getItem("adalex_vis_pend")||"[]")||[];}catch(e){return [];}}
 function visPendSet(L){try{localStorage.setItem("adalex_vis_pend",JSON.stringify(L||[]));}catch(e){}}
@@ -11917,9 +11921,16 @@ function visMerge(date){var L=(VIS.items[date]||[]).slice();visPend().forEach(fu
   return L.sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0);});}
 function visErr(e){var m=String((e&&e.message)||e||"");if(/n[ãa]o permitida|desconhecida|is not a function|not found|antigo/i.test(m)) return "⚠️ O servidor ainda está na versão antiga: cole o novo Codigo.gs no Apps Script e faça Implantar → Nova versão. Os cadastros ficam guardados neste aparelho e serão enviados depois.";return "Sem conexão com o servidor. Tentando de novo…"+(m?" ("+m+")":"");}
 function visFlush(pw,cb){var P=visPend();if(!P.length||!HAS_SERVER()) return cb&&cb();var o=P[0];
-  gasRun("visitanteSalvar",[pw,JSON.stringify(o)],function(r){if(r&&r.ok){visPendSet(visPend().filter(function(x){return x.id!==o.id;}));visFlush(pw,cb);}else{VIS.err=(r&&r.msg)||"";if(r&&r.senha) setSyncCred("");cb&&cb();}},function(e){VIS.err=visErr(e);cb&&cb();});}
+  gasRun("visitanteSalvar",[pw,JSON.stringify(o)],function(r){if(r&&r.ok){visPendSet(visPend().filter(function(x){return x.id!==o.id;}));visFlush(pw,cb);}else{VIS.err=(r&&r.msg)||"";if(r&&r.senha) visBadPw();cb&&cb();}},function(e){VIS.err=visErr(e);visDiag();cb&&cb();});}
 function visFetch(date,force,cb){if(!HAS_SERVER()){cb&&cb();return;}if(VIS.busy) return;if(!force&&VIS.at[date]&&Date.now()-VIS.at[date]<8000){cb&&cb();return;}
-  visCred(function(pw){VIS.busy=true;visFlush(pw,function(){gasRun("visitantesListar",[pw,date],function(r){VIS.busy=false;if(r&&r.ok){VIS.err="";VIS.items[date]=(r.items||[]).filter(function(x){return x.data===date;});VIS.at[date]=Date.now();}else{VIS.err=(r&&r.msg)||"Não foi possível carregar.";if(r&&r.senha) setSyncCred("");}cb&&cb();},function(e){VIS.busy=false;VIS.err=visErr(e);cb&&cb();});});});}
+  visCred(function(pw){VIS.busy=true;visFlush(pw,function(){gasRun("visitantesListar",[pw,date],function(r){VIS.busy=false;if(r&&r.ok){VIS.err="";VIS.items[date]=(r.items||[]).filter(function(x){return x.data===date;});VIS.at[date]=Date.now();}else{VIS.err=(r&&r.msg)||"Não foi possível carregar.";if(r&&r.senha){visBadPw();VIS.err+=" Toque em 🔄 Atualizar e digite a senha certa. Se a conta é nova, publique antes (Gestor → Publicar para todos).";}}cb&&cb();},function(e){VIS.busy=false;VIS.err=visErr(e);visDiag();cb&&cb();});});});}
+/* v10.27: descobre se o servidor já tem o Codigo.gs novo, para a mensagem dizer exatamente o que falta */
+function visDiag(){if(IS_GAS||!serverUrl()||VIS.diagBusy) return;VIS.diagBusy=true;
+  serverGet("versao").then(function(t){VIS.diagBusy=false;var j=null;try{j=JSON.parse(t);}catch(e){}
+    if(j&&j.ok&&j.out&&j.out.visitantes) VIS.err="O servidor já está atualizado (Codigo.gs "+j.out.codigo+"), mas a chamada falhou: "+(VIS.err||"")+" Tente 🔄 Atualizar.";
+    else if(j) VIS.err="⚠️ O servidor responde, mas ainda com o Codigo.gs antigo. No Apps Script: cole o Codigo.gs novo, salve e faça Implantar → Gerenciar implantações → ✏️ editar → Versão: Nova versão → Implantar. Os cadastros ficam guardados neste aparelho.";
+    else VIS.err="⚠️ O link do servidor não respondeu como esperado (pode precisar de autorização ou de nova implantação). No Apps Script, execute configurarPrimeiraVez uma vez e faça Implantar → Nova versão.";
+    visRefreshList();}).catch(function(e){VIS.diagBusy=false;VIS.err="Sem internet ou o servidor não respondeu. Os cadastros ficam guardados neste aparelho e serão enviados depois. ("+((e&&e.message)||e)+")";visRefreshList();});}
 function visDate(){return ui.visDate||todayISO();}
 function visSection(inner){return '<section style="max-width:56rem;margin:-1.35rem auto 0;padding:0 .85rem;width:100%;display:grid;gap:.7rem">'+inner+"</section>";}
 function visField(lbl,html){return '<div><label class="lbl">'+lbl+"</label>"+html+"</div>";}
@@ -11972,7 +11983,7 @@ A.visDel=function(el){var id=el.getAttribute("data-id"),x=visMerge(visDate()).fi
   openConfirm("Excluir o cadastro de "+x.nome+"?",function(){visPendSet(visPend().filter(function(v){return v.id!==id;}));
     if(!HAS_SERVER()){priv().visitors=visLocal().filter(function(v){return v.id!==id;});privTouch();render();return;}
     visCred(function(pw){gasRun("visitanteExcluir",[pw,id],function(r){if(r&&r.ok){VIS.items[visDate()]=(VIS.items[visDate()]||[]).filter(function(v){return v.id!==id;});visRefreshList();toast("Cadastro excluído.","success");}else toast((r&&r.msg)||"Não foi possível excluir.","error");},function(){toast("Sem conexão com o servidor.","error");});});});};
-A.visRefresh=function(){visFetch(visDate(),true,visRefreshList);};
+A.visRefresh=function(){VIS.busy=false;visFetch(visDate(),true,visRefreshList);};
 A.visPrint=function(){var date=visDate(),L=visMerge(date);if(!L.length) return;
   openReport("Visitantes — "+fmtISO(date),L.map(function(x,i){return '<div style="border:1px solid #d6d3d1;border-radius:6px;padding:6px 8px;margin:0 0 6px;break-inside:avoid"><h3 style="font-size:13px;margin:0 0 3px">'+(i+1)+". "+esc(x.nome)+"</h3>"+visDetail(x,false)+'<div class="sub">'+(x.culto?esc(x.culto)+" • ":"")+"Coletado por "+esc(x.coletadoPor||"—")+"</div></div>";}).join(""),"secretaria");};
 document.addEventListener("change",function(e){var t=e.target;if(!t||!t.closest) return;
@@ -15585,7 +15596,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.26";var APP_BUILD=1796796713879;
+var APP_VERSION="10.27";var APP_BUILD=1796816618387;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
