@@ -1025,8 +1025,17 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.32';
+const CODIGO_VERSAO = '10.34';
 function visAcesso_(st, senha) {
+  /* v10.34: quem o gestor colocou na lista da página entra com a senha pessoal de 4 dígitos */
+  if (senha && typeof senha === 'object') {
+    if (!senha.uid || !senha.pin || !pinConfere_(String(senha.uid), String(senha.pin))) return null;
+    const pm = ((st && st.church) || {}).pageMembers || {}, id = String(senha.uid);
+    const addP = (pm.recepcao || []).indexOf(id) >= 0, verP = addP || (pm.apresentacao || []).indexOf(id) >= 0;
+    if (verP) return { add: addP, ver: true, nome: '' };
+    const u = quemEdita_(st || {}, senha);
+    return (u && st && podePublicar_(st, u)) ? { add: true, ver: true, nome: u.name || '' } : null;
+  }
   if (!normalizePass_(senha)) return null;
   if (autorizado_(st, senha)) return { add: true, ver: true, nome: 'Gestor' };
   let a = areaDe_(st, senha);

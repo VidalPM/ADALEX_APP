@@ -12136,6 +12136,39 @@ function ntPageCard(cat){var can=ntCanEdit(cat),L=(state.notices||[]).filter(fun
     (L.length?L.map(function(n){return '<div style="display:grid;gap:.15rem;padding:.45rem .55rem;border:1px solid #e7e5e4;border-radius:10px"><div style="display:flex;gap:.4rem;align-items:center"><b style="flex:1;min-width:0">'+esc(n.title||"Aviso")+"</b>"+(can?'<button class="btn-soft btn-sm" data-act="ntEdit" data-id="'+esc(n.id)+'" style="width:auto">✏️</button><button class="btn-danger btn-sm" data-act="ntDel" data-id="'+esc(n.id)+'" style="width:auto">✕</button>':"")+"</div>"+(n.content?'<div style="font-size:.88rem;line-height:1.4;white-space:pre-wrap">'+esc(n.content)+"</div>":"")+'<div class="help" style="margin:0">'+esc(ntValLabel(n))+(n.by?" • por "+esc(n.by):"")+"</div></div>";}).join(""):'<p class="help" style="margin:0">Nenhum aviso desta página. Toque em “Novo aviso” para publicar um; ele aparece nos avisos de abertura, no grupo desta página.</p>')+"</div>";}
 (function(){var _rdN=render;render=function(){var r=_rdN.apply(this,arguments);try{var cat=ntPageCat(ui.page);if(cat&&session&&session.identified&&!ui.welcomePreview){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-nt-page]")){var h=ntPageCard(cat);if(h){var t=document.createElement("div");t.innerHTML=h;var sec=root.querySelector("section");
   if(sec) sec.insertBefore(t.firstChild,sec.children[1]||null);else root.prepend(t.firstChild);}}}}catch(e){}return r;};})();
+/* ===== v10.34 — gestor entra em tudo sem outra senha; em cada página nova (Recepção, Apresentação, Dirigente)
+   o gestor escolhe quem pode acessar (com a senha pessoal de 4 dígitos) e o que aparece. Quem não está na lista não vê a página. ===== */
+var PM_PAGES={recepcao:"🤝 Recepção",apresentacao:"🎤 Apresentação de visitantes",dirigente:"👔 Janela do Dirigente"};
+function pmList(pg){var M=(state.church&&state.church.pageMembers)||{};return Array.isArray(M[pg])?M[pg]:[];}
+function pmIn(pg){return !!(session&&session.identified&&session.userId&&!session.sim&&pmList(pg).indexOf(session.userId)>=0);}
+function pmGestor(){try{return isMasterSession()||isManager();}catch(e){return false;}}
+(function(){
+  var _vpo=visPageOk;visPageOk=function(pg){if(pmGestor()) return true;if(pmIn(pg)||(pg==="apresentacao"&&pmIn("recepcao"))) return true;if(pmList(pg).length) return false;return _vpo(pg);};
+  var _vca=visCanAdd;visCanAdd=function(){if(pmGestor()||pmIn("recepcao")) return true;if(pmList("recepcao").length) return false;return _vca();};
+  var _vcr=visCred;visCred=function(cb){
+    if(isMasterSession()){var pw=syncCred();if(pw) return cb(pw);askPassword("🔒 Senha master","Digite a senha master uma vez para ligar o app ao servidor.",function(p,dd){setSyncCred(p);dd._allowClose=true;dd.close();cb(p);});return;}
+    if((pmIn("recepcao")||pmIn("apresentacao"))&&isPinSession()){var u=findUser(session.userId);if(PIN_MEM&&!VIS.badPw) return cb({uid:u.id,pin:PIN_MEM});VIS.badPw=false;
+      pinApi("pinStatus",[u.id],function(r){if(r&&r.ok&&!r.has) pinCreateDialog(function(pn){cb({uid:u.id,pin:pn});},false);else pinAskDialog("🤝 Visitantes",function(pn){cb({uid:u.id,pin:pn});});},function(){toast("Servidor indisponível.","error");});return;}
+    return _vcr(cb);};
+  var _vbp=visBadPw;visBadPw=function(){if(pmIn("recepcao")||pmIn("apresentacao")){PIN_MEM="";VIS.badPw=true;return;}_vbp();};
+  var _dpo=dgPageOk;dgPageOk=function(){if(pmGestor()||pmIn("dirigente")) return true;if(pmList("dirigente").length) return false;return _dpo();};
+  canDirigente=function(){return dgPageOk();};
+  var _dun=A.dgUnlock;A.dgUnlock=function(){if(pmGestor()){ui.dgOk=session.userId||"gestor";render();return;}return _dun.apply(this,arguments);};
+  var _dph=dgPageHtml;dgPageHtml=function(){if(pmGestor()&&!ui.dgOk) ui.dgOk=session.userId||"gestor";return _dph.apply(this,arguments);};
+})();
+function pmCardHtml(pg){var L=pmList(pg).map(function(id){return findUser(id);}).filter(Boolean);
+  return '<div class="card" data-pm-card="'+pg+'" style="display:grid;gap:.45rem;padding:.75rem;border:2px dashed #b45309;background:#fffbeb"><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:12rem">⚙️ Configurar esta página <span class="help" style="margin:0">(só o gestor vê)</span></b><button class="btn-soft btn-sm" data-act="pmToggle" style="width:auto">'+(ui.pmOpen===pg?"Fechar":"Abrir")+"</button></div>"+
+    (ui.pmOpen!==pg?'<p class="help" style="margin:0">'+(L.length?L.length+" pessoa(s) com acesso.":"Ninguém na lista ainda: só o gestor"+(pg==="dirigente"?" e o Pastor Dirigente":" e os acessos de antes")+" veem esta página.")+"</p>":
+    '<div><b style="font-size:.92rem">👥 Quem pode acessar</b><p class="help" style="margin:.15rem 0 .35rem">Quem está na lista vê a página e entra com a <b>senha pessoal de 4 dígitos</b> (na primeira vez cria a senha). Quem não está na lista nem vê a página.'+(pg==="recepcao"?" Quem está na Recepção também vê a Apresentação.":"")+'</p>'+
+      (L.length?L.map(function(u){return '<div style="display:flex;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px solid #f5e7c6">'+avatar(u.photo,u.name,30)+'<span style="flex:1;min-width:0">'+esc(u.name)+"</span>"+'<button class="btn-danger btn-sm" data-act="pmDel" data-pg="'+pg+'" data-id="'+esc(u.id)+'" style="width:auto">✕</button></div>';}).join(""):'<p class="help" style="margin:0">Ninguém na lista.</p>')+
+      '<button class="btn-main btn-sm" data-act="pmAdd" data-pg="'+pg+'" style="width:auto;margin-top:.4rem">➕ Adicionar pessoa</button></div>'+
+      (pg==="dirigente"&&typeof dgTabHtml==="function"?dgTabHtml():"")+
+      '<p class="help" style="margin:0">As mudanças aparecem para todos depois que o app publicar (o gestor publica sozinho).</p>')+"</div>";}
+document.addEventListener("change",function(e){if(e.target&&e.target.matches&&e.target.matches("[data-dg-hide]")&&ui.page==="dirigente") setTimeout(render,0);});
+A.pmToggle=function(el){var c=el.closest("[data-pm-card]");var pg=c&&c.getAttribute("data-pm-card");ui.pmOpen=ui.pmOpen===pg?null:pg;render();};
+A.pmAdd=function(el){var pg=el.getAttribute("data-pg");if(!pmGestor()) return;memberPick("Quem pode acessar: "+esc(PM_PAGES[pg]||pg),function(id){var c=state.church,M=c.pageMembers=c.pageMembers||{},L=M[pg]=Array.isArray(M[pg])?M[pg]:[];if(L.indexOf(id)<0) L.push(id);save();render();toast("Acesso liberado.","success");});};
+A.pmDel=function(el){var pg=el.getAttribute("data-pg"),id=el.getAttribute("data-id");if(!pmGestor()) return;var M=state.church.pageMembers||{};M[pg]=(M[pg]||[]).filter(function(x){return x!==id;});save();render();toast("Acesso retirado.","success");};
+(function(){var _rdP=render;render=function(){var r=_rdP.apply(this,arguments);try{var pg=ui.page;if(PM_PAGES[pg]&&pmGestor()&&!ui.welcomePreview){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-pm-card]")){var sec=root.querySelector("section");var t=document.createElement("div");t.innerHTML=pmCardHtml(pg);if(sec) sec.insertBefore(t.firstChild,sec.firstChild);else root.prepend(t.firstChild);}}}catch(e){}return r;};})();
 /* ===== v10.20 — questionário da lição como IMAGEM tratada (tipo "scan"), guardada no Drive da EBD e anexada no fim do relatório da aula ===== */
 /* v10.21 — tratamento com fundo por "máximo local" (não apaga letras) + ajuste fino */
 var QZ_DEF={mode:"scan",dark:50,clean:50,bold:false,rot:0};
@@ -15729,7 +15762,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.33";var APP_BUILD=1796821049377;
+var APP_VERSION="10.34";var APP_BUILD=1796829186649;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
