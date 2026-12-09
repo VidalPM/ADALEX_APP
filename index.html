@@ -15729,7 +15729,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.32";var APP_BUILD=1796819402523;
+var APP_VERSION="10.33";var APP_BUILD=1796821049377;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16393,8 +16393,10 @@ function gasUrl(){return (GAS&&GAS.url)||"";}
    O mesmo Apps Script serve de "servidor": o gestor publica direto do
    celular e todos os outros celulares recebem as alterações sozinhos.
    ====================================================================== */
-var DEFAULT_SERVER_URL="https://script.google.com/macros/s/AKfycbyik_sxW83vvSmK6Fpilgb1iSaEYZGE0rUikMHNGpvtmPtgAJerGEmo8OBD83FCee8F/exec";
-function serverUrl(){var u=String((state&&state.church&&state.church.serverUrl)||DEFAULT_SERVER_URL||"").trim();return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u)?u.split("?")[0]:"";}
+var DEFAULT_SERVER_URL="https://script.google.com/macros/s/AKfycbwMQureuGdlxnRAsJ0mNc7EIex1DqDDA3-b-iNlGTwLEJ3mCliwoCHUsYaXGBw2a3iq/exec";
+/* v10.33: a implantação antiga deixou de existir; quem ainda tiver o link antigo salvo passa a usar o novo */
+var OLD_SERVER_IDS=["AKfycbyik_sxW83vvSmK6Fpilgb1iSaEYZGE0rUikMHNGpvtmPtgAJerGEmo8OBD83FCee8F"];
+function serverUrl(){var u=String((state&&state.church&&state.church.serverUrl)||DEFAULT_SERVER_URL||"").trim();if(OLD_SERVER_IDS.some(function(id){return u.indexOf(id)>=0;})) u=DEFAULT_SERVER_URL;return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u)?u.split("?")[0]:"";}
 function HAS_SERVER(){return IS_GAS||!!serverUrl();}
 function serverPost(fn,args){
   return fetch(serverUrl(),{method:"POST",body:JSON.stringify({fn:fn,args:args||[]}),redirect:"follow"})
