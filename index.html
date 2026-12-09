@@ -11186,20 +11186,27 @@ A.ebdEscala=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth
       for(var dd=1;dd<=dim;dd++){var iso=ccIso(new Date(ym.y,ym.m,dd)),R=E.days[iso]||[],sun=new Date(ym.y,ym.m,dd).getDay()===0,full=R.length&&R.length>=C&&R.every(function(x){return x.teacher;});
         h+='<button type="button" class="cc-d'+(sun||ccHoliday(iso)?" cc-red":"")+(iso===today?" cc-today":"")+(R.length?" cc-sp":"")+'" data-es-day="'+iso+'"><span class="cc-n">'+dd+"</span>"+(R.length?'<span class="cc-ev r">'+(full?"✅":"📝")+'<span class="cc-tt"> '+R.length+" classe(s)</span></span>":(sun&&ebdHasEbd(iso)?'<span class="cc-ev">EBD</span>':""))+"</button>";}
       box.innerHTML=h+"</div>";}
+    function dayLabel(iso){return CC_WD[ccDate(iso).getDay()]+", "+fmtISO(iso);}
+    function dayClear(iso,after){openConfirm("Limpar a escala de "+dayLabel(iso)+"? Só este dia será apagado; os outros dias continuam como estão.",function(){delete E.days[iso];save();draw();toast("Escala de "+fmtISO(iso)+" limpa.","success");after&&after();});}
+    function dayMenu(iso){var R=E.days[iso]||[];
+      openDialog('<div style="padding:1.2rem 1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">👩‍🏫 '+esc(dayLabel(iso))+'</div><p class="help" style="margin:0">'+R.length+' classe(s) escalada(s) neste dia: '+esc(R.map(function(x){return x.className+(x.teacher?" ("+x.teacher.split(" ")[0]+")":"");}).join(", "))+'</p><button class="btn-main" data-dm="ed">✏️ Editar a escala deste dia</button><button class="btn-soft" data-dm="cl" style="color:#b91c1c">🧹 Limpar a escala deste dia</button></div>',function(q){
+        q.addEventListener("click",function(e){var x=e.target.closest("[data-dm]");if(!x) return;var k=x.getAttribute("data-dm");if(k==="ed"){q._allowClose=true;q.close();dayDlg(iso);}else dayClear(iso,function(){q._allowClose=true;q.close();});});});}
     function dayDlg(iso){var P=priv(),C=(P.ebdClasses||[]).filter(classActive),R=clone(E.days[iso]||[]);
       C.forEach(function(c){if(!R.some(function(x){return x.classId===c.id;})){var li=ebdLessonInfo(c.id,iso);R.push({classId:c.id,className:c.name,aula:li.n?String(li.n):"",theme:li.t,teacher:"",_new:true});}});
       var names=state.users.filter(function(u){return u.name&&!isInactive(u);}).map(function(u){return '<option value="'+esc(u.name)+'">';}).join("");
       openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">👩‍🏫 EBD — '+esc(CC_WD[ccDate(iso).getDay()]+", "+fmtISO(iso))+'</div><datalist id="ee_pl">'+names+'</datalist>'+
         R.map(function(x,i){var c=C.filter(function(k){return k.id===x.classId;})[0],T=c?classTeachers(c).filter(Boolean):[],li=ebdLessonInfo(x.classId,iso),call=(P.ebdCalls||[]).filter(function(k){return k.date===iso&&k.classId===x.classId;})[0];
-          return '<div class="card" style="display:grid;gap:.35rem;padding:.65rem;border-left:4px solid '+(x.teacher?"#16a34a":"#f59e0b")+'"><b>🏫 '+esc(x.className)+(li.mag?' <small class="help">'+esc(li.mag)+"</small>":"")+"</b>"+
+          return '<div class="card" style="display:grid;gap:.35rem;padding:.65rem;border-left:4px solid '+(x.teacher?"#16a34a":"#f59e0b")+'"><div style="display:flex;gap:.4rem;align-items:center"><b style="flex:1;min-width:0">🏫 '+esc(x.className)+(li.mag?' <small class="help">'+esc(li.mag)+"</small>":"")+"</b>"+(ed?'<button type="button" class="btn-soft btn-sm" data-ecl="'+i+'" title="Limpar esta classe neste dia" style="width:auto;font-size:.75rem">🗑️ Limpar</button>':"")+"</div>"+
             (ed?'<div style="display:grid;grid-template-columns:5.2rem minmax(0,1fr);gap:.3rem;align-items:center"><label class="lbl" style="margin:0" for="ee_a'+i+'">Lição nº</label><input class="fld" id="ee_a'+i+'" data-ea="'+i+'" inputmode="numeric" value="'+esc(x.aula||"")+'"><label class="lbl" style="margin:0" for="ee_t'+i+'">Tema</label><input class="fld" id="ee_t'+i+'" data-et="'+i+'" value="'+esc(x.theme||"")+'" placeholder="'+esc(li.t||"Tema da lição")+'"><label class="lbl" style="margin:0" for="ee_p'+i+'">Professor(a)</label><input class="fld" id="ee_p'+i+'" data-ep="'+i+'" list="ee_pl" value="'+esc(x.teacher||"")+'" placeholder="Professor escalado"></div>'+
               (T.length?'<div style="display:flex;gap:.25rem;flex-wrap:wrap">'+T.map(function(t){return '<button type="button" class="btn-soft btn-sm" data-epk="'+i+'" data-n="'+esc(t)+'" style="width:auto;font-size:.75rem">'+esc(t.split(" ")[0])+"</button>";}).join("")+"</div>":"")+
               (li.t&&li.t!==x.theme?'<button type="button" class="btn-soft btn-sm" data-eth="'+i+'" data-t="'+esc(li.t)+'" style="width:auto;justify-self:start;font-size:.75rem">↺ Usar o tema da revista: '+esc(li.t)+"</button>":""):
               '<div style="font-size:.88rem">Lição '+esc(x.aula||"—")+(x.theme?" — "+esc(x.theme):"")+"<br><b>"+esc(x.teacher||"(a definir)")+"</b></div>")+
             (call?'<span class="help" style="margin:0">Chamada: '+(call.teacherPresent==="nao"?"❌ professor faltou"+(call.teacherJust==="sim"?" (justificada)":"")+(call.substitute?" • substituto: "+esc(call.substitute):""):"✅ "+esc(call.teacher||"")+" ministrou")+"</span>":"")+"</div>";}).join("")+
-        (C.length?"":'<p class="help">Nenhuma classe ativa.</p>')+(ed?'<button class="btn-main" data-ee-save>💾 Salvar escala do dia</button>':"")+"</div>",function(d2){
+        (C.length?"":'<p class="help">Nenhuma classe ativa.</p>')+(ed?'<button class="btn-main" data-ee-save>💾 Salvar escala do dia</button>'+((E.days[iso]||[]).length?'<button class="btn-soft" data-ee-clear style="color:#b91c1c">🧹 Limpar a escala deste dia</button>':""):"")+"</div>",function(d2){
         function pull(){d2.querySelectorAll("[data-ea]").forEach(function(i){R[+i.getAttribute("data-ea")].aula=i.value.trim();});d2.querySelectorAll("[data-et]").forEach(function(i){R[+i.getAttribute("data-et")].theme=i.value.trim();});d2.querySelectorAll("[data-ep]").forEach(function(i){R[+i.getAttribute("data-ep")].teacher=i.value.trim();});}
-        d2.addEventListener("click",function(e){var b=e.target.closest("[data-epk],[data-eth],[data-ee-save]");if(!b) return;
+        d2.addEventListener("click",function(e){var b=e.target.closest("[data-epk],[data-eth],[data-ee-save],[data-ecl],[data-ee-clear]");if(!b) return;
+          if(b.hasAttribute("data-ee-clear")){dayClear(iso,function(){d2._allowClose=true;d2.close();});return;}
+          if(b.hasAttribute("data-ecl")){var ci=+b.getAttribute("data-ecl");["ea","et","ep"].forEach(function(k){var f=d2.querySelector("[data-"+k+'="'+ci+'"]');if(f) f.value="";});R[ci]._new=true;var cd=b.closest(".card");if(cd) cd.style.borderLeftColor="#f59e0b";d2._dirty=true;toast("Classe limpa. Toque em Salvar escala do dia para confirmar.");return;}
           if(b.hasAttribute("data-epk")){var inp=d2.querySelector('[data-ep="'+b.getAttribute("data-epk")+'"]');inp.value=b.getAttribute("data-n");d2._dirty=true;}
           if(b.hasAttribute("data-eth")){var it=d2.querySelector('[data-et="'+b.getAttribute("data-eth")+'"]');it.value=b.getAttribute("data-t");b.remove();d2._dirty=true;}
           if(b.hasAttribute("data-ee-save")){pull();var keep=R.filter(function(x){return x.teacher||x.theme||!x._new;}).map(function(x){var o=clone(x);delete o._new;return o;});
@@ -11208,7 +11215,7 @@ A.ebdEscala=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth
             if(dup.length) openConfirm("Atenção: o mesmo professor está em mais de uma classe ("+dup.map(function(k){return tc[k].join(" e ");}).join("; ")+"). Salvar assim mesmo?",fin);else fin();}});});}
     d.addEventListener("click",function(e){var b=e.target.closest("[data-es-m],[data-es-day],[data-es-fill],[data-es-rep],[data-es-wa]");if(!b) return;
       if(b.hasAttribute("data-es-m")){ym.m+=+b.getAttribute("data-es-m");if(ym.m<0){ym.m=11;ym.y--;}if(ym.m>11){ym.m=0;ym.y++;}draw();}
-      if(b.hasAttribute("data-es-day")) dayDlg(b.getAttribute("data-es-day"));
+      if(b.hasAttribute("data-es-day")){var iso0=b.getAttribute("data-es-day");if(ed&&(E.days[iso0]||[]).length) dayMenu(iso0);else dayDlg(iso0);}
       if(b.hasAttribute("data-es-rep")) ebdEscPrintAsk(ym.y,ym.m);
       if(b.hasAttribute("data-es-wa")){var T=ebdEscText(ym.y,ym.m);if(!T.length){toast("Nenhuma escala neste mês.","error");return;}window.open(waShareUrl("👩‍🏫 *Escala de professores da EBD — "+MESES_F[ym.m]+" de "+ym.y+"*\n\n"+T.join("\n\n")+"\n\n— "+((state.church||{}).name||"")),"_blank","noopener");}
       if(b.hasAttribute("data-es-fill")){var has=ebdSundays(ym.y,ym.m).some(function(k){return (E.days[k]||[]).length;});var go=function(ow){var n=ebdEscFill(ym.y,ym.m,ow);save();draw();toast(n?"Escala do mês montada ("+n+" lançamento(s)). Confira e ajuste o que precisar.":"Nada para montar: verifique se há classes ativas e domingos com EBD no calendário.","success");};
@@ -15483,7 +15490,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.22";var APP_BUILD=1796784272376;
+var APP_VERSION="10.23";var APP_BUILD=1796784816958;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
