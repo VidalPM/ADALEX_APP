@@ -15765,7 +15765,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.50";var APP_BUILD=1796843429787;
+var APP_VERSION="10.51";var APP_BUILD=1796843674725;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17323,6 +17323,27 @@ function ntCpDept(p){try{var t=nfNorm(String(p&&p.title||"").replace(/^departame
   var _cl=ntCatLabel;ntCatLabel=function(c){c=c||"igreja";if(String(c).indexOf("cp:")===0){var p=findPage(c.slice(3));return "Avisos — "+(p?p.title:"página");}return _cl(c);};
   var _ce=ntCanEdit;ntCanEdit=function(c){if(String(c||"").indexOf("cp:")===0){try{return !!(session&&session.identified&&!isReadOnly()&&(isMasterSession()||isManager()));}catch(e){return false;}}return _ce(c);};
   var _cr=ntCatRank;ntCatRank=function(c){return String(c||"").indexOf("cp:")===0?50:_cr(c);};})();
+
+
+/* ===================== v10.51 — PÁGINAS PERSONALIZADAS DE DEPARTAMENTO VIRAM PÁGINAS PADRÃO =====================
+   A página personalizada ligada a um departamento (departmentId ou mesmo nome: Jovens, Família, Assistência, Louvor…)
+   passa a ser mostrada DENTRO da página padrão do departamento. Nada é apagado: a página personalizada continua guardada. */
+function cpDeptOf(p){try{if(!p||p.active===false) return null;var D=state.departments||[],d=null;
+  if(p.departmentId) d=D.filter(function(x){return x&&x.id===p.departmentId;})[0]||null;if(!d) d=ntCpDept(p);return d&&d.active!==false?d:null;}catch(e){return null;}}
+function deptCp(d){var L=(state.customPages||[]).filter(function(p){var x=cpDeptOf(p);return x&&d&&x.id===d.id;});return L.filter(function(p){return p.departmentId===d.id;})[0]||L[0]||null;}
+(function(){
+  var _dh=deptHasPage;deptHasPage=function(d){if(_dh(d)) return true;try{return !!(d&&d.active&&deptCp(d));}catch(e){return false;}};
+  var _dp=deptPageHtml;deptPageHtml=function(id){var h=_dp(id);try{var d=(state.departments||[]).filter(function(x){return x.id===id;})[0];var cp=d&&deptCp(d);
+    if(!cp||(typeof pageVisible==="function"&&!pageVisible(cp))) return h;
+    var btn='<div class="card"><button class="btn-soft" data-act="go" data-page="cp:'+esc(cp.id)+'" style="width:100%">📄 '+esc(cp.title||"Página do departamento")+"</button></div>";
+    var body='<div data-cp-std="'+esc(cp.id)+'" style="display:flex;flex-direction:column;gap:.9rem">'+customPageBodyHtml(cp,"cp:"+cp.id)+"</div>";
+    h=h.replace(/<div class="card"><p class="help" style="margin:0">Em breve: informações e serviços deste departamento\.[\s\S]*?<\/p><\/div>/,"");
+    if(h.indexOf(btn)>=0) h=h.replace(btn,body);else{var i=h.lastIndexOf("</section>");if(i>=0) h=h.slice(0,i)+body+h.slice(i);}}catch(e){}return h;};
+  var _cph=customPageHtml;customPageHtml=function(id){try{var p=findPage(id),d=p&&cpDeptOf(p);
+    if(d&&deptHasPage(d)&&can("verPaginasDepartamentos")&&visible(d.visibility,session.role,d)){ui.page="dep:"+d.id;return deptPageHtml(d.id);}}catch(e){}return _cph(id);};
+  var _cpf=customPagesFor;customPagesFor=function(where){var L=_cpf(where);if(where!=="nav") return L;var DL=[];try{DL=deptPagesList().map(function(x){return x.id;});}catch(e){}return L.filter(function(p){var d=cpDeptOf(p);return !(d&&DL.indexOf(d.id)>=0);});};
+  var _aa=acctAllowed;acctAllowed=function(){var A2=_aa.apply(this,arguments);try{if(A2) A2.slice().forEach(function(k){if(String(k).indexOf("cp:")===0){var d=cpDeptOf(findPage(k.slice(3)));if(d&&A2.indexOf("dep:"+d.id)<0) A2.push("dep:"+d.id);}});}catch(e){}return A2;};
+})();
 
 
 setupPwa();
