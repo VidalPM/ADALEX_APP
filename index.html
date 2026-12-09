@@ -3649,9 +3649,10 @@ function areaMgmtCard(pg){
 }
 A.openAdminTab=function(el){ui.page="admin-panel";ui.adminTab=el.getAttribute("data-tab");render();window.scrollTo(0,0);};
 /* v10.13: janela separada para chamada, ofertas e relatórios */
+A.ebdLessonsPhoto=function(){if(!canEbdTools()) return;ebdForm();ebdMagImport();};
 function tabEbdAula(){var P=priv();
   return hd("EBD — Chamada, ofertas e relatórios","Chamada da Escola Bíblica (por QR ou pela lista da classe), coleta de ofertas e relatórios.")+privNoteHtml()+
-    '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.45rem;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas</button></div>'+
+    '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.45rem;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas</button><button class="btn-soft" data-act="ebdLessonsPhoto">📷 Lições do trimestre</button></div>'+
     (Array.isArray(P.ebdCalls)?ebdRecentCallsHtml():"")+'<p class="help" style="margin:.4rem 0 0">'+(P.ebdEnroll||[]).filter(ebdActive).length+" aluno(s) ativo(s) em "+(P.ebdClasses||[]).filter(classActive).length+" classe(s).</p>";}
 function ebdRecentCallsHtml(){
   var L=priv().ebdCalls.slice().sort(function(a,b){return b.date<a.date?-1:(b.date>a.date?1:0);}).slice(0,6);
@@ -9931,13 +9932,15 @@ function magReadPdfBytes(bytes,onProg){return loadPdfJs().then(function(lib){ret
 function magB64ToBytes(b64){var bin=atob(b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);return u;}
 /* tela de importação */
 function ebdMagImport(onAdd){var P=priv(),cfg=P.ebdMagCfg=P.ebdMagCfg||{};
-  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">📂 Revista em PDF</div><p class="help" style="margin:0">Escolha o PDF da revista da classe. O app lê o <b>nome da revista</b>, o trimestre e a <b>lista de lições com as datas</b>. Na chamada, a revista e a lição do dia se preenchem sozinhas.</p>'+
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">📂 Lições do trimestre</div>'+
+    '<div class="card" style="display:grid;gap:.45rem;padding:.7rem;border:2px solid #bfdbfe;background:#eff6ff"><b>📷 Pela foto do índice (sumário) da revista</b><p class="help" style="margin:0">Tire uma foto bem reta e iluminada da página do índice. O app lê o número e o tema de cada lição e você confere antes de salvar. Basta fazer isso uma vez no início do trimestre.</p><button class="btn-main btn-sm" data-mgi="photo">📷 Tirar ou escolher a foto do índice</button><button class="btn-soft btn-sm" data-mgi="paste">✍️ Ou colar/digitar o índice</button><div data-mgi-paste hidden style="display:grid;gap:.35rem"><textarea class="fld" id="mg_txt" rows="7" placeholder="Lição 1 — Tema da lição&#10;Lição 2 — Tema da lição&#10;…"></textarea><button class="btn-main btn-sm" data-mgi="parse">Ler o texto</button></div></div>'+
+    '<p class="help" style="margin:0">Ou use o PDF da revista da classe. O app lê o <b>nome da revista</b>, o trimestre e a <b>lista de lições com as datas</b>. Na chamada, a revista e a lição do dia se preenchem sozinhas.</p>'+
     '<div class="card" style="display:grid;gap:.45rem;padding:.7rem"><b>☁️ Pasta do Google Drive</b><label class="lbl" for="mg_dir">Link da pasta (vazio = pasta <b>REVISTAS_EBD</b> dentro de ADALEX_DIGITAL_DADOS)</label><input class="fld" id="mg_dir" value="'+esc(cfg.folder||"")+'" placeholder="https://drive.google.com/drive/folders/..."><button class="btn-main btn-sm" data-mgi="list">🔎 Buscar revistas na pasta</button><div data-mgi-files></div></div>'+
     '<div class="card" style="display:grid;gap:.45rem;padding:.7rem"><b>📱 Ou do aparelho</b><button class="btn-soft btn-sm" data-mgi="local">📤 Escolher PDF no aparelho</button></div><div data-mgi-out></div></div>',function(d){
     var out=d.querySelector("[data-mgi-out]");
     function cred(cb){var pw=syncCred();if(pw) return cb(pw);askPassword("Confirme sua senha","Para buscar no Drive da igreja.",function(p,dd){dd._allowClose=true;dd.close();cb(p);});}
     function review(res,src){var m={id:"mg"+Date.now(),name:res.name,classId:"",period:res.period,lessons:res.lessons,src:src};
-      out.innerHTML='<div class="card" style="display:grid;gap:.45rem;padding:.7rem;border:2px solid #86efac"><b>✅ Lido do PDF — confira e ajuste</b>'+
+      out.innerHTML='<div class="card" style="display:grid;gap:.45rem;padding:.7rem;border:2px solid #86efac"><b>✅ Lições lidas — confira e ajuste</b>'+
         '<label class="lbl" for="mgr_n">Nome da revista</label><input class="fld" id="mgr_n" value="'+esc(m.name)+'">'+
         '<div class="safe-grid-sm"><div><label class="lbl" for="mgr_c">Classe</label><select class="fld" id="mgr_c"><option value="">Todas as classes</option>'+P.ebdClasses.filter(classActive).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+"</option>";}).join("")+'</select></div><div><label class="lbl" for="mgr_p">Trimestre/ano</label><input class="fld" id="mgr_p" value="'+esc(m.period)+'" placeholder="1º/2027"></div></div>'+
         '<b style="font-size:.88rem">Lições encontradas ('+m.lessons.length+')</b>'+(m.lessons.length?'<div style="display:grid;gap:.3rem;max-height:40vh;overflow:auto">'+m.lessons.map(function(x,i){return '<div style="display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:.3rem;align-items:center;border-bottom:1px solid #f0efed;padding-bottom:.35rem"><b>'+x.n+'ª</b><input class="fld" type="date" data-mgl-d="'+i+'" value="'+esc(x.date)+'" aria-label="Data da lição '+x.n+'"><span></span><input class="fld" data-mgl-t="'+i+'" value="'+esc(x.title)+'" aria-label="Tema da lição '+x.n+'"></div>';}).join("")+"</div>":'<p class="help" style="margin:0">Não encontrei a lista de lições neste PDF (o texto pode estar como imagem). Você pode salvar só o nome e preencher as lições na chamada.</p>')+
@@ -9949,7 +9952,13 @@ function ebdMagImport(onAdd){var P=priv(),cfg=P.ebdMagCfg=P.ebdMagCfg||{};
       try{out.scrollIntoView({block:"start",behavior:"smooth"});}catch(e){}}
     function readBytes(bytes,src){out.innerHTML='<p class="help" data-mgi-prog>Lendo o PDF…</p>';
       magReadPdfBytes(bytes,function(p,n){var e=out.querySelector("[data-mgi-prog]");if(e) e.textContent="Lendo o PDF… página "+p+" de "+n;}).then(function(r){review(magParse(r.lines,r.meta),src);}).catch(function(e){out.innerHTML='<p class="help" style="color:#b91c1c">'+esc((e&&e.message)||String(e))+"</p>";});}
+    function fromText(txt,src){var res=magParseIndex(txt);if(!res.lessons.length){out.innerHTML='<p class="help" style="color:#b91c1c">Não encontrei as lições no texto. Tente outra foto (mais reta e com mais luz) ou cole o texto do índice.</p>'+(txt.trim()?'<details class="card" style="padding:.6rem"><summary class="help">Ver o texto lido</summary><pre style="white-space:pre-wrap;font-size:.75rem;margin:.4rem 0 0">'+esc(txt)+"</pre></details>":"");return;}review(res,src);}
     d.addEventListener("click",function(e){var b=e.target.closest("[data-mgi]");if(!b) return;var a=b.getAttribute("data-mgi");
+      if(a==="paste"){var pb=d.querySelector("[data-mgi-paste]");pb.hidden=!pb.hidden;if(!pb.hidden) d.querySelector("#mg_txt").focus();return;}
+      if(a==="parse"){fromText(d.querySelector("#mg_txt").value,{texto:true});return;}
+      if(a==="photo"){var ip=document.createElement("input");ip.type="file";ip.accept="image/*";ip.multiple=true;ip.onchange=function(){var fs=[].slice.call(ip.files||[]);if(!fs.length) return;
+        out.innerHTML='<p class="help" data-mgi-prog>Preparando a leitura da foto… (na primeira vez demora um pouco)</p>';var prog=function(t){var e2=out.querySelector("[data-mgi-prog]");if(e2) e2.textContent=t;};
+        ocrImages(fs,prog).then(function(txt){fromText(txt,{foto:fs.map(function(f){return f.name;}).join(", ")});}).catch(function(err){out.innerHTML='<p class="help" style="color:#b91c1c">Não consegui ler a foto ('+esc((err&&err.message)||String(err))+'). Verifique a internet ou use “colar/digitar o índice”.</p>';});};ip.click();return;}
       if(a==="local"){var inp=document.createElement("input");inp.type="file";inp.accept="application/pdf,.pdf";inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;f.arrayBuffer().then(function(buf){readBytes(new Uint8Array(buf),{local:f.name});});};inp.click();}
       if(a==="list"){if(!HAS_SERVER()){toast("O servidor da igreja não está ligado neste app. Use “Escolher PDF no aparelho”.","error");return;}cfg.folder=d.querySelector("#mg_dir").value.trim();privTouch();
         cred(function(pw){var box=d.querySelector("[data-mgi-files]");box.innerHTML='<p class="help">Buscando…</p>';
@@ -9960,6 +9969,26 @@ function ebdMagImport(onAdd){var P=priv(),cfg=P.ebdMagCfg=P.ebdMagCfg||{};
             function(err){box.innerHTML='<p class="help" style="color:#b91c1c">Erro: '+esc(String((err&&err.message)||err))+". O Codigo.gs precisa estar atualizado.</p>";});});}
     });
   });}
+/* v10.14: lições do trimestre pela foto do índice (OCR no aparelho) ou texto colado */
+function loadTesseract(){if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  return new Promise(function(res,rej){var sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";sc.onerror=function(){rej(new Error("não foi possível carregar o leitor de fotos"));};sc.onload=function(){window.Tesseract?res(window.Tesseract):rej(new Error("leitor de fotos indisponível"));};document.head.appendChild(sc);});}
+function ocrImages(files,prog){return loadTesseract().then(function(T){var out=[],i=0;
+  function next(){if(i>=files.length) return Promise.resolve(out.join("\n"));var f=files[i++],n=i;
+    return T.recognize(f,"por",{logger:function(m){if(m&&m.status==="recognizing text") prog("Lendo a foto"+(files.length>1?" "+n+" de "+files.length:"")+"… "+Math.round((m.progress||0)*100)+"%");else if(m&&m.status) prog("Preparando a leitura da foto… (na primeira vez demora um pouco)");}}).then(function(r){out.push((r&&r.data&&r.data.text)||"");return next();});}
+  return next();});}
+function magTrimTitle(t){return magClean(String(t||"").replace(/[\s.·…_\-–—]{2,}\s*\d{1,3}\s*$/,"").replace(/\s+\d{1,3}\s*$/,"").replace(/\.{2,}.*$/,""));}
+function magDefaultPeriod(){var d=new Date();d.setDate(d.getDate()+30);return (Math.floor(d.getMonth()/3)+1)+"º/"+d.getFullYear();}
+function magParseIndex(txt){var lines=String(txt||"").split(/\r?\n/),res=magParse(lines,{});
+  if(res.lessons.length<3){var L={};lines.forEach(function(l0){var l=magClean(l0).replace(/^[|>*•·]+\s*/,""),m=l.match(/^(?:li[çc][ãa]o\s*(?:n[ºo°]\s*)?)?(\d{1,2})\s*[ªº°]?\s*[\-–—:.)|]?\s+(.{4,})$/i);if(!m) return;var n=+m[1];if(n<1||n>16||L[n]) return;
+      var rest=m[2],dt=magDateFrom(rest),t=magTrimTitle(rest.replace(/(\d{1,2})\s*(?:º|o)?\s*de\s*(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(\s*de\s*\d{4})?/ig,"").replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g,""));
+      if(t.length>=4&&/[a-zà-ú]{3}/i.test(t)) L[n]={n:n,title:t,date:dt?magIso(dt,0):""};});
+    var alt=Object.keys(L).map(function(k){return L[k];}).sort(function(a,b){return a.n-b.n;});if(alt.length>res.lessons.length) res.lessons=alt;}
+  res.lessons.forEach(function(x){x.title=magTrimTitle(x.title);});
+  if(!res.period) res.period=magDefaultPeriod();
+  var pm=res.period.match(/([1-4])\s*[ºo°]?\s*\/\s*(\d{4})/);if(pm){var st=new Date(+pm[2],(+pm[1]-1)*3,1);while(st.getDay()!==0) st.setDate(st.getDate()+1);
+    res.lessons.forEach(function(x){if(!x.date){var d=new Date(st);d.setDate(d.getDate()+7*(x.n-1));x.date=dISO(d);}});}
+  if(!res.name||/\.{3,}|^\d{1,2}\s|^li[çc][ãa]o/i.test(res.name)) res.name="Lições Bíblicas — "+res.period;
+  return res;}
 /* chamada: lição do dia pela revista */
 function magFor(classId,date){var P=priv(),q=Math.floor((+date.slice(5,7)-1)/3)+1,y=date.slice(0,4);
   var M=(P.ebdMagazines||[]).filter(function(m){return (!m.classId||m.classId===classId)&&m.lessons&&m.lessons.length;});
@@ -15237,7 +15266,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.13";var APP_BUILD=1796776629018;
+var APP_VERSION="10.14";var APP_BUILD=1796777402916;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
