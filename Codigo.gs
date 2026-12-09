@@ -968,6 +968,7 @@ function json_(o) {
 }
 function apiGet_(op) {
   try {
+    if (op === 'versao') return json_({ ok: true, out: { codigo: CODIGO_VERSAO, visitantes: true } });
     if (op === 'meta') { const m = getMeta(); return json_({ ok: true, out: { publishedAt: m.publishedAt, appVersion: m.appVersion } }); }
     if (op === 'dados') {
       let txt = lerTxt_(ARQ_DADOS);
@@ -980,10 +981,21 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
+const CODIGO_VERSAO = '10.27';
 function visAcesso_(st, senha) {
   if (!normalizePass_(senha)) return null;
   if (autorizado_(st, senha)) return { add: true, ver: true, nome: 'Gestor' };
-  const a = areaDe_(st, senha);
+  let a = areaDe_(st, senha);
+  if (!a) {
+    /* v10.27: senha pessoal de quem e da secretaria/diretoria (ou tem a pagina liberada no cadastro) */
+    const u = quemEdita_(st || {}, { senha: senha });
+    if (u) {
+      const ok = ['secretaria', 'diretoria', 'admin_geral'].indexOf(u.role) >= 0 || (st && podePublicar_(st, u));
+      const pgU = (u.pages || (u.perms && u.perms.pages) || []).slice();
+      if (ok) pgU.push('recepcao');
+      a = { nome: u.name || 'Usu\u00e1rio', paginas: pgU };
+    }
+  }
   if (!a) return null;
   const pg = a.paginas || [];
   const add = pg.indexOf('recepcao') >= 0 || pg.indexOf('secretaria') >= 0 || pg.indexOf('diretoria') >= 0;
