@@ -15762,7 +15762,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.36";var APP_BUILD=1796838089369;
+var APP_VERSION="10.37";var APP_BUILD=1796838625989;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16830,7 +16830,7 @@ function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
     var say=function(t,bad){msg.textContent=t;msg.style.color=bad?"#b91c1c":"";};
     var stop=function(){if(timer){clearInterval(timer);timer=null;}if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}};
     var handle=function(t){if(done||!t) return;var s=String(t).trim(),pre=s.split("|")[0];
-      if(pre!=="ADXMEM"&&pre!=="ADXEBD"){say("Este código não é de uma carteira de membro do ADALEX.",true);return;}
+      if(pre!=="ADXMEM"&&pre!=="ADXEBD"&&pre!=="ADXFUN"){say("Este código não é de uma carteira de membro do ADALEX.",true);return;}
       var u=memberFromCode(s);if(!u){say("Carteira não encontrada no cadastro. Procure a secretaria.",true);return;}
       if(isInactive(u)){say("Este cadastro está inativo. Procure a secretaria.",true);return;}
       if(isUnder12(u)){say(MINOR_MSG,true);return;}
@@ -16858,6 +16858,17 @@ document.addEventListener("click",function(e){var t=e.target.closest&&e.target.c
   var k=t.getAttribute("data-bio-del"),r=bioList().filter(function(x){return x.k===k;})[0];if(!r) return;
   openConfirm("Remover a entrada com biometria de "+bioLabel(r.sess||{})+" neste aparelho?",function(){bioSave(bioList().filter(function(x){return x.k!==k;}));var N=bioNo().filter(function(x){return x!==k;});try{localStorage.setItem(BIO_NO,JSON.stringify(N));}catch(x){}lkExtras(true);toast("Biometria removida deste aparelho.");});});
 setTimeout(function(){var _ce=A.confirmEnterApp;A.confirmEnterApp=function(){var r=_ce.apply(this,arguments);try{setTimeout(bioOffer,1800);}catch(e){}return r;};},0);
+
+
+/* ===== v10.37 — QR da carteira: a atualização automática não recarrega o app no meio da leitura/boas-vindas; se o celular fechou o app na foto, reabre o leitor ===== */
+(function(){var _apn=applyUpdateNow,waiting=false;
+  function busyNow(){try{return !!(document.querySelector("[data-qlbox]")||ui.welcomePreview||window.__qrFoto);}catch(e){return false;}}
+  applyUpdateNow=function(){if(!busyNow()) return _apn.apply(this,arguments);if(waiting) return;waiting=true;
+    (function again(){if(busyNow()){setTimeout(again,3000);return;}waiting=false;_apn();})();};})();
+(function(){var k="adalex_qr_foto";try{var t=Number(sessionStorage.getItem(k)||0);sessionStorage.removeItem(k);
+  if(t&&Date.now()-t<5*60*1000) setTimeout(function(){if(session&&session.identified) return;qrLoginOpen();setTimeout(function(){var m=document.querySelector("[data-qlmsg]");if(m){m.textContent="O celular fechou o app ao tirar a foto. Use a câmera ao vivo acima (aponte para o QR) — não precisa tirar foto.";m.style.color="#b45309";}},300);},1200);}catch(e){}
+  document.addEventListener("click",function(e){var l=e.target.closest&&e.target.closest("label");if(l&&l.querySelector("[data-qlfile]")){window.__qrFoto=true;try{sessionStorage.setItem(k,String(Date.now()));}catch(x){}}},true);
+  document.addEventListener("change",function(e){if(e.target&&e.target.matches&&e.target.matches("[data-qlfile]")){window.__qrFoto=false;try{sessionStorage.removeItem(k);}catch(x){}}},true);})();
 
 
 setupPwa();
