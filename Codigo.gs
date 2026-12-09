@@ -1025,9 +1025,15 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.36';
+const CODIGO_VERSAO = '10.38';
 function visAcesso_(st, senha) {
   /* v10.34: quem o gestor colocou na lista da página entra com a senha pessoal de 4 dígitos */
+  /* v10.38: QR da Recepção (gerado pelo gestor, líderes ou quem ele liberou) dá acesso à Recepção enquanto vale */
+  if (senha && typeof senha === 'object' && senha.rq) {
+    if (!rqValido_(String(senha.rq))) return null;
+    const uq = (st && st.users || []).filter(function (x) { return x.id === String(senha.uid || ''); })[0];
+    return { add: true, ver: true, nome: (uq && uq.name) || '' };
+  }
   if (senha && typeof senha === 'object') {
     if (!senha.uid || !senha.pin || !pinConfere_(String(senha.uid), String(senha.pin))) return null;
     const pm = ((st && st.church) || {}).pageMembers || {}, id = String(senha.uid);
@@ -1083,6 +1089,50 @@ function visitantesListar(senha, desde) {
   if (!ac) return { ok: false, senha: true, msg: '❌ Senha sem acesso à lista de visitantes.' };
   const d = String(desde || '');
   return { ok: true, podeAdd: ac.add, items: visLer_().filter(function (x) { return x && (!d || String(x.data || '') >= d); }) };
+}
+/* ===================== v10.38 — QR DA RECEPÇÃO =====================
+   Quem pode gerar: gestor, quem está na lista da Recepção, quem o gestor liberou (church.recQrGen)
+   e os líderes de departamento (church.recQrLeaders, ligado por padrão). Vários usam o mesmo QR ao mesmo tempo. */
+function rqLer_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('rq_tokens') || '{}') || {}; } catch (err) { return {}; } }
+function rqValido_(tok) { const t = rqLer_()[tok]; return !!(t && Number(t.exp) > Date.now()); }
+function rqNome_(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function rqPodeGerar_(st, cred) {
+  const c = (st && st.church) || {};
+  if (cred && typeof cred === 'object' && cred.uid) {
+    const u = quemEdita_(st || {}, cred);
+    if (!u) return null;
+    if (u.master || podePublicar_(st, u)) return u;
+    if ((((c.pageMembers || {}).recepcao) || []).indexOf(u.id) >= 0) return u;
+    if ((c.recQrGen || []).indexOf(u.id) >= 0) return u;
+    if (c.recQrLeaders !== false && (st.departments || []).some(function (d) { return d && d.active !== false && d.leader && rqNome_(d.leader) === rqNome_(u.name); })) return u;
+    return null;
+  }
+  const senha = (cred && typeof cred === 'object') ? cred.senha : cred;
+  const a = autorizado_(st, senha);
+  if (a) return a;
+  const v = visAcesso_(st, senha);
+  return (v && v.add) ? { name: v.nome || '' } : null;
+}
+function recQrCriar(senha, horas) {
+  const st = lerJson_(ARQ_DADOS);
+  const u = rqPodeGerar_(st, senha);
+  if (!u) return { ok: false, senha: true, msg: '\u274c Sem permiss\u00e3o para gerar o QR da Recep\u00e7\u00e3o.' };
+  let h = Number(horas) || 0;
+  let exp;
+  if (h > 0) exp = Date.now() + Math.min(h, 72) * 3600000;
+  else { const d = new Date(Utilities.formatDate(new Date(), 'America/Sao_Paulo', "yyyy-MM-dd'T'23:59:59") + '-03:00'); exp = d.getTime(); }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const T = rqLer_(), agora = Date.now();
+    Object.keys(T).forEach(function (k) { if (!(Number(T[k].exp) > agora)) delete T[k]; });
+    const tok = Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+    T[tok] = { exp: exp, by: String(u.name || '').slice(0, 80) };
+    const ks = Object.keys(T);
+    if (ks.length > 60) ks.sort(function (a, b) { return T[a].exp - T[b].exp; }).slice(0, ks.length - 60).forEach(function (k) { delete T[k]; });
+    PropertiesService.getScriptProperties().setProperty('rq_tokens', JSON.stringify(T));
+    return { ok: true, token: tok, exp: exp, by: T[tok].by };
+  } finally { lock.releaseLock(); }
 }
 /* v10.36 — PEDIDOS DE ORAÇÃO para leitura no culto (página Avisos e Visitantes): quem vê a lista de visitantes também lê os pedidos */
 function oracaoListar(senha, desde) {
@@ -1172,7 +1222,7 @@ function avisoExcluir(cred, id) {
     return { ok: true };
   });
 }
-function apiFns_() { return { avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');

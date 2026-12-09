@@ -15762,7 +15762,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.37";var APP_BUILD=1796838625989;
+var APP_VERSION="10.38";var APP_BUILD=1796839124440;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16869,6 +16869,65 @@ setTimeout(function(){var _ce=A.confirmEnterApp;A.confirmEnterApp=function(){var
   if(t&&Date.now()-t<5*60*1000) setTimeout(function(){if(session&&session.identified) return;qrLoginOpen();setTimeout(function(){var m=document.querySelector("[data-qlmsg]");if(m){m.textContent="O celular fechou o app ao tirar a foto. Use a câmera ao vivo acima (aponte para o QR) — não precisa tirar foto.";m.style.color="#b45309";}},300);},1200);}catch(e){}
   document.addEventListener("click",function(e){var l=e.target.closest&&e.target.closest("label");if(l&&l.querySelector("[data-qlfile]")){window.__qrFoto=true;try{sessionStorage.setItem(k,String(Date.now()));}catch(x){}}},true);
   document.addEventListener("change",function(e){if(e.target&&e.target.matches&&e.target.matches("[data-qlfile]")){window.__qrFoto=false;try{sessionStorage.removeItem(k);}catch(x){}}},true);})();
+
+
+/* v10.38: a logo da EBD não aparece na carteira de membro nem na funcional (só nos documentos da EBD e na carteira de aluno que não é membro) */
+(function(){var _dmcE=drawMemberCard;drawMemberCard=function(ctx,ox,oy,k,u,cfg,imgs){var a=[].slice.call(arguments);a[6]=Object.assign({},imgs||{},{ebd:null});return _dmcE.apply(this,a);};})();
+/* ===== v10.38 — QR DA RECEPÇÃO: o gestor, os líderes de departamento e quem ele liberar geram um QR; quem escaneia entra
+   (QR da carteira ou CPF e senha) e cai direto na Recepção. Vários usam o mesmo QR ao mesmo tempo, até a validade. ===== */
+var RQ_K="adalex_rq";
+(function(){try{var q=new URLSearchParams(location.search),t=q.get("rq");if(t&&/^[A-Za-z0-9]{8,40}$/.test(t)){sessionStorage.setItem(RQ_K,t);q.delete("rq");var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);}}catch(e){}})();
+function rqPending(){try{return sessionStorage.getItem(RQ_K)||"";}catch(e){return "";}}
+function rqLeader(u){try{return !!u&&(state.departments||[]).some(function(d){return d&&d.active!==false&&d.leader&&tmSamePerson(d.leader,"",u);});}catch(e){return false;}}
+function rqCanGen(){try{if(!session||!session.identified||session.sim) return false;if(pmGestor()) return true;var u=sessionUser();if(!u) return visCanAdd();var c=state.church||{};
+  if(pmIn("recepcao")||(c.recQrGen||[]).indexOf(u.id)>=0) return true;if(c.recQrLeaders!==false&&rqLeader(u)) return true;return false;}catch(e){return false;}}
+function rqCred(cb){if(isMasterSession()||syncCred()){var pw=syncCred();if(pw) return cb(pw);askPassword("🔒 Senha master","Digite a senha master para gerar o QR.",function(p,dd){setSyncCred(p);dd._allowClose=true;dd.close();cb(p);});return;}
+  if(isPinSession()){var u=findUser(session.userId);if(!u) return cb(null);if(PIN_MEM) return cb({uid:u.id,pin:PIN_MEM});pinAskDialog("📲 QR da Recepção",function(p){cb({uid:u.id,pin:p});});return;}
+  secCred(function(c){cb(c&&c.senha?c.senha:c);});}
+function rqUrl(tok){var base=location.origin+location.pathname;return base+"?rq="+encodeURIComponent(tok);}
+A.rqGen=function(){if(!rqCanGen()){toast("Você não tem permissão para gerar o QR da Recepção.","error");return;}if(!HAS_SERVER()){toast("O servidor da igreja não está ligado.","error");return;}
+  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-weight:900;font-size:1.1rem;padding-right:2.2rem">📲 QR da Recepção</div><p class="help" style="margin:0">Quem escanear este QR abre o app, entra com o QR da carteira ou com CPF e senha, e vai direto para a Recepção cadastrar visitantes. Várias pessoas podem usar o mesmo QR ao mesmo tempo.</p>'+
+    '<label class="lbl" for="rq_h" style="text-align:left">Vale por</label><select class="fld" id="rq_h"><option value="0">Até o fim de hoje</option><option value="4">4 horas</option><option value="12">12 horas</option><option value="48">2 dias</option></select><button class="btn-main" data-rq-go>Gerar QR</button></div>',function(d){
+    d.querySelector("[data-rq-go]").addEventListener("click",function(){var h=d.querySelector("#rq_h").value,b=this;busy(b,true,"Gerando…");
+      rqCred(function(cred){if(!cred){busy(b,false,"Gerar QR");return;}gasRun("recQrCriar",[cred,h],function(r){busy(b,false,"Gerar QR");
+        if(!r||!r.ok){if(r&&r.senha){try{if(cred&&cred.pin){PIN_MEM="";session.pinOk=false;saveSession();}else setSyncCred("");}catch(e){}}toast((r&&r.msg)||"Não foi possível gerar o QR.","error");return;}
+        d._allowClose=true;d.close();rqShow(r.token,r.exp);},function(e){busy(b,false,"Gerar QR");var m=String((e&&e.message)||e||"");toast(/n[ãa]o permitida|desconhecid|unknown|recQrCriar/i.test(m)?"O servidor ainda está com o Codigo.gs antigo: cole o novo no Apps Script e atualize a implantação.":"Sem conexão com o servidor.","error");});});});});};
+function rqShow(tok,exp){var url=rqUrl(tok),ex=new Date(Number(exp)||Date.now()),fx=ex.toLocaleDateString("pt-BR")+" às "+ex.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.6rem;justify-items:center;text-align:center"><div style="font-weight:900;font-size:1.15rem;padding-right:2.2rem">🤝 Recepção — escaneie para cadastrar visitantes</div><canvas data-rq-cv width="600" height="600" style="width:min(80vw,340px);height:auto;border-radius:12px;background:#fff"></canvas>'+
+    '<div class="help" style="margin:0">Vale até <b>'+esc(fx)+'</b>. Deixe esta tela aberta para as pessoas escanearem.</div><div style="display:flex;gap:.4rem;flex-wrap:wrap;justify-content:center"><button class="btn-soft btn-sm" data-rq-wa style="width:auto">📲 Enviar link pelo WhatsApp</button><button class="btn-soft btn-sm" data-rq-cp style="width:auto">📋 Copiar link</button></div></div>',function(d){
+    var cv=d.querySelector("[data-rq-cv]");try{drawQr(cv.getContext("2d"),url,0,0,600);}catch(e){}
+    d.querySelector("[data-rq-wa]").addEventListener("click",function(){window.open("https://wa.me/?text="+encodeURIComponent("🤝 Recepção da igreja — abra este link para cadastrar visitantes (vale até "+fx+"):\n"+url),"_blank","noopener");});
+    d.querySelector("[data-rq-cp]").addEventListener("click",function(){try{navigator.clipboard.writeText(url).then(function(){toast("Link copiado.","success");});}catch(e){toast(url);}});});}
+/* gestor escolhe quem mais pode gerar o QR */
+A.rqCfg=function(){if(!pmGestor()) return;var c=state.church,sel={};(c.recQrGen||[]).forEach(function(id){sel[id]=1;});
+  var L=(state.users||[]).filter(function(u){return u&&u.id&&!isInactive(u)&&!isUnder12(u);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name));});
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⚙️ Quem pode gerar o QR da Recepção</div><label class="vp-chip'+(c.recQrLeaders!==false?" on":"")+'" style="justify-content:flex-start"><input type="checkbox" data-rq-lead'+(c.recQrLeaders!==false?" checked":"")+'> Líderes de departamento (já liberados)</label><p class="help" style="margin:0">O gestor e quem está na lista da Recepção sempre podem. Marque outras pessoas:</p><input class="fld" data-rq-q placeholder="Procurar pelo nome"><div data-rq-list style="display:grid;gap:.3rem;max-height:45vh;overflow:auto">'+
+    L.map(function(u){return '<label class="vp-chip'+(sel[u.id]?" on":"")+'" data-n="'+esc(plain(u.name||""))+'" style="justify-content:flex-start"><input type="checkbox" data-rq-u="'+esc(u.id)+'"'+(sel[u.id]?" checked":"")+"> "+esc(u.name||"")+(rqLeader(u)?' <small class="help">• líder</small>':"")+"</label>";}).join("")+'</div><button class="btn-main" data-rq-save>Salvar</button><p class="help" style="margin:0">Depois de salvar, use “Publicar para todos” para valer no servidor.</p></div>',function(d){
+    d.querySelector("[data-rq-q]").addEventListener("input",function(){var q=plain(this.value||"");d.querySelectorAll("[data-rq-list] label").forEach(function(l){l.style.display=!q||l.getAttribute("data-n").indexOf(q)>=0?"":"none";});});
+    d.addEventListener("change",function(e){var l=e.target.closest("label");if(l) l.classList.toggle("on",e.target.checked);});
+    d.querySelector("[data-rq-save]").addEventListener("click",function(){c.recQrGen=[].slice.call(d.querySelectorAll("[data-rq-u]:checked")).map(function(i){return i.getAttribute("data-rq-u");});c.recQrLeaders=d.querySelector("[data-rq-lead]").checked;save();d._allowClose=true;d.close();render();toast("✅ Salvo.","success");});});};
+/* quem chegou pelo QR: tem acesso à Recepção nesta sessão */
+(function(){
+  var _vpoR=visPageOk;visPageOk=function(pg){if(pg==="recepcao"&&session&&session.identified&&session.rq) return true;return _vpoR(pg);};
+  var _vcaR=visCanAdd;visCanAdd=function(){if(session&&session.identified&&session.rq) return true;return _vcaR();};
+  var _vcrR=visCred;visCred=function(cb){if(session&&session.identified&&session.rq&&!pmGestor()) return cb({rq:session.rq,uid:session.userId||"",pin:""});return _vcrR(cb);};
+  var _vbpR=visBadPw;visBadPw=function(){if(session&&session.rq&&!pmGestor()){VIS.err="O QR da Recepção venceu. Peça um QR novo a quem gerou.";return;}_vbpR();};
+  var _rdR=render;render=function(){
+    try{var tok=rqPending();if(tok&&session&&session.identified&&!ui.welcomePreview&&!session.sim){session.rq=tok;saveSession();try{sessionStorage.removeItem(RQ_K);}catch(e){}ui.page="recepcao";setTimeout(function(){toast("🤝 Você está na Recepção. Cadastre os visitantes.","success");},300);}}catch(e){}
+    var r=_rdR.apply(this,arguments);
+    try{/* aviso na tela de entrada */
+      var go=document.querySelector("[data-lock-go]");if(go&&rqPending()&&!document.querySelector("[data-rq-banner]")){var f=go.closest("form")||go.parentNode,b=document.createElement("div");b.setAttribute("data-rq-banner","");
+        b.style.cssText="background:#fef3c7;color:#78350f;border-radius:12px;padding:.65rem .75rem;font-weight:700;text-align:center;line-height:1.35";
+        b.innerHTML="🤝 Recepção<br><span style='font-weight:500'>Para cadastrar visitantes, leia o <b>QR da sua carteira de membro</b> (botão abaixo) ou digite seu <b>CPF e senha</b>.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}
+      /* botão de gerar o QR: Recepção (e Avisos e Visitantes) e páginas de departamento de quem é líder */
+      if(session&&session.identified&&!ui.welcomePreview&&rqCanGen()){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-rq-card]")){var pg=String(ui.page||""),show=pg==="recepcao";
+        if(pg.indexOf("dep:")===0){var dp=(state.departments||[]).filter(function(x){return "dep:"+x.id===pg;})[0];var u=sessionUser();show=pmGestor()||(dp&&dp.leader&&u&&tmSamePerson(dp.leader,"",u));}
+        if(show){var sec=root.querySelector("section");if(sec){var t=document.createElement("div");
+          t.innerHTML='<div class="card" data-rq-card style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.7rem .8rem;border-left:5px solid #16a34a"><b style="flex:1;min-width:11rem">📲 QR da Recepção <span class="help" style="margin:0;font-weight:500">— outras pessoas escaneiam e ajudam a cadastrar visitantes</span></b><button class="btn-main btn-sm" data-act="rqGen" style="width:auto">Gerar QR</button>'+(pmGestor()?'<button class="btn-soft btn-sm" data-act="rqCfg" style="width:auto">⚙️ Quem pode gerar</button>':"")+"</div>";
+          var ref=root.querySelector("[data-pm-card]")||root.querySelector("[data-nt-page]");if(ref) ref.insertAdjacentElement("afterend",t.firstChild);else sec.insertBefore(t.firstChild,sec.children[1]||null);}}}}
+    }catch(e){}return r;};})();
+/* depois de entrar pela biometria ou pelo QR da carteira, o aviso some */
+setTimeout(function(){try{if(rqPending()) lkExtras(true);}catch(e){}},1500);
 
 
 setupPwa();
