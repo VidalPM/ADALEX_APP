@@ -11899,6 +11899,98 @@ A.ebdQuizzes=function(){if(!canEbdTools()) return;ebdForm();var P=priv(),M=(P.eb
           ocrImages(fs,function(t){pr.textContent=t;}).then(function(txt){txt=String(txt||"").replace(/\n{3,}/g,"\n\n").trim();ta.value=(ta.value.trim()?ta.value.trim()+"\n\n":"")+txt;pr.textContent="✅ Lido. Confira o texto, corrija se precisar e toque em Salvar.";}).catch(function(err){pr.textContent="Não consegui ler a foto ("+((err&&err.message)||err)+"). Você pode digitar o questionário.";});};ip.click();return;}
     });
   });};
+/* ===== v10.25 — RECEPÇÃO (cadastro de visitantes) e APRESENTAÇÃO DE VISITANTES (só a lista) ===== */
+var VIS_PAGES=[["recepcao","🤝","Recepção"],["apresentacao","🎤","Apresentação de visitantes"]];
+function visPageOk(pg){if(!session||!session.identified) return false;if(isManager()) return true;
+  if(session.acct){var A2=acctAllowed()||[];return A2.indexOf(pg)>=0;}
+  return ["secretaria","diretoria","admin_geral"].indexOf(session.role)>=0;}
+function visCanAdd(){if(!session||!session.identified) return false;if(isManager()) return true;if(session.acct){var A2=acctAllowed()||[];return A2.indexOf("recepcao")>=0||A2.indexOf("secretaria")>=0||A2.indexOf("diretoria")>=0;}return ["secretaria","diretoria","admin_geral"].indexOf(session.role)>=0;}
+function visWho(){var u=sessionUser();if(u&&u.name) return u.name;var a=acctSession();if(a) return a.name||"Recepção";return session.visitorName||(isMasterSession()?"Gestor":"");}
+function visCred(cb){var pw=syncCred();if(pw) return cb(pw);askPassword("🔒 Visitantes","Digite a senha da sua página (Recepção, Apresentação ou gestor).",function(p,dd){setSyncCred(p);dd._allowClose=true;dd.close();cb(p);});}
+var VIS={items:{},at:{},busy:false,err:""};
+function visPend(){try{return JSON.parse(localStorage.getItem("adalex_vis_pend")||"[]")||[];}catch(e){return [];}}
+function visPendSet(L){try{localStorage.setItem("adalex_vis_pend",JSON.stringify(L||[]));}catch(e){}}
+function visDone(){try{return JSON.parse(localStorage.getItem("adalex_vis_done")||"{}")||{};}catch(e){return {};}}
+function visLocal(){var P=priv();if(!Array.isArray(P.visitors)) P.visitors=[];return P.visitors;}
+function visMerge(date){var L=(VIS.items[date]||[]).slice();visPend().forEach(function(o){if(o.data!==date) return;L=L.filter(function(x){return x.id!==o.id;});var c=JSON.parse(JSON.stringify(o));c._pend=true;L.push(c);});
+  if(!HAS_SERVER()) L=visLocal().filter(function(x){return x.data===date;});
+  return L.sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0);});}
+function visFlush(pw,cb){var P=visPend();if(!P.length||!HAS_SERVER()) return cb&&cb();var o=P[0];
+  gasRun("visitanteSalvar",[pw,JSON.stringify(o)],function(r){if(r&&r.ok){visPendSet(visPend().filter(function(x){return x.id!==o.id;}));visFlush(pw,cb);}else{VIS.err=(r&&r.msg)||"";if(r&&r.senha) setSyncCred("");cb&&cb();}},function(){cb&&cb();});}
+function visFetch(date,force,cb){if(!HAS_SERVER()){cb&&cb();return;}if(VIS.busy) return;if(!force&&VIS.at[date]&&Date.now()-VIS.at[date]<8000){cb&&cb();return;}
+  visCred(function(pw){VIS.busy=true;visFlush(pw,function(){gasRun("visitantesListar",[pw,date],function(r){VIS.busy=false;if(r&&r.ok){VIS.err="";VIS.items[date]=(r.items||[]).filter(function(x){return x.data===date;});VIS.at[date]=Date.now();}else{VIS.err=(r&&r.msg)||"Não foi possível carregar.";if(r&&r.senha) setSyncCred("");}cb&&cb();},function(e){VIS.busy=false;VIS.err="Sem conexão com o servidor. Tentando de novo…";cb&&cb();});});});}
+function visDate(){return ui.visDate||todayISO();}
+function visSection(inner){return '<section style="max-width:56rem;margin:-1.35rem auto 0;padding:0 .85rem;width:100%;display:grid;gap:.7rem">'+inner+"</section>";}
+function visField(lbl,html){return '<div><label class="lbl">'+lbl+"</label>"+html+"</div>";}
+function visChips(name,val,opts){return '<div class="vp-chips" style="display:flex;gap:.35rem;flex-wrap:wrap">'+opts.map(function(o){return '<label class="vp-chip req-opt'+(val===o[0]?" on":"")+'"><input type="radio" name="'+name+'" value="'+o[0]+'"'+(val===o[0]?" checked":"")+"> "+o[1]+"</label>";}).join("")+"</div>";}
+function visDetail(x,big){var r=[];
+  if(x.cidade) r.push(["📍 De onde vem",x.cidade]);
+  r.push(["⛪ Igreja",x.temIgreja==="sim"?(x.igreja||"Sim (não informou qual)")+(x.cargo?" — "+x.cargo:""):"Não frequenta igreja"]);
+  if(x.convidadoPor) r.push(["🙋 Convidado por",x.convidadoPor]);
+  r.push(["✨ Primeira vez aqui",x.primeiraVez==="nao"?"Não, já visitou antes":"Sim"]);
+  if(x.acompanhantes) r.push(["👨‍👩‍👧 Acompanhantes",x.acompanhantes]);
+  if(x.pedido) r.push(["🙏 Pedido / motivo",x.pedido]);
+  if(x.obs) r.push(["📝 Observação",x.obs]);
+  if(x.fone&&!big) r.push(["📱 Telefone",x.fone]);
+  return r.map(function(k){return '<div style="font-size:'+(big?"1.02rem":".86rem")+';line-height:1.35"><span style="color:#57534e">'+k[0]+":</span> <b>"+esc(k[1])+"</b></div>";}).join("");}
+function visEmptyForm(){return {id:"",data:visDate(),culto:"",nome:"",fone:"",cidade:"",temIgreja:"nao",igreja:"",cargo:"",convidadoPor:"",primeiraVez:"sim",acompanhantes:"",pedido:"",obs:"",coletadoPor:visWho()};}
+function recepcaoHtml(){var f=ui.visForm||(ui.visForm=visEmptyForm()),date=visDate(),L=visMerge(date);
+  var form='<div class="card" style="display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.08rem">🤝 '+(f.id?"Editar visitante":"Cadastro de visitante")+'</div>'+
+    '<div class="safe-grid-sm">'+visField("Nome do visitante *",'<input class="fld" data-vf="nome" value="'+esc(f.nome)+'" placeholder="Nome completo" autocomplete="off">')+visField("Telefone / WhatsApp",'<input class="fld" data-vf="fone" inputmode="tel" value="'+esc(f.fone)+'" placeholder="(00) 00000-0000">')+
+    visField("Cidade / bairro",'<input class="fld" data-vf="cidade" value="'+esc(f.cidade)+'" placeholder="De onde vem">')+visField("Convidado por",'<input class="fld" data-vf="convidadoPor" value="'+esc(f.convidadoPor)+'" placeholder="Quem convidou (opcional)" list="vis_mem">')+"</div>"+
+    '<datalist id="vis_mem">'+state.users.filter(function(u){return u.name&&!isInactive(u);}).map(function(u){return '<option value="'+esc(u.name)+'">';}).join("")+"</datalist>"+
+    visField("Frequenta alguma igreja?",visChips("vf_ti",f.temIgreja,[["nao","Não"],["sim","Sim"]]))+
+    (f.temIgreja==="sim"?'<div class="safe-grid-sm">'+visField("Qual igreja?",'<input class="fld" data-vf="igreja" value="'+esc(f.igreja)+'" placeholder="Nome da igreja e cidade">')+visField("Cargo / função (se tiver)",'<input class="fld" data-vf="cargo" value="'+esc(f.cargo)+'" placeholder="Ex.: pastor, presbítero, diácono, membro">')+"</div>":"")+
+    visField("É a primeira vez nesta igreja?",visChips("vf_pv",f.primeiraVez,[["sim","Sim"],["nao","Não, já veio antes"]]))+
+    visField("Acompanhantes",'<input class="fld" data-vf="acompanhantes" value="'+esc(f.acompanhantes)+'" placeholder="Ex.: esposa Maria e 2 filhos (opcional)">')+
+    visField("Pedido de oração / motivo da visita",'<textarea class="fld" data-vf="pedido" rows="2" placeholder="(opcional)">'+esc(f.pedido)+"</textarea>")+
+    visField("Observação para quem vai apresentar",'<textarea class="fld" data-vf="obs" rows="2" placeholder="Ex.: quer que cantemos um hino, aniversário hoje… (opcional)">'+esc(f.obs)+"</textarea>")+
+    '<div class="safe-grid-sm">'+visField("Data do culto",'<input class="fld" type="date" data-vf="data" value="'+esc(f.data||date)+'">')+visField("Culto",'<input class="fld" data-vf="culto" value="'+esc(f.culto)+'" placeholder="Ex.: Domingo à noite" list="vis_cul"><datalist id="vis_cul"><option value="Domingo de manhã"><option value="Domingo à noite"><option value="Culto de oração"><option value="Culto de ensino"><option value="Santa Ceia"><option value="Evento especial"></datalist>')+visField("Coletado por",'<input class="fld" data-vf="coletadoPor" value="'+esc(f.coletadoPor||visWho())+'">')+"</div>"+
+    '<div style="display:flex;gap:.45rem;flex-wrap:wrap"><button class="btn-main" data-act="visSave" style="flex:1">💾 '+(f.id?"Salvar alterações":"Cadastrar visitante")+"</button>"+(f.id?'<button class="btn-soft" data-act="visCancel">Cancelar</button>':"")+"</div></div>";
+  return visSection(form+visListCard(L,date,true));}
+function visListCard(L,date,rec){var done=visDone(),pend=visPend().length;
+  return '<div class="card" style="display:grid;gap:.5rem"><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:10rem;font-size:1rem">'+(rec?"Visitantes cadastrados":"🎤 Visitantes para apresentar")+" — "+fmtISO(date)+' <span class="help" style="margin:0">('+L.length+")</span></b>"+
+    '<input class="fld" type="date" data-vis-date value="'+esc(date)+'" style="width:auto"><button class="btn-soft btn-sm" data-act="visRefresh" style="width:auto">🔄 Atualizar</button>'+(L.length?'<button class="btn-soft btn-sm" data-act="visPrint" style="width:auto">🖨️ Imprimir</button>':"")+"</div>"+
+    (VIS.err?'<p class="help" style="margin:0;color:#b91c1c">'+esc(VIS.err)+"</p>":"")+(pend?'<p class="help" style="margin:0;color:#b45309">⏳ '+pend+" cadastro(s) aguardando envio. O app tenta de novo sozinho.</p>":"")+(!HAS_SERVER()?'<p class="help" style="margin:0;color:#b45309">Servidor da igreja não ligado: a lista fica só neste aparelho.</p>':"")+
+    '<div id="visList" style="display:grid;gap:.5rem">'+(L.length?L.map(function(x,i){var ok=!!done[x.id];
+      return '<div class="card" style="display:grid;gap:.25rem;padding:'+(rec?".6rem .7rem":".85rem .9rem")+';border-left:5px solid '+(ok?"#16a34a":"#0a6fae")+(ok&&!rec?";opacity:.6":"")+'"><div style="display:flex;gap:.5rem;align-items:center"><b style="flex:1;min-width:0;font-size:'+(rec?"1rem":"1.25rem")+'">'+(i+1)+". "+esc(x.nome)+(x._pend?' <small class="help">⏳</small>':"")+"</b>"+
+        (rec?'<button class="btn-soft btn-sm" data-act="visEdit" data-id="'+esc(x.id)+'" style="width:auto">✏️</button><button class="btn-danger btn-sm" data-act="visDel" data-id="'+esc(x.id)+'" style="width:auto">✕</button>':'<label class="vp-chip'+(ok?" on":"")+'" style="white-space:nowrap"><input type="checkbox" data-vis-done="'+esc(x.id)+'"'+(ok?" checked":"")+"> Apresentado</label>")+"</div>"+
+        visDetail(x,!rec)+'<div class="help" style="margin:0">'+(x.culto?esc(x.culto)+" • ":"")+"Coletado por "+esc(x.coletadoPor||"—")+"</div></div>";}).join(""):'<p class="help" style="margin:0">'+(VIS.busy?"Carregando…":"Nenhum visitante cadastrado para esta data ainda.")+"</p>")+"</div></div>";}
+function apresentacaoHtml(){var date=visDate();return visSection('<div class="card" style="display:grid;gap:.2rem;background:linear-gradient(90deg,#eff6ff,#fff)"><div style="font-weight:900;font-size:1.15rem">🎤 Apresentação de visitantes</div><p class="help" style="margin:0">A lista atualiza sozinha enquanto a recepção cadastra. Marque “Apresentado” ao apresentar cada visitante.</p></div>'+visListCard(visMerge(date),date,false));}
+function visRefreshList(){if(ui.page!=="recepcao"&&ui.page!=="apresentacao") return;var date=visDate(),box=document.getElementById("visList");if(!box) return;
+  var tmp=document.createElement("div");tmp.innerHTML=visListCard(visMerge(date),date,ui.page==="recepcao");var card=box.closest(".card");if(card&&tmp.firstChild) card.replaceWith(tmp.firstChild);}
+function visRead(){var f=ui.visForm||visEmptyForm();document.querySelectorAll("[data-vf]").forEach(function(i){f[i.getAttribute("data-vf")]=i.value.trim();});var a=document.querySelector('input[name="vf_ti"]:checked');if(a) f.temIgreja=a.value;var b=document.querySelector('input[name="vf_pv"]:checked');if(b) f.primeiraVez=b.value;if(f.temIgreja!=="sim"){f.igreja="";f.cargo="";}ui.visForm=f;return f;}
+A.visSave=function(){if(!visCanAdd()){toast("Esta página só pode ver a lista.","error");return;}var f=visRead();if(!f.nome){toast("Informe o nome do visitante.","error");return;}if(!f.data) f.data=todayISO();
+  var o=JSON.parse(JSON.stringify(f));if(!o.id){o.id="vi"+Date.now()+Math.floor(Math.random()*1000);o.createdAt=Date.now();}
+  if(!HAS_SERVER()){var Lc=visLocal().filter(function(x){return x.id!==o.id;});Lc.push(o);priv().visitors=Lc;privTouch();ui.visForm=visEmptyForm();ui.visDate=o.data;render();toast("Visitante cadastrado neste aparelho.","success");return;}
+  var P=visPend().filter(function(x){return x.id!==o.id;});P.push(o);visPendSet(P);ui.visForm=visEmptyForm();ui.visForm.data=o.data;ui.visForm.culto=o.culto;ui.visForm.coletadoPor=o.coletadoPor;ui.visDate=o.data;render();
+  toast("Enviando "+o.nome+"…");visFetch(o.data,true,function(){visRefreshList();if(!visPend().some(function(x){return x.id===o.id;})) toast("✅ "+o.nome+" cadastrado(a). Já aparece na lista da apresentação.","success");});};
+A.visCancel=function(){ui.visForm=visEmptyForm();render();};
+A.visEdit=function(el){var id=el.getAttribute("data-id"),x=visMerge(visDate()).filter(function(v){return v.id===id;})[0];if(!x) return;var f=JSON.parse(JSON.stringify(x));delete f._pend;ui.visForm=f;render();window.scrollTo({top:0,behavior:"smooth"});};
+A.visDel=function(el){var id=el.getAttribute("data-id"),x=visMerge(visDate()).filter(function(v){return v.id===id;})[0];if(!x) return;
+  openConfirm("Excluir o cadastro de "+x.nome+"?",function(){visPendSet(visPend().filter(function(v){return v.id!==id;}));
+    if(!HAS_SERVER()){priv().visitors=visLocal().filter(function(v){return v.id!==id;});privTouch();render();return;}
+    visCred(function(pw){gasRun("visitanteExcluir",[pw,id],function(r){if(r&&r.ok){VIS.items[visDate()]=(VIS.items[visDate()]||[]).filter(function(v){return v.id!==id;});visRefreshList();toast("Cadastro excluído.","success");}else toast((r&&r.msg)||"Não foi possível excluir.","error");},function(){toast("Sem conexão com o servidor.","error");});});});};
+A.visRefresh=function(){visFetch(visDate(),true,visRefreshList);};
+A.visPrint=function(){var date=visDate(),L=visMerge(date);if(!L.length) return;
+  openReport("Visitantes — "+fmtISO(date),L.map(function(x,i){return '<div style="border:1px solid #d6d3d1;border-radius:6px;padding:6px 8px;margin:0 0 6px;break-inside:avoid"><h3 style="font-size:13px;margin:0 0 3px">'+(i+1)+". "+esc(x.nome)+"</h3>"+visDetail(x,false)+'<div class="sub">'+(x.culto?esc(x.culto)+" • ":"")+"Coletado por "+esc(x.coletadoPor||"—")+"</div></div>";}).join(""),"secretaria");};
+document.addEventListener("change",function(e){var t=e.target;if(!t||!t.closest) return;
+  if(t.matches("[data-vis-date]")){ui.visDate=t.value||todayISO();if(ui.visForm&&!ui.visForm.id) ui.visForm.data=ui.visDate;visRefreshList();visFetch(ui.visDate,true,visRefreshList);return;}
+  if(t.matches("[data-vis-done]")){var D=visDone(),id=t.getAttribute("data-vis-done");if(t.checked) D[id]=Date.now();else delete D[id];try{localStorage.setItem("adalex_vis_done",JSON.stringify(D));}catch(x){}visRefreshList();return;}
+  if(t.name==="vf_ti"&&ui.page==="recepcao"){visRead();render();}
+  if(t.name==="vf_pv"){var lb=t.closest(".vp-chips");if(lb) lb.querySelectorAll(".vp-chip").forEach(function(c){c.classList.toggle("on",!!c.querySelector("input:checked"));});}
+});
+/* páginas no menu, no celular, nas contas de acesso e no roteamento */
+(function(){
+  var _hh=homeHtml;homeHtml=function(){if(ui.page==="recepcao") return visPageOk("recepcao")?recepcaoHtml():restrictedPageHtml();if(ui.page==="apresentacao") return visPageOk("apresentacao")?apresentacaoHtml():restrictedPageHtml();return _hh.apply(this,arguments);};
+  var _rn=renderNav;renderNav=function(){_rn.apply(this,arguments);try{var nl=document.getElementById("navLeft");if(!nl) return;var h="";VIS_PAGES.forEach(function(p){if(visPageOk(p[0])) h+='<button class="nav-btn '+(ui.page===p[0]?"on":"")+'" data-act="go" data-page="'+p[0]+'"><span aria-hidden="true">'+p[1]+"</span><span>"+esc(p[0]==="apresentacao"?"Apresentação":p[2])+"</span></button>";});if(!h) return;
+    var tmp=document.createElement("div");tmp.innerHTML=h;var ref=nl.querySelector('[data-page="diretoria"]');var after=ref?ref.nextSibling:nl.querySelector('[data-page^="dep:"],[data-page^="cp:"],[data-page="admin-panel"],[data-act="installPwa"]');
+    [].slice.call(tmp.children).forEach(function(b){if(ref) nl.insertBefore(b,after);else if(after) nl.insertBefore(b,after);else nl.appendChild(b);});}catch(e){}};
+  var _mn=mobileNavItems;mobileNavItems=function(){var it=_mn.apply(this,arguments);try{var add=VIS_PAGES.filter(function(p){return visPageOk(p[0]);}).map(function(p){return {page:p[0],label:p[0]==="apresentacao"?"Apresentação":p[2],icon:'<span style="font-size:1.25rem;line-height:1">'+p[1]+"</span>"};});if(!add.length) return it;var k=-1;it.forEach(function(x,i){if(x.page==="diretoria") k=i;});if(k<0){it.forEach(function(x,i){if(k<0&&/^(dep:|cp:|admin-panel)/.test(x.page)) k=i-1;});if(k<0) k=it.length-1;}it.splice.apply(it,[k+1,0].concat(add));}catch(e){}return it;};
+  var _apc=acctPageCatalog;acctPageCatalog=function(){var L0=_apc.apply(this,arguments);var k=-1;L0.forEach(function(x,i){if(x[0]==="diretoria") k=i;});VIS_PAGES.slice().reverse().forEach(function(p){if(!L0.some(function(x){return x[0]===p[0];})) L0.splice(k+1,0,p.slice());});return L0;};
+  var _rd=render;render=function(){var r=_rd.apply(this,arguments);try{if((ui.page==="recepcao"||ui.page==="apresentacao")&&visPageOk(ui.page)) visFetch(visDate(),false,visRefreshList);}catch(e){}return r;};
+  setInterval(function(){try{if((ui.page==="apresentacao"||ui.page==="recepcao")&&document.visibilityState==="visible"&&visPageOk(ui.page)&&!document.querySelector("dialog[open]")){if(ui.page==="recepcao"&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest("[data-vf]")) {visFetch(visDate(),true,function(){var b=document.getElementById("visList");if(b) visRefreshList();});return;}visFetch(visDate(),true,visRefreshList);}}catch(e){}},15000);
+})();
 /* ===== v10.20 — questionário da lição como IMAGEM tratada (tipo "scan"), guardada no Drive da EBD e anexada no fim do relatório da aula ===== */
 /* v10.21 — tratamento com fundo por "máximo local" (não apaga letras) + ajuste fino */
 var QZ_DEF={mode:"scan",dark:50,clean:50,bold:false,rot:0};
@@ -15492,7 +15584,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.24";var APP_BUILD=1796785229027;
+var APP_VERSION="10.25";var APP_BUILD=1796796403286;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
