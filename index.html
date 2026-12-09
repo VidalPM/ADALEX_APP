@@ -3712,7 +3712,7 @@ function tabEbd(){
     var n=P.ebdEnroll.filter(function(e){return e.classId===c.id&&ebdActive(e);}).length,off=!classActive(c),sep=off&&(ci===0||classActive(arr[ci-1]))?'<div style="font-weight:800;font-size:.85rem;color:#78716c;margin:.5rem 0 .1rem">⏸ Classes desativadas ('+nOff+') — não aparecem na chamada, nas matrículas nem na escala</div>':"";
     var ts=classTeachers(c);if(!ts.length) ts=[""];
     return sep+'<div class="card" data-cl="'+c.id+'" style="display:grid;gap:.4rem;padding:.65rem;margin-bottom:.4rem'+(off?";opacity:.62;border:1.5px dashed #a8a29e;background:#fafaf9":"")+'">'+
-      '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><input class="fld" data-clf="name" value="'+esc(c.name)+'" placeholder="Nome da classe" style="font-weight:700;flex:1 1 100%;min-width:0"><select class="fld" data-clf="active" aria-label="Situação da classe" style="width:auto;flex:0 0 auto"><option value="1"'+(classActive(c)?" selected":"")+'>✅ Ativa</option><option value="0"'+(classActive(c)?"":" selected")+'>⏸ Desativada</option></select><span class="help" style="margin:0;white-space:nowrap">'+n+' aluno(s)</span><button class="btn-danger btn-sm" data-act="ebdClassDel" data-id="'+c.id+'" title="Excluir classe">✕</button></div>'+
+      '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><input class="fld" data-clf="name" value="'+esc(c.name)+'" placeholder="Nome da classe" style="font-weight:700;flex:1 1 100%;min-width:0"><select class="fld" data-clf="active" aria-label="Situação da classe" style="width:auto;flex:0 0 auto"><option value="1"'+(classActive(c)?" selected":"")+'>✅ Ativa</option><option value="0"'+(classActive(c)?"":" selected")+'>⏸ Desativada</option></select><select class="fld" data-clf="askQuestion" aria-label="Pergunta do professor no relatório" title="Pergunta do professor no relatório" style="width:auto;flex:0 0 auto">'+[["","❓ Pergunta: automático"],["1","❓ Pergunta: sim"],["0","❓ Pergunta: não"]].map(function(o){var cur=c.askQuestion===true?"1":(c.askQuestion===false?"0":String(c.askQuestion||""));return '<option value="'+o[0]+'"'+(cur===o[0]?" selected":"")+">"+o[1]+"</option>";}).join("")+'</select><span class="help" style="margin:0;white-space:nowrap">'+n+' aluno(s)</span><button class="btn-danger btn-sm" data-act="ebdClassDel" data-id="'+c.id+'" title="Excluir classe">✕</button></div>'+
       '<div class="lbl" style="margin:0">Professores desta classe</div>'+
       ts.map(function(t,i){return '<div style="display:flex;gap:.35rem;align-items:center"><span class="help" style="margin:0;min-width:1.2rem">'+(i+1)+'.</span><input class="fld" data-clt value="'+esc(t)+'" placeholder="Nome do professor(a)" list="cl_members"><button class="btn-soft btn-sm" data-act="ebdTeacherDel" data-id="'+c.id+'" data-i="'+i+'" title="Remover professor">✕</button></div>';}).join("")+
       '<button class="btn-soft btn-sm" style="justify-self:start" data-act="ebdTeacherAdd" data-id="'+c.id+'">+ Professor</button></div>';
@@ -4150,6 +4150,7 @@ A.ebdCall=function(el){
           '<div><label class="lbl">Bíblias</label><input class="fld" type="number" min="0" data-c="bibles" value="'+esc(call.bibles)+'"></div>'+
           '<div><label class="lbl">Revistas</label><input class="fld" type="number" min="0" data-c="mags" value="'+esc(call.mags)+'"></div>'+
           '</div>'+(function(){if(call._lo===undefined) call._lo=offSplit(call).other;var o=offSplit(call);return '<div class="card" style="display:grid;gap:.4rem;padding:.7rem;background:#f0fdf4;border-color:#bbf7d0"><b style="font-size:.88rem">💰 Oferta da classe nesta aula</b><div class="safe-grid-sm"><div><label class="lbl">Pix (R$)</label><input class="fld" inputmode="decimal" data-c="offPix" value="'+esc(o.pix?offF(o.pix):"")+'" placeholder="0,00"></div><div><label class="lbl">Dinheiro (R$)</label><input class="fld" inputmode="decimal" data-c="offCash" value="'+esc(o.cash?offF(o.cash):"")+'" placeholder="0,00"></div></div>'+(call._lo>0?'<p class="help" style="margin:0">Oferta lançada antes, sem forma informada: <b>'+money(call._lo)+'</b> (continua somada no total).</p>':"")+'<div style="font-weight:800" data-off-tot></div></div>';})()+
+        (ebdKidsClass(call.classId)?'<div class="card" style="display:grid;gap:.35rem;padding:.7rem;background:#eff6ff;border-color:#bfdbfe"><label class="lbl" for="cl_q" style="margin:0">❓ Pergunta do(a) professor(a) para a classe</label><textarea class="fld" id="cl_q" rows="2" data-c="question" placeholder="Ex.: Quem foi o profeta que enfrentou os profetas de Baal?">'+esc(call.question||"")+'</textarea><p class="help" style="margin:0">Aparece no relatório da classe e no relatório geral do dia, para a secretária ler para a classe.</p></div>':"")+
         areaF("Observações da aula","cl_notes",call.notes||"","",2);
       count();
     }
@@ -4293,6 +4294,7 @@ function reportLesson(c){
     "<h2>Ausentes — falta automática ("+aus.length+")</h2><table><tr><th>Nº</th><th>Nome</th><th>Telefone</th></tr>"+aus.map(function(e){return "<tr><td>"+esc(e.num)+"</td><td>"+esc(e.name)+"</td><td>"+esc(e.phone||e.guardianPhone||"")+"</td></tr>";}).join("")+"</table>"+
     birthdaysHtml(c.classId,c.date)+
     ((c.offerers||[]).length?"<h2>Ofertaram ("+c.offerers.length+")</h2><p>"+studs.filter(function(e){return c.offerers.indexOf(e.id)>=0;}).map(function(e){return esc(e.name);}).join(", ")+"</p>":"")+
+    (c.question?'<h2>❓ Pergunta do(a) professor(a) para a classe</h2><p style="font-size:1.15em;font-weight:700;border:2px solid #2563eb;border-radius:10px;padding:.6em .8em">'+esc(c.question)+"</p>":"")+
     (c.notes?"<h2>Observações</h2><p>"+esc(c.notes)+"</p>":"");
   openReport("Relatório da aula — "+ebdClassName(c.classId)+" — "+fmtISO(c.date),inner,"ebd");
 }
@@ -5997,7 +5999,7 @@ reportDay=function(date){
   if(!cur.calls.length){toast("Nenhuma chamada nesta data.","error");return;}
   var prevDate=priv().ebdCalls.map(function(c){return c.date;}).filter(function(x){return x<date;}).sort().pop();
   var agg=classAgg(cur.calls);
-  var inner="<h2>Relatório geral da aula — "+fmtISO(date)+"</h2>"+cur.html+offSumHtml(cur.calls,"do dia")+
+  var inner="<h2>Relatório geral da aula — "+fmtISO(date)+"</h2>"+cur.html+offSumHtml(cur.calls,"do dia")+ebdQuestionsHtml(cur.calls)+
     rankTwoCols("🏆 Ranking de ofertas por classe",agg,"off",RANK_OFF,"Oferta")+
     rankTwoCols("🏆 Ranking de presença por classe",agg,"freq",RANK_FREQ,"Frequência")+
     '<h2>🪞 Espelho da aula anterior'+(prevDate?" — "+fmtISO(prevDate):"")+"</h2>"+
@@ -15765,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.53";var APP_BUILD=1796846650250;
+var APP_VERSION="10.54";var APP_BUILD=1796846754034;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17412,6 +17414,14 @@ A.ebdAulaCfg=function(){if(!pmGestor()) return;var c=state.church,old=eaUsers(),
   if(sec){var nt=sec.querySelector("[data-nt-page]");sec.insertBefore(t.firstChild,nt?nt.nextSibling:(bb&&bb.parentElement===sec?bb.nextSibling:(sec.children[1]||null)));}}}}}catch(e){}return r;};})();
 /* quem foi escolhido abre a janela (também pelo atalho da página da EBD) */
 (function(){var _ia=inlineAllowed;inlineAllowed=function(tab){if(tab==="ebd_aula"){try{if(session&&session.identified&&session.userId&&!session.sim&&eaUsers().indexOf(session.userId)>=0) return true;}catch(e){}}return _ia.apply(this,arguments);};})();
+
+
+/* ===================== v10.54 — EBD: PERGUNTA DO PROFESSOR (classes abaixo de adultos) NO RELATÓRIO ===================== */
+var EBD_KIDS_RE=/ber[çc][aá]rio|maternal|jardim|prim[aá]ri|j[uú]nior|juniores|adolesc|juvenis|juvenil|crian[çc]|infantil|kids|teen|pr[eé][- ]?adolesc|cordeirinh/i;
+function ebdKidsClass(cid){try{var c=(priv().ebdClasses||[]).filter(function(x){return x.id===cid;})[0];if(!c) return false;if(c.askQuestion===true||c.askQuestion==="1") return true;if(c.askQuestion===false||c.askQuestion==="0") return false;var n=String(c.name||"");if(EBD_KIDS_RE.test(n)) return true;
+  var m=n.match(/\((\d{1,2})\s*(?:-|a|até)\s*(\d{1,2})/i);return !!(m&&+m[2]<18);}catch(e){return false;}}
+function ebdQuestionsHtml(calls){var L=(calls||[]).filter(function(c){return c&&String(c.question||"").trim();});if(!L.length) return "";
+  return '<h2>❓ Perguntas das classes — para a secretária ler</h2><table><tr><th>Classe</th><th>Professor(a)</th><th>Pergunta</th></tr>'+L.map(function(c){return "<tr><td>"+esc(ebdClassName(c.classId))+"</td><td>"+esc(c.teacherPresent==="nao"?(c.substitute||c.teacher||""):(c.teacher||""))+'</td><td style="font-weight:700">'+esc(c.question)+"</td></tr>";}).join("")+"</table>";}
 
 
 setupPwa();
