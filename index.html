@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.55";var APP_BUILD=1796847089416;
+var APP_VERSION="10.56";var APP_BUILD=1796847240166;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17425,9 +17425,10 @@ function ebdQuestionsHtml(calls){var L=(calls||[]).filter(function(c){return c&&
 
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
-var UPD_SEEN_K="adalex_upd_msg_seen";
-function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==String(APP_VERSION);}catch(e){return false;}}
-function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,String(APP_VERSION));}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
+/* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
+var UPD_GS_VER="10.43",UPD_SEEN_K="adalex_upd_gs_seen";
+function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
+function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
     '<p style="margin:0;line-height:1.5;font-size:.92rem">O <b>ADALEX DIGITAL</b> recebeu melhorias para <b>atender você cada vez melhor</b>.</p>'+
     '<p style="margin:0;line-height:1.5;font-size:.9rem;text-align:left">Ele foi construído com o apoio de <b>inteligência artificial</b>, mas o <b>projeto intelectual de funcionamento e o design são de autoria de '+au+'</b>. Cada atualização exige tempo, desgaste intelectual e físico, e além disso a IA utilizada é <b>paga mensalmente</b>.</p>'+
@@ -17439,6 +17440,58 @@ var _updTry=0,_updTm=null;
 function updMsgSchedule(){if(_updTm||!updMsgDue()) return;_updTm=setTimeout(function chk(){_updTm=null;try{if(!updMsgDue()) return;if(!session||!session.identified||ui.welcomePreview||session.sim){return;}
   if(document.querySelector("dialog[open]")){if(++_updTry<90) _updTm=setTimeout(chk,2000);return;}updMsgShow();}catch(e){}},2500);}
 (function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{if(session&&session.identified&&!ui.welcomePreview&&updMsgDue()) updMsgSchedule();}catch(e){}return r;};})();
+
+
+/* ===================== v10.56 — MENSAGEM A CADA SAÍDA + BLOQUEIO (1 min) E SAÍDA AUTOMÁTICA (5 min) ===================== */
+function updMsgBody(){var au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
+  return '<p style="margin:0;line-height:1.5;font-size:.9rem;text-align:left">O <b>ADALEX DIGITAL</b> é atualizado sempre para <b>atender você cada vez melhor</b>. Ele foi construído com o apoio de <b>inteligência artificial</b>, mas o <b>projeto intelectual de funcionamento e o design são de autoria de '+au+'</b>. Cada atualização exige tempo, desgaste intelectual e físico, e além disso a IA utilizada é <b>paga mensalmente</b>.</p>'+
+    '<p style="margin:0;line-height:1.5;font-size:.9rem;text-align:left">O app é <b>gratuito</b>. Para mantê-lo sempre atualizado, precisamos de <b>patrocinadores</b> que queiram contribuir com uma oferta.</p>';}
+/* ao sair: sempre (menos para mantenedor ativo) */
+donationDue=function(){var m=session&&session.mant;return !(m&&m.status==="ativo");};
+donationAsk=function(after){
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.2rem">💙</div><div style="font-weight:900;font-size:1.1rem">Obrigado por usar o ADALEX DIGITAL!</div>'+updMsgBody()+
+    '<button class="btn-main" data-dn="offer">💝 Ofertar com Pix</button><button class="btn-main" data-dn="mant" style="background:linear-gradient(90deg,#0a6fae,#1294d6)">🤝 Quero ser mantenedor</button><button class="btn-soft btn-sm" data-dn="no">Agora não, sair</button></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-dn]");if(!b) return;d._allowClose=true;d.close();var a=b.getAttribute("data-dn");if(a==="offer") donateOffer(after);else if(a==="mant") mantJoin(after);else after();});});};
+
+var IDLE_LOCK_MS=60*1000,IDLE_OUT_MS=5*60*1000,_idleAt=Date.now(),_idleLock=null;
+try{var _ia0=+localStorage.getItem("adalex_idle_at")||0;if(_ia0&&_ia0<Date.now()) _idleAt=_ia0;}catch(e){}
+function idleExempt(){try{if(ui.page==="apresentacao") return true;var v=document.querySelector("video");if(v&&!v.paused&&v.srcObject) return true;}catch(e){}return false;}
+function idleMark(){if(_idleLock) return;_idleAt=Date.now();}
+["pointerdown","keydown","touchstart","wheel","scroll","mousemove"].forEach(function(ev){window.addEventListener(ev,idleMark,{passive:true,capture:true});});
+function idleLogout(){try{if(_idleLock){_idleLock._ok=true;_idleLock.close();_idleLock.remove();}}catch(e){}_idleLock=null;
+  try{openLogin();}catch(e){}setTimeout(function(){try{toast("🔒 Você saiu do app por 5 minutos sem uso. Entre de novo.","success");}catch(e){}},300);}
+function idleUnlock(){if(!_idleLock) return;try{_idleLock._ok=true;_idleLock.close();_idleLock.remove();}catch(e){}_idleLock=null;_idleAt=Date.now();try{localStorage.setItem("adalex_idle_at",String(_idleAt));}catch(e){}}
+function idleBioRec(){try{if(!BIO_OK) return null;var k=bioKey(session);return bioList().filter(function(x){return x.k===k;})[0]||null;}catch(e){return null;}}
+function idleLockNow(){if(_idleLock||!session||!session.identified||ui.welcomePreview) return;
+  var pin=isPinSession(),pw=!pin&&syncCred(),bio=idleBioRec(),u=session.userId?findUser(session.userId):null,nm=String((u&&u.name)||"").split(" ")[0];
+  var d=document.createElement("dialog");d.className="adalex";d.setAttribute("data-idle-lock","1");
+  d.style.cssText="border:0;border-radius:22px;padding:0;max-width:22rem;width:calc(100% - 2rem);background:#fff;color:#1c1917;box-shadow:0 20px 60px rgba(0,0,0,.35);margin:auto;position:fixed;inset:0;height:fit-content";
+  d.innerHTML='<div style="padding:1.4rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2.4rem">🔒</div><div style="font-weight:900;font-size:1.15rem">App bloqueado</div><p class="help" style="margin:0">'+(nm?esc(nm)+", o":"O")+' app foi bloqueado depois de 1 minuto sem uso. Sem uso por 5 minutos, ele sai sozinho.</p>'+
+    (bio?'<button class="btn-main" data-il="bio">👆 Desbloquear com biometria</button>':"")+
+    (pin?'<input class="fld" data-il-pin inputmode="numeric" maxlength="4" autocomplete="off" placeholder="PIN (4 números)" style="text-align:center;font-size:1.15rem;letter-spacing:.15em">':"")+
+    (pw?'<input class="fld" data-il-pw type="password" autocomplete="current-password" placeholder="Sua senha" style="text-align:center">':"")+
+    (pin||pw?'<button class="btn-main" data-il="go">🔓 Desbloquear</button>':(!bio?'<button class="btn-main" data-il="plain">🔓 Desbloquear</button>':""))+
+    '<div data-il-msg class="help" style="margin:0;color:#b91c1c"></div><button class="btn-soft btn-sm" data-il="out">🚪 Sair e entrar de novo</button></div>';
+  d.addEventListener("cancel",function(e){e.preventDefault();});d.addEventListener("close",function(){if(!d._ok&&_idleLock===d){try{d.showModal();}catch(e){}}});
+  document.body.appendChild(d);try{d.showModal();}catch(e){d.setAttribute("open","");}_idleLock=d;
+  var msg=function(t){d.querySelector("[data-il-msg]").textContent=t||"";};
+  function tryPin(){var i=d.querySelector("[data-il-pin]"),p=String(i.value||"").replace(/\D/g,"");if(p.length!==4){msg("Digite os 4 números.");return;}
+    if(PIN_MEM){if(p===PIN_MEM) idleUnlock();else{msg("Senha incorreta.");i.value="";}return;}
+    msg("Conferindo...");pinApi("pinConferir",[session.userId,p],function(r){if(r&&(r.ok||r.semSenha)){if(r.ok){PIN_MEM=p;session.pinOk=true;saveSession();}idleUnlock();}else{msg((r&&r.msg)||"Senha incorreta.");i.value="";}},function(){msg("Sem conexão para conferir a senha. Tente de novo.");});}
+  function tryPw(){var i=d.querySelector("[data-il-pw]");if(String(i.value)===String(syncCred())) idleUnlock();else{msg("Senha incorreta.");i.value="";}}
+  d.addEventListener("input",function(e){if(e.target.matches("[data-il-pin]")&&String(e.target.value).replace(/\D/g,"").length===4) tryPin();});
+  d.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();if(pin) tryPin();else if(pw) tryPw();}});
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-il]");if(!b) return;var a=b.getAttribute("data-il");
+    if(a==="out"){idleLogout();return;}if(a==="plain"){idleUnlock();return;}if(a==="go"){if(pin) tryPin();else tryPw();return;}
+    if(a==="bio"){var r=idleBioRec();if(!r) return;var p2;try{p2=navigator.credentials.get({publicKey:{challenge:bioRand(32),allowCredentials:[{type:"public-key",id:bioBuf(r.id),transports:["internal","hybrid"]}],userVerification:"required",timeout:60000}});}catch(err){p2=Promise.reject(err);}
+      p2.then(function(c){if(c&&bioB64(c.rawId)===r.id) idleUnlock();else msg("Biometria não confere.");}).catch(function(){msg("Biometria cancelada. Use a senha ou tente de novo.");});}});
+  setTimeout(function(){var i=d.querySelector("[data-il-pin],[data-il-pw]");if(i) try{i.focus();}catch(e){}},150);}
+function idleTick(){try{if(!session||!session.identified||ui.welcomePreview){_idleAt=Date.now();return;}if(idleExempt()){if(!_idleLock) _idleAt=Date.now();return;}
+  try{localStorage.setItem("adalex_idle_at",String(_idleAt));}catch(e){}
+  var t=Date.now()-_idleAt;if(t>=IDLE_OUT_MS){idleLogout();return;}if(t>=IDLE_LOCK_MS&&!_idleLock) idleLockNow();}catch(e){}}
+setInterval(idleTick,5000);
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible") setTimeout(idleTick,50);});
+(function(){var _ol=openLogin;openLogin=function(){try{if(_idleLock){_idleLock._ok=true;_idleLock.close();_idleLock.remove();_idleLock=null;}}catch(e){}_idleAt=Date.now();return _ol.apply(this,arguments);};})();
 
 
 setupPwa();
