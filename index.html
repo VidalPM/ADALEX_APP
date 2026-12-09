@@ -15765,7 +15765,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.52";var APP_BUILD=1796846023932;
+var APP_VERSION="10.53";var APP_BUILD=1796846650250;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17388,6 +17388,30 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
   var M=state.church.vpMembers=state.church.vpMembers||{};
   if(b.hasAttribute("data-vp-rm")){var id=b.getAttribute("data-vp");M[id]=(M[id]||[]).filter(function(x){return x!==b.getAttribute("data-vp-rm");});try{save();}catch(err){}if(window.__tpRedraw) window.__tpRedraw();return;}
   var vp=b.getAttribute("data-vp-add");memberPick("Quem entra em “"+vpDef(vp).label+"”?",function(uid){var L2=M[vp]=M[vp]||[];if(uid&&L2.indexOf(uid)<0) L2.push(uid);try{save();}catch(err){}if(window.__tpRedraw) window.__tpRedraw();});});
+
+
+/* ===================== v10.53 — EBD: GESTOR ESCOLHE QUEM ACESSA "CHAMADA, OFERTAS E RELATÓRIOS" =====================
+   Uma lista só: vale para abrir a janela no app (liberação pessoal da ferramenta ebd_aula) e para o QR da chamada (church.ebdRqUsers). */
+function eaUsers(){var c=state.church||{},S={};(c.ebdRqUsers||[]).forEach(function(id){S[id]=1;});try{var P=(c.toolPerms||{}).ebd_aula;((P&&P.edit&&P.edit.users)||[]).forEach(function(id){S[id]=1;});}catch(e){}return Object.keys(S);}
+function eaCardHtml(){if(!pmGestor()) return "";var L=eaUsers().map(findUser).filter(Boolean);
+  return '<div class="card" data-ea-card style="display:grid;gap:.45rem;padding:.75rem;border-left:5px solid #7c3aed"><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:12rem">👥 Quem pode acessar 📋 Chamada, ofertas e relatórios <span class="help" style="margin:0">('+L.length+')</span></b><button class="btn-main btn-sm" data-act="ebdAulaCfg" style="width:auto">✏️ Escolher pessoas</button></div>'+
+    '<div class="help" style="margin:0">Já podem, sem escolher: o gestor, o perfil EBD/Diretoria e (pelo QR) a equipe da EBD e os professores da classe.</div>'+
+    (L.length?'<div style="display:flex;flex-wrap:wrap;gap:.3rem">'+L.map(function(u){return '<span style="padding:.2rem .55rem;border-radius:999px;background:#ede9fe;font-size:.8rem">'+esc(u.name||"")+"</span>";}).join("")+"</div>":'<p class="help" style="margin:0">Ninguém escolhido ainda.</p>')+"</div>";}
+A.ebdAulaCfg=function(){if(!pmGestor()) return;var c=state.church,old=eaUsers(),sel={};old.forEach(function(id){sel[id]=1;});
+  var L=(state.users||[]).filter(function(u){return u&&u.id&&!isInactive(u)&&!isUnder12(u);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">👥 Quem pode acessar Chamada, ofertas e relatórios</div><p class="help" style="margin:0">Marque as pessoas (ex.: secretários e professores). Elas abrem a janela no app e também podem fazer a chamada pelo QR da classe.</p><input class="fld" data-ea-q placeholder="Procurar pelo nome"><div data-ea-list style="display:grid;gap:.3rem;max-height:50vh;overflow:auto">'+
+    L.map(function(u){return '<label class="vp-chip'+(sel[u.id]?" on":"")+'" data-n="'+esc(plain(u.name||""))+'" style="justify-content:flex-start"><input type="checkbox" data-ea-u="'+esc(u.id)+'"'+(sel[u.id]?" checked":"")+"> "+esc(u.name||"")+"</label>";}).join("")+'</div><button class="btn-main" data-ea-save>💾 Salvar</button><p class="help" style="margin:0">Depois de salvar, use “Publicar para todos” para valer nos outros celulares e no QR.</p></div>',function(d){
+    d.querySelector("[data-ea-q]").addEventListener("input",function(){var q=plain(this.value||"");d.querySelectorAll("[data-ea-list] label").forEach(function(l){l.style.display=!q||l.getAttribute("data-n").indexOf(q)>=0?"":"none";});});
+    d.addEventListener("change",function(e){var l=e.target.closest("label");if(l&&e.target.matches("[data-ea-u]")) l.classList.toggle("on",e.target.checked);});
+    d.querySelector("[data-ea-save]").addEventListener("click",function(){var now=[].slice.call(d.querySelectorAll("[data-ea-u]:checked")).map(function(i){return i.getAttribute("data-ea-u");});
+      var rm=old.filter(function(id){return now.indexOf(id)<0;});c.ebdRqUsers=now.slice();
+      var P=tpOf("ebd_aula");P.edit.users=P.edit.users.filter(function(id){return rm.indexOf(id)<0;});now.forEach(function(id){if(P.edit.users.indexOf(id)<0) P.edit.users.push(id);});
+      P.view.users=P.view.users.filter(function(id){return rm.indexOf(id)<0;});
+      save();d._allowClose=true;d.close();render();toast("✅ Acesso à chamada salvo.","success");});});};
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{if(ui.page==="ebd"&&session&&session.identified&&!ui.welcomePreview&&pmGestor()){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-ea-card]")){var h=eaCardHtml();if(h){var t=document.createElement("div");t.innerHTML=h;var bb=root.querySelector(".back-bar"),sec=(bb&&bb.parentElement)||root.querySelector("section");
+  if(sec){var nt=sec.querySelector("[data-nt-page]");sec.insertBefore(t.firstChild,nt?nt.nextSibling:(bb&&bb.parentElement===sec?bb.nextSibling:(sec.children[1]||null)));}}}}}catch(e){}return r;};})();
+/* quem foi escolhido abre a janela (também pelo atalho da página da EBD) */
+(function(){var _ia=inlineAllowed;inlineAllowed=function(tab){if(tab==="ebd_aula"){try{if(session&&session.identified&&session.userId&&!session.sim&&eaUsers().indexOf(session.userId)>=0) return true;}catch(e){}}return _ia.apply(this,arguments);};})();
 
 
 setupPwa();
