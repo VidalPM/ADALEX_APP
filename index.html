@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.54";var APP_BUILD=1796846754034;
+var APP_VERSION="10.55";var APP_BUILD=1796847089416;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17422,6 +17422,23 @@ function ebdKidsClass(cid){try{var c=(priv().ebdClasses||[]).filter(function(x){
   var m=n.match(/\((\d{1,2})\s*(?:-|a|até)\s*(\d{1,2})/i);return !!(m&&+m[2]<18);}catch(e){return false;}}
 function ebdQuestionsHtml(calls){var L=(calls||[]).filter(function(c){return c&&String(c.question||"").trim();});if(!L.length) return "";
   return '<h2>❓ Perguntas das classes — para a secretária ler</h2><table><tr><th>Classe</th><th>Professor(a)</th><th>Pergunta</th></tr>'+L.map(function(c){return "<tr><td>"+esc(ebdClassName(c.classId))+"</td><td>"+esc(c.teacherPresent==="nao"?(c.substitute||c.teacher||""):(c.teacher||""))+'</td><td style="font-weight:700">'+esc(c.question)+"</td></tr>";}).join("")+"</table>";}
+
+
+/* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
+var UPD_SEEN_K="adalex_upd_msg_seen";
+function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==String(APP_VERSION);}catch(e){return false;}}
+function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,String(APP_VERSION));}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
+    '<p style="margin:0;line-height:1.5;font-size:.92rem">O <b>ADALEX DIGITAL</b> recebeu melhorias para <b>atender você cada vez melhor</b>.</p>'+
+    '<p style="margin:0;line-height:1.5;font-size:.9rem;text-align:left">Ele foi construído com o apoio de <b>inteligência artificial</b>, mas o <b>projeto intelectual de funcionamento e o design são de autoria de '+au+'</b>. Cada atualização exige tempo, desgaste intelectual e físico, e além disso a IA utilizada é <b>paga mensalmente</b>.</p>'+
+    '<p style="margin:0;line-height:1.5;font-size:.9rem;text-align:left">O app é <b>gratuito</b>. Para mantê-lo sempre atualizado, precisamos de <b>patrocinadores</b> que queiram contribuir com uma oferta.</p>'+
+    (mant?'<p style="margin:0;font-weight:800;color:#15803d">💙 Obrigado por ser mantenedor do app!</p><button class="btn-main" data-um="ok">Continuar</button>':
+    '<button class="btn-main" data-um="offer">💝 Ofertar com Pix</button><button class="btn-main" data-um="mant" style="background:linear-gradient(90deg,#0a6fae,#1294d6)">🤝 Quero ser mantenedor</button><button class="btn-soft btn-sm" data-um="ok">Agora não, continuar</button>')+"</div>",function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-um]");if(!b) return;d._allowClose=true;d.close();var a=b.getAttribute("data-um"),after=function(){};if(a==="offer") donateOffer(after);else if(a==="mant") mantJoin(after);});});}
+var _updTry=0,_updTm=null;
+function updMsgSchedule(){if(_updTm||!updMsgDue()) return;_updTm=setTimeout(function chk(){_updTm=null;try{if(!updMsgDue()) return;if(!session||!session.identified||ui.welcomePreview||session.sim){return;}
+  if(document.querySelector("dialog[open]")){if(++_updTry<90) _updTm=setTimeout(chk,2000);return;}updMsgShow();}catch(e){}},2500);}
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{if(session&&session.identified&&!ui.welcomePreview&&updMsgDue()) updMsgSchedule();}catch(e){}return r;};})();
 
 
 setupPwa();
