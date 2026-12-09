@@ -3652,16 +3652,48 @@ A.openAdminTab=function(el){ui.page="admin-panel";ui.adminTab=el.getAttribute("d
 A.ebdLessonsPhoto=function(){if(!canEbdTools()) return;ebdForm();ebdMagImport();};
 function tabEbdAula(){var P=priv();
   return hd("EBD — Chamada, ofertas e relatórios","Chamada da Escola Bíblica (por QR ou pela lista da classe), coleta de ofertas e relatórios.")+privNoteHtml()+
-    '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.45rem;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-main" data-act="ebdLessonsPhoto" style="background:linear-gradient(90deg,#0a6fae,#1294d6)">📷 Lições do trimestre (foto do índice)</button><button class="btn-soft" data-act="ebdQuizzes">❓ Questionários</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas cadastradas</button><button class="btn-soft" data-act="ebdRevistas">📘 Enviar PDF da revista ao Drive</button></div>'+
+    '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.45rem;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-soft" data-act="ebdOffAdj">🧾 Retificar ofertas</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-main" data-act="ebdLessonsPhoto" style="background:linear-gradient(90deg,#0a6fae,#1294d6)">📷 Lições do trimestre (foto do índice)</button><button class="btn-soft" data-act="ebdQuizzes">❓ Questionários</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas cadastradas</button><button class="btn-soft" data-act="ebdRevistas">📘 Enviar PDF da revista ao Drive</button></div>'+
     (Array.isArray(P.ebdCalls)?ebdRecentCallsHtml():"")+'<p class="help" style="margin:.4rem 0 0">'+(P.ebdEnroll||[]).filter(ebdActive).length+" aluno(s) ativo(s) em "+(P.ebdClasses||[]).filter(classActive).length+" classe(s).</p>";}
 function ebdRecentCallsHtml(){
   var L=priv().ebdCalls.slice().sort(function(a,b){return b.date<a.date?-1:(b.date>a.date?1:0);}).slice(0,6);
   if(!L.length) return "";
   return '<div class="card" style="margin-bottom:.7rem;display:grid;gap:.35rem"><b>Últimas chamadas</b>'+L.map(function(c){var s=callStats(c);
     return '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;border-top:1px solid #f0efed;padding-top:.35rem"><div style="flex:1;min-width:160px"><div style="font-weight:700;font-size:.84rem">'+fmtISO(c.date)+" • "+esc(ebdClassName(c.classId))+(c.lesson?" • lição "+esc(c.lesson):"")+'</div><div class="help" style="margin:0">'+s.pres+" de "+s.mat+" presentes • "+s.vis+" visitante(s)"+(c.teacherPresent==="nao"?" • prof. substituído":"")+"</div></div>"+
-      '<button class="btn-soft btn-sm" data-act="ebdCall" data-id="'+c.id+'">✏️</button><button class="btn-soft btn-sm" data-act="ebdLessonReport" data-id="'+c.id+'">🖨️</button><button class="btn-danger btn-sm" data-act="ebdCallDel" data-id="'+c.id+'">✕</button></div>';}).join("")+"</div>";
+      '<button class="btn-soft btn-sm" data-act="ebdCall" data-id="'+c.id+'">✏️</button><button class="btn-soft btn-sm" data-act="ebdOffAdj" data-id="'+c.id+'" title="Retificar ofertas">🧾</button><button class="btn-soft btn-sm" data-act="ebdLessonReport" data-id="'+c.id+'">🖨️</button><button class="btn-danger btn-sm" data-act="ebdCallDel" data-id="'+c.id+'">✕</button></div>';}).join("")+"</div>";
 }
 A.ebdLessonReport=function(el){var c=priv().ebdCalls.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(c) reportLesson(c);};
+A.ebdOffAdj=function(el){if(typeof canEbdTools==="function"&&!canEbdTools()) return;ebdForm();var P=priv(),C=Array.isArray(P.ebdCalls)?P.ebdCalls:[];
+  if(!C.length){toast("Ainda não há chamadas encerradas.","error");return;}
+  var pre=el&&el.getAttribute&&el.getAttribute("data-id")?C.filter(function(x){return x.id===el.getAttribute("data-id");})[0]:null;
+  var dates=C.map(function(c){return c.date;}).filter(function(x,i,a){return x&&a.indexOf(x)===i;}).sort().reverse();
+  var st={date:pre?pre.date:dates[0],id:pre?pre.id:""},add=[];
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.08rem;padding-right:2.2rem">🧾 Retificar ofertas da classe</div><p class="help" style="margin:0">Para ofertas que chegaram depois de encerrada a chamada. Escolha a classe, informe quanto entra a mais no Pix e no dinheiro, toque em <b>Acrescentar</b> e confira o total. Estando certo, toque em <b>Salvar contribuições</b>.</p><div data-oa-body></div></div>',function(d){
+    d.classList.add("dz-dialog");var body=d.querySelector("[data-oa-body]");
+    function calls(){return C.filter(function(c){return c.date===st.date;}).sort(function(a,b){return String(ebdClassName(a.classId)).localeCompare(String(ebdClassName(b.classId)),"pt-BR");});}
+    function cur(){var L=calls();return L.filter(function(c){return c.id===st.id;})[0]||L[0]||null;}
+    function sum(){var p=0,q=0;add.forEach(function(a){p+=a.pix;q+=a.cash;});return {pix:Math.round(p*100)/100,cash:Math.round(q*100)/100};}
+    function draw(){var c=cur();if(c) st.id=c.id;var o=offSplit(c),a=sum(),np=Math.max(0,o.pix+a.pix),nc=Math.max(0,o.cash+a.cash);d._guard=add.length?EDIT_GUARD_MSG:null;
+      body.innerHTML='<div class="safe-grid-sm"><div><label class="lbl" for="oa_date">Data da aula</label><select class="fld" id="oa_date">'+dates.map(function(x){return '<option value="'+x+'"'+(x===st.date?" selected":"")+">"+fmtISO(x)+"</option>";}).join("")+'</select></div><div><label class="lbl" for="oa_cls">Classe</label><select class="fld" id="oa_cls">'+calls().map(function(x){return '<option value="'+x.id+'"'+(x.id===st.id?" selected":"")+">"+esc(ebdClassName(x.classId))+"</option>";}).join("")+"</select></div></div>"+
+        '<div class="card" style="display:grid;gap:.25rem;padding:.65rem"><b style="font-size:.86rem">Ofertas já lançadas nesta classe</b><div style="display:flex;gap:.8rem;flex-wrap:wrap"><span>Pix <b>'+money(o.pix)+'</b></span><span>Dinheiro <b>'+money(o.cash)+"</b></span>"+(o.other>0?"<span>Sem forma <b>"+money(o.other)+"</b></span>":"")+'</div><div style="font-weight:900;font-size:1.05rem">Total: '+money(o.total)+"</div></div>"+
+        '<div class="safe-grid-sm"><div><label class="lbl" for="oa_pix">Acrescentar no Pix (R$)</label><input class="fld" id="oa_pix" inputmode="decimal" placeholder="0,00"></div><div><label class="lbl" for="oa_cash">Acrescentar em dinheiro (R$)</label><input class="fld" id="oa_cash" inputmode="decimal" placeholder="0,00"></div></div>'+
+        '<button type="button" class="btn-main" data-oa-add>➕ Acrescentar</button><p class="help" style="margin:0">Lançou a mais por engano? Acrescente o valor com sinal de menos (ex.: -5,00).</p>'+
+        (add.length?'<div class="card" style="display:grid;gap:.3rem;padding:.65rem;background:#f0fdf4;border-color:#86efac"><b style="font-size:.86rem">Acréscimos ainda não salvos</b>'+add.map(function(x,i){return '<div style="display:flex;gap:.4rem;align-items:center"><span style="flex:1">Pix '+money(x.pix)+" • Dinheiro "+money(x.cash)+'</span><button type="button" class="btn-soft btn-sm" data-oa-rm="'+i+'" title="Tirar">✕</button></div>';}).join("")+
+          '<div style="border-top:1px solid #bbf7d0;padding-top:.3rem">Ficará: Pix <b>'+money(np)+"</b> • Dinheiro <b>"+money(nc)+"</b>"+(o.other>0?" • Sem forma <b>"+money(o.other)+"</b>":"")+'</div><div style="font-weight:900;font-size:1.15rem">Novo total: '+money(np+nc+o.other)+"</div></div>":"")+
+        '<button type="button" class="btn-main" data-oa-save style="background:#15803d"'+(add.length?"":" disabled")+'>💾 Salvar contribuições</button>';}
+    draw();
+    body.addEventListener("change",function(e){var t=e.target;if(t.id!=="oa_date"&&t.id!=="oa_cls") return;
+      var nv=t.value,go=function(){add=[];if(t.id==="oa_date"){st.date=nv;st.id="";}else st.id=nv;draw();};
+      if(add.length){t.value=t.id==="oa_date"?st.date:st.id;openConfirm("Os acréscimos ainda não foram salvos. Trocar e descartar?",go);}else go();});
+    body.addEventListener("click",function(e){var b;
+      if(b=e.target.closest("[data-oa-rm]")){add.splice(+b.getAttribute("data-oa-rm"),1);draw();return;}
+      if(e.target.closest("[data-oa-add]")){var p=offIn(body.querySelector("#oa_pix").value),q=offIn(body.querySelector("#oa_cash").value);if(!p&&!q){toast("Informe o valor a mais no Pix ou em dinheiro.","error");return;}
+        var o=offSplit(cur()),a=sum();if(o.pix+a.pix+p<0||o.cash+a.cash+q<0){toast("O valor não pode ficar abaixo de zero.","error");return;}add.push({pix:Math.round(p*100)/100,cash:Math.round(q*100)/100});draw();return;}
+      if(e.target.closest("[data-oa-save]")){var c=cur();if(!c||!add.length) return;var o2=offSplit(c),a2=sum();
+        offSet(c,o2.pix+a2.pix,o2.cash+a2.cash,o2.other);if(!Array.isArray(c.offAdj)) c.offAdj=[];c.offAdj.push({at:new Date().toISOString(),pix:a2.pix,cash:a2.cash,by:(session&&session.name)||""});c.offeringAt=new Date().toISOString();
+        privTouch();add=[];d._guard=null;d._allowClose=true;d.close();render();toast("Contribuições salvas: "+ebdClassName(c.classId)+" — total "+money(offSplit(c).total)+".","success");}
+    });
+  });
+};
 function tabEbd(){
   if(fixEnrollNums()) save();
   var P=priv(),q=String(ui.ebdQ||"").toLowerCase(),cf=ui.ebdClass||"";
@@ -4033,7 +4065,7 @@ A.ebdOffer=function(){
       body.innerHTML='<div class="safe-grid-sm">'+
         '<div><label class="lbl">Data da aula</label><input class="fld" type="date" data-o="date" value="'+esc(st.date)+'"></div>'+
         '<div><label class="lbl">Classe</label><select class="fld" data-o="classId">'+P.ebdClasses.filter(function(x){return classActive(x)||x.id===st.classId;}).map(function(x){return '<option value="'+x.id+'"'+(x.id===st.classId?" selected":"")+">"+esc(x.name)+"</option>";}).join("")+"</select></div>"+
-        '<div style="grid-column:1/-1"><label class="lbl">Valor da oferta da classe (R$)</label><input class="fld" inputmode="decimal" data-o="value" value="'+esc(c&&c.offering||"")+'" placeholder="0,00" style="font-size:1.25rem;font-weight:800"></div></div>'+
+        (function(){var o=offSplit(c);return '<div><label class="lbl">Pix (R$)</label><input class="fld" inputmode="decimal" data-o="pix" value="'+esc(o.pix?offF(o.pix):"")+'" placeholder="0,00" style="font-size:1.2rem;font-weight:800"></div><div><label class="lbl">Dinheiro (R$)</label><input class="fld" inputmode="decimal" data-o="cash" value="'+esc(o.cash?offF(o.cash):"")+'" placeholder="0,00" style="font-size:1.2rem;font-weight:800"></div></div>'+(o.other>0?'<p class="help" style="margin:0">Oferta lançada antes, sem forma informada: <b>'+money(o.other)+'</b> (continua somada).</p>':"")+'<div style="font-weight:800" data-of-tot>Total: '+money(o.total)+'</div>';})()+
         (c&&c.offering?'<p class="help" style="margin:0">Já existe oferta lançada para esta classe nesta data — você está editando.</p>':"")+
         '<div class="card" style="display:grid;gap:.4rem;padding:.7rem"><div style="display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap"><b style="font-size:.88rem">Quem ofertou (opcional)</b><span style="display:flex;gap:.3rem"><button type="button" class="btn-soft btn-sm" data-of-all="1">Todos</button><button type="button" class="btn-soft btn-sm" data-of-all="0">Nenhum</button></span></div>'+
           '<p class="help" style="margin:0">Marque quem ofertou, sem valor individual. O valor fica para a classe.</p>'+
@@ -4042,6 +4074,7 @@ A.ebdOffer=function(){
       cnt();
     }
     function cnt(){var n=body.querySelectorAll("[data-of-st]:checked").length,el=body.querySelector("[data-of-cnt]");if(el) el.textContent=n+" aluno(s) marcado(s) como ofertante(s).";}
+    body.addEventListener("input",function(e){if(!e.target.matches('[data-o="pix"],[data-o="cash"]')) return;var t=body.querySelector("[data-of-tot]");if(t) t.textContent="Total: "+money(offIn(body.querySelector('[data-o="pix"]').value)+offIn(body.querySelector('[data-o="cash"]').value)+offSplit(cur()).other);});
     draw();
     body.addEventListener("change",function(e){var t=e.target;
       if(t.matches('[data-o="date"]')||t.matches('[data-o="classId"]')){st[t.getAttribute("data-o")]=t.value;draw();return;}
@@ -4049,12 +4082,11 @@ A.ebdOffer=function(){
     });
     body.addEventListener("click",function(e){var a=e.target.closest("[data-of-all]");if(!a) return;var on=a.getAttribute("data-of-all")==="1";body.querySelectorAll("[data-of-st]").forEach(function(i){i.checked=on;i.closest(".vp-chip").classList.toggle("on",on);});cnt();});
     d.querySelector("[data-of-save]").addEventListener("click",function(){
-      var val=String(body.querySelector('[data-o="value"]').value||"").trim().replace(/^R\$\s*/i,"");
-      var n=/,/.test(val)?offNum(val):(parseFloat(val)||0);
+      var nP=offIn(body.querySelector('[data-o="pix"]').value),nC=offIn(body.querySelector('[data-o="cash"]').value),n=nP+nC+offSplit(cur()).other;
       if(!st.date||!st.classId){toast("Escolha a data e a classe.","error");return;}
       if(!(n>0)){toast("Informe o valor da oferta.","error");return;}
       var c=cur();if(!c){c=ebdNewCall(st.date,st.classId);c.byQr=false;var studs=ebdStudentsOf(st.classId);c.enrolled=studs.length;c.absent=studs.map(function(x){return x.id;});P.ebdCalls.push(c);}
-      c.offering=n.toFixed(2).replace(".",",");
+      offSet(c,nP,nC,offSplit(c).other);
       c.offerers=[].map.call(body.querySelectorAll("[data-of-st]:checked"),function(i){return i.getAttribute("data-of-st");});
       c.offeringAt=new Date().toISOString();
       privTouch();d._allowClose=true;d.close();render();
@@ -4117,11 +4149,13 @@ A.ebdCall=function(el){
         '<div class="safe-grid-sm"><div><label class="lbl">Visitantes</label><input class="fld" type="number" min="0" data-c="visitors" value="'+esc(call.visitors)+'"></div>'+
           '<div><label class="lbl">Bíblias</label><input class="fld" type="number" min="0" data-c="bibles" value="'+esc(call.bibles)+'"></div>'+
           '<div><label class="lbl">Revistas</label><input class="fld" type="number" min="0" data-c="mags" value="'+esc(call.mags)+'"></div>'+
-          '<div><label class="lbl">Ofertas da classe (R$)</label><input class="fld" inputmode="decimal" data-c="offering" value="'+esc(call.offering)+'" placeholder="0,00"></div></div>'+
+          '</div>'+(function(){if(call._lo===undefined) call._lo=offSplit(call).other;var o=offSplit(call);return '<div class="card" style="display:grid;gap:.4rem;padding:.7rem;background:#f0fdf4;border-color:#bbf7d0"><b style="font-size:.88rem">💰 Oferta da classe nesta aula</b><div class="safe-grid-sm"><div><label class="lbl">Pix (R$)</label><input class="fld" inputmode="decimal" data-c="offPix" value="'+esc(o.pix?offF(o.pix):"")+'" placeholder="0,00"></div><div><label class="lbl">Dinheiro (R$)</label><input class="fld" inputmode="decimal" data-c="offCash" value="'+esc(o.cash?offF(o.cash):"")+'" placeholder="0,00"></div></div>'+(call._lo>0?'<p class="help" style="margin:0">Oferta lançada antes, sem forma informada: <b>'+money(call._lo)+'</b> (continua somada no total).</p>':"")+'<div style="font-weight:800" data-off-tot></div></div>';})()+
         areaF("Observações da aula","cl_notes",call.notes||"","",2);
       count();
     }
-    function count(){var n=body.querySelectorAll("[data-st]:checked").length,t=body.querySelectorAll("[data-st]").length,c=body.querySelector("[data-cnt]");if(c) c.textContent=n+" presente(s) • "+(t-n)+" ausente(s)";}
+    function count(){var n=body.querySelectorAll("[data-st]:checked").length,t=body.querySelectorAll("[data-st]").length,c=body.querySelector("[data-cnt]");if(c) c.textContent=n+" presente(s) • "+(t-n)+" ausente(s)";offTot();}
+    function offTot(){var el=body.querySelector("[data-off-tot]");if(!el) return;var p=offIn((body.querySelector('[data-c="offPix"]')||{}).value),q=offIn((body.querySelector('[data-c="offCash"]')||{}).value);el.textContent="Total da oferta: "+money(p+q+(+call._lo||0));}
+    body.addEventListener("input",function(e){if(e.target.matches('[data-c="offPix"],[data-c="offCash"]')) offTot();});
     function sync(){
       body.querySelectorAll("[data-c]").forEach(function(i){call[i.getAttribute("data-c")]=i.value.trim();});
       var tp=body.querySelector('input[name="cl_tp"]:checked');if(tp) call.teacherPresent=tp.value;
@@ -4131,7 +4165,7 @@ A.ebdCall=function(el){
       var n=body.querySelector("#cl_notes");if(n) call.notes=n.value;
       call.present=[].map.call(body.querySelectorAll("[data-st]:checked"),function(i){return i.getAttribute("data-st");});
     }
-    function loadExisting(){var ex=P.ebdCalls.filter(function(c){return c.date===call.date&&c.classId===call.classId&&c.id!==call.id;})[0];if(ex){call=clone(ex);toast("Já existe chamada desta classe neste dia — abrindo para editar.");}}
+    function loadExisting(){var ex=P.ebdCalls.filter(function(c){return c.date===call.date&&c.classId===call.classId&&c.id!==call.id;})[0];if(!ex&&call._auto){call={id:"",date:call.date,classId:call.classId,lesson:"",title:"",magazine:"",teacher:call.teacher,teacherPresent:"sim",substitute:"",present:[],visitors:0,bibles:0,mags:0,offering:"",notes:""};}if(ex){call=clone(ex);call._auto=true;delete call._lo;toast("Já existe chamada desta classe neste dia — abrindo para editar.");}}
     draw();
     body.addEventListener("change",function(e){
       var t=e.target;
@@ -4175,6 +4209,8 @@ A.ebdCall=function(el){
       call.enrolled=ebdStudentsOf(call.classId).length;
       call.absent=ebdStudentsOf(call.classId).filter(function(e){return call.present.indexOf(e.id)<0;}).map(function(e){return e.id;}); /* falta automática */
       ["visitors","bibles","mags"].forEach(function(k){call[k]=parseInt(call[k],10)||0;});
+      var oP=offIn(call.offPix),oC=offIn(call.offCash),oL=+call._lo||0;delete call._lo;delete call._auto;
+      if(oP||oC||call.offPix!=null||call.offCash!=null) offSet(call,oP,oC,oL);
       if(!call.id){call.id="ca"+Date.now();P.ebdCalls.push(call);}
       else{var i=P.ebdCalls.findIndex(function(c){return c.id===call.id;});if(i>=0) P.ebdCalls[i]=call;else P.ebdCalls.push(call);}
       privTouch();d._allowClose=true;d.close();render();
@@ -4186,6 +4222,12 @@ A.ebdCallDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir
 
 /* ---------- RELATÓRIOS (modelo provisório: o layout final será definido depois) ---------- */
 function offNum(v){return parseFloat(String(v||"0").replace(/\./g,"").replace(",","."))||0;}
+/* v10.22 — oferta da classe separada em Pix e dinheiro (c.offering continua sendo o TOTAL, compatível com o que já existe) */
+function offIn(v){v=String(v==null?"":v).trim().replace(/^R\$\s*/i,"").replace(/\s+/g,"");if(!v) return 0;return /,/.test(v)?offNum(v):(parseFloat(v)||0);}
+function offF(n){return (Math.round((+n||0)*100)/100).toFixed(2).replace(".",",");}
+function offSplit(c){c=c||{};var has=c.offPix!=null||c.offCash!=null,pix=offNum(c.offPix),cash=offNum(c.offCash),other=has?offNum(c.offOther):offNum(c.offering);return {pix:pix,cash:cash,other:other,total:Math.round((pix+cash+other)*100)/100};}
+function offSet(c,pix,cash,other){pix=Math.max(0,+pix||0);cash=Math.max(0,+cash||0);other=Math.max(0,+other||0);c.offPix=offF(pix);c.offCash=offF(cash);if(other>0) c.offOther=offF(other);else delete c.offOther;var t=pix+cash+other;c.offering=t>0?offF(t):"";}
+function offLine(o){return "Pix "+money(o.pix)+" • Dinheiro "+money(o.cash)+(o.other>0?" • Sem forma informada "+money(o.other):"");}
 function money(n){n=Number(n)||0;var neg=n<0,p=Math.abs(n).toFixed(2).split(".");return (neg?"-":"")+"R$ "+p[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+p[1];}
 function callStats(c){var pres=(c.present||[]).length,mat=c.enrolled||ebdStudentsOf(c.classId).length;return {mat:mat,pres:pres,aus:Math.max(0,mat-pres),vis:c.visitors||0,total:pres+(c.visitors||0),freq:mat?Math.round(pres*100/mat):0,off:offNum(c.offering)};}
 /* v7.7 — orientação do relatório: retrato/paisagem (auto: tabelas largas vão para paisagem) */
@@ -4246,7 +4288,7 @@ function reportLesson(c){
   var s=callStats(c),studs=priv().ebdEnroll.filter(function(e){return e.classId===c.classId;});
   var pres=studs.filter(function(e){return (c.present||[]).indexOf(e.id)>=0;}),aus=ebdStudentsOf(c.classId).filter(function(e){return (c.present||[]).indexOf(e.id)<0;});
   var inner='<table><tr><th>Data</th><td>'+fmtISO(c.date)+'</td><th>Classe</th><td>'+esc(ebdClassName(c.classId))+'</td></tr><tr><th>Lição nº</th><td>'+esc(c.lesson||"—")+'</td><th>Tema</th><td>'+esc(c.title||"—")+'</td></tr><tr><th>Revista</th><td>'+esc(c.magazine||"—")+'</td><th>Professor(a)</th><td>'+esc(c.teacher||"—")+(c.teacherPresent==="nao"?" — <b>faltou</b>; substituto(a): "+esc(c.substitute||"—"):" — compareceu")+"</td></tr></table>"+
-    '<div class="grid"><div class=box>Matriculados<b>'+s.mat+'</b></div><div class=box>Presentes<b>'+s.pres+'</b></div><div class=box>Ausentes<b>'+s.aus+'</b></div><div class=box>Visitantes<b>'+s.vis+'</b></div><div class=box>Total na aula<b>'+s.total+'</b></div><div class=box>Frequência<b>'+s.freq+'%</b></div><div class=box>Bíblias / Revistas<b>'+(c.bibles||0)+" / "+(c.mags||0)+'</b></div><div class=box>Ofertas da classe<b>'+money(s.off)+"</b></div></div>"+
+    '<div class="grid"><div class=box>Matriculados<b>'+s.mat+'</b></div><div class=box>Presentes<b>'+s.pres+'</b></div><div class=box>Ausentes<b>'+s.aus+'</b></div><div class=box>Visitantes<b>'+s.vis+'</b></div><div class=box>Total na aula<b>'+s.total+'</b></div><div class=box>Frequência<b>'+s.freq+'%</b></div><div class=box>Bíblias / Revistas<b>'+(c.bibles||0)+" / "+(c.mags||0)+'</b></div><div class=box>Ofertas da classe<b>'+money(s.off)+"</b></div></div>"+(function(){var o=offSplit(c);return s.off>0?'<p class="sub">💰 Ofertas: '+offLine(o)+" • <b>Total "+money(o.total)+"</b>"+((c.offAdj||[]).length?" — inclui retificação(ões): "+c.offAdj.map(function(a){return fmtISO(String(a.at).slice(0,10))+" (Pix "+money(a.pix)+", dinheiro "+money(a.cash)+")";}).join("; "):"")+"</p>":"";})()+
     "<h2>Presentes ("+pres.length+")</h2><table><tr><th>Nº</th><th>Nome</th></tr>"+pres.map(function(e){return "<tr><td>"+esc(e.num)+"</td><td>"+esc(e.name)+"</td></tr>";}).join("")+"</table>"+
     "<h2>Ausentes — falta automática ("+aus.length+")</h2><table><tr><th>Nº</th><th>Nome</th><th>Telefone</th></tr>"+aus.map(function(e){return "<tr><td>"+esc(e.num)+"</td><td>"+esc(e.name)+"</td><td>"+esc(e.phone||e.guardianPhone||"")+"</td></tr>";}).join("")+"</table>"+
     birthdaysHtml(c.classId,c.date)+
@@ -4254,6 +4296,8 @@ function reportLesson(c){
     (c.notes?"<h2>Observações</h2><p>"+esc(c.notes)+"</p>":"");
   openReport("Relatório da aula — "+ebdClassName(c.classId)+" — "+fmtISO(c.date),inner,"ebd");
 }
+function offSumHtml(calls,lbl){var T={pix:0,cash:0,other:0,total:0};calls.forEach(function(c){var o=offSplit(c);T.pix+=o.pix;T.cash+=o.cash;T.other+=o.other;T.total+=o.total;});if(!(T.total>0)) return "";
+  return '<h2>💰 Ofertas '+lbl+'</h2><div class="grid"><div class=box>Pix<b>'+money(T.pix)+'</b></div><div class=box>Dinheiro<b>'+money(T.cash)+"</b></div>"+(T.other>0?'<div class=box>Sem forma informada<b>'+money(T.other)+"</b></div>":"")+'<div class=box>Total<b>'+money(T.total)+"</b></div></div>";}
 function reportDay(date){
   var calls=priv().ebdCalls.filter(function(c){return c.date===date;});
   if(!calls.length){toast("Nenhuma chamada nesta data.","error");return;}
@@ -4263,6 +4307,7 @@ function reportDay(date){
   var inner="<table><tr><th>Classe</th><th>Professor(a)</th><th class=n>Matric.</th><th class=n>Pres.</th><th class=n>Aus.</th><th class=n>Visit.</th><th class=n>Total</th><th class=n>Freq.</th><th class=n>Bíblias</th><th class=n>Revistas</th><th class=n>Oferta</th></tr>"+rows+
     "<tr><th>TOTAL</th><th>"+calls.length+" classe(s)</th><th class=n>"+T.mat+"</th><th class=n>"+T.pres+"</th><th class=n>"+T.aus+"</th><th class=n>"+T.vis+"</th><th class=n>"+T.total+"</th><th class=n>"+(T.mat?Math.round(T.pres*100/T.mat):0)+"%</th><th class=n>"+T.bib+"</th><th class=n>"+T.mag+"</th><th class=n>"+money(T.off)+"</th></tr></table>";
   var missing=priv().ebdClasses.filter(function(cl){return !calls.some(function(c){return c.classId===cl.id;});});
+  inner+=offSumHtml(calls,"do dia");
   if(missing.length) inner+='<p class="sub">Classes sem chamada neste dia: '+missing.map(function(c){return esc(c.name);}).join(", ")+"</p>";
   openReport("Relatório geral do dia "+fmtISO(date),inner,"ebd");
 }
@@ -4279,7 +4324,7 @@ function reportPeriod(from,to){
     .sort(function(a,b){return (b.p/b.aulas)-(a.p/a.aulas);});
   var inner="<table><tr><th>Classe</th><th class=n>Aulas</th><th class=n>Média pres.</th><th class=n>Frequência</th><th class=n>Visitantes</th><th class=n>Faltas do prof.</th><th class=n>Ofertas</th></tr>"+rows+
     "<tr><th>TOTAL</th><th class=n>"+G.aulas+"</th><th class=n>"+(G.aulas?(G.pres/G.aulas).toFixed(1).replace(".",","):0)+"</th><th class=n>"+(G.mat?Math.round(G.pres*100/G.mat):0)+"%</th><th class=n>"+G.vis+"</th><th class=n>"+G.falt+"</th><th class=n>"+money(G.off)+"</th></tr></table>"+
-    "<h2>Frequência por aluno</h2><table><tr><th>Aluno</th><th>Classe</th><th class=n>Presenças</th><th class=n>Aulas</th><th class=n>%</th></tr>"+stud.map(function(x){return "<tr><td>"+esc(x.e.name)+"</td><td>"+esc(ebdClassName(x.e.classId))+"</td><td class=n>"+x.p+"</td><td class=n>"+x.aulas+"</td><td class=n>"+Math.round(x.p*100/x.aulas)+"%</td></tr>";}).join("")+"</table>";
+    offSumHtml(calls,"do período")+"<h2>Frequência por aluno</h2><table><tr><th>Aluno</th><th>Classe</th><th class=n>Presenças</th><th class=n>Aulas</th><th class=n>%</th></tr>"+stud.map(function(x){return "<tr><td>"+esc(x.e.name)+"</td><td>"+esc(ebdClassName(x.e.classId))+"</td><td class=n>"+x.p+"</td><td class=n>"+x.aulas+"</td><td class=n>"+Math.round(x.p*100/x.aulas)+"%</td></tr>";}).join("")+"</table>";
   openReport("Relatório geral do período "+(from?fmtISO(from):"início")+" a "+(to?fmtISO(to):"hoje"),inner,"ebd");
 }
 A.ebdReports=function(){
@@ -5952,7 +5997,7 @@ reportDay=function(date){
   if(!cur.calls.length){toast("Nenhuma chamada nesta data.","error");return;}
   var prevDate=priv().ebdCalls.map(function(c){return c.date;}).filter(function(x){return x<date;}).sort().pop();
   var agg=classAgg(cur.calls);
-  var inner="<h2>Relatório geral da aula — "+fmtISO(date)+"</h2>"+cur.html+
+  var inner="<h2>Relatório geral da aula — "+fmtISO(date)+"</h2>"+cur.html+offSumHtml(cur.calls,"do dia")+
     rankTwoCols("🏆 Ranking de ofertas por classe",agg,"off",RANK_OFF,"Oferta")+
     rankTwoCols("🏆 Ranking de presença por classe",agg,"freq",RANK_FREQ,"Frequência")+
     '<h2>🪞 Espelho da aula anterior'+(prevDate?" — "+fmtISO(prevDate):"")+"</h2>"+
@@ -15438,7 +15483,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.21";var APP_BUILD=1796783414769;
+var APP_VERSION="10.22";var APP_BUILD=1796784272376;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
