@@ -15764,7 +15764,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.44";var APP_BUILD=1796841085301;
+var APP_VERSION="10.45";var APP_BUILD=1796841358628;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17164,7 +17164,11 @@ function ahFetch(force){if(!HAS_SERVER()||AH.busy) return;if(!force&&AH.at&&Date
   var _avN=avNotices;
   var _aa=avAvisosHtml;avAvisosHtml=function(){var o=avNotices;avNotices=function(){return _avN.apply(this,arguments).filter(function(n){return !ahHidden("aviso",n.id);});};try{return _aa.apply(this,arguments);}finally{avNotices=o;}};
   var _ao=avOracaoHtml;avOracaoHtml=function(){var o=orList;orList=function(){return o.apply(this,arguments).filter(function(s){return !ahHidden("oracao",s.id);});};try{return _ao.apply(this,arguments);}finally{orList=o;}};
-  var _vlc=visListCard;visListCard=function(L,date,rec){if(!rec) L=(L||[]).filter(function(x){return !ahHidden("visitante",x.id);});return _vlc.call(this,L,date,rec);};
+  var _vlc=visListCard;visListCard=function(L,date,rec){if(!rec) L=(L||[]).filter(function(x){return !ahHidden("visitante",x.id);});var h=_vlc.call(this,L,date,rec);
+    /* v10.45: em "Apresentar visitantes" fica um quadro só (botões e explicação dentro da lista) */
+    if(!rec&&ui.page==="apresentacao"&&ui.avMode==="visitantes") h=h.replace('<div id="visList"','<div style="display:flex;gap:.4rem;flex-wrap:wrap">'+avBack()+'<button class="btn-soft btn-sm" data-act="avMode" data-m="avisos" style="width:auto">📢 Ir para avisos</button></div><p class="help" style="margin:0">A lista atualiza sozinha enquanto a recepção cadastra. Marque “Apresentado” ao apresentar cada visitante: ele sai da lista e vai para o 📜 Histórico.</p><div id="visList"');
+    return h;};
+  avVisitantesHtml=function(){var date=visDate();return visSection(visListCard(visMerge(date),date,false));};
 })();
 /* marcar = vai para o histórico */
 document.addEventListener("change",function(e){var t=e.target;if(!t||!t.matches||!t.checked) return;
