@@ -4108,7 +4108,7 @@ A.ebdQrCall=function(){
 A.ebdCall=function(el){
   ebdForm();var P=priv();
   var pre=el&&el.getAttribute&&el.getAttribute("data-id")?P.ebdCalls.filter(function(c){return c.id===el.getAttribute("data-id");})[0]:null;
-  var call=pre?clone(pre):{id:"",date:new Date().getDay()===0?todayISO():lastSundayISO(),classId:(P.ebdClasses.filter(classActive)[0]||P.ebdClasses[0]||{}).id||"",lesson:"",title:"",magazine:"",teacher:"",teacherPresent:"sim",substitute:"",present:[],visitors:0,bibles:0,mags:0,offering:"",notes:""};
+  var call=pre?clone(pre):{id:"",date:new Date().getDay()===0?todayISO():lastSundayISO(),classId:(window.__ebdPreCls&&P.ebdClasses.some(function(x){return x.id===window.__ebdPreCls;})?window.__ebdPreCls:"")||(P.ebdClasses.filter(classActive)[0]||P.ebdClasses[0]||{}).id||"",lesson:"",title:"",magazine:"",teacher:"",teacherPresent:"sim",substitute:"",present:[],visitors:0,bibles:0,mags:0,offering:"",notes:""};
   var memberNames=state.users.map(function(u){return u.name;}).filter(Boolean).sort(function(a,b){return a.localeCompare(b,"pt-BR");});
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.08rem">📋 Chamada da EBD</div><div data-cl-body></div>'+
     '<div style="position:sticky;bottom:-1.2rem;background:var(--p4-card,#fff);padding:.6rem 0 .8rem;display:flex;gap:.5rem"><button class="btn-main" data-cl-save style="flex:1">Salvar chamada</button></div></div>',function(d){
@@ -15762,7 +15762,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.42";var APP_BUILD=1796840011631;
+var APP_VERSION="10.43";var APP_BUILD=1796840742939;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16709,7 +16709,7 @@ function avChooserHtml(){var nN=avNotices().length,nV=0;try{nV=visMerge(visDate(
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.8rem">'+
     big("avisos","📢","Dar avisos",nN+" aviso"+(nN===1?"":"s")+" das páginas e departamentos","linear-gradient(135deg,#f59e0b,#b45309)")+
     big("visitantes","🎤","Apresentar visitantes",nV+" visitante"+(nV===1?"":"s")+" de "+fmtISO(visDate()),"linear-gradient(135deg,#0a6fae,#1e3a8a)")+big("oracao","🙏","Pedidos de oração","Todos os pedidos, separados por página","linear-gradient(135deg,#db2777,#831843)")+"</div>");}
-function avAvisosHtml(){var t=nfToday(),N=avNotices(),G={},read=ui.avRead=ui.avRead||{},cal=[];
+function avAvisosHtml(){var t=nfToday(),N=avNotices().filter(function(n){try{return !ntIsWelcome(n);}catch(e){return true;}}),G={},read=ui.avRead=ui.avRead||{},cal=[];
   try{cal=ccEvents(t,false)||[];}catch(e){}
   N.forEach(function(n){var c=ntIsWelcome(n)?"__w":ntCatOf(n);(G[c]=G[c]||[]).push(n);});
   var cats=Object.keys(G).sort(function(a,b){var ra=a==="__w"?-1:ntCatRank(a),rb=b==="__w"?-1:ntCatRank(b);return ra-rb;});
@@ -16832,10 +16832,10 @@ function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
     var rqSeen="";
     var handle=function(t){if(done||!t) return;var s=String(t).trim(),pre=s.split("|")[0];
       /* v10.40: QR da Recepção lido aqui na tela de entrada: guarda o acesso e pede o login de quem escaneou */
-      var mq=s.match(/[?&]rq=([A-Za-z0-9]{8,40})/);if(mq){if(rqSeen===mq[1]) return;rqSeen=mq[1];try{sessionStorage.setItem("adalex_rq",mq[1]);}catch(e){}try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}
+      var mq=s.match(/[?&]rq=([A-Za-z0-9]{8,40})/);if(mq){if(rqSeen===mq[1]) return;rqSeen=mq[1];try{sessionStorage.setItem("adalex_rq",mq[1]);}catch(e){}try{rqMetaSave(s);}catch(e){}try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}
         /* v10.42: fecha a câmera e volta para a tela de entrada, que pede o login de quem escaneou */
         done=true;stop();d._allowClose=true;try{d.close();}catch(e){}try{render();}catch(e){}
-        setTimeout(function(){toast("✅ QR da Recepção reconhecido. Agora entre: leia o QR da sua carteira ou digite seu CPF e senha.","success");var li=document.getElementById("lk_login");if(li) try{li.focus();}catch(e){}var bn=document.querySelector("[data-rq-banner]");if(bn) try{bn.scrollIntoView({block:"center"});}catch(e){}},150);return;}
+        setTimeout(function(){toast(rqMetaGet().pg==="ebd"?"✅ QR da chamada da EBD reconhecido"+(rqMetaGet().cn?" ("+rqMetaGet().cn+")":"")+". Agora entre: leia o QR da sua carteira ou digite seu CPF e senha.":"✅ QR da Recepção reconhecido. Agora entre: leia o QR da sua carteira ou digite seu CPF e senha.","success");var li=document.getElementById("lk_login");if(li) try{li.focus();}catch(e){}var bn=document.querySelector("[data-rq-banner]");if(bn) try{bn.scrollIntoView({block:"center"});}catch(e){}},150);return;}
       if(pre!=="ADXMEM"&&pre!=="ADXEBD"&&pre!=="ADXFUN"){say("Este código não é de uma carteira de membro do ADALEX.",true);return;}
       var u=memberFromCode(s);if(!u){say("Carteira não encontrada no cadastro. Procure a secretaria.",true);return;}
       if(isInactive(u)){say("Este cadastro está inativo. Procure a secretaria.",true);return;}
@@ -16967,6 +16967,225 @@ function rqListRefresh(force){if(!HAS_SERVER()||RQL.busy) return rqListPaint();i
     function(e){RQL.busy=false;RQL.at=Date.now();var m=String((e&&e.message)||e||"");RQL.err=/n[ãa]o permitida|desconhecid|unknown|recQrListar/i.test(m)?"Para ver o histórico de todos, cole o Codigo.gs novo no Apps Script. Abaixo, os gerados neste aparelho.":"";rqListPaint();});}
 A.rqReuse=function(el){rqShow(el.getAttribute("data-t"),Number(el.getAttribute("data-e")));};
 (function(){var _rdL=render;render=function(){var r=_rdL.apply(this,arguments);try{var c=document.querySelector("[data-rq-card]");if(c&&!c.querySelector("[data-rq-list]")&&String(ui.page||"")==="recepcao"){c.style.flexWrap="wrap";rqListRefresh(false);}}catch(e){}return r;};})();
+
+
+/* ===== v10.43 — QR DA CHAMADA DA EBD: um QR por classe, impresso em folha A4 (logo da EBD, nome da classe, QR da chamada,
+   QR menor para instalar o app e a diretoria da EBD no rodapé). Quem escaneia entra (QR da carteira ou CPF e senha),
+   confirma a senha de 4 números e cai direto na chamada da classe. Quem não está autorizado recebe um aviso. ===== */
+var RQM_K="adalex_rq_meta",RQE={cred:"",busy:false,items:null,err:""},RQE_LOCAL="adalex_rqe_local";
+function rqGestorNome(){try{return (state.church&&state.church.rqGestorNome)||"Cp. Edson Vidal";}catch(e){return "Cp. Edson Vidal";}}
+function rqMetaGet(){try{return JSON.parse(sessionStorage.getItem(RQM_K)||"{}")||{};}catch(e){return {};}}
+function rqMetaFrom(q){var pg=q.get("rp"),t=q.get("rq");if(pg==="ebd"&&t) return {pg:"ebd",tok:t,cls:q.get("rc")||"",cn:q.get("rn")||""};return null;}
+function rqMetaSave(url){try{var q=new URL(url,location.href).searchParams,m=rqMetaFrom(q);if(m) sessionStorage.setItem(RQM_K,JSON.stringify(m));else sessionStorage.removeItem(RQM_K);}catch(e){}}
+function rqEbdPending(){var m=rqMetaGet();return (m.pg==="ebd"&&m.tok&&m.tok===rqPending())?m:null;}
+(function(){try{var q=new URLSearchParams(location.search),ch=false;
+  if(q.get("rp")){var tk=rqPending();if(q.get("rp")==="ebd"&&tk) sessionStorage.setItem(RQM_K,JSON.stringify({pg:"ebd",tok:tk,cls:q.get("rc")||"",cn:q.get("rn")||""}));["rp","rc","rn"].forEach(function(k){q.delete(k);});ch=true;}
+  else if(rqMetaGet().tok&&rqMetaGet().tok!==rqPending()) sessionStorage.removeItem(RQM_K);
+  if(q.get("instalar")!==null){window.__instalar=true;q.delete("instalar");ch=true;try{sessionStorage.setItem("adalex_install_shown","1");}catch(e){}}
+  if(ch){var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);}}catch(e){}})();
+function rqEbdUrl(it){return rqUrl(it.token)+"&rp=ebd&rc="+encodeURIComponent(it.cls||"")+"&rn="+encodeURIComponent(String(it.cn||"").slice(0,40));}
+function appInstallUrl(){return location.origin+location.pathname+"?instalar=1";}
+/* instalar o app e pedir as permissões (câmera e notificações) */
+function appInstallFlow(){var st=false;try{st=isStandalone();}catch(e){}
+  openDialog('<div style="padding:1.25rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.2rem">📲</div><div style="font-weight:900;font-size:1.12rem">App ADALEX DIGITAL</div>'+
+    (st?'<p class="help" style="margin:0">O app já está instalado neste aparelho.</p>':'<p class="help" style="margin:0">Instale o app na tela do seu celular: ele abre como aplicativo, com atalho próprio.</p><button class="btn-main" data-ai-inst style="background:linear-gradient(90deg,#16a34a,#15803d)">📲 Instalar na tela do celular</button>')+
+    '<button class="btn-soft" data-ai-perm>✅ Permitir câmera e notificações</button><div class="help" data-ai-st style="margin:0"></div><button class="btn-soft btn-sm" data-close>Continuar</button></div>',function(d){
+    var stx=d.querySelector("[data-ai-st]"),ib=d.querySelector("[data-ai-inst]");
+    if(ib) ib.addEventListener("click",function(){if(pwa.deferredPrompt){var p=pwa.deferredPrompt;p.prompt();p.userChoice.then(function(c){pwa.deferredPrompt=null;if(c&&c.outcome==="accepted"){stx.textContent="✅ App instalado! O atalho aparece na tela do celular.";toast("Aplicativo instalado!","success");}else stx.textContent="Instalação cancelada. Toque de novo quando quiser.";try{renderNav();}catch(e){}});}
+      else{d._allowClose=true;d.close();try{openInstallGuideModal(true);}catch(e){toast("No menu do navegador, toque em “Adicionar à tela inicial”.");}}});
+    d.querySelector("[data-ai-perm]").addEventListener("click",function(){var out=[];stx.textContent="Pedindo as permissões…";
+      var cam=(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){s.getTracks().forEach(function(t){t.stop();});out.push("📷 câmera liberada");}).catch(function(){out.push("📷 câmera não liberada");}):Promise.resolve();
+      cam.then(function(){if(!("Notification" in window)) return;return Promise.resolve(Notification.requestPermission()).then(function(r){out.push(r==="granted"?"🔔 notificações liberadas":"🔔 notificações não liberadas");}).catch(function(){});}).then(function(){stx.textContent=out.join(" • ")||"Pronto.";});});});}
+setTimeout(function(){if(window.__instalar) appInstallFlow();},1600);
+/* aviso para quem não está autorizado */
+function ebdRqDenied(msg,expired){try{if(session&&session.rqEbd){session.rqEbd=null;saveSession();}}catch(e){}RQE.cred="";var st=false;try{st=isStandalone();}catch(e){}
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.4rem">'+(expired?"⌛":"⛔")+'</div><div style="font-weight:900;font-size:1.12rem">'+(expired?"QR da chamada vencido":"Sem permissão para esta ferramenta")+'</div><p style="margin:0;line-height:1.45">'+esc(msg||"Você não tem permissão para acessar a chamada da EBD.")+"</p>"+
+    (expired?"":'<p style="margin:0;line-height:1.45">Baixe o app <b>ADALEX DIGITAL</b> e solicite o acesso ao gestor <b>'+esc(rqGestorNome())+"</b>.</p>")+(st?"":'<button class="btn-main" data-rqd-inst>📲 Baixar o app ADALEX DIGITAL</button>')+'<button class="btn-soft" data-close>Entendi</button></div>',function(d){
+    var b=d.querySelector("[data-rqd-inst]");if(b) b.addEventListener("click",function(){d._allowClose=true;d.close();appInstallFlow();});});}
+/* entrou pelo QR da chamada: confere a senha de 4 números e a autorização no servidor, carrega a EBD e abre a chamada da classe */
+var _cetE=canEbdTools;
+function ebdRqActive(){try{return !!(session&&session.identified&&session.rqEbd&&RQE.cred);}catch(e){return false;}}
+function ebdRqOpen(cls){try{openInline("ebd_aula");}catch(e){}
+  setTimeout(function(){var P=priv(),dt=new Date().getDay()===0?todayISO():lastSundayISO(),ok=(P.ebdClasses||[]).some(function(x){return x.id===cls;});
+    if(!ok){toast("Classe não encontrada na EBD. Escolha a classe na chamada.","error");}
+    var ex=(P.ebdCalls||[]).filter(function(c){return c.classId===cls&&c.date===dt;})[0];window.__ebdPreCls=cls||"";
+    try{A.ebdCall(ex?{getAttribute:function(k){return k==="data-id"?ex.id:null;}}:null);}catch(e){toast("Não foi possível abrir a chamada: "+e.message,"error");}window.__ebdPreCls="";},300);}
+function ebdRqStart(){var r=session&&session.rqEbd;if(!r||RQE.busy) return;var u=findUser(session.userId);
+  if(!u){ebdRqDenied("Para fazer a chamada pelo QR, entre com o seu cadastro de membro (QR da carteira ou CPF e senha).");return;}
+  function go(pin){RQE.busy=true;toast("Conferindo o seu acesso…");
+    gasRun("ebdRqEntrar",[r.t,u.id,pin],function(x){RQE.busy=false;
+      if(x&&x.ok){RQE.cred="rq:"+r.t+":"+u.id+":"+pin;r.c=x.cls||r.c;r.n=x.cn||r.n;r.exp=x.exp;r.at=Date.now();saveSession();
+        areaPull(function(ok){if(!ok){toast("Não foi possível carregar os dados da EBD. "+(AR.lastErr||""),"error");return;}try{render();}catch(e){}toast("📋 Chamada da classe "+(r.n||"")+".","success");ebdRqOpen(r.c);});return;}
+      if(x&&x.semPermissao){ebdRqDenied(x.msg);return;}
+      if(x&&x.venceu){ebdRqDenied(x.msg,true);return;}
+      if(x&&x.pin){PIN_MEM="";try{session.pinOk=false;saveSession();}catch(e){}toast(x.msg||"Senha incorreta.","error");pinAskDialog("📋 Chamada da EBD",go);return;}
+      toast((x&&x.msg)||"Não foi possível abrir a chamada.","error");},
+      function(e){RQE.busy=false;var m=String((e&&e.message)||e||"");toast(/n[ãa]o permitida|desconhecid|unknown|ebdRqEntrar/i.test(m)?"O servidor ainda está com o Codigo.gs antigo: cole o novo no Apps Script e atualize a implantação.":"Sem conexão com o servidor.","error");});}
+  if(PIN_MEM) go(PIN_MEM);else pinAskDialog("📋 Chamada da EBD"+(r.n?" — "+r.n:""),go);}
+(function(){
+  var _sc=syncCred;syncCred=function(){if(ebdRqActive()) return RQE.cred;return _sc.apply(this,arguments);};
+  var _as=areaSession;areaSession=function(){if(ebdRqActive()) return HAS_SERVER();return _as.apply(this,arguments);};
+  canEbdTools=function(){if(ebdRqActive()) return true;return _cetE.apply(this,arguments);};
+  var _ia=inlineAllowed;inlineAllowed=function(tab){if(tab==="ebd_aula"&&ebdRqActive()) return true;return _ia.apply(this,arguments);};
+  var _rdE=render;render=function(){
+    try{var m=rqEbdPending();if(m&&session&&session.identified&&!ui.welcomePreview&&!session.sim){try{sessionStorage.removeItem(RQ_K);sessionStorage.removeItem(RQM_K);}catch(e){}
+        if(_cetE()&&!session.rq) setTimeout(function(){ebdRqOpen(m.cls);},350);
+        else{session.rqEbd={t:m.tok,c:m.cls,n:m.cn,at:Date.now()};saveSession();setTimeout(ebdRqStart,350);}}
+      else if(session&&session.identified&&session.rqEbd&&!RQE.cred&&!RQE.resumed&&!ui.welcomePreview){RQE.resumed=true;var r0=session.rqEbd;
+        if((r0.exp&&r0.exp<Date.now())||(Date.now()-(r0.at||0)>12*3600000)){session.rqEbd=null;saveSession();}else setTimeout(ebdRqStart,900);}}catch(e){}
+    var r=_rdE.apply(this,arguments);
+    try{var b=document.querySelector("[data-rq-banner]"),m2=rqEbdPending();if(b&&m2&&!b.hasAttribute("data-ebd")){b.setAttribute("data-ebd","");b.style.background="#dbeafe";b.style.color="#1e3a8a";
+      b.innerHTML="📋 Chamada da EBD"+(m2.cn?" — "+esc(m2.cn):"")+"<br><span style='font-weight:500'>Para fazer a chamada, leia o <b>QR da sua carteira de membro</b> (botão abaixo) ou digite seu <b>CPF e senha</b>.</span><br><span style='font-weight:500;font-size:.85em'>Não tem cadastro ou acesso? Baixe o app ADALEX DIGITAL e solicite o acesso ao gestor "+esc(rqGestorNome())+".</span>";}}catch(e){}
+    return r;};})();
+
+/* ---- folha A4 do QR da classe ---- */
+function ebdDirTeam(){var dep=(state.departments||[]).filter(function(d){return d&&d.active!==false&&/escola\s+b[ií]blica|\bebd\b/i.test(String(d.name||""));})[0],L=[];
+  if(dep) (dep.team||[]).forEach(function(m){if(m&&m.name) L.push({name:m.name,role:m.role||"",photo:m.photo||""});});
+  if(!L.length){var c={};try{c=cardCfg();}catch(e){}if(c.superintendent) L.push({name:c.superintendent,role:"Superintendente",photo:""});if(c.secretary) L.push({name:c.secretary,role:"Secretário(a)",photo:""});}
+  L.forEach(function(m){if(!m.photo){var u=null;try{u=ebdTeacherUser(m.name);}catch(e){}if(u&&u.photo) m.photo=u.photo;}});return L.slice(0,8);}
+function ebdShortName(n){n=ebdNiceName(n);var p=n.split(/\s+/).filter(Boolean);if(p.length<=2) return n;var lw=p[p.length-1],sk=/^(d[aeo]s?|e)$/i;return p[0]+" "+(sk.test(lw)?p[p.length-2]:lw);}
+function ebdRqSheet(it){var W=1654,H=2339,ff="Inter,Segoe UI,Roboto,Arial,sans-serif",acc="#1e3a5f";try{acc=cardCfg().color||acc;}catch(e){}
+  var deep=hexMix(acc,"#000000",.45),light=hexMix(acc,"#ffffff",.88),team=ebdDirTeam();
+  var eLs="";try{eLs=imgSrc(cardLogo()||getPageLogo("ebd")||"");}catch(e){}var cLs=imgSrc(state.church.logoUrl||getPageLogo("home")||"");
+  return Promise.all([loadImg(eLs),loadImg(cLs)].concat(team.map(function(m){return loadImg(m.photo?imgSrc(m.photo):"");}))).then(function(I){
+    var eL=I[0],cL=I[1],ph=I.slice(2),cv=document.createElement("canvas");cv.width=W;cv.height=H;var g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);
+    /* cabeçalho */
+    var hg=g.createLinearGradient(0,0,W,440);hg.addColorStop(0,deep);hg.addColorStop(1,acc);g.fillStyle=hg;g.fillRect(0,0,W,440);
+    g.globalAlpha=.10;g.fillStyle="#fff";g.beginPath();g.arc(W-120,60,260,0,Math.PI*2);g.fill();g.beginPath();g.arc(90,420,200,0,Math.PI*2);g.fill();g.globalAlpha=1;
+    g.fillStyle="#fde68a";g.fillRect(0,440,W,12);
+    if(eL){var es=210,sc=es/Math.max(eL.width,eL.height),ew=eL.width*sc,eh=eL.height*sc;g.fillStyle="#fff";g.beginPath();g.arc(W/2,165,128,0,Math.PI*2);g.fill();g.drawImage(eL,W/2-ew/2,165-eh/2,ew,eh);}
+    g.textAlign="center";g.fillStyle="#fff";g.font="900 62px "+ff;g.fillText("ESCOLA BÍBLICA DOMINICAL",W/2,eL?355:220);
+    g.fillStyle=hexMix(acc,"#ffffff",.75);g.font="700 30px "+ff;g.fillText(String(state.church.name||"").slice(0,80),W/2,eL?405:280);
+    /* marca d'água */
+    if(cL){var lw=900,lh=lw*cL.height/cL.width;g.globalAlpha=.06;g.drawImage(cL,(W-lw)/2,1230-lh/2,lw,lh);g.globalAlpha=1;}
+    /* classe */
+    g.fillStyle=acc;g.font="800 38px "+ff;g.fillText("CHAMADA DA CLASSE",W/2,535);
+    var nm=String(it.cn||"Classe"),fs=112;g.fillStyle="#1c1917";g.font="900 "+fs+"px "+ff;while(fs>56&&g.measureText(nm).width>W-160){fs-=4;g.font="900 "+fs+"px "+ff;}g.fillText(nm,W/2,535+fs+10);
+    var y=535+fs+70;g.fillStyle="#57534e";g.font="500 31px "+ff;wrapLines(g,"Professor(a) ou secretário(a): escaneie com a câmera do celular, entre com o QR da sua carteira de membro ou CPF e senha, e faça a chamada desta classe.",W-260).slice(0,3).forEach(function(l){g.fillText(l.t,W/2,y);y+=42;});
+    /* QR principal */
+    var qs=780,qy=Math.max(y+10,840),qx=(W-qs)/2;g.save();g.shadowColor="rgba(0,0,0,.18)";g.shadowBlur=40;g.shadowOffsetY=12;g.fillStyle="#fff";rrect(g,qx-36,qy-36,qs+72,qs+72,40);g.fill();g.restore();
+    g.lineWidth=10;g.strokeStyle=acc;rrect(g,qx-36,qy-36,qs+72,qs+72,40);g.stroke();drawQr(g,rqEbdUrl(it),qx,qy,qs);
+    var vy=qy+qs+82;g.fillStyle="#78716c";g.font="600 25px "+ff;var ex=new Date(Number(it.exp)||0);g.fillText("QR válido até "+ex.toLocaleDateString("pt-BR"),W/2,vy);
+    /* QR menor: instalar o app */
+    var ss=210,sy=vy+28,bx=W/2-430,bw=860,bh=ss+40;g.fillStyle=light;rrect(g,bx,sy,bw,bh,28);g.fill();drawQr(g,appInstallUrl(),bx+20,sy+20,ss);
+    g.textAlign="left";g.fillStyle=deep;g.font="900 34px "+ff;g.fillText("📲 Baixe o app ADALEX DIGITAL",bx+ss+46,sy+72);g.fillStyle="#44403c";g.font="500 26px "+ff;
+    var ly=sy+118;wrapLines(g,"Escaneie este QR menor para instalar o app na tela do seu celular e liberar câmera e notificações.",bw-ss-80).slice(0,3).forEach(function(l){g.fillText(l.t,bx+ss+46,ly);ly+=36;});
+    /* rodapé: diretoria da EBD */
+    var fy=sy+bh+30;g.textAlign="center";if(fy<H-60){var fg=g.createLinearGradient(0,fy,0,H);fg.addColorStop(0,light);fg.addColorStop(1,hexMix(acc,"#ffffff",.78));g.fillStyle=fg;g.fillRect(0,fy,W,H-fy);g.fillStyle=acc;g.fillRect(0,fy,W,6);
+      g.fillStyle=deep;g.font="900 30px "+ff;g.fillText("DIRETORIA DA EBD",W/2,fy+52);
+      var n=team.length;if(n){var room=H-fy-80,cw=Math.min(240,(W-80)/n),rr=Math.max(34,Math.min(68,(room-110)/2,cw/2-14)),cx0=W/2-cw*n/2+cw/2,cy=fy+80+rr;
+        team.forEach(function(m,i){var cx=cx0+i*cw;g.save();g.beginPath();g.arc(cx,cy,rr,0,Math.PI*2);g.closePath();g.fillStyle=hexMix(acc,"#ffffff",.6);g.fill();g.clip();
+          if(ph[i]){var s=Math.max(2*rr/ph[i].width,2*rr/ph[i].height);g.drawImage(ph[i],cx-ph[i].width*s/2,cy-ph[i].height*s/2,ph[i].width*s,ph[i].height*s);}else{g.fillStyle=deep;g.font="900 "+Math.round(rr)+"px "+ff;g.textBaseline="middle";g.fillText(ebdNiceName(m.name).charAt(0),cx,cy+3);g.textBaseline="alphabetic";}
+          g.restore();g.lineWidth=5;g.strokeStyle=acc;g.beginPath();g.arc(cx,cy,rr+3,0,Math.PI*2);g.stroke();
+          var t=ebdShortName(m.name),f2=24;g.fillStyle="#1c1917";g.font="800 "+f2+"px "+ff;while(f2>15&&g.measureText(t).width>cw-12){f2--;g.font="800 "+f2+"px "+ff;}g.fillText(t,cx,cy+rr+34);
+          var ro=String(m.role||""),f3=21;g.fillStyle="#57534e";g.font="600 "+f3+"px "+ff;while(f3>13&&g.measureText(ro).width>cw-12){f3--;g.font="600 "+f3+"px "+ff;}g.fillText(ro,cx,cy+rr+62);});}}
+    return {url:cv.toDataURL("image/jpeg",.92),w:W,h:H};});}
+function ebdRqPdf(items,fname){if(!items.length) return;toast("Montando "+items.length+" folha(s)…");var pages=[];
+  return items.reduce(function(p,it){return p.then(function(){return ebdRqSheet(it).then(function(pg){pages.push(pg);});});},Promise.resolve()).then(function(){
+    var blob=pdfFromPages(pages),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fname||"qr-chamada-ebd.pdf";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1500);
+    toast("✅ PDF com "+pages.length+" folha(s) A4 baixado.","success");return pages;});}
+/* ---- quem gera: gestor, EBD/diretoria (mesmo de quem já usa as ferramentas da EBD) ---- */
+function ebdRqCanGen(){try{return !!(session&&session.identified&&!session.rqEbd&&!session.sim&&_cetE());}catch(e){return false;}}
+function ebdRqCred(cb){var pw=syncCred();if(pw) return cb(pw);
+  if(isPinSession()){var u=findUser(session.userId);if(!u) return cb(null);if(PIN_MEM) return cb({uid:u.id,pin:PIN_MEM});pinAskDialog("📋 QR da chamada",function(p){cb({uid:u.id,pin:p});});return;}
+  askPassword("🔒 QR da chamada","Digite a senha da EBD ou do gestor para gerar os QR.",function(p,dd){setSyncCred(p);dd._allowClose=true;dd.close();cb(p);});}
+function rqeLocal(){try{var L=JSON.parse(localStorage.getItem(RQE_LOCAL)||"[]");return Array.isArray(L)?L.filter(function(x){return x&&x.token;}):[];}catch(e){return [];}}
+function rqeLocalAdd(L){try{var o=rqeLocal().filter(function(x){return !L.some(function(y){return y.token===x.token;});});localStorage.setItem(RQE_LOCAL,JSON.stringify(L.concat(o).slice(0,120)));}catch(e){}}
+function ebdRqHours(v){var now=new Date(),end;if(v==="q"){var q=quarterRange(ebdQKey());end=new Date(q.to+"T23:59:59");}else if(v==="y") end=new Date(now.getFullYear(),11,31,23,59,59);else end=new Date(now.getTime()+Number(v)*86400000);return Math.max(1,Math.ceil((end-now)/3600000));}
+A.ebdRqSheets=function(){if(!ebdRqCanGen()){toast("Somente a EBD ou o gestor geram os QR da chamada.","error");return;}if(!HAS_SERVER()){toast("O servidor da igreja não está ligado.","error");return;}
+  var C=(priv().ebdClasses||[]).filter(classActive).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.08rem;padding-right:2.4rem">🖨️ QR da chamada por classe</div><p class="help" style="margin:0">Uma folha A4 por classe: logo da EBD, nome da classe, QR da chamada, QR menor para instalar o app e a diretoria da EBD no rodapé. Quem escanear entra com o QR da carteira ou CPF e senha e vai direto para a chamada da classe (só quem está autorizado).</p>'+
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-rqe-all style="width:auto">Marcar todas</button><button type="button" class="btn-soft btn-sm" data-rqe-none style="width:auto">Desmarcar</button></div><div style="display:grid;gap:.3rem;max-height:34vh;overflow:auto">'+
+    (C.length?C.map(function(c){return '<label class="vp-chip on" style="justify-content:flex-start"><input type="checkbox" data-rqe-c="'+esc(c.id)+'" checked> '+esc(c.name)+"</label>";}).join(""):'<p class="help" style="margin:0">Nenhuma classe ativa.</p>')+'</div>'+
+    '<label class="lbl" for="rqe_v">Vale até</label><select class="fld" id="rqe_v"><option value="q">O fim do trimestre</option><option value="y">O fim do ano</option><option value="30">30 dias</option><option value="7">7 dias</option></select>'+
+    '<button class="btn-main" data-rqe-go>🖨️ Gerar QR e PDF</button>'+(pmGestor()?'<button class="btn-soft btn-sm" data-act="ebdRqCfg">⚙️ Quem pode fazer a chamada pelo QR</button>':"")+'<div data-rqe-list></div></div>',function(d){
+    d.addEventListener("change",function(e){var l=e.target.closest("label");if(l&&e.target.matches("[data-rqe-c]")) l.classList.toggle("on",e.target.checked);});
+    d.querySelector("[data-rqe-all]").addEventListener("click",function(){d.querySelectorAll("[data-rqe-c]").forEach(function(i){i.checked=true;i.closest("label").classList.add("on");});});
+    d.querySelector("[data-rqe-none]").addEventListener("click",function(){d.querySelectorAll("[data-rqe-c]").forEach(function(i){i.checked=false;i.closest("label").classList.remove("on");});});
+    var lst=d.querySelector("[data-rqe-list]");
+    function paint(){var L=(RQE.items||[]).slice();rqeLocal().forEach(function(x){if(!L.some(function(y){return y.token===x.token;})) L.push(x);});L.sort(function(a,b){return (b.at||0)-(a.at||0);});
+      lst.innerHTML=(RQE.err?'<p class="help" style="margin:0;color:#b45309">'+esc(RQE.err)+"</p>":"")+(L.length?'<b style="font-size:.9rem">QR já gerados</b><div style="display:grid;gap:.3rem;margin-top:.3rem">'+L.slice(0,60).map(function(x){var ok=(x.valido!==false)&&Number(x.exp)>Date.now();
+        return '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;padding:.4rem .5rem;border:1px solid #d6d3d1;border-radius:10px;background:'+(ok?"#fff":"#f5f5f4;opacity:.75")+'"><span style="flex:1;min-width:11rem;font-size:.84rem;line-height:1.35"><b>'+esc(x.cn||"Classe")+"</b><br>👤 "+esc(x.by||"—")+" • "+esc(x.at?rqFmt(x.at):"—")+(ok?" • vale até ":" • venceu em ")+esc(rqFmt(x.exp))+"</span>"+(ok?'<button type="button" class="btn-soft btn-sm" data-rqe-re="'+esc(x.token)+'" style="width:auto">🖨️ Imprimir de novo</button>':'<span class="help" style="margin:0;font-weight:700">⌛ Vencido</span>')+"</div>";}).join("")+"</div>":"");}
+    function all(){var L=(RQE.items||[]).slice();rqeLocal().forEach(function(x){if(!L.some(function(y){return y.token===x.token;})) L.push(x);});return L;}
+    paint();
+    ebdRqCred(function(cred){if(!cred) return;gasRun("recQrListar",[cred,"ebd"],function(r){if(r&&r.ok){RQE.items=r.items||[];RQE.err="";}else RQE.err=(r&&r.msg)||"";paint();},function(e){var m=String((e&&e.message)||e||"");RQE.err=/n[ãa]o permitida|desconhecid|unknown/i.test(m)?"Cole o Codigo.gs novo no Apps Script para ver todos os QR gerados.":"";paint();});});
+    lst.addEventListener("click",function(e){var b=e.target.closest("[data-rqe-re]");if(!b) return;var it=all().filter(function(x){return x.token===b.getAttribute("data-rqe-re");})[0];if(it) ebdRqPdf([it],"qr-chamada-"+String(it.cn||"classe").replace(/[^\w]+/g,"-")+".pdf");});
+    d.querySelector("[data-rqe-go]").addEventListener("click",function(){var b=this,ids=[].slice.call(d.querySelectorAll("[data-rqe-c]:checked")).map(function(i){return i.getAttribute("data-rqe-c");});
+      if(!ids.length){toast("Marque pelo menos uma classe.","error");return;}
+      var cls=C.filter(function(c){return ids.indexOf(c.id)>=0;}).map(function(c){return {id:c.id,name:c.name};}),h=ebdRqHours(d.querySelector("#rqe_v").value);busy(b,true,"Gerando…");
+      ebdRqCred(function(cred){if(!cred){busy(b,false,"🖨️ Gerar QR e PDF");return;}
+        gasRun("recQrCriar",[cred,h,"ebd",cls],function(r){busy(b,false,"🖨️ Gerar QR e PDF");
+          if(!r||!r.ok||!r.items){if(r&&r.senha){try{if(cred&&cred.pin){PIN_MEM="";session.pinOk=false;saveSession();}else setSyncCred("");}catch(e){}}toast((r&&r.msg)||"Não foi possível gerar os QR. Confira se o Codigo.gs novo foi colado no Apps Script.","error");return;}
+          var its=r.items.map(function(x){return {token:x.token,exp:x.exp,cls:x.cls,cn:x.cn,by:x.by,at:Date.now(),valido:true};});rqeLocalAdd(its);RQE.items=(RQE.items||[]).concat(its);paint();
+          ebdRqPdf(its,its.length===1?"qr-chamada-"+String(its[0].cn||"classe").replace(/[^\w]+/g,"-")+".pdf":"qr-chamada-ebd-classes.pdf");},
+          function(e){busy(b,false,"🖨️ Gerar QR e PDF");var m=String((e&&e.message)||e||"");toast(/n[ãa]o permitida|desconhecid|unknown|recQrCriar/i.test(m)?"O servidor ainda está com o Codigo.gs antigo: cole o novo no Apps Script e atualize a implantação.":"Sem conexão com o servidor.","error");});});});});};
+/* gestor escolhe quem mais pode fazer a chamada pelo QR (além de professores da classe, diretoria da EBD e perfil EBD) */
+A.ebdRqCfg=function(){if(!pmGestor()) return;var c=state.church,sel={};(c.ebdRqUsers||[]).forEach(function(id){sel[id]=1;});
+  var L=(state.users||[]).filter(function(u){return u&&u.id&&!isInactive(u)&&!isUnder12(u);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⚙️ Quem pode fazer a chamada pelo QR</div><p class="help" style="margin:0">Já podem, sem marcar: o gestor, o perfil EBD/Diretoria, a equipe do departamento da EBD e os professores da classe. Marque outras pessoas (ex.: secretários de classe):</p><input class="fld" data-rqc-q placeholder="Procurar pelo nome"><div data-rqc-list style="display:grid;gap:.3rem;max-height:45vh;overflow:auto">'+
+    L.map(function(u){return '<label class="vp-chip'+(sel[u.id]?" on":"")+'" data-n="'+esc(plain(u.name||""))+'" style="justify-content:flex-start"><input type="checkbox" data-rqc-u="'+esc(u.id)+'"'+(sel[u.id]?" checked":"")+"> "+esc(u.name||"")+"</label>";}).join("")+'</div><label class="lbl" for="rqc_g">Nome do gestor no aviso de “sem permissão”</label><input class="fld" id="rqc_g" value="'+esc(rqGestorNome())+'"><button class="btn-main" data-rqc-save>Salvar</button><p class="help" style="margin:0">Depois de salvar, use “Publicar para todos” para valer no servidor.</p></div>',function(d){
+    d.querySelector("[data-rqc-q]").addEventListener("input",function(){var q=plain(this.value||"");d.querySelectorAll("[data-rqc-list] label").forEach(function(l){l.style.display=!q||l.getAttribute("data-n").indexOf(q)>=0?"":"none";});});
+    d.addEventListener("change",function(e){var l=e.target.closest("label");if(l&&e.target.matches("[data-rqc-u]")) l.classList.toggle("on",e.target.checked);});
+    d.querySelector("[data-rqc-save]").addEventListener("click",function(){c.ebdRqUsers=[].slice.call(d.querySelectorAll("[data-rqc-u]:checked")).map(function(i){return i.getAttribute("data-rqc-u");});var g=d.querySelector("#rqc_g").value.trim();if(g) c.rqGestorNome=g;save();d._allowClose=true;d.close();toast("✅ Salvo.","success");});});};
+/* botão na janela "Chamada, ofertas e relatórios" */
+(function(){var _t=tabEbdAula;tabEbdAula=function(){var h=_t.apply(this,arguments);if(!ebdRqCanGen()) return h;
+  var card='<div class="card" style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.7rem;border-left:5px solid #1d4ed8"><b style="flex:1;min-width:12rem">🖨️ QR da chamada por classe <span class="help" style="margin:0;font-weight:500">— folha A4 para fixar na sala; quem é autorizado escaneia e faz a chamada</span></b><button class="btn-main btn-sm" data-act="ebdRqSheets" style="width:auto">Gerar QR das classes</button></div>';
+  var i=h.indexOf('<div class="card" style="display:grid;grid-template-columns');return i>=0?h.slice(0,i)+card+h.slice(i):h+card;};})();
+
+
+/* ===== v10.43 — Avisos lidos, pedidos de oração lidos e visitantes apresentados saem da lista e vão para o histórico (data e culto) ===== */
+var AH_K="adalex_av_hist",AH={items:null,at:0,busy:false,err:""};
+function ahLocal(){try{var L=JSON.parse(localStorage.getItem(AH_K)||"[]");return Array.isArray(L)?L.filter(function(x){return x&&x.k;}):[];}catch(e){return [];}}
+function ahLocalSet(L){try{localStorage.setItem(AH_K,JSON.stringify(L.slice(0,800)));}catch(e){}}
+function ahAll(){var L=ahLocal().slice(),m={};L.forEach(function(x){m[x.k]=1;});(AH.items||[]).forEach(function(x){if(x&&x.k&&!m[x.k]){m[x.k]=1;L.push(x);}});return L.filter(function(x){return !x._del;}).sort(function(a,b){return (b.at||0)-(a.at||0);});}
+function ahHidden(tipo,id){var k=tipo+":"+id;return ahAll().some(function(x){return x.k===k;});}
+function ahCultoGuess(){var d=new Date(),w=d.getDay();if(w===0) return d.getHours()<14?"Domingo de manhã":"Domingo à noite";return "Culto de "+["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"][w];}
+function ahCulto(){try{var o=JSON.parse(localStorage.getItem("adalex_av_culto")||"{}");if(o.d===todayISO()&&o.c) return o.c;}catch(e){}return ahCultoGuess();}
+function ahSetCulto(c){try{localStorage.setItem("adalex_av_culto",JSON.stringify({d:todayISO(),c:c}));}catch(e){}}
+function ahPush(it,undo){if(!HAS_SERVER()) return;visCred(function(pw){if(!pw) return;gasRun("apresentadoMarcar",[pw,it,!!undo],function(r){if(r&&r.ok){var L=ahLocal();L.forEach(function(x){if(x.k===it.k) delete x._pend;});if(undo) L=L.filter(function(x){return x.k!==it.k;});ahLocalSet(L);}},function(){});});}
+function ahAdd(tipo,id,titulo,texto){var u=null;try{u=sessionUser();}catch(e){}var it={k:tipo+":"+id,tipo:tipo,id:id,titulo:String(titulo||"").slice(0,200),texto:String(texto||"").slice(0,1500),at:Date.now(),data:todayISO(),culto:ahCulto(),by:(u&&u.name)||"",_pend:1};
+  var L=ahLocal().filter(function(x){return x.k!==it.k;});L.unshift(it);ahLocalSet(L);ahPush(it,false);
+  toast((tipo==="visitante"?"🎤 Apresentado(a)":"✅ Lido")+" — foi para o histórico ("+it.culto+").","success");}
+function ahUndo(k){var x=ahAll().filter(function(y){return y.k===k;})[0];if(!x) return;var L=ahLocal().filter(function(y){return y.k!==k;});L.unshift(Object.assign({},x,{_del:1}));ahLocalSet(L);AH.items=(AH.items||[]).filter(function(y){return y.k!==k;});ahPush(x,true);
+  try{if(ui.avRead) delete ui.avRead[x.id];if(x.tipo==="visitante"){var D=visDone();delete D[x.id];localStorage.setItem("adalex_vis_done",JSON.stringify(D));}}catch(e){}
+  setTimeout(function(){var L2=ahLocal().filter(function(y){return !(y.k===k&&y._del);});ahLocalSet(L2);},15000);}
+function ahFetch(force){if(!HAS_SERVER()||AH.busy) return;if(!force&&AH.at&&Date.now()-AH.at<20000) return;AH.busy=true;
+  visCred(function(pw){if(!pw){AH.busy=false;return;}gasRun("apresentadosListar",[pw,0],function(r){AH.busy=false;AH.at=Date.now();if(r&&r.ok){AH.items=r.items||[];AH.err="";
+      /* reenvia o que ficou pendente neste aparelho */
+      ahLocal().forEach(function(x){if(x._pend&&!x._del) ahPush(x,false);});
+      var L=ahLocal().filter(function(x){return x._pend||x._del||!AH.items.some(function(y){return y.k===x.k;})?true:false;});ahLocalSet(L);}else AH.err=(r&&r.msg)||"";
+      if(ui.page==="apresentacao") try{if(!userBusyEditing||!userBusyEditing()) render();}catch(e){render();}},
+    function(e){AH.busy=false;AH.at=Date.now();var m=String((e&&e.message)||e||"");AH.err=/n[ãa]o permitida|desconhecid|unknown|apresentados/i.test(m)?"O histórico de todos aparece depois de colar o Codigo.gs novo no Apps Script. Por enquanto, só o deste aparelho.":"";});});}
+/* tirar da lista o que já foi lido/apresentado */
+(function(){
+  var _avN=avNotices;
+  var _aa=avAvisosHtml;avAvisosHtml=function(){var o=avNotices;avNotices=function(){return _avN.apply(this,arguments).filter(function(n){return !ahHidden("aviso",n.id);});};try{return _aa.apply(this,arguments);}finally{avNotices=o;}};
+  var _ao=avOracaoHtml;avOracaoHtml=function(){var o=orList;orList=function(){return o.apply(this,arguments).filter(function(s){return !ahHidden("oracao",s.id);});};try{return _ao.apply(this,arguments);}finally{orList=o;}};
+  var _vlc=visListCard;visListCard=function(L,date,rec){if(!rec) L=(L||[]).filter(function(x){return !ahHidden("visitante",x.id);});return _vlc.call(this,L,date,rec);};
+})();
+/* marcar = vai para o histórico */
+document.addEventListener("change",function(e){var t=e.target;if(!t||!t.matches||!t.checked) return;
+  try{if(t.matches("[data-av-read]")){var id=t.getAttribute("data-av-read"),n=_ahFindN(id);if(n){ahAdd("aviso",id,n.title||"Aviso",n.content||"");return;}var s=(orList()||[]).filter(function(x){return x.id===id;})[0];if(s) ahAdd("oracao",id,s.name||"Anônimo",s.message||"");return;}
+    if(t.matches("[data-vis-done]")){var vid=t.getAttribute("data-vis-done"),v=visMerge(visDate()).filter(function(x){return x.id===vid;})[0];if(v) ahAdd("visitante",vid,v.nome||"Visitante",[v.temIgreja==="sim"&&v.igreja?"Igreja: "+v.igreja:"",v.cargo||"",v.acompanhantes?"Acompanhantes: "+v.acompanhantes:"",v.culto?"Cadastrado para: "+v.culto:""].filter(Boolean).join(" • "));}}catch(x){}},true);
+function _ahFindN(id){try{return (state.notices||[]).filter(function(n){return n&&n.id===id;})[0]||null;}catch(e){return null;}}
+/* barra do culto + botão do histórico, e a tela do histórico */
+function ahBarHtml(){return '<div class="card" data-ah-bar style="display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;padding:.55rem .7rem;border-left:5px solid #7c3aed"><label class="lbl" for="ah_culto" style="margin:0">⛪ Culto de hoje</label><input class="fld" id="ah_culto" data-ah-culto list="ah_cul" value="'+esc(ahCulto())+'" style="flex:1;min-width:10rem"><datalist id="ah_cul"><option value="Domingo de manhã"><option value="Domingo à noite"><option value="Culto de oração"><option value="Culto de ensino"><option value="Santa Ceia"><option value="Evento especial"></datalist>'+(ui.avMode==="historico"?"":'<button class="btn-soft btn-sm" data-act="avMode" data-m="historico" style="width:auto">📜 Histórico</button>')+"</div>";}
+function avHistHtml(){ahFetch(false);var L=ahAll(),f=ui.ahF||"",T={aviso:"📢 Aviso",oracao:"🙏 Pedido de oração",visitante:"🎤 Visitante"};if(f) L=L.filter(function(x){return x.tipo===f;});
+  var chip=function(k,t){return '<button type="button" class="vp-chip'+(f===k?" on":"")+'" data-act="ahF" data-k="'+k+'" style="cursor:pointer">'+t+"</button>";};
+  var h='<div class="card" style="display:grid;gap:.45rem;background:linear-gradient(90deg,#f5f3ff,#fff)"><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><div style="font-weight:900;font-size:1.15rem;flex:1;min-width:12rem">📜 Histórico do que foi lido e apresentado</div>'+avBack()+'<button class="btn-soft btn-sm" data-act="ahRefresh" style="width:auto">🔄 Atualizar</button></div><p class="help" style="margin:0">Avisos lidos, pedidos de oração lidos e visitantes apresentados, com a data e o culto. Tocou por engano? Use “↩️ Voltar para a lista”.</p>'+
+    (AH.err?'<p class="help" style="margin:0;color:#b45309">'+esc(AH.err)+"</p>":"")+'<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+chip("","Todos")+chip("aviso","📢 Avisos")+chip("oracao","🙏 Pedidos")+chip("visitante","🎤 Visitantes")+"</div></div>";
+  if(!L.length) h+='<div class="card"><p class="help" style="margin:0">'+(AH.busy?"Carregando…":"Nada no histórico ainda.")+"</p></div>";
+  var last="";L.slice(0,400).forEach(function(x){var g=(x.data?fmtISO(x.data):"")+" • "+(x.culto||"Culto");if(g!==last){last=g;h+='<div style="font-weight:900;font-size:1rem;margin-top:.35rem;color:#5b21b6">🗓️ '+esc(g)+"</div>";}
+    h+='<div class="card" style="display:grid;gap:.25rem;padding:.7rem .8rem;border-left:5px solid #a78bfa"><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><span class="help" style="margin:0;font-weight:700">'+(T[x.tipo]||x.tipo)+'</span><b style="flex:1;min-width:8rem">'+esc(x.titulo||"")+'</b><button type="button" class="btn-soft btn-sm" data-ah-undo="'+esc(x.k)+'" style="width:auto">↩️ Voltar para a lista</button></div>'+(x.texto?'<div style="white-space:pre-wrap;line-height:1.4">'+esc(x.texto)+"</div>":"")+'<div class="help" style="margin:0">'+(x.tipo==="visitante"?"Apresentado":"Lido")+" em "+esc(rqFmt(x.at))+(x.by?" por "+esc(x.by):"")+(x._pend&&HAS_SERVER()?" • ⏳ enviando":"")+"</div></div>";});
+  return visSection(h);}
+A.ahF=function(el){ui.ahF=el.getAttribute("data-k")||"";render();};
+A.ahRefresh=function(){ahFetch(true);toast("Atualizando…");};
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-ah-undo]");if(!b) return;var k=b.getAttribute("data-ah-undo");openConfirm("Voltar este item para a lista?",function(){ahUndo(k);render();toast("Voltou para a lista.","success");});});
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.matches&&t.matches("[data-ah-culto]")){var v=t.value.trim();if(v){ahSetCulto(v);toast("Culto de hoje: "+v);}}});
+(function(){var _hh=homeHtml;homeHtml=function(){if(ui.page==="apresentacao"&&visPageOk("apresentacao")&&ui.avMode==="historico") return avHistHtml();return _hh.apply(this,arguments);};
+  var _rd=render;render=function(){var r=_rd.apply(this,arguments);try{if(ui.page==="apresentacao"&&visPageOk("apresentacao")&&!ui.welcomePreview){var root=document.getElementById("appRoot"),sec=root&&root.querySelector("section");
+      if(sec&&!sec.querySelector("[data-ah-bar]")){var t=document.createElement("div");t.innerHTML=ahBarHtml();var first=sec.querySelector(".card");if(first&&first.parentNode) first.parentNode.insertBefore(t.firstChild,first.nextSibling);else sec.insertBefore(t.firstChild,sec.firstChild);}
+      if(ui.avMode) ahFetch(false);}}catch(e){}return r;};})();
 
 
 setupPwa();
