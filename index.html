@@ -15762,7 +15762,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.40";var APP_BUILD=1796839729126;
+var APP_VERSION="10.41";var APP_BUILD=1796839915818;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16943,6 +16943,29 @@ function hsClean(){try{if(String(ui.page||"home")!=="home"||!ui.homeSec) return;
   /* só o que vem antes da barra "‹ Início" (o conteúdo aberto fica intacto) */
   sec.querySelectorAll(sel).forEach(function(el){var x=el;while(x&&x.parentNode&&x.parentNode!==sec) x=x.parentNode;if(x&&x!==bk&&x.parentNode===sec&&(x.compareDocumentPosition(bk)&Node.DOCUMENT_POSITION_FOLLOWING)) x.remove();});}catch(e){}}
 (function(){var _rdH=render;render=function(){var r=_rdH.apply(this,arguments);hsClean();setTimeout(hsClean,0);return r;};})();
+
+
+/* ===== v10.41 — lista dos QR da Recepção válidos (reutilizar), com quem gerou e data/hora ===== */
+var RQL={items:null,at:0,busy:false,err:""},RQ_LOCAL="adalex_rq_local";
+function rqLocal(){try{var L=JSON.parse(localStorage.getItem(RQ_LOCAL)||"[]");return (Array.isArray(L)?L:[]).filter(function(x){return x&&x.token;});}catch(e){return [];}}
+function rqLocalAdd(o){try{var L=rqLocal().filter(function(x){return x.token!==o.token;});L.unshift(o);localStorage.setItem(RQ_LOCAL,JSON.stringify(L.slice(0,60)));}catch(e){}}
+(function(){var _rs=rqShow;rqShow=function(tok,exp){if(tok&&!(RQL.items&&RQL.items.some(function(x){return x.token===tok;}))&&!rqLocal().some(function(x){return x.token===tok;})){var u=sessionUser&&sessionUser(),o={token:tok,exp:exp,by:(u&&u.name)||(isMasterSession()?"Administrador":""),at:Date.now()};rqLocalAdd(o);if(RQL.items) RQL.items.unshift(o);setTimeout(rqListRefresh,200);}return _rs.apply(this,arguments);};})();
+function rqFmt(t){var d=new Date(Number(t)||0);return d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});}
+function rqListHtml(){var L=(RQL.items||[]).slice(),m={};rqLocal().forEach(function(x){if(!L.some(function(y){return y.token===x.token;})) L.push(x);});
+  L=L.filter(function(x){if(m[x.token]) return false;m[x.token]=1;return true;}).sort(function(a,b){return (b.at||0)-(a.at||0);});
+  var h='<div data-rq-list style="display:grid;gap:.35rem;width:100%">';
+  if(RQL.err) h+='<p class="help" style="margin:0;color:#b45309">'+esc(RQL.err)+"</p>";
+  if(!L.length) h+='<p class="help" style="margin:0">'+(RQL.busy?"Carregando os QR gerados…":"Nenhum QR gerado ainda. Toque em “Gerar QR”.")+"</p>";
+  else h+='<b style="font-size:.9rem">QR gerados (os válidos podem ser mostrados de novo)</b>'+L.map(function(x){var ok=(x.valido!==false)&&Number(x.exp)>Date.now();return '<div style="display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;padding:.45rem .55rem;border:1px solid #d6d3d1;border-radius:10px;background:'+(ok?"#fff":"#f5f5f4;opacity:.75")+'"><span style="flex:1;min-width:12rem;font-size:.86rem;line-height:1.35">👤 <b>'+esc(x.by||"—")+"</b><br>Gerado em "+esc(x.at?rqFmt(x.at):"—")+(ok?" • vale até ":" • venceu em ")+esc(rqFmt(x.exp))+"</span>"+(ok?'<button class="btn-soft btn-sm" data-act="rqReuse" data-t="'+esc(x.token)+'" data-e="'+esc(String(x.exp))+'" style="width:auto">📲 Mostrar QR</button>':'<span class="help" style="margin:0;font-weight:700">⌛ Vencido</span>')+"</div>";}).join("");
+  return h+"</div>";}
+function rqListPaint(){var c=document.querySelector("[data-rq-card]");if(!c) return;var old=c.querySelector("[data-rq-list]"),t=document.createElement("div");t.innerHTML=rqListHtml();if(old) old.replaceWith(t.firstChild);else c.appendChild(t.firstChild);}
+function rqListRefresh(force){if(!HAS_SERVER()||RQL.busy) return rqListPaint();if(!force&&RQL.at&&Date.now()-RQL.at<30000) return rqListPaint();RQL.busy=true;rqListPaint();
+  var cred=null;if(isMasterSession()||syncCred()) cred=syncCred();else if(isPinSession()&&PIN_MEM){var u=findUser(session.userId);if(u) cred={uid:u.id,pin:PIN_MEM};}
+  if(!cred){RQL.busy=false;RQL.at=Date.now();RQL.err="";rqListPaint();return;}
+  gasRun("recQrListar",[cred],function(r){RQL.busy=false;RQL.at=Date.now();if(r&&r.ok){RQL.items=r.items||[];RQL.err="";}else RQL.err=(r&&r.msg)||"";rqListPaint();},
+    function(e){RQL.busy=false;RQL.at=Date.now();var m=String((e&&e.message)||e||"");RQL.err=/n[ãa]o permitida|desconhecid|unknown|recQrListar/i.test(m)?"Para ver o histórico de todos, cole o Codigo.gs novo no Apps Script. Abaixo, os gerados neste aparelho.":"";rqListPaint();});}
+A.rqReuse=function(el){rqShow(el.getAttribute("data-t"),Number(el.getAttribute("data-e")));};
+(function(){var _rdL=render;render=function(){var r=_rdL.apply(this,arguments);try{var c=document.querySelector("[data-rq-card]");if(c&&!c.querySelector("[data-rq-list]")&&String(ui.page||"")==="recepcao"){c.style.flexWrap="wrap";rqListRefresh(false);}}catch(e){}return r;};})();
 
 
 setupPwa();
