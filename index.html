@@ -6308,8 +6308,9 @@ A.ebdBoletim=function(el){var id=el.getAttribute("data-id"),e=priv().ebdEnroll.f
 function contribTypes(){var P=priv();if(!P.contribTypes||!P.contribTypes.length) P.contribTypes=["Dízimo","Oferta","Oferta missionária","Voto","Construção"];return P.contribTypes;}
 function contribs(){var P=priv();P.contribs=P.contribs||[];return P.contribs;}
 function nextEnvelope(){var m=0;priv().tithers.forEach(function(t){var n=parseInt(String(t.envelope||"").replace(/\D/g,""),10);if(n>m) m=n;});return String(m+1).padStart(3,"0");}
-function titherQrPayload(t){var u=t.userId?findUser(t.userId):null;return ["ADXDIZ",t.id,t.envelope||"",String(t.name||"").replace(/\|/g," "),u&&u.memberCode?u.memberCode:""].join("|");}
-function parseTitherQr(s){var p=String(s||"").trim().split("|");if(p[0]!=="ADXDIZ"||!p[1]) return null;return {id:p[1],env:p[2]||"",name:p[3]||""};}
+function titherQrPayload(t){return location.origin+location.pathname+"?dz="+encodeURIComponent(t.id)+"&de="+encodeURIComponent(t.envelope||"");}
+function titherQrPayloadOld(t){var u=t.userId?findUser(t.userId):null;return ["ADXDIZ",t.id,t.envelope||"",String(t.name||"").replace(/\|/g," "),u&&u.memberCode?u.memberCode:""].join("|");}
+function parseTitherQr(s){var mu=String(s||"").match(/[?&]dz=([^&#\s]+)(?:&de=([^&#\s]*))?/);if(mu) return {id:decodeURIComponent(mu[1]),env:decodeURIComponent(mu[2]||""),name:""};var p=String(s||"").trim().split("|");if(p[0]!=="ADXDIZ"||!p[1]) return null;return {id:p[1],env:p[2]||"",name:p[3]||""};}
 function findTitherFromQr(q){var L=priv().tithers;return L.filter(function(t){return t.id===q.id;})[0]||L.filter(function(t){return q.name&&t.name===q.name;})[0]||L.filter(function(t){return q.env&&String(t.envelope)===q.env;})[0]||null;}
 function titherFormHtml(t){
   return '<div class="safe-grid-sm"><div style="grid-column:1/-1"><label class="lbl" for="tf_name">Membro</label><input class="fld" id="tf_name" list="tf_members" value="'+esc(t.name||"")+'" placeholder="Digite ou escolha o nome">'+memberDatalist("tf_members")+'</div>'+
@@ -6390,7 +6391,7 @@ function openContribForm(t,after){
     '<div class="card" style="padding:.6rem .7rem;display:flex;gap:.6rem;align-items:center">'+avatar((findUser(t.userId)||{}).photo,t.name,42)+'<div><b>'+esc(t.name)+'</b><div class="help" style="margin:0">Envelope nº '+esc(t.envelope||"—")+'</div></div></div>'+
     '<div class="safe-grid-sm"><div><label class="lbl" for="cf_date">Data</label><input class="fld" type="date" id="cf_date" value="'+todayISO()+'"></div>'+
     '<div><label class="lbl" for="cf_val">Valor (R$)</label><input class="fld" id="cf_val" inputmode="decimal" placeholder="0,00" style="font-size:1.2rem;font-weight:800"></div>'+
-    '<div style="grid-column:1/-1"><label class="lbl" for="cf_type">Tipo de contribuição</label><div style="display:flex;gap:.35rem"><select class="fld" id="cf_type" style="flex:1">'+catOptionsHtml("in","")+'</select><button type="button" class="btn-soft btn-sm" data-cf-edit>✏️</button></div></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="cf_type">Tipo de contribuição</label><div style="display:flex;gap:.35rem"><select class="fld" id="cf_type" style="flex:1"><option value="">— Escolha o tipo de entrada —</option>'+catOptionsHtml("in","")+'</select><button type="button" class="btn-soft btn-sm" data-cf-edit>✏️</button></div></div>'+
     '<div style="grid-column:1/-1;display:none" data-cf-ed><label class="lbl" for="cf_types">Tipos (um por linha)</label><textarea class="fld" id="cf_types" rows="5">'+esc(contribTypes().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-cf-savetypes style="margin-top:.3rem">Salvar lista</button></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="cf_pay">Forma de recebimento</label><select class="fld" id="cf_pay"><option>Dinheiro (envelope)</option><option>Pix</option><option>Cartão</option><option>Transferência</option><option>Outro</option></select></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="cf_note">Observação (opcional)</label><input class="fld" id="cf_note"></div></div>'+
@@ -6401,7 +6402,7 @@ function openContribForm(t,after){
     d.querySelector("[data-cf-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cf_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cf_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cf-ed]").style.display="none";toast("Tipos salvos.","success");});
     d.querySelector("[data-cf-save]").addEventListener("click",function(){
       var raw=d.querySelector("#cf_val").value.trim().replace(/^R\$\s*/i,""),n=/,/.test(raw)?offNum(raw):(parseFloat(raw)||0),dt=d.querySelector("#cf_date").value;
-      if(!dt){toast("Informe a data.","error");return;}if(!(n>0)){toast("Informe o valor.","error");return;}
+      if(!dt){toast("Informe a data.","error");return;}if(!d.querySelector("#cf_type").value){toast("Escolha o tipo de entrada.","error");return;}if(!(n>0)){toast("Informe o valor.","error");return;}
       var PP=priv();PP.contribSeq=Math.max(Number(PP.contribSeq)||0,contribs().reduce(function(m,x){return Math.max(m,Number(x.num)||0);},0))+1;
       var c={id:"ct"+Date.now(),num:PP.contribSeq,titherId:t.id,name:t.name,envelope:t.envelope||"",date:dt,value:Math.round(n*100)/100,type:d.querySelector("#cf_type").value,pay:d.querySelector("#cf_pay").value,note:d.querySelector("#cf_note").value.trim(),at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};
       contribs().push(c);privTouch();d._allowClose=true;d.close();render();
@@ -6420,7 +6421,7 @@ A.tiScan=function(){
     return {ok:true,name:t.name,photo:u&&u.photo?imgSrc(u.photo):"",msg:"Envelope nº "+(t.envelope||"—")+" — toque OK para lançar"};
   });
   if(sd) sd.addEventListener("close",function(){if(!found) return;var t=found;found=null;setTimeout(function(){openContribForm(t,function(){
-    openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">✅</div><div style="font-weight:900">Lançamento salvo</div><div style="display:grid;gap:.45rem"><button class="btn-main" data-nx>📷 Ler o próximo envelope</button><button class="btn-soft" data-close>Sair</button></div></div>',function(d3){d3.querySelector("[data-nx]").addEventListener("click",function(){d3.close();A.tiScan();});});
+    collectNextDlg();
   });},250);});
 };
 A.contribDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir este lançamento?",function(){priv().contribs=contribs().filter(function(c){return c.id!==id;});privTouch();render();});};
@@ -6776,7 +6777,7 @@ function memberFromCode(code){
   var s=String(code||"").trim();if(!s) return null;var p=s.split("|");
   if(p[0]==="ADXMEM") return findUser(p[1])||state.users.filter(function(u){return p[3]&&u.name===p[3];})[0]||null;
   if(p[0]==="ADXEBD"){var e=findEnrollFromQr(parseQrPayload(s)||{});return e&&e.userId?findUser(e.userId):(e?state.users.filter(function(u){return u.name===e.name;})[0]||null:null);}
-  if(p[0]==="ADXDIZ"){var t=findTitherFromQr(parseTitherQr(s)||{});return t&&t.userId?findUser(t.userId):null;}
+  if(p[0]==="ADXDIZ"||/[?&]dz=/.test(s)){var t=findTitherFromQr(parseTitherQr(s)||{});return t&&t.userId?findUser(t.userId):null;}
   var dig=s.replace(/\D/g,"");
   if(dig&&dig.length===s.replace(/[\s.\-\/]/g,"").length){
     var byCode=state.users.filter(function(u){var c=String(u.memberCode||"").replace(/\D/g,"");return c&&(c===dig||parseInt(c,10)===parseInt(dig,10));})[0];if(byCode) return byCode;
@@ -7574,7 +7575,7 @@ function toolsGridHtml(pg,title,tiles,accent){
   return '<div class="card tools-card"'+(accent?' style="border:2px solid '+accent+'"':"")+'>'+(title?'<div style="font-weight:800;margin-bottom:.6rem">'+esc(title)+"</div>":"")+'<div class="tools-grid">'+
     list.map(function(x){return '<button type="button" class="tool-tile" data-act="'+x.act+'"'+(x.attrs||"")+'><span class="tool-ic">'+x.ic+'</span><span class="tool-t">'+esc(x.t)+"</span>"+(x.s?'<span class="tool-s">'+esc(x.s)+"</span>":"")+"</button>";}).join("")+"</div></div>";
 }
-function tesToolsTiles(){var T1=[];if(canCollect()){T1.push({k:"collect",ic:"💰",t:"Recolher",s:"QR do envelope ou manual",act:"tiCollect"});T1.push({k:"reports",ic:"📊",t:"Relatórios",s:"Dizimistas, extrato, individual",act:"tesReports"});T1.push({k:"expense",ic:"📤",t:"Lançar saída",s:"Despesas por categoria",act:"tesExpense"});}
+function tesToolsTiles(){var T1=[];if(canCollect()){T1.push({k:"collect",ic:"💰",t:"Recolher",s:"QR do envelope ou manual",act:"tiCollect"});T1.push({k:"envqr",ic:"🔳",t:"QR dos envelopes",s:"Etiquetas para os envelopes",act:"tiQrPick"});T1.push({k:"reports",ic:"📊",t:"Relatórios",s:"Dizimistas, extrato, individual",act:"tesReports"});T1.push({k:"expense",ic:"📤",t:"Lançar saída",s:"Despesas por categoria",act:"tesExpense"});}
   if(session&&session.userId&&session.identified!==false) T1.push({k:"mine",ic:"🙋",t:"Minhas contribuições",s:"Dízimos e ofertas em seu nome",act:"myContribs"});return T1;}
 function secToolsTiles(){if(!canSecretaria()) return [];return [{k:"reuniao",ic:"🙋",t:MEET_KINDS.reuniao.label(),s:"Lista de presença",act:"meetNew",attrs:' data-kind="reuniao"'},{k:"ceia",ic:"🍷",t:MEET_KINDS.ceia.label(),s:"Lista de presença",act:"meetNew",attrs:' data-kind="ceia"'},{k:"freq",ic:"📊",t:"Frequência",s:"Relatório por período",act:"meetFreq"},{k:"cards",ic:"🪪",t:"Carteiras de membro",s:"Individual ou em lote",act:"memberCardsBatch"}];}
 tesourariaHtml=function(){return areaButtonsPageHtml("tesouraria",toolsGridHtml("tesouraria",canCollect()?"Tesouraria — ferramentas":"",tesToolsTiles(),canCollect()?"#86efac":""));};
@@ -7857,6 +7858,7 @@ var TOOL_CATALOG=[
   {k:"freq",g:"secretaria",ic:"📊",t:"Frequência",s:"Relatório por período",act:"meetFreq",ok:canSecretaria},
   {k:"doctpl",g:"secretaria",ic:"📝",t:"Modelos de documentos",s:"Criar e editar modelos",act:"toolInline",attrs:' data-tab="doctpl"',ok:canGestorTools},
   {k:"collect",g:"tesouraria",ic:"💰",t:"Recolher",s:"QR do envelope ou manual",act:"tiCollect",ok:canCollect},
+  {k:"envqr",g:"tesouraria",ic:"🔳",t:"QR dos envelopes",s:"Etiquetas para os envelopes dos dizimistas",act:"tiQrPick",ok:canCollect},
   {k:"reports",g:"tesouraria",ic:"📊",t:"Relatórios da tesouraria",s:"Dizimistas, extrato, individual",act:"tesReports",ok:canCollect},
   {k:"expense",g:"tesouraria",ic:"📤",t:"Lançar saída",s:"Despesas por categoria",act:"tesExpense",ok:canCollect},
   {k:"tiscan",g:"tesouraria",ic:"📷",t:"Ler QR do dizimista",s:"Lançar contribuição",act:"tiScan",ok:canCollect},
@@ -15762,7 +15764,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.43";var APP_BUILD=1796840742939;
+var APP_VERSION="10.44";var APP_BUILD=1796841085301;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16832,6 +16834,7 @@ function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
     var rqSeen="";
     var handle=function(t){if(done||!t) return;var s=String(t).trim(),pre=s.split("|")[0];
       /* v10.40: QR da Recepção lido aqui na tela de entrada: guarda o acesso e pede o login de quem escaneou */
+      if(/[?&]dz=/.test(s)){try{sessionStorage.setItem("adalex_dz",s);}catch(e){}done=true;stop();d._allowClose=true;try{d.close();}catch(e){}try{render();}catch(e){}setTimeout(function(){toast("✅ QR do envelope reconhecido. Agora entre: leia o QR da sua carteira ou digite seu CPF e senha.","success");},150);return;}
       var mq=s.match(/[?&]rq=([A-Za-z0-9]{8,40})/);if(mq){if(rqSeen===mq[1]) return;rqSeen=mq[1];try{sessionStorage.setItem("adalex_rq",mq[1]);}catch(e){}try{rqMetaSave(s);}catch(e){}try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}
         /* v10.42: fecha a câmera e volta para a tela de entrada, que pede o login de quem escaneou */
         done=true;stop();d._allowClose=true;try{d.close();}catch(e){}try{render();}catch(e){}
@@ -17186,6 +17189,40 @@ document.addEventListener("change",function(e){var t=e.target;if(t&&t.matches&&t
   var _rd=render;render=function(){var r=_rd.apply(this,arguments);try{if(ui.page==="apresentacao"&&visPageOk("apresentacao")&&!ui.welcomePreview){var root=document.getElementById("appRoot"),sec=root&&root.querySelector("section");
       if(sec&&!sec.querySelector("[data-ah-bar]")){var t=document.createElement("div");t.innerHTML=ahBarHtml();var first=sec.querySelector(".card");if(first&&first.parentNode) first.parentNode.insertBefore(t.firstChild,first.nextSibling);else sec.insertBefore(t.firstChild,sec.firstChild);}
       if(ui.avMode) ahFetch(false);}}catch(e){}return r;};})();
+
+
+/* ===== v10.44 — QR dos envelopes: quem lança entradas escaneia com a câmera do celular, o app abre o lançamento com o dizimista e a data
+   preenchidos (tipo e valor em aberto) e, depois de salvar, pergunta se quer outro lançamento (manual ou ler QR) ===== */
+var DZ_K="adalex_dz";
+(function(){try{var q=new URLSearchParams(location.search);if(q.get("dz")){sessionStorage.setItem(DZ_K,location.href);q.delete("dz");q.delete("de");var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);}}catch(e){}})();
+function dzPending(){try{return sessionStorage.getItem(DZ_K)||"";}catch(e){return "";}}
+function collectNextDlg(){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">✅</div><div style="font-weight:900">Lançamento salvo</div><div style="font-weight:700">Deseja fazer outro lançamento?</div>'+collectTodayHtml()+'<div style="display:grid;gap:.45rem"><button class="btn-main" data-nx="qr">📷 Ler QR do envelope</button><button class="btn-main" data-nx="man">✍️ Lançar manualmente</button><button class="btn-soft" data-close>Não, sair</button></div></div>',function(d3){
+  d3.addEventListener("click",function(e){var b=e.target.closest("[data-nx]");if(!b) return;d3._allowClose=true;d3.close();if(b.getAttribute("data-nx")==="man") setTimeout(openCollectManual,150);else setTimeout(A.tiScan,150);});});}
+function dzDenied(){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.4rem">⛔</div><div style="font-weight:900;font-size:1.12rem">Sem permissão para esta ferramenta</div><p style="margin:0;line-height:1.45">Você não tem permissão para lançar entradas da tesouraria.</p><p style="margin:0;line-height:1.45">Baixe o app <b>ADALEX DIGITAL</b> e solicite o acesso ao gestor <b>'+esc(rqGestorNome())+'</b>.</p><button class="btn-main" data-dzd>📲 Baixar o app ADALEX DIGITAL</button><button class="btn-soft" data-close>Entendi</button></div>',function(d){d.querySelector("[data-dzd]").addEventListener("click",function(){d._allowClose=true;d.close();appInstallFlow();});});}
+function dzOpen(url){var q=parseTitherQr(url);if(!q){toast("QR do envelope inválido.","error");return;}
+  if(!canCollect()){dzDenied();return;}
+  var go=function(){var t=findTitherFromQr(q);if(!t){toast("Dizimista do envelope "+(q.env||"")+" não encontrado neste aparelho. Ative a sincronização da tesouraria e tente de novo.","error");return;}
+    ui.page="tesouraria";try{render();}catch(e){}openContribForm(t,function(){collectNextDlg();});};
+  if(findTitherFromQr(q)) go();else{try{privSyncPull(function(){go();});}catch(e){go();}}}
+(function(){var _rdZ=render;render=function(){
+  try{var u=dzPending();if(u&&session&&session.identified&&!ui.welcomePreview&&!session.sim){try{sessionStorage.removeItem(DZ_K);}catch(e){}setTimeout(function(){dzOpen(u);},350);}}catch(e){}
+  var r=_rdZ.apply(this,arguments);
+  try{var go=document.querySelector("[data-lock-go]");if(go&&dzPending()&&!document.querySelector("[data-dz-banner]")){var f=go.closest("form")||go.parentNode,b=document.createElement("div");b.setAttribute("data-dz-banner","");
+    b.style.cssText="background:#dcfce7;color:#14532d;border-radius:12px;padding:.65rem .75rem;font-weight:700;text-align:center;line-height:1.35";
+    b.innerHTML="💰 Envelope de contribuição<br><span style='font-weight:500'>Para lançar, leia o <b>QR da sua carteira de membro</b> ou digite seu <b>CPF e senha</b>. Só quem lança entradas da tesouraria tem acesso.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}}catch(e){}
+  return r;};})();
+/* escolher de quem gerar as etiquetas */
+A.tiQrPick=function(){if(!canCollect()) return;var L=(priv().tithers||[]).filter(function(t){return t.status!=="Inativo";}).sort(function(a,b){return (parseInt(a.envelope,10)||9e9)-(parseInt(b.envelope,10)||9e9)||String(a.name).localeCompare(String(b.name),"pt-BR");});
+  if(!L.length){toast("Nenhum dizimista ativo no rol. Cadastre os dizimistas primeiro.","error");return;}
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🔳 QR dos envelopes</div><p class="help" style="margin:0">Etiquetas de 3 x 3 cm (48 por folha A4) para colar nos envelopes. Quem lança entradas escaneia com a câmera do celular e o app abre o lançamento com o dizimista e a data preenchidos.</p><input class="fld" data-tqp-q placeholder="Procurar pelo nome ou envelope"><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-tqp-all style="width:auto">Marcar todos</button><button type="button" class="btn-soft btn-sm" data-tqp-none style="width:auto">Desmarcar</button></div><div data-tqp-list style="display:grid;gap:.3rem;max-height:45vh;overflow:auto">'+
+    L.map(function(t){return '<label class="vp-chip on" data-n="'+esc(plain((t.name||"")+" "+(t.envelope||"")))+'" style="justify-content:flex-start"><input type="checkbox" data-tqp="'+esc(t.id)+'" checked> '+esc(t.envelope?"Env. "+t.envelope+" — ":"")+esc(t.name||"")+"</label>";}).join("")+'</div><button class="btn-main" data-tqp-go>🔳 Gerar etiquetas</button></div>',function(d){
+    d.querySelector("[data-tqp-q]").addEventListener("input",function(){var q=plain(this.value||"");d.querySelectorAll("[data-tqp-list] label").forEach(function(l){l.style.display=!q||l.getAttribute("data-n").indexOf(q)>=0?"":"none";});});
+    d.addEventListener("change",function(e){var l=e.target.closest("label");if(l&&e.target.matches("[data-tqp]")) l.classList.toggle("on",e.target.checked);});
+    var setAll=function(v){d.querySelectorAll("[data-tqp]").forEach(function(i){if(i.closest("label").style.display==="none") return;i.checked=v;i.closest("label").classList.toggle("on",v);});};
+    d.querySelector("[data-tqp-all]").addEventListener("click",function(){setAll(true);});d.querySelector("[data-tqp-none]").addEventListener("click",function(){setAll(false);});
+    d.querySelector("[data-tqp-go]").addEventListener("click",function(){var ids=[].slice.call(d.querySelectorAll("[data-tqp]:checked")).map(function(i){return i.getAttribute("data-tqp");});if(!ids.length){toast("Marque pelo menos um dizimista.","error");return;}
+      d._allowClose=true;d.close();setTimeout(function(){titherQrAction(L.filter(function(t){return ids.indexOf(t.id)>=0;}));},150);});});};
+(function(){try{var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("envqr")<0&&toolByK("envqr")){r=r.slice();var i=r.indexOf("collect");r.splice(i>=0?i+1:0,0,"envqr");}return r;};}catch(e){}})();
 
 
 setupPwa();
