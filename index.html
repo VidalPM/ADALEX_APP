@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.58";var APP_BUILD=1796848402436;
+var APP_VERSION="10.59";var APP_BUILD=1796848547379;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17509,6 +17509,26 @@ A.jfaOpen=function(){var os=jfaOs();
   if(os==="ios"){try{window.open(JFA_IOS,"_blank","noopener");}catch(e){location.href=JFA_IOS;}return;}
   jfaStore("");};
 (function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{var root=document.getElementById("appRoot"),jc=root&&root.querySelector("[data-jfa-card]"),jok=String(ui.page||"home")==="home"&&!ui.homeSec&&session&&session.identified&&!ui.welcomePreview&&!ui.forceGate&&!document.querySelector("dialog[open] [data-lock-go]");if(!jok&&jc) jc.remove();if(jok){if(root&&!root.querySelector("[data-jfa-card]")){var sec=root.querySelector("section");if(sec){var t=document.createElement("div");t.innerHTML=jfaCardHtml();sec.insertBefore(t.firstChild,sec.children[1]||null);}}}}catch(e){}return r;};})();
+
+
+/* ===================== v10.59 — COR DO FUNDO DA TELA DE ENTRADA (padrão grafite escuro; gestor escolhe; vale para todos) ===================== */
+var LK_BG_DEF="#2b2f36",LK_BG_OPTS=[["#2b2f36","Grafite escuro"],["#111827","Preto azulado"],["#1f2937","Cinza chumbo"],["#0f172a","Azul noite"],["#1e3a5f","Azul marinho"],["#3b2f4a","Roxo escuro"],["#14532d","Verde escuro"],["#7f1d1d","Vinho"],["theme","Cor do tema do app"]];
+function lkBg(){var v=(state.church&&state.church.loginBg)||LK_BG_DEF;return /^#[0-9a-f]{6}$/i.test(v)||v==="theme"?v:LK_BG_DEF;}
+function lkBgApply(){try{var st=document.getElementById("lkBgStyle");if(!st){st=document.createElement("style");st.id="lkBgStyle";document.head.appendChild(st);}var v=lkBg();
+  if(v==="theme"){st.textContent="";return;}var a=hexMix(v,"#ffffff",.08),b=hexMix(v,"#000000",.18);
+  st.textContent="body.lock-mode{background:"+b+"!important}body.lock-mode section.lk{background:linear-gradient(160deg,"+a+" 0%,"+v+" 55%,"+b+" 100%)!important}";}catch(e){}}
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{lkBgApply();}catch(e){}return r;};})();
+function lkBgCardHtml(){var v=lkBg();
+  return '<div class="card" data-lkbg-card style="display:grid;gap:.55rem"><div style="font-weight:800">🎨 Cor do fundo da tela de entrada</div><p class="help" style="margin:0">Só a tela de entrada (login) muda. O resto do app continua com o tema. Vale para todos depois de publicar.</p>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:.45rem">'+LK_BG_OPTS.map(function(o){var on=o[0]===v,sw=o[0]==="theme"?"linear-gradient(135deg,#6b5a73,#5b5167)":o[0];return '<button type="button" data-act="lkBgSet" data-c="'+o[0]+'" style="display:flex;align-items:center;gap:.45rem;min-height:42px;padding:.45rem .65rem;border-radius:12px;border:2px solid '+(on?"#0a6fae":"#e7e5e4")+';background:#fff;cursor:pointer;font-weight:700;font-size:.78rem"><span style="width:22px;height:22px;border-radius:999px;background:'+sw+';flex-shrink:0"></span>'+esc(o[1])+(on?" ✓":"")+"</button>";}).join("")+"</div>"+
+    '<div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><label class="lbl" for="lkbg_c" style="margin:0">Outra cor:</label><input type="color" id="lkbg_c" value="'+(v==="theme"?LK_BG_DEF:v)+'" style="width:56px;height:38px;border:0;background:none"><button type="button" class="btn-soft btn-sm" data-act="lkBgSet" data-c="__pick" style="width:auto">Usar esta cor</button><button type="button" class="btn-soft btn-sm" data-act="lkBgPreview" style="width:auto">👁 Ver como fica</button></div></div>';}
+A.lkBgSet=function(el){if(!isMasterSession()&&!(typeof isManager==="function"&&isManager())) return;var c=el.getAttribute("data-c");if(c==="__pick"){var i=document.getElementById("lkbg_c");c=i?i.value:LK_BG_DEF;}
+  state.church.loginBg=c;save();render();lkBgApply();
+  if(typeof isMasterSession==="function"&&isMasterSession()&&typeof HAS_SERVER==="function"&&HAS_SERVER()&&typeof svPublish==="function"){svPublish(function(){toast("🎨 Cor da tela de entrada publicada para todos.","success");},function(m){toast("Cor salva neste aparelho. Use “Publicar para todos” para enviar ("+(m||"sem conexão")+").","error");});}
+  else toast("🎨 Cor salva. Use “Publicar para todos” para valer em todos os celulares.","success");};
+A.lkBgPreview=function(){var v=lkBg();if(v==="theme"){toast("Usando a cor do tema do app.");return;}var a=hexMix(v,"#ffffff",.08),b=hexMix(v,"#000000",.18);
+  openDialog('<div style="padding:0;border-radius:18px;overflow:hidden"><div style="min-height:260px;display:grid;place-items:center;gap:.5rem;padding:1.4rem;color:#fff;background:linear-gradient(160deg,'+a+' 0%,'+v+' 55%,'+b+' 100%)">'+(typeof lockLogoHtml==="function"?lockLogoHtml(110):"")+'<b>ADALEX DIGITAL</b><div style="background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:.6rem 1rem;width:80%;text-align:center;opacity:.8">CPF, código de membro…</div><div style="background:linear-gradient(90deg,#1294d6,#0a6fae);border-radius:12px;padding:.6rem 1rem;width:80%;text-align:center;font-weight:800">Entrar</div></div></div>');};
+(function(){var _tc=tabChurch;tabChurch=function(){var h=_tc.apply(this,arguments);try{return lkBgCardHtml()+h;}catch(e){return h;}};})();
 
 
 setupPwa();
