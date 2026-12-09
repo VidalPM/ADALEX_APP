@@ -1025,7 +1025,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.34';
+const CODIGO_VERSAO = '10.36';
 function visAcesso_(st, senha) {
   /* v10.34: quem o gestor colocou na lista da página entra com a senha pessoal de 4 dígitos */
   if (senha && typeof senha === 'object') {
@@ -1083,6 +1083,17 @@ function visitantesListar(senha, desde) {
   if (!ac) return { ok: false, senha: true, msg: '❌ Senha sem acesso à lista de visitantes.' };
   const d = String(desde || '');
   return { ok: true, podeAdd: ac.add, items: visLer_().filter(function (x) { return x && (!d || String(x.data || '') >= d); }) };
+}
+/* v10.36 — PEDIDOS DE ORAÇÃO para leitura no culto (página Avisos e Visitantes): quem vê a lista de visitantes também lê os pedidos */
+function oracaoListar(senha, desde) {
+  const st = lerJson_(ARQ_DADOS);
+  const ac = visAcesso_(st, senha);
+  if (!ac) return { ok: false, senha: true, msg: '\u274c Senha sem acesso aos pedidos de ora\u00e7\u00e3o.' };
+  const d = String(desde || '');
+  const L = (lerJson_(ARQ_REGISTROS) || []).filter(function (x) {
+    return x && /ora[c\u00e7][a\u00e3]o/i.test(String(x.type || '')) && (!d || String(x.recebidoEm || '').slice(0, 10) >= d);
+  }).map(function (x) { return { id: x.id, type: x.type, name: x.name, message: x.message, date: x.date, recebidoEm: x.recebidoEm, pagina: (x.data && x.data.pagina) || '' }; });
+  return { ok: true, items: L };
 }
 function visitanteExcluir(senha, id) {
   const st = lerJson_(ARQ_DADOS);
@@ -1161,7 +1172,7 @@ function avisoExcluir(cred, id) {
     return { ok: true };
   });
 }
-function apiFns_() { return { avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
