@@ -3962,18 +3962,36 @@ A.ebdMagEdit=function(){
     function draw(){box.innerHTML=M.map(function(m,i){
       return '<div class="fe-row" data-mi="'+i+'" style="grid-template-columns:1fr 1fr auto"><input class="fld" data-k="name" value="'+esc(m.name||"")+'" placeholder="Título da revista" style="grid-column:1/-1"><input class="fld" data-k="subtitle" value="'+esc(m.subtitle||"")+'" placeholder="Subtítulo da revista" style="grid-column:1/-1">'+
         (m.classIds&&m.classIds.length>1?'<div class="help" style="margin:0;align-self:center">🏫 '+esc(magClassLabel(m))+'</div>':'<select class="fld" data-k="classId"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(m.classId===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>")+
-        '<input class="fld" data-k="period" value="'+esc(m.period||"")+'" placeholder="Trimestre/ano (ex.: 1º/2027)"><button type="button" class="btn-danger btn-sm" data-del>✕</button>'+(m.lessons&&m.lessons.length?'<div class="help" style="grid-column:1/-1;margin:0">📖 '+m.lessons.length+' lições ('+esc(m.lessons[0].date?fmtISO(m.lessons[0].date):"")+(m.lessons[m.lessons.length-1].date?" a "+fmtISO(m.lessons[m.lessons.length-1].date):"")+') — a chamada preenche a lição do dia sozinha.</div>':"")+'</div>';}).join("")||'<p class="help">Nenhuma revista cadastrada.</p>';}
+        '<input class="fld" data-k="period" value="'+esc(m.period||"")+'" placeholder="Trimestre/ano (ex.: 1º/2027)"><button type="button" class="btn-danger btn-sm" data-del title="Excluir revista">✕</button><button type="button" class="btn-main btn-sm" data-mg-ed style="grid-column:1/-1">✏️ Editar revista, classes e lições</button>'+(m.lessons&&m.lessons.length?'<div class="help" style="grid-column:1/-1;margin:0">📖 '+m.lessons.length+' lições ('+esc(m.lessons[0].date?fmtISO(m.lessons[0].date):"")+(m.lessons[m.lessons.length-1].date?" a "+fmtISO(m.lessons[m.lessons.length-1].date):"")+') — a chamada preenche a lição do dia sozinha.</div>':"")+'</div>';}).join("")||'<p class="help">Nenhuma revista cadastrada.</p>';}
     function sync(){box.querySelectorAll("[data-mi]").forEach(function(r){var m=M[+r.getAttribute("data-mi")];r.querySelectorAll("[data-k]").forEach(function(i){var k=i.getAttribute("data-k");m[k]=i.value.trim();if(k==="classId") m.classIds=m.classId?[m.classId]:[];});});}
     draw();
     d.addEventListener("click",function(e){
       if(e.target.closest("[data-mg-drive]")){sync();ebdMagImport(function(m){M.push(m);draw();});return;}
       if(e.target.closest("[data-mg-add]")){sync();M.push({id:"mg"+Date.now(),name:"",classId:"",period:""});draw();return;}
       var r=e.target.closest("[data-mi]");if(r&&e.target.closest("[data-del]")){sync();M.splice(+r.getAttribute("data-mi"),1);draw();return;}
+      if(r&&e.target.closest("[data-mg-ed]")){sync();var ix=+r.getAttribute("data-mi");magEditOne(M[ix],function(nm){M[ix]=nm;P.ebdMagazines=M.filter(function(m){return m.name;});privTouch();draw();render();});return;}
       if(e.target.closest("[data-mg-save]")){sync();P.ebdMagazines=M.filter(function(m){return m.name;});privTouch();d._allowClose=true;d.close();render();toast("Revistas salvas.","success");}
     });
   });
 };
 
+/* v10.19: editar uma revista (título, subtítulo, trimestre, classes e lições: corrigir, excluir, acrescentar) */
+function magEditOne(m0,onSave){var m=clone(m0),P=priv();m.lessons=(m.lessons||[]).slice();var sel=(m.classIds&&m.classIds.length)?m.classIds.slice():(m.classId?[m.classId]:[]);
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">✏️ Editar revista</div><div data-me></div><button class="btn-main" data-me-save>💾 Salvar revista</button></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;var box=d.querySelector("[data-me]");
+    function pull(){var g=function(q){var x=box.querySelector(q);return x?x.value:"";};m.name=g("#me_n").trim();m.subtitle=g("#me_s").trim();m.period=g("#me_p").trim();
+      sel=[].map.call(box.querySelectorAll("[data-me-cls]:checked"),function(c){return c.value;});
+      box.querySelectorAll("[data-me-l]").forEach(function(row){var i=+row.getAttribute("data-me-l"),L=m.lessons[i];if(!L) return;L.n=parseInt(row.querySelector("[data-f=n]").value,10)||L.n;L.date=row.querySelector("[data-f=d]").value;L.title=row.querySelector("[data-f=t]").value.trim();});}
+    function draw(){box.innerHTML='<div style="display:grid;gap:.4rem"><label class="lbl" for="me_n">Título da revista</label><input class="fld" id="me_n" value="'+esc(m.name||"")+'"><label class="lbl" for="me_s">Subtítulo da revista</label><input class="fld" id="me_s" value="'+esc(m.subtitle||"")+'"><label class="lbl" for="me_p">Trimestre/ano</label><input class="fld" id="me_p" value="'+esc(m.period||"")+'" placeholder="1º/2027">'+
+      '<div class="lbl" style="margin:0">Classes que usam esta revista <span class="help" style="font-weight:400">(nenhuma = todas)</span></div><div style="display:flex;gap:.3rem;flex-wrap:wrap">'+P.ebdClasses.filter(function(c){return classActive(c)||sel.indexOf(c.id)>=0;}).map(function(c){var on=sel.indexOf(c.id)>=0;return '<label class="vp-chip'+(on?" on":"")+'" style="font-size:.82rem"><input type="checkbox" data-me-cls value="'+esc(c.id)+'"'+(on?" checked":"")+"> "+esc(c.name)+"</label>";}).join("")+"</div>"+
+      '<b style="font-size:.9rem;margin-top:.3rem">Lições ('+m.lessons.length+')</b><div style="display:grid;gap:.35rem">'+m.lessons.map(function(L,i){return '<div data-me-l="'+i+'" style="display:grid;grid-template-columns:3.2rem minmax(0,1fr) auto;gap:.3rem;align-items:center;border-bottom:1px solid #f0efed;padding-bottom:.35rem"><input class="fld" data-f="n" type="number" min="1" max="20" value="'+esc(String(L.n))+'" aria-label="Número da lição"><input class="fld" data-f="d" type="date" value="'+esc(L.date||"")+'" aria-label="Data"><button type="button" class="btn-danger btn-sm" data-me-del="'+i+'" title="Excluir esta lição">✕</button><span></span><input class="fld" data-f="t" value="'+esc(L.title||"")+'" placeholder="Título da lição" style="grid-column:2/4" aria-label="Título da lição"></div>';}).join("")+'</div><button type="button" class="btn-soft btn-sm" data-me-add style="justify-self:start">➕ Acrescentar lição</button></div>';}
+    draw();
+    box.addEventListener("change",function(e){var c=e.target.closest("[data-me-cls]");if(c) c.closest(".vp-chip").classList.toggle("on",c.checked);});
+    box.addEventListener("click",function(e){var b;
+      if(b=e.target.closest("[data-me-del]")){pull();var i=+b.getAttribute("data-me-del"),L=m.lessons[i];openConfirm("Excluir a lição "+L.n+(L.title?" — "+L.title:"")+"?",function(){m.lessons.splice(i,1);draw();});return;}
+      if(e.target.closest("[data-me-add]")){pull();var used=m.lessons.map(function(x){return x.n;}),n=1;while(used.indexOf(n)>=0) n++;var last=m.lessons.filter(function(x){return x.date;}).slice(-1)[0],dt="";if(last){var dd=new Date(last.date+"T12:00:00");dd.setDate(dd.getDate()+7*(n-last.n));dt=dISO(dd);}m.lessons.push({n:n,title:"",date:dt});draw();return;}});
+    d.querySelector("[data-me-save]").addEventListener("click",function(){pull();if(!m.name){toast("Informe o título da revista.","error");return;}m.lessons.sort(function(a,b){return a.n-b.n;});m.classIds=sel;m.classId=sel.length===1?sel[0]:"";d._allowClose=true;d.close();onSave(m);toast("Revista “"+m.name+"” salva com "+m.lessons.length+" lição(ões).","success");});
+  });}
 /* ---------- CHAMADA ---------- */
 function lastSundayISO(){var d=new Date();d.setDate(d.getDate()-d.getDay());return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function ebdStudentsOf(classId){return priv().ebdEnroll.filter(function(e){return e.classId===classId&&ebdActive(e);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});}
@@ -15341,7 +15359,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.18";var APP_BUILD=1796778902406;
+var APP_VERSION="10.19";var APP_BUILD=1796779711279;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
