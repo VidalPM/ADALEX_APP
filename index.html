@@ -10890,7 +10890,7 @@ AREA_NAMES.dirigente="Janela do Dirigente";
 function dgSimOk(){return !!(session&&session.sim&&session.realRole==="admin_geral");}
 var _dgBase=_dgOpen;_dgOpen=function(){_dgBase();dgDecorate();};
 (function(){var _dg=A.dirigente;A.dirigente=function(){if(dgSimOk()&&isDirigente()){_dgOpen();return;}_dg();};})();
-function dgDecorate(){var ds=document.querySelectorAll("dialog.adalex"),d=ds[ds.length-1];if(!d||!d.querySelector("[data-dg]")) return;var H=dgHidden();
+function dgDecorate(el){var ds=document.querySelectorAll("dialog.adalex"),d=el||ds[ds.length-1];if(!d||!d.querySelector("[data-dg]")) return;var H=dgHidden();
   H.forEach(function(k){if(k==="fin"){var c=d.querySelector('[data-dg="fin"]');if(c&&c.closest(".card")) c.closest(".card").remove();}else{var b=d.querySelector('[data-dg="'+k+'"]');if(b) b.remove();}});
   var ab=(state.adminButtons||[]).filter(function(b){return b.active!==false&&b.area==="dirigente";});
   if(ab.length){var box=document.createElement("div");box.className="card";box.style.cssText="display:grid;gap:.4rem;padding:.75rem";box.innerHTML="<b>🔗 Outros acessos</b>"+ab.map(function(b){return '<a '+btnAttrs(b)+' class="btn-soft" style="justify-content:flex-start;text-decoration:none">'+esc(b.title)+"</a>";}).join("");d.querySelector("[data-dg]").closest(".card").parentNode.appendChild(box);}
@@ -12003,51 +12003,90 @@ document.addEventListener("change",function(e){var t=e.target;if(!t||!t.closest)
   var _rd=render;render=function(){var r=_rd.apply(this,arguments);try{if((ui.page==="recepcao"||ui.page==="apresentacao")&&visPageOk(ui.page)) visFetch(visDate(),false,visRefreshList);}catch(e){}return r;};
   setInterval(function(){try{if((ui.page==="apresentacao"||ui.page==="recepcao")&&document.visibilityState==="visible"&&visPageOk(ui.page)&&!document.querySelector("dialog[open]")){if(ui.page==="recepcao"&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest("[data-vf]")) {visFetch(visDate(),true,function(){var b=document.getElementById("visList");if(b) visRefreshList();});return;}visFetch(visDate(),true,visRefreshList);}}catch(e){}},15000);
 })();
-/* ===== v10.29 — login pelo CPF: quem é administrador escolhe entrar como MEMBRO (senha de 4 dígitos) ou como ADMINISTRADOR (senha master) ===== */
+/* ===== v10.31 — troca de acesso: no login pelo CPF e no botão ao lado do nome, quem tem outro acesso
+   (administrador, cargo com senha pessoal, contas da equipe da diretoria/departamentos, dirigente) escolhe como entrar ===== */
 function isAdminUser(u){return !!(u&&!isInactive(u)&&(u.role==="admin_geral"||roleLevel(u.role)>=4));}
+function isDgUser(u){try{var e=dirDirigente();return !!(e&&u&&tmSamePerson(e.name,e.memberCodeRef,u));}catch(x){return false;}}
+function accessOptions(usr){var O=[];if(!usr||isInactive(usr)) return O;
+  if(isAdminUser(usr)) O.push({k:"admin",ic:"🛡️",t:"Administrador",s:"senha master",pw:"Senha master"});
+  else if(usr.accessPassword&&roleLevel(usr.role)>=2) O.push({k:"staff",ic:"🔑",t:roleObj(usr.role).label,s:"sua senha pessoal",pw:"Sua senha pessoal"});
+  if(!isAdminUser(usr)) try{acctList().forEach(function(a){if(a.active===false||!a.pass||a.teamOnly===false) return;var R=(a.pages||[]).filter(acctRestricted);
+    if(R.length&&R.some(function(p){return acctTeamOk(p,usr);})) O.push({k:"acct:"+a.id,ic:a.icon||"🔑",t:a.name,s:"senha da conta "+a.name,pw:"Senha da conta "+a.name,acct:a});});}catch(e){}
+  if(isDgUser(usr)) O.push({k:"dg",ic:"👔",t:"Dirigente",s:"senha pessoal de 4 dígitos"});
+  return O;}
+function accMemberTarget(usr){return roleLevel(usr.role)<=1?usr.role:"membro";}
+function accEnterMember(usr,thenDg){previewLogin(usr,accMemberTarget(usr),false,"cpf");if(ui.welcomePreview){ui.dgAfter=!!thenDg;A.confirmEnterApp();}}
+function accEnter(o,usr,pw){
+  if(o.k==="admin"||o.k==="staff"){loginStaff(pw);if(ui.welcomePreview) A.confirmEnterApp();return;}
+  if(o.acct){var a=o.acct;try{if(HAS_SERVER()){setSyncCred(pw);setTimeout(function(){privSyncPull();},400);}}catch(e){}
+    previewLogin(usr,a.role||"membro",false,"acct");if(ui.welcomePreview){ui.welcomePreview.realRole=a.role||"membro";ui.welcomePreview.acct=a.id;ui.welcomePreview.acctName=a.name;A.confirmEnterApp();}}}
+function accPwOk(o,usr,pw){if(o.k==="admin") return passMatches(state.church.masterAdminPin,pw)||(usr.accessPassword&&passMatches(usr.accessPassword,pw));
+  if(o.k==="staff") return !!usr.accessPassword&&passMatches(usr.accessPassword,pw);if(o.acct) return passMatches(o.acct.pass,pw);return false;}
+/* janela de escolha: onMember = entrar como membro (null = não mostrar) */
+function accChooser(usr,O,onMember,title,sub){
+  openDialog('<div style="padding:1.25rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:2.2rem">'+esc(title)+'</div><p class="help" style="margin:0">'+sub+'</p>'+
+    (onMember?'<button class="btn-soft" data-acc="member" style="width:100%;padding:.8rem;font-size:1rem;display:flex;flex-direction:column;align-items:center;gap:.15rem">👤 Entrar como membro<small style="font-weight:500;opacity:.8">senha pessoal de 4 dígitos</small></button>':"")+
+    O.map(function(o,i){return '<button class="'+(o.k==="admin"?"btn-main":"btn-soft")+'" data-acc="'+i+'" style="width:100%;padding:.8rem;font-size:1rem;display:flex;flex-direction:column;align-items:center;gap:.15rem">'+esc(o.ic)+" Entrar como "+esc(o.t)+'<small style="font-weight:500;opacity:.85">'+esc(o.s)+"</small></button>";}).join("")+
+    '<div id="acc_box" style="display:none;gap:.5rem"><label class="lbl" for="acc_pass" id="acc_lbl">Senha</label><input class="fld" id="acc_pass" type="password" autocomplete="current-password" autocapitalize="none"><button class="btn-main" id="acc_go" style="width:100%">Entrar</button></div></div>',function(d){
+      var cur=null;function shut(){d._allowClose=true;try{d.close();}catch(e){}if(d.parentNode) d.parentNode.removeChild(d);}
+      d.addEventListener("click",function(e){var bt=e.target.closest("[data-acc]");if(!bt) return;var k=bt.getAttribute("data-acc");
+        if(k==="member"){shut();onMember();return;}var o=O[+k];if(!o) return;
+        if(o.k==="dg"){shut();if(onMember) onMember(true);else accEnterMember(usr,true);return;}
+        cur=o;d.querySelectorAll("[data-acc]").forEach(function(x){x.style.display=x===bt?"flex":"none";});bt.disabled=true;
+        var bx=d.querySelector("#acc_box");bx.style.display="grid";d.querySelector("#acc_lbl").textContent=o.pw;var i=d.querySelector("#acc_pass");i.value="";setTimeout(function(){try{i.focus();}catch(x){}},50);});
+      function go(){if(!cur) return;var inp=d.querySelector("#acc_pass"),pw=normalizePass(inp.value);if(!pw){toast("Digite a senha.","error");return;}
+        if(!accPwOk(cur,usr,pw)){toast((cur.k==="admin"?"Senha master":"Senha")+" incorreta.","error");inp.value="";return;}
+        shut();accEnter(cur,usr,pw);}
+      d.querySelector("#acc_go").addEventListener("click",go);
+      d.querySelector("#acc_pass").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}});
+    });}
 (function(){
-  var _lbcAdm=loginByCpf;
+  var _lbcAcc=loginByCpf;
   loginByCpf=function(raw){
     var dg=String(raw||"").replace(/\D/g,"");
     var usr=dg.length>=9?state.users.find(function(u){return cpfMatches(u.cpf,dg);}):null;
-    if(!usr||!isAdminUser(usr)) return _lbcAdm(raw);
-    var first=String(usr.name||"").split(" ")[0];
-    openDialog('<div style="padding:1.25rem;display:grid;gap:.75rem"><div style="font-weight:900;font-size:1.1rem;padding-right:2.2rem">Paz do Senhor, '+esc(first)+'!</div>'+
-      '<p class="help" style="margin:0">Seu cadastro também é de <b>administrador</b>. Como você quer entrar?</p>'+
-      '<button class="btn-soft" id="adm_mem" style="width:100%;padding:.85rem;font-size:1rem;display:flex;flex-direction:column;align-items:center;gap:.15rem">👤 Entrar como membro <small style="display:block;font-weight:500;opacity:.8">senha pessoal de 4 dígitos</small></button>'+
-      '<button class="btn-main" id="adm_adm" style="width:100%;padding:.85rem;font-size:1rem;display:flex;flex-direction:column;align-items:center;gap:.15rem">🛡️ Entrar como administrador <small style="display:block;font-weight:500;opacity:.85">senha master</small></button>'+
-      '<div id="adm_box" style="display:none;gap:.55rem"><label class="lbl" for="adm_pass">Senha master</label><input class="fld" id="adm_pass" type="password" autocomplete="current-password" autocapitalize="none">'+
-      '<button class="btn-main" id="adm_go" style="width:100%">Entrar como administrador</button></div></div>',function(d){
-        function shut(){d._allowClose=true;try{d.close();}catch(e){}if(d.parentNode) d.parentNode.removeChild(d);}
-        d.querySelector("#adm_mem").addEventListener("click",function(){shut();_lbcAdm(raw);});
-        d.querySelector("#adm_adm").addEventListener("click",function(){var b=d.querySelector("#adm_box");b.style.display="grid";this.style.display="none";var i=d.querySelector("#adm_pass");if(i) i.focus();});
-        function go(){var pw=normalizePass(d.querySelector("#adm_pass").value);if(!pw){toast("Digite a senha master.","error");return;}
-          if(!(passMatches(state.church.masterAdminPin,pw)||(usr.accessPassword&&passMatches(usr.accessPassword,pw)))){toast("Senha master incorreta.","error");d.querySelector("#adm_pass").value="";return;}
-          shut();loginStaff(pw);}
-        d.querySelector("#adm_go").addEventListener("click",go);
-        d.querySelector("#adm_pass").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}});
-      });
+    var O=usr&&!isUnder12(usr)?accessOptions(usr):[];
+    if(!O.length) return _lbcAcc(raw);
+    accChooser(usr,O,function(thenDg){ui.dgAfter=!!thenDg;_lbcAcc(raw);},"Paz do Senhor, "+String(usr.name||"").split(" ")[0]+"!","Seu cadastro também tem outro acesso no app. Como você quer entrar?");
     return true;
   };
-})();
-/* ===== v10.30 — administrador logado como membro: botão "admin" ao lado do nome troca para o acesso de administrador só com a senha master ===== */
-(function(){
-  function admSwitchOk(){if(!session||!session.identified||!session.userId||isMasterSession()) return false;return isAdminUser(findUser(session.userId));}
-  var _rnA=renderNav;renderNav=function(){_rnA.apply(this,arguments);try{if(!admSwitchOk()) return;var nr=document.getElementById("navRight");if(!nr||nr.querySelector('[data-act="admSwitch"]')) return;
-    var b=document.createElement("button");b.type="button";b.className="profile-btn";b.setAttribute("data-act","admSwitch");b.title="Entrar como administrador (pede só a senha master)";b.style.cssText="background:#fcd34d;color:#1c1917;border-color:#b45309;font-weight:900";b.innerHTML="🛡️<span>admin</span>";
+  setTimeout(function(){var _cea=A.confirmEnterApp;A.confirmEnterApp=function(){var r=_cea.apply(this,arguments);if(ui.dgAfter){ui.dgAfter=false;ui.page="dirigente";render();window.scrollTo(0,0);}return r;};},0);
+  /* botão ao lado do nome no topo */
+  function accState(){if(!session||!session.identified||!session.userId) return null;var usr=findUser(session.userId);if(!usr) return null;
+    var O=accessOptions(usr),isMem=!session.acct&&(session.authBy==="cpf"||session.authBy==="code")&&!isMasterSession()&&!session.simDg;
+    var cur=isMasterSession()?"admin":(session.acct?"acct:"+session.acct:(session.authBy==="password"?"staff":""));
+    var L2=O.filter(function(o){return o.k!==cur&&!(o.k==="dg"&&isMem&&ui.page==="dirigente");});
+    if(!L2.length&&isMem) return null;return {usr:usr,O:L2,isMem:isMem};}
+  var _rnAcc=renderNav;renderNav=function(){_rnAcc.apply(this,arguments);try{var st=accState();if(!st) return;var nr=document.getElementById("navRight");if(!nr||nr.querySelector('[data-act="accSwitch"]')) return;
+    var onlyAdm=st.isMem&&st.O.length===1&&st.O[0].k==="admin";
+    var b=document.createElement("button");b.type="button";b.className="profile-btn";b.setAttribute("data-act","accSwitch");b.title="Trocar de acesso";b.style.cssText="background:#fcd34d;color:#1c1917;border-color:#b45309;font-weight:900";
+    b.innerHTML=onlyAdm?"🛡️<span>admin</span>":(st.isMem?"🔁<span>acessos</span>":"👤<span>membro</span>");
     var pb=nr.querySelector(".profile-btn");if(pb&&pb.nextSibling) nr.insertBefore(b,pb.nextSibling);else nr.appendChild(b);}catch(e){}};
-  A.admSwitch=function(){if(!admSwitchOk()) return;var usr=findUser(session.userId);
-    openDialog('<div style="padding:1.25rem;display:grid;gap:.75rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🛡️ Entrar como administrador</div>'+
-      '<div><label class="lbl" for="adm_sw_pass">Senha master</label><input class="fld" id="adm_sw_pass" type="password" autocomplete="current-password" autocapitalize="none"></div>'+
-      '<button class="btn-main" id="adm_sw_go" style="width:100%">Entrar</button></div>',function(d){
-        var inp=d.querySelector("#adm_sw_pass");setTimeout(function(){try{inp.focus();}catch(e){}},60);
-        function go(){var pw=normalizePass(inp.value);if(!pw){toast("Digite a senha master.","error");return;}
-          if(!(passMatches(state.church.masterAdminPin,pw)||(usr&&usr.accessPassword&&passMatches(usr.accessPassword,pw)))){toast("Senha master incorreta.","error");inp.value="";return;}
-          d._allowClose=true;try{d.close();}catch(e){}if(d.parentNode) d.parentNode.removeChild(d);
-          loginStaff(pw);if(ui.welcomePreview) A.confirmEnterApp();}
-        d.querySelector("#adm_sw_go").addEventListener("click",go);
-        inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}});
-      });};
+  A.accSwitch=function(){var st=accState();if(!st) return;var usr=st.usr;
+    if(st.isMem&&st.O.length===1&&st.O[0].k!=="dg"){accChooserDirect(usr,st.O[0]);return;}
+    accChooser(usr,st.O,st.isMem?null:function(thenDg){accEnterMember(usr,thenDg);},"🔁 Trocar de acesso",st.isMem?"Escolha o acesso. Será pedida só a senha dele.":"Volte para o acesso de membro ou escolha outro.");};
+  function accChooserDirect(usr,o){accChooser(usr,[o],null,o.ic+" Entrar como "+o.t,"Digite a "+o.pw.toLowerCase()+".");setTimeout(function(){var ds=document.querySelectorAll("dialog[open]"),d=ds[ds.length-1];var bt=d&&d.querySelector('[data-acc="0"]');if(bt) bt.click();},30);}
+})();
+/* ===== v10.31 — Janela do Dirigente vira página própria (aba 👔 Dirigente) ===== */
+setTimeout(function(){var _lk=A.lockApp;A.lockApp=function(){ui.dgOk=null;return _lk.apply(this,arguments);};},0);
+function dgPageOk(){try{return isDirigente();}catch(e){return false;}}
+A.dirigente=function(){if(!dgPageOk()){toast("A Janela do Dirigente é exclusiva do Pastor Dirigente: entre com o CPF dele e escolha “Entrar como Dirigente”.","error");return;}ui.page="dirigente";render();window.scrollTo(0,0);};
+A.dgUnlock=function(){if(dgSimOk()){ui.dgOk=session.userId;render();return;}var u=sessionUser();if(!u) return;
+  pinApi("pinStatus",[u.id],function(r){var done=function(){ui.dgOk=u.id;render();};if(r&&r.ok&&!r.has) pinCreateDialog(done,false);else pinAskDialog("👔 Janela do Dirigente",done);},function(){toast("Servidor indisponível para conferir a senha pessoal.","error");});};
+function dgPageHtml(){var ok=ui.dgOk&&session&&ui.dgOk===session.userId;
+  return '<section style="max-width:56rem;margin:-1.35rem auto 0;padding:0 .85rem;width:100%;display:grid;gap:.7rem">'+
+    (ok?'<div class="card" id="dgPage" style="display:grid;gap:.6rem"></div>':
+    '<div class="card" style="display:grid;gap:.6rem;text-align:center;padding:1.4rem"><div style="font-size:2.2rem">👔</div><div style="font-weight:900;font-size:1.15rem">Janela do Dirigente</div><p class="help" style="margin:0">Área exclusiva do Pastor Dirigente. Confirme com a sua senha pessoal de 4 dígitos.</p><button class="btn-main" data-act="dgUnlock">🔒 Abrir com a senha pessoal</button></div>')+"</section>";}
+function dgFill(){var box=document.getElementById("dgPage");if(!box||box.getAttribute("data-filled")) return;box.setAttribute("data-filled","1");var cap=null,_od=openDialog;
+  openDialog=function(h,fn){cap={h:h,fn:fn};};try{_dgBase();}catch(e){}finally{openDialog=_od;}
+  if(!cap){box.innerHTML='<p class="help">Não foi possível abrir a janela.</p>';return;}
+  box.innerHTML=cap.h.replace(/^<div style="padding:[^"]*;display:grid;gap:\.6rem">/,'<div style="display:grid;gap:.6rem">');try{cap.fn(box);}catch(e){}try{dgDecorate(box);}catch(e){}}
+(function(){
+  var _hhD=homeHtml;homeHtml=function(){if(ui.page==="dirigente") return dgPageOk()?dgPageHtml():restrictedPageHtml();return _hhD.apply(this,arguments);};
+  var _rdD=render;render=function(){if(ui.page==="dirigente"&&session&&session.identified&&!ui.welcomePreview&&!dgPageOk()) ui.page="home";var r=_rdD.apply(this,arguments);try{if(ui.page==="dirigente") dgFill();}catch(e){}return r;};
+  var _rnD=renderNav;renderNav=function(){_rnD.apply(this,arguments);try{if(!dgPageOk()) return;var nl=document.getElementById("navLeft");if(!nl||nl.querySelector('[data-page="dirigente"]')) return;var t=document.createElement("div");
+    t.innerHTML='<button class="nav-btn '+(ui.page==="dirigente"?"on":"")+'" data-act="go" data-page="dirigente"><span aria-hidden="true">👔</span><span>Dirigente</span></button>';var hb=nl.querySelector('[data-page="home"]');if(hb&&hb.nextSibling) nl.insertBefore(t.firstChild,hb.nextSibling);else nl.appendChild(t.firstChild);}catch(e){}};
+  var _mnD=mobileNavItems;mobileNavItems=function(){var it=_mnD.apply(this,arguments);try{if(dgPageOk()&&!it.some(function(x){return x.page==="dirigente";})) it.splice(1,0,{page:"dirigente",label:"Dirigente",icon:'<span style="font-size:1.25rem;line-height:1">👔</span>'});}catch(e){}return it;};
 })();
 /* ===== v10.20 — questionário da lição como IMAGEM tratada (tipo "scan"), guardada no Drive da EBD e anexada no fim do relatório da aula ===== */
 /* v10.21 — tratamento com fundo por "máximo local" (não apaga letras) + ajuste fino */
@@ -15642,7 +15681,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.30";var APP_BUILD=1796818464351;
+var APP_VERSION="10.31";var APP_BUILD=1796818829057;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
