@@ -3960,10 +3960,10 @@ A.ebdMagEdit=function(){
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem">📚 Revistas da EBD</div><p class="help" style="margin:0">Cadastre as revistas (lições) usadas em cada classe e trimestre. Elas aparecem na matrícula e na chamada.</p><div data-mg></div><button class="btn-main" data-mg-drive>📂 Buscar revista em PDF (Drive ou aparelho)</button><button class="btn-soft" data-mg-add>+ Revista</button><button class="btn-main" data-mg-save>Salvar revistas</button></div>',function(d){
     d._guard=EDIT_GUARD_MSG;var box=d.querySelector("[data-mg]");
     function draw(){box.innerHTML=M.map(function(m,i){
-      return '<div class="fe-row" data-mi="'+i+'" style="grid-template-columns:1fr 1fr auto"><input class="fld" data-k="name" value="'+esc(m.name||"")+'" placeholder="Nome da revista" style="grid-column:1/-1">'+
-        '<select class="fld" data-k="classId"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(m.classId===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>"+
-        '<input class="fld" data-k="period" value="'+esc(m.period||"")+'" placeholder="Trimestre/ano (ex.: 1º/2027)"><button type="button" class="btn-danger btn-sm" data-del>✕</button>'+(m.lessons&&m.lessons.length?'<div class="help" style="grid-column:1/-1;margin:0">📖 '+m.lessons.length+' lições lidas do PDF ('+esc(m.lessons[0].date?fmtISO(m.lessons[0].date):"")+(m.lessons[m.lessons.length-1].date?" a "+fmtISO(m.lessons[m.lessons.length-1].date):"")+') — a chamada preenche a lição do dia sozinha.</div>':"")+'</div>';}).join("")||'<p class="help">Nenhuma revista cadastrada.</p>';}
-    function sync(){box.querySelectorAll("[data-mi]").forEach(function(r){var m=M[+r.getAttribute("data-mi")];r.querySelectorAll("[data-k]").forEach(function(i){m[i.getAttribute("data-k")]=i.value.trim();});});}
+      return '<div class="fe-row" data-mi="'+i+'" style="grid-template-columns:1fr 1fr auto"><input class="fld" data-k="name" value="'+esc(m.name||"")+'" placeholder="Título da revista" style="grid-column:1/-1"><input class="fld" data-k="subtitle" value="'+esc(m.subtitle||"")+'" placeholder="Subtítulo da revista" style="grid-column:1/-1">'+
+        (m.classIds&&m.classIds.length>1?'<div class="help" style="margin:0;align-self:center">🏫 '+esc(magClassLabel(m))+'</div>':'<select class="fld" data-k="classId"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(m.classId===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>")+
+        '<input class="fld" data-k="period" value="'+esc(m.period||"")+'" placeholder="Trimestre/ano (ex.: 1º/2027)"><button type="button" class="btn-danger btn-sm" data-del>✕</button>'+(m.lessons&&m.lessons.length?'<div class="help" style="grid-column:1/-1;margin:0">📖 '+m.lessons.length+' lições ('+esc(m.lessons[0].date?fmtISO(m.lessons[0].date):"")+(m.lessons[m.lessons.length-1].date?" a "+fmtISO(m.lessons[m.lessons.length-1].date):"")+') — a chamada preenche a lição do dia sozinha.</div>':"")+'</div>';}).join("")||'<p class="help">Nenhuma revista cadastrada.</p>';}
+    function sync(){box.querySelectorAll("[data-mi]").forEach(function(r){var m=M[+r.getAttribute("data-mi")];r.querySelectorAll("[data-k]").forEach(function(i){var k=i.getAttribute("data-k");m[k]=i.value.trim();if(k==="classId") m.classIds=m.classId?[m.classId]:[];});});}
     draw();
     d.addEventListener("click",function(e){
       if(e.target.closest("[data-mg-drive]")){sync();ebdMagImport(function(m){M.push(m);draw();});return;}
@@ -4071,7 +4071,7 @@ A.ebdCall=function(el){
       var cts=classTeachers(c).filter(Boolean);
       var esX=ebdEscOf(call.date,call.classId);if(esX){if(!call.teacher&&esX.teacher) call.teacher=esX.teacher;if(!call.lesson&&esX.aula) call.lesson=esX.aula;if(!call.title&&esX.theme) call.title=esX.theme;}
       if(!call.teacher&&cts.length) call.teacher=cts[0];
-      var mags=P.ebdMagazines.filter(function(m){return !m.classId||m.classId===call.classId;});
+      var mags=P.ebdMagazines.filter(function(m){return magHasClass(m,call.classId);});
       var subIsOther=call.substitute&&memberNames.indexOf(call.substitute)<0;
       body.innerHTML='<div class="safe-grid-sm">'+
         '<div><label class="lbl">Data da aula</label><input class="fld" type="date" data-c="date" value="'+esc(call.date)+'"></div>'+
@@ -9941,11 +9941,17 @@ function ebdMagImport(onAdd){var P=priv(),cfg=P.ebdMagCfg=P.ebdMagCfg||{};
     function cred(cb){var pw=syncCred();if(pw) return cb(pw);askPassword("Confirme sua senha","Para buscar no Drive da igreja.",function(p,dd){dd._allowClose=true;dd.close();cb(p);});}
     function review(res,src){var m={id:"mg"+Date.now(),name:res.name,classId:"",period:res.period,lessons:res.lessons,src:src};
       out.innerHTML='<div class="card" style="display:grid;gap:.45rem;padding:.7rem;border:2px solid #86efac"><b>✅ Lições lidas — confira e ajuste</b>'+
-        '<label class="lbl" for="mgr_n">Nome da revista</label><input class="fld" id="mgr_n" value="'+esc(m.name)+'">'+
-        '<div class="safe-grid-sm"><div><label class="lbl" for="mgr_c">Classe</label><select class="fld" id="mgr_c"><option value="">Todas as classes</option>'+P.ebdClasses.filter(classActive).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+"</option>";}).join("")+'</select></div><div><label class="lbl" for="mgr_p">Trimestre/ano</label><input class="fld" id="mgr_p" value="'+esc(m.period)+'" placeholder="1º/2027"></div></div>'+
-        '<b style="font-size:.88rem">Lições encontradas ('+m.lessons.length+')</b>'+(m.lessons.length?'<div style="display:grid;gap:.3rem;max-height:40vh;overflow:auto">'+m.lessons.map(function(x,i){return '<div style="display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:.3rem;align-items:center;border-bottom:1px solid #f0efed;padding-bottom:.35rem"><b>'+x.n+'ª</b><input class="fld" type="date" data-mgl-d="'+i+'" value="'+esc(x.date)+'" aria-label="Data da lição '+x.n+'"><span></span><input class="fld" data-mgl-t="'+i+'" value="'+esc(x.title)+'" aria-label="Tema da lição '+x.n+'"></div>';}).join("")+"</div>":'<p class="help" style="margin:0">Não encontrei a lista de lições neste PDF (o texto pode estar como imagem). Você pode salvar só o nome e preencher as lições na chamada.</p>')+
+        '<label class="lbl" for="mgr_n">Título da revista</label><input class="fld" id="mgr_n" value="'+esc(m.name)+'" placeholder="Ex.: Lições Bíblicas — Adultos">'+
+        '<label class="lbl" for="mgr_s">Subtítulo da revista</label><input class="fld" id="mgr_s" value="'+esc(res.subtitle||"")+'" placeholder="Ex.: O Evangelho de João — o Verbo que se fez carne">'+
+        '<label class="lbl" for="mgr_p">Trimestre/ano</label><input class="fld" id="mgr_p" value="'+esc(m.period)+'" placeholder="1º/2027">'+
+        '<div class="lbl" style="margin:0">Classes que usam esta revista <span class="help" style="font-weight:400">(marque uma ou várias; nenhuma = todas)</span></div><div style="display:flex;gap:.3rem;flex-wrap:wrap">'+P.ebdClasses.filter(classActive).map(function(c){return '<label class="vp-chip" style="font-size:.82rem"><input type="checkbox" data-mgr-cls value="'+esc(c.id)+'"> '+esc(c.name)+"</label>";}).join("")+'</div>'+
+        '<b style="font-size:.88rem">Lições encontradas ('+m.lessons.length+')</b>'+(m.lessons.length?'<div style="display:grid;gap:.3rem;max-height:40vh;overflow:auto">'+m.lessons.map(function(x,i){return '<div style="display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:.3rem;align-items:center;border-bottom:1px solid #f0efed;padding-bottom:.35rem"><b>'+x.n+'ª</b><input class="fld" type="date" data-mgl-d="'+i+'" value="'+esc(x.date)+'" aria-label="Data da lição '+x.n+'"><span></span><input class="fld" data-mgl-t="'+i+'" value="'+esc(x.title)+'" placeholder="Título da lição" aria-label="Título da lição '+x.n+'"></div>';}).join("")+"</div>"+'<button type="button" class="btn-soft btn-sm" data-mgl-add style="justify-self:start">➕ Acrescentar lição que faltou</button>':'<p class="help" style="margin:0">Não encontrei a lista de lições neste PDF (o texto pode estar como imagem). Você pode salvar só o nome e preencher as lições na chamada.</p>')+
         '<button class="btn-main" data-mgi="save">💾 Salvar revista</button></div>';
-      out.querySelector('[data-mgi="save"]').addEventListener("click",function(){m.name=d.querySelector("#mgr_n").value.trim();m.classId=d.querySelector("#mgr_c").value;m.period=d.querySelector("#mgr_p").value.trim();
+      out.addEventListener("change",function(ev){var c=ev.target.closest("[data-mgr-cls]");if(c) c.closest(".vp-chip").classList.toggle("on",c.checked);});
+      var addB=out.querySelector("[data-mgl-add]");if(addB) addB.addEventListener("click",function(){var cur={};out.querySelectorAll("[data-mgl-d]").forEach(function(i){m.lessons[+i.getAttribute("data-mgl-d")].date=i.value;});out.querySelectorAll("[data-mgl-t]").forEach(function(i){m.lessons[+i.getAttribute("data-mgl-t")].title=i.value.trim();});
+        var used=m.lessons.map(function(x){return x.n;}),n=1;while(used.indexOf(n)>=0) n++;var last=m.lessons.filter(function(x){return x.date;}).slice(-1)[0],dt="";if(last){var dd=new Date(last.date+"T12:00:00");dd.setDate(dd.getDate()+7*(n-last.n));dt=dISO(dd);}
+        res.lessons=m.lessons.concat([{n:n,title:"",date:dt}]).sort(function(a,b){return a.n-b.n;});res.name=d.querySelector("#mgr_n").value;res.subtitle=d.querySelector("#mgr_s").value;res.period=d.querySelector("#mgr_p").value;var sel=[].map.call(out.querySelectorAll("[data-mgr-cls]:checked"),function(c){return c.value;});review(res,src);sel.forEach(function(v){var c=out.querySelector('[data-mgr-cls][value="'+v+'"]');if(c){c.checked=true;c.closest(".vp-chip").classList.add("on");}});});
+      out.querySelector('[data-mgi="save"]').addEventListener("click",function(){m.name=d.querySelector("#mgr_n").value.trim();m.subtitle=d.querySelector("#mgr_s").value.trim();var cls=[].map.call(out.querySelectorAll("[data-mgr-cls]:checked"),function(c){return c.value;});m.classIds=cls;m.classId=cls.length===1?cls[0]:"";m.period=d.querySelector("#mgr_p").value.trim();
         out.querySelectorAll("[data-mgl-d]").forEach(function(i){m.lessons[+i.getAttribute("data-mgl-d")].date=i.value;});out.querySelectorAll("[data-mgl-t]").forEach(function(i){m.lessons[+i.getAttribute("data-mgl-t")].title=i.value.trim();});
         if(!m.name){toast("Informe o nome da revista.","error");return;}
         d._allowClose=true;d.close();if(onAdd) onAdd(m);else{P.ebdMagazines.push(m);privTouch();render();}toast("Revista “"+m.name+"” com "+m.lessons.length+" lição(ões).","success");});
@@ -9977,6 +9983,9 @@ function ocrImages(files,prog){return loadTesseract().then(function(T){var out=[
     return T.recognize(f,"por",{logger:function(m){if(m&&m.status==="recognizing text") prog("Lendo a foto"+(files.length>1?" "+n+" de "+files.length:"")+"… "+Math.round((m.progress||0)*100)+"%");else if(m&&m.status) prog("Preparando a leitura da foto… (na primeira vez demora um pouco)");}}).then(function(r){out.push((r&&r.data&&r.data.text)||"");return next();});}
   return next();});}
 function magTrimTitle(t){return magClean(String(t||"").replace(/[\s.·…_\-–—]{2,}\s*\d{1,3}\s*$/,"").replace(/\s+\d{1,3}\s*$/,"").replace(/\.{2,}.*$/,""));}
+/* v10.15: uma revista pode servir a várias classes (ex.: Dorcas e Moisés) */
+function magHasClass(m,cid){if(m&&Array.isArray(m.classIds)&&m.classIds.length) return m.classIds.indexOf(cid)>=0;return !m.classId||m.classId===cid;}
+function magClassLabel(m){var ids=(m&&Array.isArray(m.classIds)&&m.classIds.length)?m.classIds:(m&&m.classId?[m.classId]:[]);if(!ids.length) return "Todas as classes";return ids.map(function(id){var c=priv().ebdClasses.filter(function(x){return x.id===id;})[0];return c?c.name:"?";}).join(", ");}
 function magDefaultPeriod(){var d=new Date();d.setDate(d.getDate()+30);return (Math.floor(d.getMonth()/3)+1)+"º/"+d.getFullYear();}
 function magParseIndex(txt){var lines=String(txt||"").split(/\r?\n/),res=magParse(lines,{});
   if(res.lessons.length<3){var L={};lines.forEach(function(l0){var l=magClean(l0).replace(/^[|>*•·]+\s*/,""),m=l.match(/^(?:li[çc][ãa]o\s*(?:n[ºo°]\s*)?)?(\d{1,2})\s*[ªº°]?\s*[\-–—:.)|]?\s+(.{4,})$/i);if(!m) return;var n=+m[1];if(n<1||n>16||L[n]) return;
@@ -9991,7 +10000,7 @@ function magParseIndex(txt){var lines=String(txt||"").split(/\r?\n/),res=magPars
   return res;}
 /* chamada: lição do dia pela revista */
 function magFor(classId,date){var P=priv(),q=Math.floor((+date.slice(5,7)-1)/3)+1,y=date.slice(0,4);
-  var M=(P.ebdMagazines||[]).filter(function(m){return (!m.classId||m.classId===classId)&&m.lessons&&m.lessons.length;});
+  var M=(P.ebdMagazines||[]).filter(function(m){return magHasClass(m,classId)&&m.lessons&&m.lessons.length;});
   var byDate=null;M.some(function(m){var l=m.lessons.filter(function(x){return x.date===date;})[0];if(l){byDate={m:m,l:l};return true;}return false;});if(byDate) return byDate;
   var mq=M.filter(function(m){var pm=String(m.period||"").match(/([1-4])\s*[ºo°]?\s*\/\s*(\d{4})/);return pm&&+pm[1]===q&&pm[2]===y;}).sort(function(a,b){return (b.classId?1:0)-(a.classId?1:0);})[0];
   if(!mq) return null;var st=new Date(+y,(q-1)*3,1);while(st.getDay()!==0) st.setDate(st.getDate()+1);var dd=new Date(+y,+date.slice(5,7)-1,+date.slice(8,10));var n=Math.floor((dd-st)/(7*864e5))+1;
@@ -15266,7 +15275,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.14";var APP_BUILD=1796777402916;
+var APP_VERSION="10.15";var APP_BUILD=1796778039917;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
