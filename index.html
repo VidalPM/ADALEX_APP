@@ -15762,7 +15762,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.39";var APP_BUILD=1796839506039;
+var APP_VERSION="10.40";var APP_BUILD=1796839729126;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16829,7 +16829,12 @@ function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
     var vid=d.querySelector("[data-qlv]"),msg=d.querySelector("[data-qlmsg]");
     var say=function(t,bad){msg.textContent=t;msg.style.color=bad?"#b91c1c":"";};
     var stop=function(){if(timer){clearInterval(timer);timer=null;}if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}};
+    var rqSeen="";
     var handle=function(t){if(done||!t) return;var s=String(t).trim(),pre=s.split("|")[0];
+      /* v10.40: QR da Recepção lido aqui na tela de entrada: guarda o acesso e pede o login de quem escaneou */
+      var mq=s.match(/[?&]rq=([A-Za-z0-9]{8,40})/);if(mq){if(rqSeen===mq[1]) return;rqSeen=mq[1];try{sessionStorage.setItem("adalex_rq",mq[1]);}catch(e){}try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}
+        var tt=d.querySelector('[style*="font-weight:900"]');if(tt) tt.textContent="🤝 Recepção — agora identifique-se";
+        say("✅ QR da Recepção reconhecido. Agora aponte para o QR da sua carteira de membro (ou feche esta janela e digite seu CPF e senha).",false);try{render();}catch(e){}return;}
       if(pre!=="ADXMEM"&&pre!=="ADXEBD"&&pre!=="ADXFUN"){say("Este código não é de uma carteira de membro do ADALEX.",true);return;}
       var u=memberFromCode(s);if(!u){say("Carteira não encontrada no cadastro. Procure a secretaria.",true);return;}
       if(isInactive(u)){say("Este cadastro está inativo. Procure a secretaria.",true);return;}
