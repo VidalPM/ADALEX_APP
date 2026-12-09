@@ -3652,7 +3652,7 @@ A.openAdminTab=function(el){ui.page="admin-panel";ui.adminTab=el.getAttribute("d
 A.ebdLessonsPhoto=function(){if(!canEbdTools()) return;ebdForm();ebdMagImport();};
 function tabEbdAula(){var P=priv();
   return hd("EBD — Chamada, ofertas e relatórios","Chamada da Escola Bíblica (por QR ou pela lista da classe), coleta de ofertas e relatórios.")+privNoteHtml()+
-    '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.45rem;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdLessonsPhoto">📷 Lições do trimestre</button><button class="btn-soft" data-act="ebdQuizzes">❓ Questionários</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas cadastradas</button></div>'+
+    '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.45rem;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-main" data-act="ebdLessonsPhoto" style="background:linear-gradient(90deg,#0a6fae,#1294d6)">📷 Lições do trimestre (foto do índice)</button><button class="btn-soft" data-act="ebdQuizzes">❓ Questionários</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas cadastradas</button><button class="btn-soft" data-act="ebdRevistas">📘 Enviar PDF da revista ao Drive</button></div>'+
     (Array.isArray(P.ebdCalls)?ebdRecentCallsHtml():"")+'<p class="help" style="margin:.4rem 0 0">'+(P.ebdEnroll||[]).filter(ebdActive).length+" aluno(s) ativo(s) em "+(P.ebdClasses||[]).filter(classActive).length+" classe(s).</p>";}
 function ebdRecentCallsHtml(){
   var L=priv().ebdCalls.slice().sort(function(a,b){return b.date<a.date?-1:(b.date>a.date?1:0);}).slice(0,6);
@@ -3957,7 +3957,7 @@ A.ebdFormEdit=function(){
 /* ---------- revistas ---------- */
 A.ebdMagEdit=function(){
   ebdForm();var M=clone(priv().ebdMagazines),P=priv();
-  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem">📚 Revistas da EBD</div><p class="help" style="margin:0">Cadastre as revistas (lições) usadas em cada classe e trimestre. Elas aparecem na matrícula e na chamada.</p><div data-mg></div><button class="btn-main" data-mg-drive>📂 Buscar revista em PDF (Drive ou aparelho)</button><button class="btn-soft" data-mg-add>+ Revista</button><button class="btn-main" data-mg-save>Salvar revistas</button></div>',function(d){
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem">📚 Revistas da EBD</div><p class="help" style="margin:0">Cadastre as revistas (lições) usadas em cada classe e trimestre. Elas aparecem na matrícula e na chamada.</p><div data-mg></div><button class="btn-main" data-mg-drive>📷 Foto do índice ou 📂 PDF da revista</button><button class="btn-soft" data-mg-add>+ Revista</button><button class="btn-main" data-mg-save>Salvar revistas</button></div>',function(d){
     d._guard=EDIT_GUARD_MSG;var box=d.querySelector("[data-mg]");
     function draw(){box.innerHTML=M.map(function(m,i){
       return '<div class="fe-row" data-mi="'+i+'" style="grid-template-columns:1fr 1fr auto"><input class="fld" data-k="name" value="'+esc(m.name||"")+'" placeholder="Título da revista" style="grid-column:1/-1"><input class="fld" data-k="subtitle" value="'+esc(m.subtitle||"")+'" placeholder="Subtítulo da revista" style="grid-column:1/-1">'+
@@ -15341,7 +15341,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.17";var APP_BUILD=1796778624852;
+var APP_VERSION="10.18";var APP_BUILD=1796778902406;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
