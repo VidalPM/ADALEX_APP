@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.56";var APP_BUILD=1796847240166;
+var APP_VERSION="10.57";var APP_BUILD=1796847521640;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17492,6 +17492,23 @@ function idleTick(){try{if(!session||!session.identified||ui.welcomePreview){_id
 setInterval(idleTick,5000);
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible") setTimeout(idleTick,50);});
 (function(){var _ol=openLogin;openLogin=function(){try{if(_idleLock){_idleLock._ok=true;_idleLock.close();_idleLock.remove();_idleLock=null;}}catch(e){}_idleAt=Date.now();return _ol.apply(this,arguments);};})();
+
+
+/* ===================== v10.57 — INÍCIO: "QUERO LER A BÍBLIA AGORA" (abre o app Bíblia JFA Offline ou a loja) ===================== */
+var JFA_PKG="com.bestweatherfor.bibleoffline_pt_ra",JFA_PLAY="https://play.google.com/store/apps/details?id="+JFA_PKG,JFA_IOS="https://apps.apple.com/us/app/bible-offline-jfa/id478686126";
+function jfaOs(){var u=navigator.userAgent||"";if(/android/i.test(u)) return "android";if(/iphone|ipad|ipod/i.test(u)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)) return "ios";return "";}
+function jfaCardHtml(){return '<button type="button" data-act="jfaOpen" data-jfa-card style="display:flex;gap:.8rem;align-items:center;width:100%;text-align:left;border:0;border-radius:18px;padding:.9rem 1rem;cursor:pointer;color:#fff;background:linear-gradient(135deg,#7c2d12,#b45309);box-shadow:0 8px 22px rgba(124,45,18,.25)"><span style="font-size:2.2rem;line-height:1">📖</span><span style="display:grid;gap:.15rem;flex:1"><b style="font-size:1.08rem">Quero ler a Bíblia agora</b><span style="font-size:.82rem;opacity:.92">Bíblia JFA Offline — meditação diária, mesmo sem internet</span></span><span style="font-size:1.4rem">›</span></button>';}
+function jfaStore(os){var url=os==="ios"?JFA_IOS:JFA_PLAY;
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">📖</div><div style="font-weight:900;font-size:1.1rem">Instale a Bíblia JFA Offline</div><p style="margin:0;line-height:1.5;font-size:.92rem">Recomendamos a <b>Bíblia JFA Offline</b>, a melhor versão da Bíblia sem internet para a sua <b>meditação diária</b>. É só instalar uma vez.</p>'+
+    (os?'<a class="btn-main" href="'+url+'" target="_blank" rel="noopener" style="text-decoration:none;display:flex;justify-content:center">⬇️ Instalar agora</a>':'<a class="btn-main" href="'+JFA_PLAY+'" target="_blank" rel="noopener" style="text-decoration:none;display:flex;justify-content:center">🤖 Android (Google Play)</a><a class="btn-main" href="'+JFA_IOS+'" target="_blank" rel="noopener" style="text-decoration:none;display:flex;justify-content:center">🍎 iPhone (App Store)</a>')+
+    '<p class="help" style="margin:0">Depois de instalar, toque de novo em “Quero ler a Bíblia agora” para abrir.</p></div>');}
+A.jfaOpen=function(){var os=jfaOs();
+  if(os==="android"){var t0=Date.now(),gone=false,vis=function(){if(document.hidden) gone=true;};document.addEventListener("visibilitychange",vis);
+    try{location.href="intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package="+JFA_PKG+";S.browser_fallback_url="+encodeURIComponent(JFA_PLAY)+";end";}catch(e){}
+    setTimeout(function(){document.removeEventListener("visibilitychange",vis);if(!gone&&!document.hidden&&Date.now()-t0<4000) jfaStore("android");},2200);return;}
+  if(os==="ios"){try{window.open(JFA_IOS,"_blank","noopener");}catch(e){location.href=JFA_IOS;}return;}
+  jfaStore("");};
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{if(String(ui.page||"home")==="home"&&!ui.homeSec){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-jfa-card]")){var sec=root.querySelector("section");if(sec){var t=document.createElement("div");t.innerHTML=jfaCardHtml();sec.insertBefore(t.firstChild,sec.children[1]||null);}}}}catch(e){}return r;};})();
 
 
 setupPwa();
