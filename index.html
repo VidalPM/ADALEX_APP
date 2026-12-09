@@ -15764,7 +15764,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.45";var APP_BUILD=1796841358628;
+var APP_VERSION="10.46";var APP_BUILD=1796841670312;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17227,6 +17227,27 @@ A.tiQrPick=function(){if(!canCollect()) return;var L=(priv().tithers||[]).filter
     d.querySelector("[data-tqp-go]").addEventListener("click",function(){var ids=[].slice.call(d.querySelectorAll("[data-tqp]:checked")).map(function(i){return i.getAttribute("data-tqp");});if(!ids.length){toast("Marque pelo menos um dizimista.","error");return;}
       d._allowClose=true;d.close();setTimeout(function(){titherQrAction(L.filter(function(t){return ids.indexOf(t.id)>=0;}));},150);});});};
 (function(){try{var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("envqr")<0&&toolByK("envqr")){r=r.slice();var i=r.indexOf("collect");r.splice(i>=0?i+1:0,0,"envqr");}return r;};}catch(e){}})();
+
+
+/* ===== v10.46 — Janela do Dirigente: quem pode acessar (gestor escolhe) e, para quem entrou, os outros acessos que a pessoa tem no app ===== */
+function dgAccHtml(){var usr=sessionUser&&sessionUser();var h='<div class="card" data-dg-acc style="display:grid;gap:.5rem;padding:.8rem;border-left:5px solid #b45309">';
+  if(pmGestor()) h+='<div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:12rem">👥 Quem pode acessar a Janela do Dirigente</b><button class="btn-main btn-sm" data-dg-who style="width:auto">Escolher pessoas</button></div><p class="help" style="margin:0">'+(pmList("dirigente").length?pmList("dirigente").length+" pessoa(s) na lista. Cada uma entra com a senha pessoal de 4 dígitos.":"Ninguém na lista ainda: só o gestor e o Pastor Dirigente acessam.")+"</p>";
+  var O=[],P=[];if(usr&&!isMasterSession()){try{var cur=session.acct?"acct:"+session.acct:(session.authBy==="password"?"staff":"");O=accessOptions(usr).filter(function(o){return o.k!=="dg"&&o.k!==cur;});}catch(e){}
+    try{Object.keys(PM_PAGES).forEach(function(pg){if(pg!=="dirigente"&&pmList(pg).indexOf(usr.id)>=0) P.push({pg:pg,t:PM_PAGES[pg]});});}catch(e){}
+    try{(state.departments||[]).forEach(function(d){if(d&&d.active!==false&&d.leader&&tmSamePerson(d.leader,"",usr)) P.push({pg:"dep:"+d.id,t:"🏷️ "+d.name+" (líder)"});});}catch(e){}}
+  if(usr&&!isMasterSession()){h+='<b style="font-size:.95rem">🔁 Seus outros acessos no app</b>';
+    if(!O.length&&!P.length) h+='<p class="help" style="margin:0">Você não tem outros acessos além da Janela do Dirigente.</p>';
+    else{h+='<p class="help" style="margin:0">Abra daqui, sem sair do app. Os acessos com senha própria pedem só a senha deles.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.4rem">'+
+      O.map(function(o,i){return '<button type="button" class="btn-soft" data-dga="'+i+'" style="display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.6rem">'+esc(o.ic)+" "+esc(o.t)+'<small style="font-weight:500;opacity:.8">'+esc(o.s)+"</small></button>";}).join("")+
+      P.map(function(p){return '<button type="button" class="btn-soft" data-dgp="'+esc(p.pg)+'" style="padding:.6rem">'+esc(p.t)+"</button>";}).join("")+"</div>";}}
+  return h+"</div>";}
+(function(){var _rdD=render;render=function(){var r=_rdD.apply(this,arguments);try{if(ui.page==="dirigente"&&!ui.welcomePreview){var box=document.getElementById("dgPage");
+    if(box&&!document.querySelector("[data-dg-acc]")){var t=document.createElement("div");t.innerHTML=dgAccHtml();box.parentNode.insertBefore(t.firstChild,box);}}}catch(e){}return r;};})();
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-dg-who],[data-dga],[data-dgp]");if(!b||!b.closest("[data-dg-acc]")) return;e.preventDefault();
+  if(b.hasAttribute("data-dg-who")){ui.pmOpen="dirigente";render();setTimeout(function(){var c=document.querySelector('[data-pm-card="dirigente"]');if(c) try{c.scrollIntoView({block:"start",behavior:"smooth"});}catch(x){}},80);return;}
+  if(b.hasAttribute("data-dgp")){ui.page=b.getAttribute("data-dgp");render();window.scrollTo(0,0);return;}
+  var usr=sessionUser(),cur=session.acct?"acct:"+session.acct:(session.authBy==="password"?"staff":""),O=accessOptions(usr).filter(function(o){return o.k!=="dg"&&o.k!==cur;}),o=O[+b.getAttribute("data-dga")];if(!o) return;
+  accChooser(usr,[o],null,o.ic+" Entrar como "+o.t,"Digite a "+o.pw.toLowerCase()+".");setTimeout(function(){var ds=document.querySelectorAll("dialog[open]"),d=ds[ds.length-1];var bt=d&&d.querySelector('[data-acc="0"]');if(bt) bt.click();},30);});
 
 
 setupPwa();
