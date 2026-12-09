@@ -15762,7 +15762,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.34";var APP_BUILD=1796829186649;
+var APP_VERSION="10.35";var APP_BUILD=1796836879637;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16697,6 +16697,90 @@ window.addEventListener("online",updateOnlineStatus);
 window.addEventListener("offline",updateOnlineStatus);
 
 /* ---------- initial render ---------- */
+/* ===== v10.35 — entrada com biometria (digital/rosto/Windows Hello) e pelo QR da carteira de membro ===== */
+var BIO_K="adalex_bio_v1",BIO_NO="adalex_bio_no_v1",BIO_OK=false;
+function bioList(){try{var L=JSON.parse(localStorage.getItem(BIO_K)||"[]");return Array.isArray(L)?L:[];}catch(e){return [];}}
+function bioSave(L){try{localStorage.setItem(BIO_K,JSON.stringify(L.slice(0,6)));}catch(e){}}
+function bioNo(){try{return JSON.parse(localStorage.getItem(BIO_NO)||"[]");}catch(e){return [];}}
+function bioKey(s){return (s.userId||"")+"|"+(s.role||"")+"|"+(s.acct||"");}
+function bioB64(buf){var b=new Uint8Array(buf),s="";for(var i=0;i<b.length;i++) s+=String.fromCharCode(b[i]);return btoa(s);}
+function bioBuf(b64){var s=atob(b64),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++) b[i]=s.charCodeAt(i);return b;}
+function bioRand(n){var b=new Uint8Array(n);crypto.getRandomValues(b);return b;}
+(function(){try{if(IS_GAS||!window.PublicKeyCredential||!window.isSecureContext||!PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return;
+  PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(ok){BIO_OK=!!ok;if(ok) lkExtras(true);}).catch(function(){});}catch(e){}})();
+function bioLabel(s){var u=s.userId?findUser(s.userId):null,nm=String((u&&u.name)||s.visitorName||"").split(" ")[0]||"você",rl="";
+  try{rl=s.acctName||(s.acct?"":roleObj(s.role).label);}catch(e){}return nm+(rl&&s.role!=="membro"?" ("+rl+")":"");}
+function bioStillValid(r){try{var s=r.sess||{},u=s.userId?findUser(s.userId):null;if(s.userId&&!u&&s.userId!=="u1") return false;if(u&&(isInactive(u)||isUnder12(u))) return false;
+  if(["cpf","code"].indexOf(s.authBy)>=0) return true;var pw=r.pw?deobfS(r.pw):"";if(!pw) return roleLevel(s.role)<2;
+  if(passMatches(state.church.masterAdminPin,pw)) return true;if(u&&u.accessPassword&&passMatches(u.accessPassword,pw)) return true;
+  try{if(deptRoleForPass(pw)) return true;}catch(e){}try{if(acctForPass(pw)) return true;}catch(e){}return false;}catch(e){return false;}}
+function bioOffer(){if(!BIO_OK||!session||!session.identified||session.sim||!session.userId) return;var k=bioKey(session);
+  if(bioList().some(function(r){return r.k===k;})||bioNo().indexOf(k)>=0) return;var tries=0;
+  (function wait(){if(!session||!session.identified||bioKey(session)!==k) return;if(document.querySelector("dialog[open]")||ui.welcomePreview){if(++tries<40) setTimeout(wait,1500);return;}
+    openDialog('<div style="padding:1.4rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.6rem">👆</div><div style="font-weight:900;font-size:1.1rem">Entrar com biometria da próxima vez?</div><p class="help" style="margin:0">Use a digital, o rosto ou o Windows Hello <b>deste aparelho</b> para entrar sem digitar CPF ou senha. A biometria fica só no aparelho; o app não vê a sua digital.</p><button class="btn-main" data-bo="yes">Sim, ativar biometria</button><button class="btn-soft" data-bo="later">Agora não</button><button class="btn-soft btn-sm" data-bo="never">Não perguntar de novo neste aparelho</button></div>',function(d){
+      d.addEventListener("click",function(e){var b=e.target.closest("[data-bo]");if(!b) return;var a=b.getAttribute("data-bo");d._allowClose=true;d.close();
+        if(a==="never"){var N=bioNo();N.push(k);try{localStorage.setItem(BIO_NO,JSON.stringify(N));}catch(x){}toast("Tudo bem. Você pode ativar depois pelo botão da tela de entrada.");return;}
+        if(a==="yes") bioRegister();});});})();}
+function bioRegister(){if(!BIO_OK||!session||!session.identified) return;var s=JSON.parse(JSON.stringify(session)),k=bioKey(s),u=s.userId?findUser(s.userId):null,nm=(u&&u.name)||"Usuário";delete s.sim;
+  var p;try{p=navigator.credentials.create({publicKey:{challenge:bioRand(32),rp:{name:"ADALEX DIGITAL"},user:{id:bioRand(16),name:nm,displayName:nm},
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none"}});}catch(e){p=Promise.reject(e);}
+  p.then(function(c){if(!c) throw new Error("sem credencial");var pw=syncCred(),pin=s.pinOk&&PIN_MEM?PIN_MEM:"";
+    var L=bioList().filter(function(r){return r.k!==k;});L.unshift({k:k,id:bioB64(c.rawId),sess:s,pw:pw?obfS(pw):"",pin:pin?obfS(pin):"",at:Date.now()});bioSave(L);
+    toast("✅ Biometria ativada neste aparelho. Na próxima vez, toque em “Entrar com biometria”.","success");})
+  .catch(function(e){if(e&&e.name==="NotAllowedError"){toast("Biometria não ativada (cancelada ou não confirmada).");return;}toast("Não foi possível ativar a biometria: "+((e&&e.message)||e),"error");});}
+function bioLogin(k){var L=bioList(),r=L.filter(function(x){return x.k===k;})[0];if(!r) return;
+  if(!bioStillValid(r)){bioSave(L.filter(function(x){return x.k!==k;}));lkExtras(true);failLogin("A biometria de "+bioLabel(r.sess||{})+" não vale mais (a senha ou o cadastro mudou). Entre com CPF ou senha e ative de novo.");return;}
+  var p;try{p=navigator.credentials.get({publicKey:{challenge:bioRand(32),allowCredentials:[{type:"public-key",id:bioBuf(r.id),transports:["internal","hybrid"]}],userVerification:"required",timeout:60000}});}catch(e){p=Promise.reject(e);}
+  p.then(function(c){if(!c||bioB64(c.rawId)!==r.id) throw new Error("credencial diferente");
+    var s=JSON.parse(JSON.stringify(r.sess));s.identified=true;
+    if(r.pin){PIN_MEM=deobfS(r.pin);s.pinOk=true;}else{s.pinOk=false;}
+    session=s;saveSession();
+    if(r.pw){try{setSyncCred(deobfS(r.pw));if(HAS_SERVER()) setTimeout(function(){privSyncPull();},400);}catch(e){}}
+    var u=s.userId?findUser(s.userId):null;try{loginMarkSeen(u||{});}catch(e){}
+    ui.forceGate=false;ui.welcomePreview=null;ui.loginError="";ui.page="home";try{if(s.acct) ui.page=acctFirstPage();}catch(e){}
+    r.at=Date.now();bioSave([r].concat(L.filter(function(x){return x.k!==k;})));
+    render();window.scrollTo(0,0);toast("Bem-vindo(a), "+String((u&&u.name)||"").split(" ")[0]+"!","success");})
+  .catch(function(e){if(e&&e.name==="NotAllowedError"){failLogin("Biometria cancelada ou não reconhecida. Tente de novo ou entre com CPF/senha.");return;}failLogin("Não foi possível usar a biometria: "+((e&&e.message)||e));});}
+/* QR da carteira de membro (ou da EBD): identifica o membro e abre a tela de boas-vindas */
+function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📷 Entrar com o QR da carteira</div>'+
+    '<div data-qlbox style="position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:1/1;max-width:340px;width:100%;margin:0 auto"><video data-qlv playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:18%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)"></div></div>'+
+    '<p class="help" data-qlmsg style="margin:0">Aponte a câmera para o QR da sua carteira de membro.</p>'+
+    '<label class="btn-soft" style="cursor:pointer">📸 Tirar foto do QR<input type="file" accept="image/*" capture="environment" data-qlfile hidden></label></div>',function(d){
+    var vid=d.querySelector("[data-qlv]"),msg=d.querySelector("[data-qlmsg]");
+    var say=function(t,bad){msg.textContent=t;msg.style.color=bad?"#b91c1c":"";};
+    var stop=function(){if(timer){clearInterval(timer);timer=null;}if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}};
+    var handle=function(t){if(done||!t) return;var s=String(t).trim(),pre=s.split("|")[0];
+      if(pre!=="ADXMEM"&&pre!=="ADXEBD"){say("Este código não é de uma carteira de membro do ADALEX.",true);return;}
+      var u=memberFromCode(s);if(!u){say("Carteira não encontrada no cadastro. Procure a secretaria.",true);return;}
+      if(isInactive(u)){say("Este cadastro está inativo. Procure a secretaria.",true);return;}
+      if(isUnder12(u)){say(MINOR_MSG,true);return;}
+      done=true;stop();try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}d._allowClose=true;d.close();
+      showLoginError("");previewLogin(u,accMemberTarget(u),false,"cpf");};
+    var tick=function(){if(busyQ||!vid.videoWidth) return;busyQ=true;var cv=document.createElement("canvas"),w=Math.min(720,vid.videoWidth),h=Math.round(w*vid.videoHeight/vid.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(vid,0,0,w,h);
+      decodeQrFromCanvas(cv).then(function(t){busyQ=false;handle(t);}).catch(function(){busyQ=false;});};
+    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){if(done||!d.open){s.getTracks().forEach(function(t){t.stop();});return;}stream=s;vid.srcObject=s;vid.play();timer=setInterval(tick,300);})
+      .catch(function(){d.querySelector("[data-qlbox]").style.display="none";say("A câmera não abriu aqui. Use “Tirar foto do QR” (aproxime bem a carteira).",true);});}
+    else{d.querySelector("[data-qlbox]").style.display="none";say("Câmera ao vivo indisponível. Use “Tirar foto do QR”.",true);}
+    d.querySelector("[data-qlfile]").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0];if(!f) return;var im=new Image();
+      im.onload=function(){say("Lendo a foto…");decodeQrFromImage(im).then(function(t){if(t) handle(t);else say("Não encontrei o QR nesta foto. Tire mais perto, com a carteira reta e bem iluminada.",true);}).catch(function(err){say((err&&err.message)||"Erro ao ler.",true);});};
+      im.src=URL.createObjectURL(f);e.target.value="";});
+    d.addEventListener("close",stop);});}
+/* botões extras na tela de entrada */
+function lkExtras(force){var go=document.querySelector("[data-lock-go]");if(!go) return;var old=document.querySelector("[data-bio-box]");if(old&&!force) return;if(old) old.remove();
+  var L=BIO_OK?bioList():[],h='<div data-bio-box style="display:grid;gap:.45rem;margin-top:.45rem">';
+  L.forEach(function(r){h+='<div style="display:flex;gap:.35rem"><button type="button" class="btn-main" data-bio-go="'+esc(r.k)+'" style="flex:1;background:linear-gradient(90deg,#059669,#047857)!important;color:#fff!important;border:0!important">👆 Entrar com biometria: '+esc(bioLabel(r.sess||{}))+'</button><button type="button" class="btn-soft btn-sm" data-bio-del="'+esc(r.k)+'" style="background:rgba(255,255,255,.14)!important;color:#fff!important;border:1px solid rgba(255,255,255,.35)!important" title="Remover a biometria deste aparelho" aria-label="Remover biometria">✕</button></div>';});
+  h+='<button type="button" class="btn-soft" data-qr-login style="width:100%;background:rgba(255,255,255,.14)!important;color:#fff!important;border:1px solid rgba(255,255,255,.4)!important;font-weight:700">📷 Entrar com o QR da carteira de membro</button></div>';
+  go.insertAdjacentHTML("afterend",h);}
+(function(){var _r=render;render=function(){var out=_r.apply(this,arguments);try{lkExtras(false);}catch(e){}return out;};})();
+document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("[data-bio-go],[data-bio-del],[data-qr-login]");if(!t) return;e.preventDefault();
+  if(t.hasAttribute("data-qr-login")){qrLoginOpen();return;}
+  if(t.hasAttribute("data-bio-go")){showLoginError("");bioLogin(t.getAttribute("data-bio-go"));return;}
+  var k=t.getAttribute("data-bio-del"),r=bioList().filter(function(x){return x.k===k;})[0];if(!r) return;
+  openConfirm("Remover a entrada com biometria de "+bioLabel(r.sess||{})+" neste aparelho?",function(){bioSave(bioList().filter(function(x){return x.k!==k;}));var N=bioNo().filter(function(x){return x!==k;});try{localStorage.setItem(BIO_NO,JSON.stringify(N));}catch(x){}lkExtras(true);toast("Biometria removida deste aparelho.");});});
+setTimeout(function(){var _ce=A.confirmEnterApp;A.confirmEnterApp=function(){var r=_ce.apply(this,arguments);try{setTimeout(bioOffer,1800);}catch(e){}return r;};},0);
+
+
 setupPwa();
 registerInlineServiceWorker();
 updateOnlineStatus();
