@@ -12137,8 +12137,8 @@ A.ntDel=function(el){var id=el.getAttribute("data-id"),n=(state.notices||[]).fil
 function ntPageCard(cat){var can=ntCanEdit(cat),L=(state.notices||[]).filter(function(n){return n&&ntCatOf(n)===cat&&ntActive(n);});if(!L.length&&!can) return "";
   return '<div class="card" data-nt-page="'+esc(cat)+'" style="display:grid;gap:.45rem;padding:.75rem;border-left:5px solid #f59e0b"><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:10rem">📢 '+esc(ntCatLabel(cat))+' <span class="help" style="margin:0">('+L.length+')</span></b>'+(can?'<button class="btn-main btn-sm" data-act="ntNew" data-cat="'+esc(cat)+'" style="width:auto">➕ Novo aviso</button>':"")+"</div>"+
     (L.length?L.map(function(n){return '<div style="display:grid;gap:.15rem;padding:.45rem .55rem;border:1px solid #e7e5e4;border-radius:10px"><div style="display:flex;gap:.4rem;align-items:center"><b style="flex:1;min-width:0">'+esc(n.title||"Aviso")+"</b>"+(can?'<button class="btn-soft btn-sm" data-act="ntEdit" data-id="'+esc(n.id)+'" style="width:auto">✏️</button><button class="btn-danger btn-sm" data-act="ntDel" data-id="'+esc(n.id)+'" style="width:auto">✕</button>':"")+"</div>"+(n.content?'<div style="font-size:.88rem;line-height:1.4;white-space:pre-wrap">'+esc(n.content)+"</div>":"")+'<div class="help" style="margin:0">'+esc(ntValLabel(n))+" • "+esc(ntDestLabel(n))+(n.by?" • por "+esc(n.by):"")+"</div></div>";}).join(""):'<p class="help" style="margin:0">Nenhum aviso desta página. Toque em “Novo aviso” para publicar um; ele aparece nos avisos de abertura, no grupo desta página.</p>')+"</div>";}
-(function(){var _rdN=render;render=function(){var r=_rdN.apply(this,arguments);try{var cat=ntPageCat(ui.page);if(cat&&session&&session.identified&&!ui.welcomePreview){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-nt-page]")){var h=ntPageCard(cat);if(h){var t=document.createElement("div");t.innerHTML=h;var sec=root.querySelector("section");
-  if(sec) sec.insertBefore(t.firstChild,sec.children[1]||null);else root.prepend(t.firstChild);}}}}catch(e){}return r;};})();
+(function(){var _rdN=render;render=function(){var r=_rdN.apply(this,arguments);try{var cat=ntPageCat(ui.page);if(cat&&session&&session.identified&&!ui.welcomePreview){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-nt-page]")){var h=ntPageCard(cat);if(h){var t=document.createElement("div");t.innerHTML=h;var bb=root.querySelector(".back-bar"),sec=(bb&&bb.parentElement)||root.querySelector("section");
+  if(sec) sec.insertBefore(t.firstChild,bb&&bb.parentElement===sec?bb.nextSibling:(sec.children[1]||null));else root.prepend(t.firstChild);}}}}catch(e){}return r;};})();
 /* ===== v10.34 — gestor entra em tudo sem outra senha; em cada página nova (Recepção, Apresentação, Dirigente)
    o gestor escolhe quem pode acessar (com a senha pessoal de 4 dígitos) e o que aparece. Quem não está na lista não vê a página. ===== */
 var PM_PAGES={recepcao:"🤝 Recepção",apresentacao:"🎤 Apresentação de visitantes",dirigente:"👔 Janela do Dirigente"};
@@ -15765,7 +15765,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.49";var APP_BUILD=1796843124603;
+var APP_VERSION="10.50";var APP_BUILD=1796843429787;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17314,6 +17314,15 @@ window.addEventListener("click",function(e){var b=e.target.closest&&e.target.clo
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">✍️ Fecho do aviso</div><p class="help" style="margin:0">Quer terminar o aviso com uma frase comum? O aviso mostra só o que estiver escrito.</p><div style="font-size:.88rem;line-height:1.4;white-space:pre-wrap;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:.5rem .6rem;max-height:9rem;overflow:auto">'+esc(txt)+'</div>'+
     NT_FECHOS.map(function(f,i){return '<button class="btn-soft" data-fc="'+i+'" style="text-align:left">➕ '+esc(f)+'</button>';}).join("")+'<button class="btn-main" data-fc="-1">Não, salvar sem fecho</button></div>',function(d){
       d.addEventListener("click",function(ev){var x=ev.target.closest("[data-fc]");if(!x) return;var i=+x.getAttribute("data-fc");d._allowClose=true;d.close();setTimeout(function(){go(i>=0?NT_FECHOS[i]:"");},60);});});},true);
+
+
+/* ===================== v10.50 — AVISOS TAMBÉM NAS PÁGINAS PERSONALIZADAS (Jovens, Família, Assistência, Louvor…) ===================== */
+function ntCpDept(p){try{var t=nfNorm(String(p&&p.title||"").replace(/^departamento\s+(de|da|do|das|dos)?\s*/i,"").replace(/\s+-\s+.*$/,""));if(!t) return null;
+  return (state.departments||[]).filter(function(d){if(!d||d.active===false) return false;var a=nfNorm(deptShortName(d)),n=nfNorm(d.name);return a&&(a===t||t.indexOf(a)>=0||a.indexOf(t)>=0||n.indexOf(t)>=0);})[0]||null;}catch(e){return null;}}
+(function(){var _pc=ntPageCat;ntPageCat=function(pg){var r=_pc(pg);if(r) return r;pg=String(pg||"");if(pg.indexOf("cp:")!==0) return "";var p=findPage(pg.slice(3));if(!p) return "";var d=ntCpDept(p);return d?"dep:"+d.id:pg;};
+  var _cl=ntCatLabel;ntCatLabel=function(c){c=c||"igreja";if(String(c).indexOf("cp:")===0){var p=findPage(c.slice(3));return "Avisos — "+(p?p.title:"página");}return _cl(c);};
+  var _ce=ntCanEdit;ntCanEdit=function(c){if(String(c||"").indexOf("cp:")===0){try{return !!(session&&session.identified&&!isReadOnly()&&(isMasterSession()||isManager()));}catch(e){return false;}}return _ce(c);};
+  var _cr=ntCatRank;ntCatRank=function(c){return String(c||"").indexOf("cp:")===0?50:_cr(c);};})();
 
 
 setupPwa();
