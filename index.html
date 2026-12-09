@@ -11615,7 +11615,7 @@ function paViewSet(r,roleId,on,pg){
   var set=visToSet(obj.visibility||"todos",obj);set[roleId]=!!on;obj.visibility=setToVis(set);}
 function paPageName(pg){if(pg==="home") return "Início";if(pg==="prayer") return "Oração";if(AREA_NAMES[pg]) return AREA_NAMES[pg];if(pg.indexOf("dep:")===0){var d=(state.departments||[]).filter(function(x){return "dep:"+x.id===pg;})[0];return d?deptShortName(d):"Departamento";}return pg;}
 A.pageAccess=function(el){var pg=el.getAttribute("data-page");if(!pageAccessCanEdit()) return;
-  var R=accRoles(),pref={secretaria:"secretaria",tesouraria:"tesouraria",ebd:"ebd",diretoria:"diretoria"}[pg],role=(R.filter(function(r){return r.id===pref;})[0]||R.filter(function(r){return r.id==="membro";})[0]||R[0]).id;
+  var R=accRoles().concat(typeof vpRoles==="function"?vpRoles():[]),pref={secretaria:"secretaria",tesouraria:"tesouraria",ebd:"ebd",diretoria:"diretoria"}[pg],role=(R.filter(function(r){return r.id===pref;})[0]||R.filter(function(r){return r.id==="membro";})[0]||R[0]).id;
   var master=isMasterSession(),tm=null;
   openDialog('<div class="pa-wrap"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">🔐 Acessos — '+esc(paPageName(pg))+'</div><p class="help" style="margin:0">1️⃣ Escolha o perfil. 2️⃣ Ligue ou desligue cada item desta página. As mudanças valem na hora. A senha master sempre tem tudo.</p><div class="pa-roles" data-pa-roles></div><div data-pa-body class="pa-body"></div><div style="display:flex;gap:.45rem;flex-wrap:wrap">'+(master?'<button type="button" class="btn-soft btn-sm" data-pa-person>👤 Liberar para uma pessoa</button><button type="button" class="btn-soft btn-sm" data-pa-team>👥 Liberar para uma equipe</button>':"")+'</div><button class="btn-main" data-pa-done>✅ Pronto</button></div>',function(d){
     d.classList.add("dz-dialog");var body=d.querySelector("[data-pa-body]");
@@ -11631,7 +11631,7 @@ A.pageAccess=function(el){var pg=el.getAttribute("data-page");if(!pageAccessCanE
           if(P){var g={all:false,roles:[],teams:[].concat((P.view||{}).teams||[],(P.edit||{}).teams||[]),users:[].concat((P.view||{}).users||[],(P.edit||{}).users||[])};if(g.teams.length||g.users.length) extra=tpLabel(g);}
           var seg=(TP_EDIT_FN[t.k]?[["off","🚫 Não"],["view","👁 Só ver"],["edit","✏️ Ver e editar"]]:[["off","🚫 Não"],["edit","✅ Liberado"]]).map(function(o){return '<button type="button" class="pa-seg'+(m===o[0]?" on "+o[0]:"")+'" data-pa-t="'+esc(t.k)+'" data-m="'+o[0]+'">'+o[1]+"</button>";}).join("");
           return '<div class="pa-row tool'+(m==="off"?" off":"")+'"><span class="pa-lab">'+t.ic+" "+esc(typeof t.t==="function"?t.t():t.t)+'<small class="help" style="display:block;margin:0;font-weight:400">'+esc(t.s||"")+(extra?" • também: "+esc(extra):"")+'</small></span><span class="pa-segs">'+seg+'</span>'+(master?'<button type="button" class="btn-soft btn-sm pa-more" data-pa-g="'+esc(t.k)+'" title="Liberar para equipes ou pessoas">👥</button>':"")+"</div>";}).join("")+"</div>";
-      body.innerHTML=h;d._paV=V;d._paT=T;}
+      body.innerHTML=(typeof vpPanelHtml==="function"?vpPanelHtml(role):"")+h;d._paV=V;d._paT=T;}
     window.__tpRedraw=draw;draw();
     d.addEventListener("click",function(e){var x;
       if(x=e.target.closest("[data-pa-role]")){role=x.getAttribute("data-pa-role");draw();return;}
@@ -15765,7 +15765,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.51";var APP_BUILD=1796843674725;
+var APP_VERSION="10.52";var APP_BUILD=1796846023932;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17344,6 +17344,50 @@ function deptCp(d){var L=(state.customPages||[]).filter(function(p){var x=cpDept
   var _cpf=customPagesFor;customPagesFor=function(where){var L=_cpf(where);if(where!=="nav") return L;var DL=[];try{DL=deptPagesList().map(function(x){return x.id;});}catch(e){}return L.filter(function(p){var d=cpDeptOf(p);return !(d&&DL.indexOf(d.id)>=0);});};
   var _aa=acctAllowed;acctAllowed=function(){var A2=_aa.apply(this,arguments);try{if(A2) A2.slice().forEach(function(k){if(String(k).indexOf("cp:")===0){var d=cpDeptOf(findPage(k.slice(3)));if(d&&A2.indexOf("dep:"+d.id)<0) A2.push("dep:"+d.id);}});}catch(e){}return A2;};
 })();
+
+
+/* ===================== v10.52 — PERFIS POR FUNÇÃO NO 🔐 ACESSOS DESTA PÁGINA =====================
+   Dirigente, Lideranças de departamento, Diretorias de departamentos, Comissão de Patrimônio, Conselho Fiscal e
+   Assistência Social. A pessoa entra no perfil pela função que já tem no app (diretoria, departamentos, Janela do
+   Dirigente) ou porque o gestor a colocou na lista do perfil. Esses perfis só ACRESCENTAM acessos ao perfil normal da pessoa. */
+var VP_ROLES=[{id:"vp_dirigente",label:"Dirigente",ic:"👔"},{id:"vp_lider_dep",label:"Lideranças de departamento",ic:"🏷️"},{id:"vp_dir_dep",label:"Diretorias de departamentos",ic:"👥"},
+  {id:"vp_patrimonio",label:"Comissão de Patrimônio",ic:"🏗️"},{id:"vp_conselho_fiscal",label:"Conselho Fiscal",ic:"🧮"},{id:"vp_assist_social",label:"Assistência Social",ic:"🤲"}];
+function vpRoles(){return VP_ROLES.map(function(r){return {id:r.id,label:r.label,cls:"b-amber",level:0,vp:true};});}
+function vpIs(id){return String(id||"").indexOf("vp_")===0;}
+function vpDef(id){return VP_ROLES.filter(function(r){return r.id===id;})[0]||null;}
+function vpManual(id){var M=(state.church&&state.church.vpMembers)||{};return Array.isArray(M[id])?M[id]:[];}
+function vpRealDeps(){return (state.departments||[]).filter(function(d){return d&&d.active!==false&&!/d[ií]zimo|ofert|parcela|campanha|\bpix\b/i.test(String(d.name||""));});}
+function vpDirMatch(re,u,ids){return (state.directorate||[]).some(function(e){return e&&e.name&&((ids&&ids.indexOf(e.id)>=0)||(re&&re.test(String(e.role||""))))&&tmSamePerson(e.name,e.memberCodeRef,u);});}
+function vpAuto(id,u){if(!u) return false;try{
+  if(id==="vp_dirigente") return vpDirMatch(/dirigente/i,u,["dirigente","vice_dirigente"])||(typeof pmList==="function"&&pmList("dirigente").indexOf(u.id)>=0);
+  if(id==="vp_lider_dep") return vpRealDeps().some(function(d){return (d.leader&&tmSamePerson(d.leader,"",u))||(d.team||[]).some(function(t){return t&&t.role&&FUNC_LEAD.test(t.role)&&tmSamePerson(t.name,t.memberCodeRef,u);});});
+  if(id==="vp_dir_dep") return vpRealDeps().some(function(d){return tmDeptMatch(d,u);});
+  if(id==="vp_patrimonio") return vpDirMatch(/patrim/i,u,["patrimonio"])||vpRealDeps().some(function(d){return /patrim/i.test(d.name||"")&&tmDeptMatch(d,u);});
+  if(id==="vp_conselho_fiscal") return vpDirMatch(/fiscal/i,u)||vpRealDeps().some(function(d){return /fiscal/i.test(d.name||"")&&tmDeptMatch(d,u);});
+  if(id==="vp_assist_social") return vpRealDeps().some(function(d){return /assist[eê]ncia\s+social/i.test(d.name||"")&&tmDeptMatch(d,u);});
+  }catch(e){}return false;}
+function vpHas(id,u){return !!u&&(vpManual(id).indexOf(u.id)>=0||vpAuto(id,u));}
+function vpMine(){try{if(!session||!session.identified||session.sim&&!session.simDg) return [];var u=tpUser();if(!u) return [];return VP_ROLES.map(function(r){return r.id;}).filter(function(id){return vpHas(id,u);});}catch(e){return [];}}
+(function(){
+  var _ro=roleObj;roleObj=function(id,st){if(vpIs(id)){var d=vpDef(id);if(d) return {id:d.id,label:d.label,cls:"b-amber",level:0,vp:true};}return _ro(id,st);};
+  var _stv=setToVis;setToVis=function(set){var v=_stv(set);if(String(v).indexOf("roles:")===0){var x=VP_ROLES.filter(function(r){return set[r.id];}).map(function(r){return r.id;});if(x.length) v+=(v.length>6?",":"")+x.join(",");}return v;};
+  var _vtS=visToSet;visToSet=function(vis,obj){var o=_vtS(vis,obj);VP_ROLES.forEach(function(r){o[r.id]=typeof vis==="string"&&vis.indexOf("roles:")===0&&vis.slice(6).split(",").indexOf(r.id)>=0;});return o;};
+  var _vis=visible;visible=function(vis,roleId,dep){var r=_vis(vis,roleId,dep);if(r) return r;try{if(roleId&&roleId!==session.role) return r;if(typeof vis==="string"&&vis.indexOf("roles:")===0){var L2=vis.slice(6).split(",");if(vpMine().some(function(id){return L2.indexOf(id)>=0;})) return true;}
+    if(vis==="personalizado"&&dep&&dep.visibleTo&&vpMine().some(function(id){return dep.visibleTo.indexOf(id)>=0;})) return true;}catch(e){}return r;};
+  var _can=can;can=function(key,roleId){var r=_can(key,roleId);if(r||roleId) return r;try{if(PERM_MANAGE.some(function(x){return x.k===key;})) return r;var P=state.permissions[key];if(P&&vpMine().some(function(id){return P[id]===true;})) return true;}catch(e){}return r;};
+  var _tm=tpMatch;tpMatch=function(g){if(_tm(g)) return true;try{if(g&&g.roles&&g.roles.length&&vpMine().some(function(id){return g.roles.indexOf(id)>=0;})) return true;}catch(e){}return false;};
+  PA_SHORT=PA_SHORT||{};VP_ROLES.forEach(function(r){PA_SHORT[r.id]=r.ic+" "+r.label;});
+})();
+function vpPanelHtml(role){if(!vpIs(role)) return "";var d=vpDef(role),auto=(state.users||[]).filter(function(u){return u&&vpAuto(role,u);}),man=vpManual(role).map(findUser).filter(Boolean);
+  var chip=function(u,rm){return '<span style="display:inline-flex;gap:.3rem;align-items:center;padding:.2rem .5rem;border-radius:999px;background:#fef3c7;font-size:.8rem">'+esc(u.name||"")+(rm?' <button type="button" data-vp-rm="'+esc(u.id)+'" data-vp="'+esc(role)+'" style="border:0;background:none;cursor:pointer;color:#b91c1c;font-weight:900" aria-label="Tirar">✕</button>':"")+"</span>";};
+  return '<div class="pa-sec" style="background:#fffbeb;border:1px solid #fde68a"><div class="pa-h"><b>'+d.ic+" Quem está em “"+esc(d.label)+'”</b>'+(isMasterSession()||isManager()?'<button type="button" class="btn-main btn-sm" data-vp-add="'+esc(role)+'" style="width:auto">➕ Pessoa</button>':"")+'</div>'+
+    '<p class="help" style="margin:0">Este perfil só <b>acrescenta</b> acessos ao perfil normal da pessoa. Ligue abaixo o que ele pode ver e usar.</p>'+
+    '<div class="help" style="margin:.2rem 0 0">Pela função no app ('+auto.length+'):</div><div style="display:flex;flex-wrap:wrap;gap:.3rem">'+(auto.length?auto.map(function(u){return chip(u,false);}).join(""):'<span class="help" style="margin:0">ninguém</span>')+'</div>'+
+    '<div class="help" style="margin:.3rem 0 0">Escolhidos pelo gestor ('+man.length+'):</div><div style="display:flex;flex-wrap:wrap;gap:.3rem">'+(man.length?man.map(function(u){return chip(u,true);}).join(""):'<span class="help" style="margin:0">ninguém</span>')+"</div></div>";}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-vp-add],[data-vp-rm]");if(!b) return;if(!(isMasterSession()||isManager())) return;
+  var M=state.church.vpMembers=state.church.vpMembers||{};
+  if(b.hasAttribute("data-vp-rm")){var id=b.getAttribute("data-vp");M[id]=(M[id]||[]).filter(function(x){return x!==b.getAttribute("data-vp-rm");});try{save();}catch(err){}if(window.__tpRedraw) window.__tpRedraw();return;}
+  var vp=b.getAttribute("data-vp-add");memberPick("Quem entra em “"+vpDef(vp).label+"”?",function(uid){var L2=M[vp]=M[vp]||[];if(uid&&L2.indexOf(uid)<0) L2.push(uid);try{save();}catch(err){}if(window.__tpRedraw) window.__tpRedraw();});});
 
 
 setupPwa();
