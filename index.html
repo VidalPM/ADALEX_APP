@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.57";var APP_BUILD=1796847521640;
+var APP_VERSION="10.58";var APP_BUILD=1796848402436;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17508,7 +17508,7 @@ A.jfaOpen=function(){var os=jfaOs();
     setTimeout(function(){document.removeEventListener("visibilitychange",vis);if(!gone&&!document.hidden&&Date.now()-t0<4000) jfaStore("android");},2200);return;}
   if(os==="ios"){try{window.open(JFA_IOS,"_blank","noopener");}catch(e){location.href=JFA_IOS;}return;}
   jfaStore("");};
-(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{if(String(ui.page||"home")==="home"&&!ui.homeSec){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-jfa-card]")){var sec=root.querySelector("section");if(sec){var t=document.createElement("div");t.innerHTML=jfaCardHtml();sec.insertBefore(t.firstChild,sec.children[1]||null);}}}}catch(e){}return r;};})();
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{var root=document.getElementById("appRoot"),jc=root&&root.querySelector("[data-jfa-card]"),jok=String(ui.page||"home")==="home"&&!ui.homeSec&&session&&session.identified&&!ui.welcomePreview&&!ui.forceGate&&!document.querySelector("dialog[open] [data-lock-go]");if(!jok&&jc) jc.remove();if(jok){if(root&&!root.querySelector("[data-jfa-card]")){var sec=root.querySelector("section");if(sec){var t=document.createElement("div");t.innerHTML=jfaCardHtml();sec.insertBefore(t.firstChild,sec.children[1]||null);}}}}catch(e){}return r;};})();
 
 
 setupPwa();
