@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.59";var APP_BUILD=1796848547379;
+var APP_VERSION="10.60";var APP_BUILD=1796849287064;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17529,6 +17529,27 @@ A.lkBgSet=function(el){if(!isMasterSession()&&!(typeof isManager==="function"&&i
 A.lkBgPreview=function(){var v=lkBg();if(v==="theme"){toast("Usando a cor do tema do app.");return;}var a=hexMix(v,"#ffffff",.08),b=hexMix(v,"#000000",.18);
   openDialog('<div style="padding:0;border-radius:18px;overflow:hidden"><div style="min-height:260px;display:grid;place-items:center;gap:.5rem;padding:1.4rem;color:#fff;background:linear-gradient(160deg,'+a+' 0%,'+v+' 55%,'+b+' 100%)">'+(typeof lockLogoHtml==="function"?lockLogoHtml(110):"")+'<b>ADALEX DIGITAL</b><div style="background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:.6rem 1rem;width:80%;text-align:center;opacity:.8">CPF, código de membro…</div><div style="background:linear-gradient(90deg,#1294d6,#0a6fae);border-radius:12px;padding:.6rem 1rem;width:80%;text-align:center;font-weight:800">Entrar</div></div></div>');};
 (function(){var _tc=tabChurch;tabChurch=function(){var h=_tc.apply(this,arguments);try{return lkBgCardHtml()+h;}catch(e){return h;}};})();
+
+
+/* ===================== v10.60 — SECRETARIA: 📸 ATUALIZAR FOTO DO MEMBRO (tira a foto, compacta e já salva) ===================== */
+IMG_PROFILES.mphoto={max:720,square:false,target:90000};
+TOOL_CATALOG.push({k:"m_photo",g:"membros",ic:"📸",t:"Atualizar foto do membro",s:"Tirar a foto e já salvar no cadastro",act:"memberPhotoTool",ok:canEditMembers});
+try{if(TOOL_DEFAULTS.secretaria.indexOf("m_photo")<0) TOOL_DEFAULTS.secretaria.splice(2,0,"m_photo");}catch(e){}
+(function(){var _st=secToolsTiles;secToolsTiles=function(){var T=_st.apply(this,arguments);try{if(canEditMembers()&&!T.some(function(t){return t.k==="m_photo";})){var i=T.findIndex(function(t){return t.k==="m_edit";});T.splice(i>=0?i+1:0,0,{k:"m_photo",ic:"📸",t:"Atualizar foto do membro",s:"Tirar a foto e já salvar no cadastro",act:"memberPhotoTool"});}}catch(e){}return T;};
+  var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk(pg);if(pg==="secretaria"&&r.indexOf("m_photo")<0&&toolByK("m_photo")){r=r.slice();var i=r.indexOf("m_edit");r.splice(i>=0?i+1:0,0,"m_photo");}return r;};})();
+function mphAvatar(u,sz){return u&&u.photo?'<img src="'+esc(imgSrc(u.photo))+'" alt="" style="width:'+sz+'px;height:'+sz+'px;object-fit:cover;border-radius:18px;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.18)">':'<div style="width:'+sz+'px;height:'+sz+'px;border-radius:18px;background:#e7e5e4;display:grid;place-items:center;font-size:'+Math.round(sz/2.6)+'px">👤</div>';}
+function mphPick(u,capture){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";if(capture) inp.setAttribute("capture",capture);
+  inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;toast("Otimizando a foto...");
+    compressFile(f,"mphoto",function(data,before,after){if(!data){toast("Não foi possível ler a foto. Tente de novo.","error");return;}
+      var x=findUser(u.id);if(!x) return;x.photo=data;try{var P=priv();P.updatedAt=Date.now();}catch(e){}save();render();
+      openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;justify-items:center;text-align:center"><div style="font-size:1.8rem">✅</div><div style="font-weight:900;font-size:1.05rem">Foto de '+esc(x.name||"")+' atualizada</div>'+mphAvatar(x,150)+'<div class="help" style="margin:0">Otimizada: '+esc(fmtKB(before))+' → '+esc(fmtKB(after))+'. Já vale na carteira, nas listas e em todo o app'+(isMasterSession()?' (use “Publicar para todos” para os outros celulares)':'')+'.</div>'+
+        '<div style="display:grid;gap:.45rem;width:100%"><button class="btn-main" data-mph="next">📸 Atualizar foto de outro membro</button><button class="btn-soft" data-mph="redo">🔁 Tirar de novo</button><button class="btn-soft btn-sm" data-mph="exit">Sair</button></div></div>',function(d){
+        d.addEventListener("click",function(e){var b=e.target.closest("[data-mph]");if(!b) return;var a=b.getAttribute("data-mph");d._allowClose=true;d.close();if(a==="next") setTimeout(A.memberPhotoTool,120);if(a==="redo") setTimeout(function(){mphOpen(x);},120);});});});};
+  inp.click();}
+function mphOpen(u){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;justify-items:center;text-align:center"><div style="font-weight:900;font-size:1.05rem">📸 Foto de '+esc(u.name||"")+'</div>'+mphAvatar(u,130)+'<p class="help" style="margin:0">Fundo claro, rosto de frente e bem iluminado. A foto é compactada sem perder a qualidade e já fica salva no cadastro.</p>'+
+  '<div style="display:grid;gap:.45rem;width:100%"><button class="btn-main" data-mp2="cam">📷 Tirar foto agora</button><button class="btn-soft" data-mp2="gal">🖼️ Escolher da galeria</button></div></div>',function(d){
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-mp2]");if(!b) return;var a=b.getAttribute("data-mp2");d._allowClose=true;d.close();mphPick(u,a==="cam"?"environment":"");});});}
+A.memberPhotoTool=function(){if(!canEditMembers()){toast("Sem permissão para editar membros.","error");return;}memberPick("📸 Atualizar foto de qual membro?",function(id){var u=findUser(id);if(u) setTimeout(function(){mphOpen(u);},120);});};
 
 
 setupPwa();
