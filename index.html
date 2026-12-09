@@ -11845,6 +11845,57 @@ A.ebdQuizzes=function(){if(!canEbdTools()) return;ebdForm();var P=priv(),M=(P.eb
           ocrImages(fs,function(t){pr.textContent=t;}).then(function(txt){txt=String(txt||"").replace(/\n{3,}/g,"\n\n").trim();ta.value=(ta.value.trim()?ta.value.trim()+"\n\n":"")+txt;pr.textContent="✅ Lido. Confira o texto, corrija se precisar e toque em Salvar.";}).catch(function(err){pr.textContent="Não consegui ler a foto ("+((err&&err.message)||err)+"). Você pode digitar o questionário.";});};ip.click();return;}
     });
   });};
+/* ===== v10.20 — questionário da lição como IMAGEM tratada (tipo "scan"), guardada no Drive da EBD e anexada no fim do relatório da aula ===== */
+function qzEnhance(file){return new Promise(function(res,rej){var fr=new FileReader();fr.onerror=function(){rej(new Error("não consegui abrir a foto"));};fr.onload=function(){var im=new Image();im.onerror=function(){rej(new Error("foto inválida"));};im.onload=function(){
+  var W=im.naturalWidth,H=im.naturalHeight,sc=Math.min(1,1500/Math.max(W,1));W=Math.round(W*sc);H=Math.round(H*sc);
+  var cv=document.createElement("canvas");cv.width=W;cv.height=H;var cx=cv.getContext("2d");cx.drawImage(im,0,0,W,H);var D=cx.getImageData(0,0,W,H),p=D.data,n=W*H,g=new Float32Array(n);
+  for(var i=0;i<n;i++) g[i]=.299*p[i*4]+.587*p[i*4+1]+.114*p[i*4+2];
+  /* fundo estimado (tira sombras e papel amarelado) */
+  var bw=Math.max(8,Math.round(W/24)),bh=Math.max(8,Math.round(H/24)),b=document.createElement("canvas");b.width=bw;b.height=bh;var bx=b.getContext("2d");bx.imageSmoothingEnabled=true;bx.drawImage(cv,0,0,bw,bh);
+  var B=document.createElement("canvas");B.width=W;B.height=H;var Bx=B.getContext("2d");Bx.imageSmoothingEnabled=true;Bx.filter="blur(6px)";Bx.drawImage(b,0,0,W,H);var bd=Bx.getImageData(0,0,W,H).data;
+  for(var j=0;j<n;j++){var bg=Math.max(40,.299*bd[j*4]+.587*bd[j*4+1]+.114*bd[j*4+2]),v=Math.min(255,g[j]/bg*255);
+    v=(v-120)/(235-120);v=v<0?0:(v>1?1:v);v=Math.pow(v,1.6)*255;p[j*4]=p[j*4+1]=p[j*4+2]=v;p[j*4+3]=255;}
+  cx.putImageData(D,0,0);res({url:cv.toDataURL("image/jpeg",.82),w:W,h:H});};im.src=fr.result;};fr.readAsDataURL(file);});}
+function qzCred(cb){var pw=syncCred();if(pw) return cb(pw);askPassword("Confirme sua senha","Para guardar o questionário no Drive da EBD.",function(p,dd){setSyncCred(p);dd._allowClose=true;dd.close();cb(p);});}
+function qzBlobB64(bl){return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(String(fr.result).split(",")[1]||"");};fr.readAsDataURL(bl);});}
+function qzJpegFromPdf(bytes){for(var i=0;i<bytes.length-1;i++){if(bytes[i]===0xFF&&bytes[i+1]===0xD8){for(var k=bytes.length-2;k>i;k--){if(bytes[k]===0xFF&&bytes[k+1]===0xD9){var sub=bytes.subarray(i,k+2),s="",CH=0x8000;for(var c=0;c<sub.length;c+=CH) s+=String.fromCharCode.apply(null,sub.subarray(c,c+CH));return "data:image/jpeg;base64,"+btoa(s);}}}}return "";}
+var QZ_CACHE={};
+function qzLoad(img,cb){if(!img||!img.id) return cb("");if(QZ_CACHE[img.id]) return cb(QZ_CACHE[img.id]);if(!HAS_SERVER()) return cb("");
+  qzCred(function(pw){gasRun("revistaBaixar",[pw,img.id],function(r){if(!r||!r.ok||!r.b64) return cb("");var u=qzJpegFromPdf(magB64ToBytes(r.b64));if(u) QZ_CACHE[img.id]=u;cb(u);},function(){cb("");});});}
+function qzSave(m,l,shot,cb){if(!HAS_SERVER()){toast("O servidor da igreja não está ligado neste app.","error");return;}
+  var blob=pdfFromPages([{url:shot.url,w:shot.w,h:shot.h}]);
+  qzBlobB64(blob).then(function(b64){var ids=(m.classIds&&m.classIds.length)?m.classIds:(m.classId?[m.classId]:[]),cn=ids.length?ebdClassName(ids[0]):"Todas as classes";
+    qzCred(function(pw){gasRun("ebdLicaoSalvar",[pw,cn,"Questionarios "+String(m.period||"").replace(/\//g,"-"),"questionario-licao-"+l.n+"-"+String(m.name||"revista").replace(/[^\wÀ-ÿ ]+/g,"").slice(0,40)+".pdf",b64],function(r){
+      if(!r||!r.ok){toast((r&&r.msg)||"Não foi possível guardar no Drive.","error");return;}l.quizImg={id:r.id,name:r.name,w:shot.w,h:shot.h,at:nfToday()};QZ_CACHE[r.id]=shot.url;privTouch();cb&&cb();},function(e){toast("Servidor indisponível: "+((e&&e.message)||e),"error");});});});}
+/* relatório da aula: imagem do questionário no fim */
+(function(){var _rl=reportLesson;reportLesson=function(c){var l=ebdLessonOf(c);if(!l||!l.quizImg||!l.quizImg.id) return _rl(c);
+  toast("Carregando o questionário da lição…");qzLoad(l.quizImg,function(url){var _or=openReport;
+    if(url) openReport=function(t,inner,a){var x=inner;if(x.indexOf("❓ Perguntas da lição")<0) x+='<h2>❓ Perguntas da lição '+esc(String(l.n))+(l.title?" — "+esc(l.title):"")+"</h2>";return _or(t,x+'<p class="sub">Para a secretaria perguntar à classe durante a leitura do relatório.</p><div style="page-break-before:auto;break-inside:avoid"><img src="'+url+'" alt="Questionário da lição '+esc(String(l.n))+'" style="width:100%;max-width:100%;height:auto;border:1px solid #ccc;border-radius:4px"></div>',a);};
+    else toast("Não consegui carregar a imagem do questionário. O relatório sai sem ela.","error");
+    try{_rl(c);}finally{openReport=_or;}});};})();
+/* tela de questionários: foto vira imagem tratada */
+A.ebdQuizzes=function(){if(!canEbdTools()) return;ebdForm();var P=priv(),M=(P.ebdMagazines||[]).filter(function(m){return m.lessons&&m.lessons.length;});
+  if(!M.length){toast("Cadastre primeiro as lições do trimestre (📷 Lições do trimestre).","error");return;}
+  var cur=(Math.floor(new Date().getMonth()/3)+1)+"º/"+new Date().getFullYear();M.sort(function(a,b){return (String(b.period)===cur?1:0)-(String(a.period)===cur?1:0);});
+  var mi=0,open=-1,shots={};
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">❓ Questionários das lições</div><p class="help" style="margin:0">Tire a foto do questionário de cada lição. O app <b>melhora a imagem</b> (fundo branco, letras escuras, sem sombra) e guarda no Drive da EBD. Ela sai no fim do <b>relatório da aula</b> daquela lição, bem legível para a secretaria ler.</p><select class="fld" data-qz-m>'+M.map(function(m,i){return '<option value="'+i+'">'+esc(m.name+(m.subtitle?" — "+m.subtitle:"")+" ("+(m.period||"")+") • "+magClassLabel(m))+"</option>";}).join("")+'</select><div data-qz-l style="display:grid;gap:.4rem"></div></div>',function(d){
+    var box=d.querySelector("[data-qz-l]");
+    function draw(){var m=M[mi];box.innerHTML=m.lessons.map(function(l,i){var img=!!(l.quizImg&&l.quizImg.id),txt=!!(l.quiz&&String(l.quiz).trim()),sh=shots[mi+"_"+i];
+      return '<div class="card" style="display:grid;gap:.35rem;padding:.55rem .65rem'+(img||txt?";border-color:#86efac;background:#f0fdf4":"")+'"><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><b style="flex:1 1 10rem;min-width:0;font-size:.88rem">'+l.n+"ª — "+esc(l.title||"(sem título)")+'</b><span class="help" style="margin:0">'+(img?"🖼️ com imagem":(txt?"📝 com texto":"sem questionário"))+'</span><button type="button" class="btn-main btn-sm" data-qz-photo="'+i+'">📷 '+(img?"Trocar foto":"Foto")+'</button>'+(img?'<button type="button" class="btn-soft btn-sm" data-qz-see="'+i+'">👁 Ver</button>':"")+'<button type="button" class="btn-soft btn-sm" data-qz-edit="'+i+'">'+(open===i?"Fechar":"✏️ Texto")+"</button></div>"+
+        (sh?'<div style="display:grid;gap:.35rem"><img src="'+sh.url+'" alt="Prévia" style="width:100%;border:1px solid #d6d3d1;border-radius:8px"><div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-main btn-sm" data-qz-up="'+i+'">💾 Guardar esta imagem</button><button type="button" class="btn-soft btn-sm" data-qz-cancel="'+i+'">Cancelar</button></div><div data-qz-st="'+i+'" class="help" style="margin:0"></div></div>':"")+
+        (open===i?'<textarea class="fld" data-qz-t="'+i+'" rows="7" placeholder="(opcional) 1. Pergunta…&#10;R: Resposta…">'+esc(l.quiz||"")+'</textarea><button type="button" class="btn-soft btn-sm" data-qz-save="'+i+'">💾 Salvar texto</button>':"")+"</div>";}).join("");}
+    draw();
+    d.querySelector("[data-qz-m]").addEventListener("change",function(e){mi=+e.target.value;open=-1;draw();});
+    d.addEventListener("click",function(e){var b,m=M[mi];
+      if(b=e.target.closest("[data-qz-edit]")){var i=+b.getAttribute("data-qz-edit");open=open===i?-1:i;draw();return;}
+      if(b=e.target.closest("[data-qz-save]")){var j=+b.getAttribute("data-qz-save");m.lessons[j].quiz=box.querySelector('[data-qz-t="'+j+'"]').value.trim();privTouch();open=-1;draw();toast("Texto salvo.","success");return;}
+      if(b=e.target.closest("[data-qz-cancel]")){delete shots[mi+"_"+b.getAttribute("data-qz-cancel")];draw();return;}
+      if(b=e.target.closest("[data-qz-see]")){var l0=m.lessons[+b.getAttribute("data-qz-see")];b.disabled=true;b.textContent="Carregando…";qzLoad(l0.quizImg,function(u){b.disabled=false;b.textContent="👁 Ver";if(!u){toast("Não consegui abrir a imagem.","error");return;}openDialog('<div style="padding:1rem;display:grid;gap:.5rem"><b style="padding-right:4.6rem">Questionário — lição '+l0.n+'</b><img src="'+u+'" style="width:100%;border:1px solid #d6d3d1;border-radius:8px"></div>',function(){});});return;}
+      if(b=e.target.closest("[data-qz-up]")){var k=+b.getAttribute("data-qz-up"),st=box.querySelector('[data-qz-st="'+k+'"]');b.disabled=true;st.textContent="Guardando no Drive da EBD…";qzSave(m,m.lessons[k],shots[mi+"_"+k],function(){delete shots[mi+"_"+k];draw();toast("Questionário da lição "+m.lessons[k].n+" guardado.","success");});setTimeout(function(){if(b.isConnected) b.disabled=false;},8000);return;}
+      if(b=e.target.closest("[data-qz-photo]")){var q=+b.getAttribute("data-qz-photo"),ip=document.createElement("input");ip.type="file";ip.accept="image/*";
+        ip.onchange=function(){var f=ip.files&&ip.files[0];if(!f) return;toast("Melhorando a imagem…");qzEnhance(f).then(function(s){shots[mi+"_"+q]=s;draw();}).catch(function(err){toast(String((err&&err.message)||err),"error");});};ip.click();return;}
+    });
+  });};
 
 /* ===== v10.1 — Calendário de cultos e escala de obreiros num só lugar ===== */
 /* cultos fixos pré-cadastrados (padrão da igreja; o "resetar" volta para eles) */
@@ -15359,7 +15410,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.19";var APP_BUILD=1796779711279;
+var APP_VERSION="10.20";var APP_BUILD=1796782844933;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
