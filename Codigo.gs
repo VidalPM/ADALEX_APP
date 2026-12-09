@@ -19,6 +19,10 @@ const PASTA_DADOS   = 'ADALEX_DIGITAL_DADOS';   // pasta criada no seu Google Dr
 const ARQ_DADOS     = 'adalex_dados.json';      // dados publicos do app (CPFs/senhas protegidos)
 const ARQ_REGISTROS = 'adalex_registros.json';  // pedidos de oracao e decisoes (privado)
 const ARQ_APP       = 'Index.html';
+/* v10.28: o Index.html da pasta do Drive se atualiza sozinho a partir do GitHub (o mesmo que a Vercel publica).
+   O arquivo anterior fica guardado como Index_anterior.html. Deixe '' para desligar. */
+const URL_INDEX_GITHUB = 'https://raw.githubusercontent.com/VidalPM/ADALEX_APP/main/index.html';
+const MIN_SYNC_INDEX   = 10;                    // minutos entre uma conferencia e outra
 const ARQ_MANT      = 'adalex_mantenedores.json'; // ofertas mensais dos mantenedores do app (so o servidor le)
 const ARQ_PINS      = 'adalex_senhas_pessoais.json'; // senhas pessoais de 4 digitos (so o servidor le)
 const ARQ_PRIVADO   = 'adalex_privado.json';     // matriculas da EBD e rol de dizimistas (privado)             // o aplicativo, enviado para a pasta do Drive
@@ -96,6 +100,7 @@ function paginaAviso_(titulo, linhas) {
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.api) return apiGet_(e.parameter.api);
+  try { sincronizarIndex_(false); } catch (err) {}
   const ix = lerIndex_();
   if (ix.erro) return paginaAviso_('O aplicativo ainda n\u00e3o est\u00e1 completo no Apps Script', [ix.erro]);
   const txt = lerDadosTxt_(ix.html);
@@ -176,6 +181,45 @@ function arquivo_(nome) {
   if (melhor) p.setProperty(chave, melhor.getId());
   return melhor;
 }
+
+/* Baixa o index.html do GitHub e, se mudou, troca o Index.html da pasta (guardando o anterior). */
+function sincronizarIndex_(forcar) {
+  if (!URL_INDEX_GITHUB) return 'desligado';
+  const cache = CacheService.getScriptCache();
+  if (!forcar && cache.get('ixSync')) return 'conferido ha pouco';
+  cache.put('ixSync', '1', MIN_SYNC_INDEX * 60);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return 'ocupado';
+  try {
+    const p = props_(), f0 = arquivo_(ARQ_APP);
+    const et = (f0 && !forcar) ? (p.getProperty('IX_ETAG') || '') : '';
+    const r = UrlFetchApp.fetch(URL_INDEX_GITHUB, { muteHttpExceptions: true, followRedirects: true, headers: et ? { 'If-None-Match': et } : {} });
+    const code = r.getResponseCode();
+    if (code === 304) return 'sem mudancas';
+    if (code !== 200) return 'GitHub respondeu ' + code;
+    let t = r.getContentText('UTF-8').replace(/\r\n?/g, '\n');
+    if (!RX_BLOCO.test(t) || !/<\/html>\s*$/i.test(t)) return 'arquivo do GitHub incompleto';
+    if (t.slice(-1) !== '\n') t += '\n';
+    const novo = t + '<!--ADALEX_FIM:' + t.length + '-->\n';
+    const h = r.getAllHeaders(), etag = String(h.ETag || h.etag || h.Etag || '');
+    if (f0) {
+      const velho = f0.getBlob().getDataAsString('UTF-8');
+      if (velho === novo) { if (etag) p.setProperty('IX_ETAG', etag); return 'ja estava igual'; }
+      const b = arquivo_('Index_anterior.html');
+      if (b) b.setContent(velho); else props_().setProperty('ARQ_Index_anterior.html', pasta_().createFile('Index_anterior.html', velho, MimeType.HTML).getId());
+      f0.setContent(novo);
+    } else {
+      props_().setProperty('ARQ_' + ARQ_APP, pasta_().createFile(ARQ_APP, novo, MimeType.HTML).getId());
+    }
+    if (etag) p.setProperty('IX_ETAG', etag);
+    return 'atualizado (' + t.length + ' caracteres)';
+  } catch (err) {
+    return 'erro: ' + (err && err.message || err);
+  } finally { lock.releaseLock(); }
+}
+
+/* > Execute pelo editor para trazer agora o Index.html mais novo do GitHub. */
+function atualizarIndexAgora() { Logger.log('Index.html: ' + sincronizarIndex_(true)); }
 
 function lerTxt_(nome) {
   const f = arquivo_(nome);
@@ -969,7 +1013,7 @@ function json_(o) {
 function apiGet_(op) {
   try {
     if (op === 'versao') return json_({ ok: true, out: { codigo: CODIGO_VERSAO, visitantes: true } });
-    if (op === 'meta') { const m = getMeta(); return json_({ ok: true, out: { publishedAt: m.publishedAt, appVersion: m.appVersion } }); }
+    if (op === 'meta') { try { sincronizarIndex_(false); } catch (err) {} const m = getMeta(); return json_({ ok: true, out: { publishedAt: m.publishedAt, appVersion: m.appVersion } }); }
     if (op === 'dados') {
       let txt = lerTxt_(ARQ_DADOS);
       if (!txt) { const ix = lerIndex_(); if (ix.html) txt = lerDadosTxt_(ix.html); }
@@ -981,7 +1025,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.27';
+const CODIGO_VERSAO = '10.28';
 function visAcesso_(st, senha) {
   if (!normalizePass_(senha)) return null;
   if (autorizado_(st, senha)) return { add: true, ver: true, nome: 'Gestor' };
@@ -1060,6 +1104,7 @@ function doPost(e) {
 function configurarPrimeiraVez() {
   const f = pasta_();
   Logger.log('Pasta de dados: ' + f.getName() + ' \u2192 ' + f.getUrl());
+  Logger.log('Index.html do GitHub: ' + sincronizarIndex_(true));
   const ix = lerIndex_();
   if (ix.erro) { Logger.log('\u26a0\ufe0f ' + ix.erro.replace(/<[^>]+>/g, '')); return; }
   Logger.log('\u2705 Aplicativo completo (' + ix.origem + ', ' + ix.html.length + ' caracteres).');
