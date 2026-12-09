@@ -12030,6 +12030,25 @@ function isAdminUser(u){return !!(u&&!isInactive(u)&&(u.role==="admin_geral"||ro
     return true;
   };
 })();
+/* ===== v10.30 — administrador logado como membro: botão "admin" ao lado do nome troca para o acesso de administrador só com a senha master ===== */
+(function(){
+  function admSwitchOk(){if(!session||!session.identified||!session.userId||isMasterSession()) return false;return isAdminUser(findUser(session.userId));}
+  var _rnA=renderNav;renderNav=function(){_rnA.apply(this,arguments);try{if(!admSwitchOk()) return;var nr=document.getElementById("navRight");if(!nr||nr.querySelector('[data-act="admSwitch"]')) return;
+    var b=document.createElement("button");b.type="button";b.className="profile-btn";b.setAttribute("data-act","admSwitch");b.title="Entrar como administrador (pede só a senha master)";b.style.cssText="background:#fcd34d;color:#1c1917;border-color:#b45309;font-weight:900";b.innerHTML="🛡️<span>admin</span>";
+    var pb=nr.querySelector(".profile-btn");if(pb&&pb.nextSibling) nr.insertBefore(b,pb.nextSibling);else nr.appendChild(b);}catch(e){}};
+  A.admSwitch=function(){if(!admSwitchOk()) return;var usr=findUser(session.userId);
+    openDialog('<div style="padding:1.25rem;display:grid;gap:.75rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🛡️ Entrar como administrador</div>'+
+      '<div><label class="lbl" for="adm_sw_pass">Senha master</label><input class="fld" id="adm_sw_pass" type="password" autocomplete="current-password" autocapitalize="none"></div>'+
+      '<button class="btn-main" id="adm_sw_go" style="width:100%">Entrar</button></div>',function(d){
+        var inp=d.querySelector("#adm_sw_pass");setTimeout(function(){try{inp.focus();}catch(e){}},60);
+        function go(){var pw=normalizePass(inp.value);if(!pw){toast("Digite a senha master.","error");return;}
+          if(!(passMatches(state.church.masterAdminPin,pw)||(usr&&usr.accessPassword&&passMatches(usr.accessPassword,pw)))){toast("Senha master incorreta.","error");inp.value="";return;}
+          d._allowClose=true;try{d.close();}catch(e){}if(d.parentNode) d.parentNode.removeChild(d);
+          loginStaff(pw);if(ui.welcomePreview) A.confirmEnterApp();}
+        d.querySelector("#adm_sw_go").addEventListener("click",go);
+        inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}});
+      });};
+})();
 /* ===== v10.20 — questionário da lição como IMAGEM tratada (tipo "scan"), guardada no Drive da EBD e anexada no fim do relatório da aula ===== */
 /* v10.21 — tratamento com fundo por "máximo local" (não apaga letras) + ajuste fino */
 var QZ_DEF={mode:"scan",dark:50,clean:50,bold:false,rot:0};
@@ -15623,7 +15642,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.29";var APP_BUILD=1796818160906;
+var APP_VERSION="10.30";var APP_BUILD=1796818464351;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
