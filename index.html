@@ -15762,7 +15762,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.38";var APP_BUILD=1796839124440;
+var APP_VERSION="10.39";var APP_BUILD=1796839506039;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16928,6 +16928,16 @@ A.rqCfg=function(){if(!pmGestor()) return;var c=state.church,sel={};(c.recQrGen|
     }catch(e){}return r;};})();
 /* depois de entrar pela biometria ou pelo QR da carteira, o aviso some */
 setTimeout(function(){try{if(rqPending()) lkExtras(true);}catch(e){}},1500);
+
+
+/* ===== v10.39 — boas-vindas, Minha área, Quero ofertar, Avisos de hoje, Declaração de fé, Biblioteca e Utilitários só aparecem na tela inicial;
+   ao abrir um acesso (Central de oração, Sobre a igreja, Diretoria, ...) aparece só o conteúdo dele ===== */
+function hsClean(){try{if(String(ui.page||"home")!=="home"||!ui.homeSec) return;var root=document.getElementById("appRoot");if(!root) return;var sec=root.querySelector("section");if(!sec) return;
+  var sel='[data-my-area],[data-act="myAreaUnlock"],[data-act="wantOffer"],[data-act="todayNotices"],[data-act="declFe"],[data-act="library"],[data-act="utilities"],[data-act="changeAccess"],[data-act="christDecision"]';
+  var bk=sec.querySelector('[data-act="homeBack"]');while(bk&&bk.parentNode&&bk.parentNode!==sec) bk=bk.parentNode;if(!bk||bk.parentNode!==sec) return;
+  /* só o que vem antes da barra "‹ Início" (o conteúdo aberto fica intacto) */
+  sec.querySelectorAll(sel).forEach(function(el){var x=el;while(x&&x.parentNode&&x.parentNode!==sec) x=x.parentNode;if(x&&x!==bk&&x.parentNode===sec&&(x.compareDocumentPosition(bk)&Node.DOCUMENT_POSITION_FOLLOWING)) x.remove();});}catch(e){}}
+(function(){var _rdH=render;render=function(){var r=_rdH.apply(this,arguments);hsClean();setTimeout(hsClean,0);return r;};})();
 
 
 setupPwa();
