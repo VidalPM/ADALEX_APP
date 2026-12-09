@@ -15762,7 +15762,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.35";var APP_BUILD=1796836879637;
+var APP_VERSION="10.36";var APP_BUILD=1796838089369;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16697,6 +16697,85 @@ window.addEventListener("online",updateOnlineStatus);
 window.addEventListener("offline",updateOnlineStatus);
 
 /* ---------- initial render ---------- */
+/* ===== v10.36 — página AVISOS E VISITANTES: ao abrir, escolhe "Dar avisos" (todos os avisos de cada página/departamento) ou "Apresentar visitantes" ===== */
+try{VIS_PAGES.forEach(function(p,i){if(p[0]==="apresentacao") VIS_PAGES[i]=["apresentacao","📢","Avisos e Visitantes"];});PM_PAGES.apresentacao="📢 Avisos e Visitantes";}catch(e){}
+function avNotices(){var t=nfToday();return (state.notices||[]).filter(function(n){if(!n||!n.id) return false;var ok=true;try{ok=noticeVisible(n);}catch(e){}if(!ok) return false;try{return !ntExpired(n,t);}catch(e){return true;}
+  }).filter(function(n){try{return !(n.validity==="dia"&&n.eventDate&&n.eventDate>t)&&!(n.validity==="ate"&&n.from&&n.from>t);}catch(e){return true;}});}
+function avCatsCanEdit(){var C=["igreja"].concat(NT_CATS);try{(state.departments||[]).forEach(function(d){C.push("dep:"+d.id);});}catch(e){}return C.filter(function(c){try{return c==="igreja"?(isMasterSession()||isManager()):ntCanEdit(c);}catch(e){return false;}});}
+function avBack(){return '<button class="btn-soft btn-sm" data-act="avMode" data-m="" style="width:auto">↩ Voltar à escolha</button>';}
+function avChooserHtml(){var nN=avNotices().length,nV=0;try{nV=visMerge(visDate()).length;}catch(e){}
+  var big=function(m,ic,t,s,bg){return '<button type="button" data-act="avMode" data-m="'+m+'" style="display:grid;gap:.35rem;justify-items:center;text-align:center;padding:1.6rem 1rem;border:0;border-radius:18px;color:#fff;cursor:pointer;background:'+bg+';box-shadow:0 8px 24px rgba(0,0,0,.15)"><span style="font-size:3rem;line-height:1">'+ic+'</span><span style="font-weight:900;font-size:1.3rem">'+t+'</span><span style="opacity:.9;font-size:.95rem">'+s+"</span></button>";};
+  return visSection('<div class="card" style="display:grid;gap:.2rem;background:linear-gradient(90deg,#fffbeb,#fff)"><div style="font-weight:900;font-size:1.2rem">📢 Avisos e Visitantes</div><p class="help" style="margin:0">O que vamos fazer agora? Dar os avisos, apresentar os visitantes ou ler os pedidos de oração.</p></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.8rem">'+
+    big("avisos","📢","Dar avisos",nN+" aviso"+(nN===1?"":"s")+" das páginas e departamentos","linear-gradient(135deg,#f59e0b,#b45309)")+
+    big("visitantes","🎤","Apresentar visitantes",nV+" visitante"+(nV===1?"":"s")+" de "+fmtISO(visDate()),"linear-gradient(135deg,#0a6fae,#1e3a8a)")+big("oracao","🙏","Pedidos de oração","Todos os pedidos, separados por página","linear-gradient(135deg,#db2777,#831843)")+"</div>");}
+function avAvisosHtml(){var t=nfToday(),N=avNotices(),G={},read=ui.avRead=ui.avRead||{},cal=[];
+  try{cal=ccEvents(t,false)||[];}catch(e){}
+  N.forEach(function(n){var c=ntIsWelcome(n)?"__w":ntCatOf(n);(G[c]=G[c]||[]).push(n);});
+  var cats=Object.keys(G).sort(function(a,b){var ra=a==="__w"?-1:ntCatRank(a),rb=b==="__w"?-1:ntCatRank(b);return ra-rb;});
+  var can=avCatsCanEdit(),tot=N.length,lidos=N.filter(function(n){return read[n.id];}).length;
+  var item=function(n){var ok=!!read[n.id];return '<div class="card" style="display:grid;gap:.3rem;padding:.85rem .9rem;border-left:5px solid '+(ok?"#16a34a":"#f59e0b")+(ok?";opacity:.6":"")+'"><div style="display:flex;gap:.5rem;align-items:center"><b style="flex:1;min-width:0;font-size:1.2rem">'+esc(n.title||"Aviso")+'</b><label class="vp-chip'+(ok?" on":"")+'" style="white-space:nowrap"><input type="checkbox" data-av-read="'+esc(n.id)+'"'+(ok?" checked":"")+"> Lido</label></div>"+
+    (n.content?'<div style="font-size:1.05rem;line-height:1.5;white-space:pre-wrap">'+esc(n.content)+"</div>":"")+'<div class="help" style="margin:0">'+(n.by?"Por "+esc(n.by)+" • ":"")+esc(ntValLabel(n))+"</div></div>";};
+  var h='<div class="card" style="display:grid;gap:.45rem;background:linear-gradient(90deg,#fffbeb,#fff)"><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><div style="font-weight:900;font-size:1.15rem;flex:1;min-width:12rem">📢 Dar avisos</div>'+avBack()+(can.length?'<button class="btn-main btn-sm" data-act="avNew" style="width:auto">➕ Novo aviso</button>':"")+'<button class="btn-soft btn-sm" data-act="avMode" data-m="visitantes" style="width:auto">🎤 Ir para visitantes</button></div><p class="help" style="margin:0">'+(tot?lidos+" de "+tot+" lido(s). Marque “Lido” ao ler cada aviso.":"Nenhum aviso ativo hoje.")+" Cada página e departamento publica os seus avisos pelo cartão “📢 Avisos” da própria página.</p></div>";
+  if(cal.length) h+='<div class="card" style="display:grid;gap:.35rem;padding:.8rem .9rem;border-left:5px solid #7c3aed"><b>🗓️ Agenda de hoje</b>'+cal.map(function(e){var w="";try{w=e.time?ccWhen(e,true):"";}catch(x){}return '<div style="font-size:1.05rem"><b>'+esc(e.title||"")+"</b>"+(w?" — "+esc(w):"")+(e.place?" — "+esc(e.place):"")+(e.note?'<div class="help" style="margin:0">'+esc(e.note)+"</div>":"")+"</div>";}).join("")+"</div>";
+  cats.forEach(function(c){h+='<div style="font-weight:900;font-size:1rem;margin-top:.3rem;color:#92400e">'+esc(c==="__w"?"Seja bem-vindo(a)":ntCatLabel(c))+"</div>"+G[c].map(item).join("");});
+  return visSection(h);}
+function avVisitantesHtml(){var h=apresentacaoHtml();return h.replace('<p class="help" style="margin:0">A lista atualiza sozinha','<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin:.2rem 0">'+avBack()+'<button class="btn-soft btn-sm" data-act="avMode" data-m="avisos" style="width:auto">📢 Ir para avisos</button></div><p class="help" style="margin:0">A lista atualiza sozinha').replace("🎤 Apresentação de visitantes","🎤 Apresentar visitantes");}
+A.avMode=function(el){ui.avMode=el.getAttribute("data-m")||null;render();window.scrollTo(0,0);};
+A.avNew=function(){var C=avCatsCanEdit();if(!C.length) return;if(C.length===1){ntForm(C[0],null);return;}
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📢 Novo aviso de qual página?</div>'+C.map(function(c){return '<button class="btn-soft" data-avc="'+esc(c)+'">'+esc(ntCatLabel(c))+"</button>";}).join("")+"</div>",function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-avc]");if(!b) return;d._allowClose=true;d.close();var c=b.getAttribute("data-avc");setTimeout(function(){ntForm(c,null);},120);});});};
+document.addEventListener("change",function(e){var t=e.target;if(!t||!t.matches||!t.matches("[data-av-read]")) return;ui.avRead=ui.avRead||{};ui.avRead[t.getAttribute("data-av-read")]=t.checked;render();});
+(function(){var _hhA=homeHtml;homeHtml=function(){if(ui.page==="apresentacao"&&visPageOk("apresentacao")){if(ui.avMode==="avisos") return avAvisosHtml();if(ui.avMode==="visitantes") return avVisitantesHtml();return avChooserHtml();}return _hhA.apply(this,arguments);};
+  var _mnA=mobileNavItems;mobileNavItems=function(){var it=_mnA.apply(this,arguments);try{it.forEach(function(x){if(x.page==="apresentacao") x.label="Avisos e Visitantes";});}catch(e){}return it;};
+  var _rdA=render;render=function(){if(ui.page!=="apresentacao") ui.avMode=null;var r=_rdA.apply(this,arguments);try{document.querySelectorAll('[data-page="apresentacao"]').forEach(function(b){var s=b.querySelectorAll("span");if(s.length>=2){s[s.length-1].textContent="Avisos e Visitantes";s[0].textContent="📢";}});}catch(e){}return r;};})();
+
+/* ===== v10.36 — PEDIDOS DE ORAÇÃO na página Avisos e Visitantes: todos num lugar, divididos por subpágina (Central de oração e cada página/departamento) ===== */
+var OR={items:[],at:0,busy:false,err:"",per:"7"};
+function orIsPrayer(s){return s&&/ora[cç][aã]o/i.test(String(s.type||""));}
+function orPageOf(s){return String((s&&(s.pagina||(s.data&&s.data.pagina)))||"")||"oracao";}
+function orPageLabel(p){if(!p||p==="oracao") return "Central de oração";try{return ntCatLabel(p).replace(/^Avisos d[aeo]s? /,"").replace(/^departamento /,"Departamento ");}catch(e){return p;}}
+function orSince(){var n=Number(OR.per)||0;if(!n) return "";var d=new Date();d.setDate(d.getDate()-(n-1));return d.toISOString().slice(0,10);}
+function orList(){var m={},out=[];(OR.items||[]).forEach(function(s){if(s&&s.id&&!m[s.id]){m[s.id]=1;out.push(s);}});
+  (state.submissions||[]).forEach(function(s){if(orIsPrayer(s)&&s.id&&!m[s.id]){m[s.id]=1;out.push(s);}});
+  var since=orSince();return out.filter(function(s){if(!since) return true;var t=String(s.recebidoEm||"").slice(0,10);if(!t){var n=Number(String(s.id||"").replace(/\D/g,""));if(n>1e12) t=new Date(n).toISOString().slice(0,10);}return !t||t>=since;})
+    .sort(function(a,b){return String(b.recebidoEm||b.id||"").localeCompare(String(a.recebidoEm||a.id||""));});}
+function orFetch(force){if(!HAS_SERVER()||OR.busy) return;if(!force&&OR.at&&Date.now()-OR.at<15000) return;OR.busy=true;
+  visCred(function(pw){gasRun("oracaoListar",[pw,orSince()],function(r){OR.busy=false;OR.at=Date.now();if(r&&r.ok){OR.err="";OR.items=r.items||[];}else{OR.err=(r&&r.msg)||"Não foi possível carregar.";if(r&&r.senha) try{visBadPw();}catch(e){}}if(ui.page==="apresentacao"&&ui.avMode==="oracao") render();},
+    function(e){OR.busy=false;OR.at=Date.now();var m=String((e&&e.message)||e||"");OR.err=/n[ãa]o permitida|desconhecid|unknown|not found|oracaoListar/i.test(m)?"O servidor ainda está com o Codigo.gs antigo: cole o Codigo.gs novo no Apps Script e atualize a implantação.":"Sem conexão com o servidor. Toque em 🔄 Atualizar.";if(ui.page==="apresentacao"&&ui.avMode==="oracao") render();});});}
+function avOracaoHtml(){var L=orList(),G={},read=ui.avRead=ui.avRead||{},sub=ui.orSub||"";
+  L.forEach(function(s){var p=orPageOf(s);(G[p]=G[p]||[]).push(s);});
+  var keys=Object.keys(G).sort(function(a,b){if(a==="oracao") return -1;if(b==="oracao") return 1;return ntCatRank(a)-ntCatRank(b);});
+  if(sub&&!G[sub]) sub="";
+  var chip=function(k,t,n){var on=sub===k;return '<button type="button" class="vp-chip'+(on?" on":"")+'" data-act="orSub" data-k="'+esc(k)+'" style="cursor:pointer">'+esc(t)+' <b>'+n+"</b></button>";};
+  var lidos=L.filter(function(s){return read[s.id];}).length;
+  var h='<div class="card" style="display:grid;gap:.45rem;background:linear-gradient(90deg,#fdf2f8,#fff)"><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><div style="font-weight:900;font-size:1.15rem;flex:1;min-width:12rem">🙏 Pedidos de oração</div>'+avBack()+'<button class="btn-soft btn-sm" data-act="orRefresh" style="width:auto">🔄 Atualizar</button></div>'+
+    '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><label class="help" style="margin:0" for="or_per">Período:</label><select class="fld" id="or_per" data-or-per style="width:auto"><option value="1"'+(OR.per==="1"?" selected":"")+'>Hoje</option><option value="7"'+(OR.per==="7"?" selected":"")+'>Últimos 7 dias</option><option value="30"'+(OR.per==="30"?" selected":"")+'>Últimos 30 dias</option><option value="0"'+(OR.per==="0"?" selected":"")+'>Todos</option></select><span class="help" style="margin:0">'+(L.length?lidos+" de "+L.length+" lido(s)":"")+"</span></div>"+
+    (OR.err?'<p class="help" style="margin:0;color:#b91c1c">'+esc(OR.err)+"</p>":"")+(!HAS_SERVER()?'<p class="help" style="margin:0;color:#b45309">Servidor da igreja não ligado: aparecem só os pedidos feitos neste aparelho.</p>':"")+
+    (keys.length>1||sub?'<div style="display:flex;gap:.35rem;flex-wrap:wrap">'+chip("","Todos",L.length)+keys.map(function(k){return chip(k,orPageLabel(k),G[k].length);}).join("")+"</div>":"")+"</div>";
+  var item=function(s){var ok=!!read[s.id];return '<div class="card" style="display:grid;gap:.3rem;padding:.85rem .9rem;border-left:5px solid '+(ok?"#16a34a":"#db2777")+(ok?";opacity:.6":"")+'"><div style="display:flex;gap:.5rem;align-items:center"><b style="flex:1;min-width:0;font-size:1.15rem">'+esc(s.name||"Anônimo")+'</b><label class="vp-chip'+(ok?" on":"")+'" style="white-space:nowrap"><input type="checkbox" data-av-read="'+esc(s.id)+'"'+(ok?" checked":"")+"> Lido</label></div>"+
+    '<div style="font-size:1.08rem;line-height:1.5;white-space:pre-wrap">'+esc(s.message||"")+'</div><div class="help" style="margin:0">'+esc(s.date||"")+"</div></div>";};
+  if(!L.length) h+='<div class="card"><p class="help" style="margin:0">'+(OR.busy?"Carregando…":"Nenhum pedido de oração neste período.")+"</p></div>";
+  (sub?[sub]:keys).forEach(function(k){h+='<div style="font-weight:900;font-size:1rem;margin-top:.3rem;color:#9d174d">🙏 '+esc(orPageLabel(k))+" ("+G[k].length+")</div>"+G[k].map(item).join("");});
+  return visSection(h);}
+A.orSub=function(el){ui.orSub=el.getAttribute("data-k")||"";render();};
+A.orRefresh=function(){orFetch(true);toast("Atualizando…");};
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.matches&&t.matches("[data-or-per]")){OR.per=t.value;orFetch(true);render();}});
+/* pedido de oração enviado de cada página/departamento: vai para a subpágina daquela página */
+A.orSendPage=function(el){var cat=el.getAttribute("data-cat")||"",c=state.church,lbl=orPageLabel(cat);
+  openDialog('<div style="padding:1.25rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🙏 Pedido de oração — '+esc(lbl)+'</div><p class="help" style="margin:0">'+esc(c.prayerDescription||"")+'</p><div><label class="lbl" for="po_n">Seu nome</label><input class="fld" id="po_n" autocomplete="name" value="'+esc((sessionUser&&sessionUser()||{}).name||"")+'"></div><div><label class="lbl" for="po_m">Seu pedido</label><textarea class="fld" id="po_m" rows="4"></textarea></div><button class="btn-main" style="width:100%" data-po-go>Enviar pedido</button></div>',function(d){
+    d.querySelector("[data-po-go]").addEventListener("click",function(){var n=d.querySelector("#po_n").value.trim(),m=d.querySelector("#po_m").value.trim();if(!m){toast("Escreva seu pedido.","error");return;}
+      var s={id:"s"+Date.now(),type:"Pedido de oração",name:n||"Anônimo",message:m,date:new Date().toLocaleString("pt-BR"),pagina:cat,data:{pagina:cat}};
+      state.submissions.unshift(s);gasSendSubmission(s);save();d._allowClose=true;d.close();
+      openDialog('<div style="padding:1.4rem 1.2rem;display:grid;gap:.8rem;text-align:center"><div style="font-size:2.2rem">🙏</div><div style="font-weight:800;font-size:1.05rem;line-height:1.4">Pedido enviado para '+esc(lbl)+'. Estaremos orando por você.</div><button class="btn-main" data-close>Amém</button></div>');});});};
+(function(){var _hhO=homeHtml;homeHtml=function(){if(ui.page==="apresentacao"&&visPageOk("apresentacao")&&ui.avMode==="oracao"){orFetch(false);return avOracaoHtml();}return _hhO.apply(this,arguments);};
+  var _rdO=render;render=function(){if(ui.page!=="apresentacao") ui.orSub="";var r=_rdO.apply(this,arguments);try{
+    /* botão de pedido de oração em cada página/departamento */
+    var cat=ntPageCat(ui.page);if(cat&&session&&session.identified&&!ui.welcomePreview){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-or-page]")){var t=document.createElement("div");
+      t.innerHTML='<div class="card" data-or-page style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.65rem .75rem;border-left:5px solid #db2777"><b style="flex:1;min-width:10rem">🙏 Pedido de oração — '+esc(orPageLabel(cat))+'</b><button class="btn-soft btn-sm" data-act="orSendPage" data-cat="'+esc(cat)+'" style="width:auto">Enviar pedido</button></div>';
+      var nt=root.querySelector("[data-nt-page]"),sec=root.querySelector("section");if(nt) nt.insertAdjacentElement("afterend",t.firstChild);else if(sec) sec.insertBefore(t.firstChild,sec.children[1]||null);}}}catch(e){}return r;};})();
+setInterval(function(){try{if(ui.page==="apresentacao"&&ui.avMode==="oracao"&&document.visibilityState==="visible"&&!document.querySelector("dialog[open]")) orFetch(true);}catch(e){}},30000);
+
 /* ===== v10.35 — entrada com biometria (digital/rosto/Windows Hello) e pelo QR da carteira de membro ===== */
 var BIO_K="adalex_bio_v1",BIO_NO="adalex_bio_no_v1",BIO_OK=false;
 function bioList(){try{var L=JSON.parse(localStorage.getItem(BIO_K)||"[]");return Array.isArray(L)?L:[];}catch(e){return [];}}
