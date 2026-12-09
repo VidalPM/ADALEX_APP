@@ -3648,6 +3648,11 @@ function areaMgmtCard(pg){
   return '<div class="card" style="display:flex;gap:.7rem;align-items:center"><div style="font-size:1.6rem">💰</div><div style="flex:1"><b>Rol de dizimistas</b><div class="help" style="margin:0">'+m+' dizimista(s) ativo(s) • só gestores veem este cartão</div></div><button class="btn-main btn-sm" data-act="openAdminTab" data-tab="tithers">Abrir</button></div>';
 }
 A.openAdminTab=function(el){ui.page="admin-panel";ui.adminTab=el.getAttribute("data-tab");render();window.scrollTo(0,0);};
+/* v10.13: janela separada para chamada, ofertas e relatórios */
+function tabEbdAula(){var P=priv();
+  return hd("EBD — Chamada, ofertas e relatórios","Chamada da Escola Bíblica (por QR ou pela lista da classe), coleta de ofertas e relatórios.")+privNoteHtml()+
+    '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.45rem;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas</button></div>'+
+    (Array.isArray(P.ebdCalls)?ebdRecentCallsHtml():"")+'<p class="help" style="margin:.4rem 0 0">'+(P.ebdEnroll||[]).filter(ebdActive).length+" aluno(s) ativo(s) em "+(P.ebdClasses||[]).filter(classActive).length+" classe(s).</p>";}
 function ebdRecentCallsHtml(){
   var L=priv().ebdCalls.slice().sort(function(a,b){return b.date<a.date?-1:(b.date>a.date?1:0);}).slice(0,6);
   if(!L.length) return "";
@@ -3682,8 +3687,7 @@ function tabEbd(){
   var clsFilter='<select class="fld" id="ebd_cf" data-act-change="ebdFilter"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(cf===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>"+(cf?'<button type="button" class="btn-soft btn-sm" data-act="ebdClassBoletim" data-id="'+esc(cf)+'" style="width:auto;margin-top:.35rem">📋 Boletim da classe (trimestre atual)</button>':"");
   return hd("EBD — Matrículas","Matrículas da Escola Bíblica Dominical, ligadas à lista de membros. Quem está matriculado aparece como “Aluno(a) da EBD” na ficha do membro e nos documentos.")+
     privNoteHtml()+
-    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-main" data-act="ebdQrCall">📷 Chamada por QR</button><button class="btn-main" data-act="ebdOffer">💰 Coletar ofertas</button><button class="btn-main" data-act="ebdCall">📋 Fazer chamada</button><button class="btn-soft" data-act="ebdReports">📊 Relatórios</button><button class="btn-soft" data-act="ebdFormEdit">⚙️ Formulário de matrícula</button><button class="btn-soft" data-act="ebdMagEdit">📚 Revistas</button><button class="btn-soft" data-act="ebdCardsBatch">🪪 Carteiras em lote</button><button class="btn-soft" data-act="ebdCardCfg">🎨 Modelo da carteira</button></div>'+
-    ebdRecentCallsHtml()+
+    '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem"><button class="btn-soft" data-act="ebdFormEdit">⚙️ Formulário de matrícula</button><button class="btn-soft" data-act="ebdCardsBatch">🪪 Carteiras em lote</button><button class="btn-soft" data-act="memberCardCfg">🎨 Modelo da carteira</button></div>'+
     '<div class="card" style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:.7rem"><div><div style="font-size:1.4rem;font-weight:900">'+active+'</div><div class="help" style="margin:0">alunos ativos</div></div><div><div style="font-size:1.4rem;font-weight:900">'+P.ebdClasses.length+'</div><div class="help" style="margin:0">classes</div></div></div>'+
     '<details class="card" style="margin-bottom:.7rem"'+(ui.ebdNewOpen?" open":"")+'><summary style="font-weight:800;cursor:pointer">➕ Nova matrícula</summary><div style="display:grid;gap:.6rem;margin-top:.6rem">'+enrollFormHtml(null,"enn_")+'<button class="btn-main" data-act="ebdAdd">Matricular</button></div></details>'+
     '<details class="card" style="margin-bottom:.7rem"><summary style="font-weight:800;cursor:pointer">📋 Matricular em lote</summary><div style="display:grid;gap:.5rem;margin-top:.6rem"><p class="help" style="margin:0">Um nome por linha. Pode acrescentar a classe depois de ; (ex.: <b>Maria Souza ; Senhoras</b>). Nomes iguais aos da lista de membros ficam ligados ao cadastro.</p><textarea class="fld" id="ebd_batch" rows="6"></textarea><button class="btn-main" data-act="ebdBatch">Matricular da lista</button></div></details>'+
@@ -5709,7 +5713,7 @@ function viewCards(list,fname){
     box.innerHTML=res.pages.map(function(p,i){return '<div style="display:grid;gap:.3rem;justify-items:center;width:100%"><div class="help" style="margin:0">Folha '+(i+1)+" de "+res.pages.length+'</div><img src="'+p.url+'" alt="Folha '+(i+1)+'" style="width:100%;max-width:560px;border:1px solid #e7e5e4;box-shadow:0 4px 14px rgba(0,0,0,.12)"></div>';}).join("");
   });
 }
-A.ebdCardOne=function(el){var e=priv().ebdEnroll.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(e) cardAction([e],"carteira-"+(e.name||"aluno").replace(/[^\wÀ-ÿ ]+/g,"").replace(/\s+/g,"-")+".pdf");};
+A.ebdCardOne=function(el){var e=priv().ebdEnroll.filter(function(x){return x.id===el.getAttribute("data-id");})[0];var u=e&&e.userId?findUser(e.userId):null;if(u){memberCardAction([u]);return;}if(e) cardAction([e],"carteira-"+(e.name||"aluno").replace(/[^\wÀ-ÿ ]+/g,"").replace(/\s+/g,"-")+".pdf");};
 A.ebdCardsBatch=function(){
   var P=priv(),L=cardsPerPage();
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem">🪪 Carteiras em lote</div>'+
@@ -5725,7 +5729,9 @@ A.ebdCardsBatch=function(){
     d.querySelector("[data-cb-go]").addEventListener("click",function(){
       var ids=[].map.call(d.querySelectorAll("[data-cb-e]:checked"),function(i){return i.getAttribute("data-cb-e");});
       var list=P.ebdEnroll.filter(function(e){return ids.indexOf(e.id)>=0;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
-      d.close();cardAction(list,"carteiras-ebd.pdf");
+      d.close();var U=[],rest=[];list.forEach(function(e){var u=e.userId?findUser(e.userId):null;if(u&&U.indexOf(u)<0) U.push(u);else if(!u) rest.push(e);});
+      if(U.length){setTimeout(function(){memberCardAction(U,"carteiras-ebd.pdf");if(rest.length) toast(rest.length+" aluno(s) sem cadastro de membro: ligue-os à lista de membros para sair na carteira de membro.");},150);}
+      else cardAction(list,"carteiras-ebd.pdf");
     });
   });
 };
@@ -7314,9 +7320,11 @@ function drawMemberCard(ctx,ox,oy,k,u,cfg,imgs){
   /* faixa superior */
   ctx.fillStyle=kids?kBand:(FN?FN.band:col);ctx.fillRect(X(0),Y(0),W*k,15.5*k);
   var lg0=FN&&imgs.dept?imgs.dept:imgs.church;if(lg0){var lg=lg0,s=Math.min(12.5*k/lg.naturalWidth,12.5*k/lg.naturalHeight);ctx.drawImage(lg,X(8)-lg.naturalWidth*s/2,Y(7.75)-lg.naturalHeight*s/2,lg.naturalWidth*s,lg.naturalHeight*s);}
+  var ebL=(!FN&&eb&&imgs.ebd)?imgs.ebd:null,tW=ebL?29:37;
+  if(ebL){var es=Math.min(7.5*k/ebL.naturalWidth,7.5*k/ebL.naturalHeight);ctx.save();ctx.fillStyle="rgba(255,255,255,.92)";rrect(ctx,X(46.2),Y(3.6),8.3*k,8.3*k,1.4*k);ctx.fill();ctx.restore();ctx.drawImage(ebL,X(50.35)-ebL.naturalWidth*es/2,Y(7.75)-ebL.naturalHeight*es/2,ebL.naturalWidth*es,ebL.naturalHeight*es);}
   ctx.fillStyle=kids?kDark:(FN?FN.bandText:"#fff");ctx.textBaseline="top";
-  ctx.font=F(3,true);txtFit(ctx,String(kids?cfg.kidsTitle:cfg.title).toUpperCase(),37*k,2).forEach(function(l,i){ctx.fillText(l,X(16),Y(2.4+i*3.4));});
-  ctx.font=F(1.9);txtFit(ctx,kids?cfg.kidsSub:cfg.subtitle,37*k,2).forEach(function(l,i){ctx.fillText(l,X(16),Y(9.4+i*2.3));});
+  ctx.font=F(3,true);txtFit(ctx,String(kids?cfg.kidsTitle:cfg.title).toUpperCase(),tW*k,2).forEach(function(l,i){ctx.fillText(l,X(16),Y(2.4+i*3.4));});
+  ctx.font=F(1.9);txtFit(ctx,kids?cfg.kidsSub:cfg.subtitle,tW*k,2).forEach(function(l,i){ctx.fillText(l,X(16),Y(9.4+i*2.3));});
   if(FN){ctx.textAlign="center";ctx.fillStyle=col;ctx.font=F(3.1,true);ctx.fillText("CARTEIRA FUNCIONAL",X(27.5),Y(16.4));var fs=2.85;ctx.font=F(fs,true);while(fs>1.6&&ctx.measureText(FN.label).width>51*k){fs-=.05;ctx.font=F(fs,true);}ctx.fillStyle="#1c1917";ctx.fillText(FN.label,X(27.5),Y(20.3));ctx.textAlign="left";}
   else{ctx.textAlign="center";ctx.fillStyle=col;ctx.font=F(2.7,true);ctx.fillText(kids?cfg.kidsTitle:cfg.cardTitle,X(27.5),Y(17.4));
   ctx.fillStyle="#44403c";ctx.font=F(2.1);ctx.fillText(cfg.validity||"",X(27.5),Y(20.8));ctx.textAlign="left";}
@@ -7605,7 +7613,7 @@ document.addEventListener("change",function(e){var s=e.target;if(!s||!s.matches|
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-fi-edit]");if(!b) return;e.preventDefault();var k=b.getAttribute("data-fi-edit"),s=document.querySelector('select[data-fi-sel="'+k+'"]');if(s) s.setAttribute("data-prev",s.value);fichaEditList(k);});
 
 /* ===================== EDIÇÃO NA PRÓPRIA PÁGINA + "QUEM VÊ" AO SALVAR ===================== */
-function inlineAllowed(tab){if(canAccessAdminPanel()&&!isReadOnly()) return true;try{return tab==="ebd_mat"&&canEbdTools();}catch(e){return false;}}
+function inlineAllowed(tab){if(canAccessAdminPanel()&&!isReadOnly()) return true;try{return (tab==="ebd_mat"||tab==="ebd_aula")&&canEbdTools();}catch(e){return false;}}
 function openInline(tab,prep,targetId){
   if(!inlineAllowed(tab)) return;
   if(!ui.inlineTab) ui.inlinePrevTab=ui.adminTab;
@@ -7790,11 +7798,12 @@ var TOOL_CATALOG=[
   {k:"tiscan",g:"tesouraria",ic:"📷",t:"Ler QR do dizimista",s:"Lançar contribuição",act:"tiScan",ok:canCollect},
   {k:"tithers",g:"tesouraria",ic:"🧾",t:"Rol de dizimistas",s:"Cadastro e etiquetas QR",act:"toolInline",attrs:' data-tab="tithers"',ok:function(){return canCollect()&&canGestorTools();}},
   {k:"mine",g:"tesouraria",ic:"🙋",t:"Minhas contribuições",s:"Dízimos e ofertas em seu nome",act:"myContribs",ok:isIdent},
+  {k:"ebd_aula",g:"ebd",ic:"📋",t:"Chamada, ofertas e relatórios",s:"Chamada por QR ou lista, ofertas, relatórios",act:"toolInline",attrs:' data-tab="ebd_aula"',ok:canEbdTools},
   {k:"ebd_qr",g:"ebd",ic:"📷",t:"Chamada por QR",s:"Todas as classes",act:"ebdQrCall",ok:canEbdTools},
   {k:"ebd_off",g:"ebd",ic:"💰",t:"Coletar ofertas",s:"Por classe",act:"ebdOffer",ok:canEbdTools},
   {k:"ebd_rep",g:"ebd",ic:"📊",t:"Relatórios da EBD",s:"Aula, dia, trimestre, certificados",act:"ebdReports",ok:canEbdTools},
   {k:"ebd_cards",g:"ebd",ic:"🪪",t:"Carteiras de aluno",s:"Impressão em lote",act:"ebdCardsBatch",ok:canEbdTools},
-  {k:"ebd_mat",g:"ebd",ic:"📚",t:"Matrículas e classes",s:"Alunos, classes, professores",act:"toolInline",attrs:' data-tab="ebd_mat"',ok:function(){return canEbdTools();}},
+  {k:"ebd_mat",g:"ebd",ic:"📚",t:"Matrículas",s:"Ficha, editar matrícula, classes e carteira",act:"toolInline",attrs:' data-tab="ebd_mat"',ok:function(){return canEbdTools();}},
   {k:"g_notices",g:"gestor",ic:"🔗",t:"Redes e links",s:"Links úteis da igreja",act:"toolInline",attrs:' data-tab="notices"',ok:canGestorTools},
   {k:"g_services",g:"gestor",ic:"🗓️",t:"Cultos",s:"Dias e horários",act:"toolInline",attrs:' data-tab="services"',ok:canGestorTools},
   {k:"g_depts",g:"gestor",ic:"💠",t:"Departamentos e Pix",s:"Cadastro e chaves Pix",act:"toolInline",attrs:' data-tab="depts"',ok:canGestorTools},
@@ -7803,7 +7812,7 @@ var TOOL_CATALOG=[
   {k:"g_roles",g:"gestor",ic:"🎖️",t:"Cargos e funções",s:"Níveis de acesso",act:"toolInline",attrs:' data-tab="rolesfuncs"',ok:canGestorTools},
   {k:"g_church",g:"gestor",ic:"⛪",t:"Igreja e aparência",s:"Nome, logo, cores, textos",act:"toolInline",attrs:' data-tab="church"',ok:canGestorTools}
 ];
-var TOOL_DEFAULTS={ebd:["ebd_mat","ebd_qr","ebd_off","ebd_rep","ebd_cards"],secretaria:["m_add","m_edit","docs","m_rep","m_list","m_imp","reuniao","ceia","freq","cards"],tesouraria:["collect","reports","expense","mine"]};
+var TOOL_DEFAULTS={ebd:["ebd_mat","ebd_aula"],secretaria:["m_add","m_edit","docs","m_rep","m_list","m_imp","reuniao","ceia","freq","cards"],tesouraria:["collect","reports","expense","mine"]};
 function toolByK(k){return TOOL_CATALOG.filter(function(x){return x.k===k;})[0];}
 function pageToolKeys(pg){var P=L().pageTools||{};return (P[pg]||TOOL_DEFAULTS[pg]||[]).filter(toolByK);}
 function pageTiles(pg){return pageToolKeys(pg).map(toolByK).filter(function(x){try{return x.ok();}catch(e){return false;}}).map(function(x){return {k:x.k,ic:x.ic,t:typeof x.t==="function"?x.t():x.t,s:x.s,act:x.act,attrs:x.attrs};});}
@@ -11403,7 +11412,7 @@ function tpMatrix(kind,id,label){var T=tpTools(),f=kind==="team"?"teams":"users"
 A.userPerms=function(el){if(!isMasterSession()){toast("Somente na senha master.","error");return;}var u=findUser(el.getAttribute("data-id"));if(u) tpMatrix("user",u.id,u.name);};
 A.deptPerms=function(el){if(!isMasterSession()){toast("Somente na senha master.","error");return;}var id=el.getAttribute("data-id");if(id==="dir"){tpMatrix("team","dir","Diretoria da igreja");return;}var dp=(state.departments||[]).filter(function(x){return x.id===id;})[0];if(dp) tpMatrix("team",dp.id,"Equipe "+deptShortName(dp));};
 /* v10.12: a página da EBD sempre oferece matrículas, chamada e relatórios (o gestor pode esconder em ✥ Organizar ou bloquear em 🔐 Acessos) */
-(function(){var _k=pageToolKeys;pageToolKeys=function(pg){var r=_k(pg);if(pg==="ebd"){r=r.slice();["ebd_mat","ebd_qr","ebd_rep"].forEach(function(k){if(r.indexOf(k)<0&&toolByK(k)) r.push(k);});}return r;};})();
+(function(){var _k=pageToolKeys;pageToolKeys=function(pg){var r=_k(pg);if(pg==="ebd"){r=r.slice();r=r.filter(function(k){return ["ebd_qr","ebd_off","ebd_rep","ebd_cards"].indexOf(k)<0;});["ebd_aula","ebd_mat"].forEach(function(k){if(r.indexOf(k)<0&&toolByK(k)) r.unshift(k);});}return r;};})();
 /* ===== v10.11 — 🔐 Acessos desta página: um painel único, dentro de cada página, para o administrador
    escolher o perfil e ligar/desligar o que ele VÊ e o que ele USA ou EDITA. Grava nas mesmas estruturas já
    existentes (permissions, visibility, toolPerms) + duas listas novas por ferramenta: block.roles e viewOnly.roles. ===== */
@@ -12223,6 +12232,7 @@ var ADMIN_TABS=[
   ["doctpl","13. Modelos de Documentos","file-text"],
   ["churches","14. Igrejas & Dirigentes","church"],
   ["ebd_mat","15. EBD — Matrículas","book-open"],
+  ["ebd_aula","15.1 EBD — Chamada, ofertas e relatórios","book-open"],
   ["tithers","16. Tesouraria — Dizimistas","wallet"],
   ["records","Registros ("+state.submissions.length+")","inbox"],
   ["backup","Backup & Publicar","share-2"]
@@ -12272,6 +12282,7 @@ function adminTabBody(tab){
   if(tab==="doctpl") return tabDocTpl();
   if(tab==="churches") return tabChurches();
   if(tab==="ebd_mat") return tabEbd();
+  if(tab==="ebd_aula") return tabEbdAula();
   if(tab==="tithers") return tabTithers();
   if(tab==="records") return tabRecords();
   if(tab==="backup") return tabBackup();
@@ -15226,7 +15237,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.12";var APP_BUILD=1796776330433;
+var APP_VERSION="10.13";var APP_BUILD=1796776629018;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
