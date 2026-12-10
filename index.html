@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.68";var APP_BUILD=1796868289207;
+var APP_VERSION="10.69";var APP_BUILD=1796868407549;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17608,18 +17608,24 @@ function envDraw(ctx,k,tpl,t,img,o){
   ctx.save();ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
   if(o.bg&&img){if(tpl.bgFree){var bx=(Number(tpl.bgX)||0)*k+ox,by=(Number(tpl.bgY)||0)*k+oy,bw=(Number(tpl.bgW)||tpl.w)*k,bh=(Number(tpl.bgH)||tpl.h)*k,rot=(Number(tpl.bgRot)||0)*Math.PI/180;ctx.save();ctx.translate(bx+bw/2,by+bh/2);ctx.rotate(rot);ctx.drawImage(img,-bw/2,-bh/2,bw,bh);if(o.sel==="__bg"){ctx.strokeStyle="#ea580c";ctx.lineWidth=Math.max(1.5,.4*k);ctx.setLineDash([1.5*k,1*k]);ctx.strokeRect(-bw/2,-bh/2,bw,bh);}ctx.restore();}else ctx.drawImage(img,0,0,W,H);}
   (tpl.fields||[]).forEach(function(f){
-    var x=f.x*k+ox,y=f.y*k+oy,b;
-    if(f.kind==="photo"){if(o.photo===false) return;var pw=(Number(f.w)||25)*k,phh=(Number(f.h)||32)*k,pim=envPhotoReady(envPhotoSrc(t)),rr=f.round?Math.min(pw,phh)*.12:0;
-      ctx.save();ctx.beginPath();if(rr&&ctx.roundRect) ctx.roundRect(x,y,pw,phh,rr);else ctx.rect(x,y,pw,phh);
+    if(f.kind==="photo"&&o.photo===false) return;if(f.kind==="qr"&&o.qr===false) return;
+    var x=f.x*k+ox,y=f.y*k+oy,b,px=0,lines=null;
+    /* caixa sem giro (mm) */
+    if(f.kind==="photo") b={x:f.x,y:f.y,w:Number(f.w)||25,h:Number(f.h)||32};
+    else if(f.kind==="qr") b={x:f.x,y:f.y,w:Number(f.size)||25,h:Number(f.size)||25};
+    else{px=(Number(f.pt)||12)*ENV_PT*k;ctx.font=(f.bold?"bold ":"")+(f.italic?"italic ":"")+px+"px "+(ENV_FONTS[f.font]||ENV_FONTS.arial);lines=envFill(f.text,t).split(/\n/);var mw=0;lines.forEach(function(l){mw=Math.max(mw,ctx.measureText(l).width);});
+      var wmm=Math.max(mw/k,3),hmm=lines.length*px*1.18/k,lx=f.align==="center"?f.x-wmm/2:(f.align==="right"?f.x-wmm:f.x);b={x:lx,y:f.y,w:wmm,h:hmm};}
+    var rot=(Number(f.rot)||0)*Math.PI/180,cxp=(b.x+b.w/2)*k+ox,cyp=(b.y+b.h/2)*k+oy;
+    ctx.save();if(rot){ctx.translate(cxp,cyp);ctx.rotate(rot);ctx.translate(-cxp,-cyp);}
+    if(f.kind==="photo"){var pw=b.w*k,phh=b.h*k,pim=envPhotoReady(envPhotoSrc(t)),rr=f.round?Math.min(pw,phh)*.12:0;
+      ctx.beginPath();if(rr&&ctx.roundRect) ctx.roundRect(x,y,pw,phh,rr);else ctx.rect(x,y,pw,phh);
       if(pim){ctx.save();ctx.clip();var iw=pim.naturalWidth,ih=pim.naturalHeight,sc=Math.max(pw/iw,phh/ih),dw=iw*sc,dh=ih*sc;ctx.drawImage(pim,x+(pw-dw)/2,y+(phh-dh)/2,dw,dh);ctx.restore();if(f.border){ctx.strokeStyle="#57534e";ctx.lineWidth=Math.max(1,.25*k);ctx.stroke();}}
-      else if(!o.print){ctx.fillStyle="rgba(245,245,244,.85)";ctx.fill();ctx.strokeStyle="#a8a29e";ctx.lineWidth=Math.max(1,.25*k);ctx.stroke();ctx.fillStyle="#78716c";ctx.font=(Math.min(pw,phh)*.16)+"px Arial, Helvetica, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(t&&t.id?"SEM FOTO":"FOTO",x+pw/2,y+phh/2);ctx.textAlign="left";}
-      ctx.restore();boxes[f.id]={x:f.x,y:f.y,w:f.w||25,h:f.h||32};if(o.sel===f.id){ctx.save();ctx.strokeStyle="#2563eb";ctx.lineWidth=Math.max(1.5,.35*k);ctx.setLineDash([1.2*k,.8*k]);ctx.strokeRect(f.x*k-1*k,f.y*k-1*k,(f.w||25)*k+2*k,(f.h||32)*k+2*k);ctx.restore();}return;}
-    if(f.kind==="qr"){if(o.qr===false) return;var s=(Number(f.size)||25)*k;drawQr(ctx,envQrText(t),x,y,s);b={x:f.x,y:f.y,w:f.size||25,h:f.size||25};}
-    else{var px=(Number(f.pt)||12)*ENV_PT*k;ctx.font=(f.bold?"bold ":"")+(f.italic?"italic ":"")+px+"px "+(ENV_FONTS[f.font]||ENV_FONTS.arial);ctx.fillStyle=f.color||"#000";ctx.textBaseline="top";ctx.textAlign=f.align||"left";
-      var lines=envFill(f.text,t).split(/\n/),mw=0;lines.forEach(function(l,i){ctx.fillText(l,x,y+i*px*1.18);mw=Math.max(mw,ctx.measureText(l).width);});
-      var wmm=Math.max(mw/k,3),hmm=lines.length*px*1.18/k,lx=f.align==="center"?f.x-wmm/2:(f.align==="right"?f.x-wmm:f.x);b={x:lx,y:f.y,w:wmm,h:hmm};ctx.textAlign="left";}
-    boxes[f.id]=b;
-    if(o.sel===f.id){ctx.save();ctx.strokeStyle="#2563eb";ctx.lineWidth=Math.max(1.5,.35*k);ctx.setLineDash([1.2*k,.8*k]);ctx.strokeRect(b.x*k-1*k,b.y*k-1*k,b.w*k+2*k,b.h*k+2*k);ctx.restore();}
+      else if(!o.print){ctx.fillStyle="rgba(245,245,244,.85)";ctx.fill();ctx.strokeStyle="#a8a29e";ctx.lineWidth=Math.max(1,.25*k);ctx.stroke();ctx.fillStyle="#78716c";ctx.font=(Math.min(pw,phh)*.16)+"px Arial, Helvetica, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(t&&t.id?"SEM FOTO":"FOTO",x+pw/2,y+phh/2);ctx.textAlign="left";}}
+    else if(f.kind==="qr"){drawQr(ctx,envQrText(t),x,y,b.w*k);}
+    else{ctx.fillStyle=f.color||"#000";ctx.textBaseline="top";ctx.textAlign=f.align||"left";lines.forEach(function(l,i){ctx.fillText(l,x,y+i*px*1.18);});ctx.textAlign="left";}
+    if(o.sel===f.id){ctx.strokeStyle="#2563eb";ctx.lineWidth=Math.max(1.5,.35*k);ctx.setLineDash([1.2*k,.8*k]);ctx.strokeRect(b.x*k+ox-1*k,b.y*k+oy-1*k,b.w*k+2*k,b.h*k+2*k);}
+    ctx.restore();
+    if(rot){var ex=Math.abs(Math.cos(rot))*b.w/2+Math.abs(Math.sin(rot))*b.h/2,ey=Math.abs(Math.sin(rot))*b.w/2+Math.abs(Math.cos(rot))*b.h/2,cx=b.x+b.w/2,cy=b.y+b.h/2;boxes[f.id]={x:cx-ex,y:cy-ey,w:2*ex,h:2*ey};}else boxes[f.id]=b;
   });
   ctx.restore();return boxes;
 }
@@ -17708,7 +17714,7 @@ A.envEditor=function(){if(!canCollect()) return;
         '<div style="display:flex;gap:.6rem;flex-wrap:wrap"><label class="vp-chip" style="width:auto"><input type="checkbox" data-evf-in="round"'+(f.round?" checked":"")+'> Cantos arredondados</label><label class="vp-chip" style="width:auto"><input type="checkbox" data-evf-in="border"'+(f.border?" checked":"")+'> Contorno</label></div>'+
         '<p class="help" style="margin:0">A foto vem do cadastro do membro (Secretaria → 📸 Atualizar foto do membro). Quem não tem foto sai sem foto.</p>'+
         '<div class="safe-grid-sm"><div><label class="lbl">X (mm)</label><input class="fld" type="number" step="0.5" data-evf-in="x" value="'+(+f.x.toFixed(1))+'"></div><div><label class="lbl">Y (mm)</label><input class="fld" type="number" step="0.5" data-evf-in="y" value="'+(+f.y.toFixed(1))+'"></div></div>'+
-        '<div style="display:flex;gap:.3rem;justify-content:center"><button type="button" class="btn-soft btn-sm" data-evf-mv="-1,0" style="width:auto">◀</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,-1" style="width:auto">▲</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,1" style="width:auto">▼</button><button type="button" class="btn-soft btn-sm" data-evf-mv="1,0" style="width:auto">▶</button></div>';return;}
+        '<div style="display:flex;gap:.3rem;align-items:end;flex-wrap:wrap"><div style="flex:1;min-width:110px"><label class="lbl">Girar (graus)</label><input class="fld" type="number" step="1" data-evf-in="rot" value="'+(Number(f.rot)||0)+'"></div><button type="button" class="btn-soft btn-sm" data-evf="rotl" style="width:auto">⟲ 90°</button><button type="button" class="btn-soft btn-sm" data-evf="rotr" style="width:auto">⟳ 90°</button></div>'+'<div style="display:flex;gap:.3rem;justify-content:center"><button type="button" class="btn-soft btn-sm" data-evf-mv="-1,0" style="width:auto">◀</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,-1" style="width:auto">▲</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,1" style="width:auto">▼</button><button type="button" class="btn-soft btn-sm" data-evf-mv="1,0" style="width:auto">▶</button></div>';return;}
       fbox.innerHTML='<div style="display:flex;align-items:center;gap:.4rem"><b style="flex:1">'+(isQ?"🔳 QR do membro":"✏️ Campo de texto")+'</b><button type="button" class="btn-danger btn-sm" data-evf="del" style="width:auto">Excluir</button></div>'+
         (isQ?'<div><label class="lbl">Tamanho do QR (mm)</label><input class="fld" type="number" min="10" max="120" step="1" data-evf-in="size" value="'+(f.size||25)+'"></div><p class="help" style="margin:0">É o QR do envelope do membro: quem lança entradas escaneia e o app abre o lançamento com o nome preenchido.</p>':
         '<div><label class="lbl">Texto</label><textarea class="fld" rows="2" data-evf-in="text">'+esc(f.text||"")+'</textarea><div class="help" style="margin:.15rem 0 0">Use {nome}, {envelope}, {telefone}, {mes}, {ano}, {data}.</div></div>'+
@@ -17717,7 +17723,7 @@ A.envEditor=function(){if(!canCollect()) return;
         '<div><label class="lbl">Alinhamento</label><select class="fld" data-evf-in="align">'+[["left","À esquerda"],["center","Centralizado"],["right","À direita"]].map(function(o){return '<option value="'+o[0]+'"'+((f.align||"left")===o[0]?" selected":"")+">"+o[1]+"</option>";}).join("")+'</select></div></div>'+
         '<div style="display:flex;gap:.6rem;flex-wrap:wrap"><label class="vp-chip" style="width:auto"><input type="checkbox" data-evf-in="bold"'+(f.bold?" checked":"")+'> Negrito</label><label class="vp-chip" style="width:auto"><input type="checkbox" data-evf-in="italic"'+(f.italic?" checked":"")+'> Itálico</label></div>')+
         '<div class="safe-grid-sm"><div><label class="lbl">X (mm)</label><input class="fld" type="number" step="0.5" data-evf-in="x" value="'+(+f.x.toFixed(1))+'"></div><div><label class="lbl">Y (mm)</label><input class="fld" type="number" step="0.5" data-evf-in="y" value="'+(+f.y.toFixed(1))+'"></div></div>'+
-        '<div style="display:flex;gap:.3rem;justify-content:center"><button type="button" class="btn-soft btn-sm" data-evf-mv="-1,0" style="width:auto">◀</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,-1" style="width:auto">▲</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,1" style="width:auto">▼</button><button type="button" class="btn-soft btn-sm" data-evf-mv="1,0" style="width:auto">▶</button>'+(isQ?"":'<button type="button" class="btn-soft btn-sm" data-evf="hc" style="width:auto" title="Centralizar na largura">↔ centro</button>')+'</div><div class="help" style="margin:0;text-align:center">As setas movem 0,5 mm.</div>';}
+        '<div style="display:flex;gap:.3rem;align-items:end;flex-wrap:wrap"><div style="flex:1;min-width:110px"><label class="lbl">Girar (graus)</label><input class="fld" type="number" step="1" data-evf-in="rot" value="'+(Number(f.rot)||0)+'"></div><button type="button" class="btn-soft btn-sm" data-evf="rotl" style="width:auto">⟲ 90°</button><button type="button" class="btn-soft btn-sm" data-evf="rotr" style="width:auto">⟳ 90°</button></div>'+'<div style="display:flex;gap:.3rem;justify-content:center"><button type="button" class="btn-soft btn-sm" data-evf-mv="-1,0" style="width:auto">◀</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,-1" style="width:auto">▲</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,1" style="width:auto">▼</button><button type="button" class="btn-soft btn-sm" data-evf-mv="1,0" style="width:auto">▶</button>'+(isQ?"":'<button type="button" class="btn-soft btn-sm" data-evf="hc" style="width:auto" title="Centralizar na largura">↔ centro</button>')+'</div><div class="help" style="margin:0;text-align:center">As setas movem 0,5 mm.</div>';}
     function syncXY(){var f=sel&&fld(sel);if(!f) return;var x=fbox.querySelector('[data-evf-in="x"]'),y=fbox.querySelector('[data-evf-in="y"]');if(x) x.value=+f.x.toFixed(1);if(y) y.value=+f.y.toFixed(1);}
     function pickTpl(t){cur=JSON.parse(JSON.stringify(t));try{localStorage.setItem("adalex_env_last",cur.id);}catch(e){}sel=null;clean();fillTop();fieldBox();loadBg();}
     function addField(f){f.id="f"+Date.now()+Math.floor(Math.random()*99);cur.fields=cur.fields||[];cur.fields.push(f);sel=f.id;touch();fieldBox();draw();}
@@ -17745,7 +17751,7 @@ A.envEditor=function(){if(!canCollect()) return;
       if(bk){var bv=parseFloat(String(t.value).replace(",","."));if(isNaN(bv)) return;if((bk==="bgW"||bk==="bgH")&&bv<5) return;if(bk==="bgRot") bv=((bv%360)+360)%360;cur[bk]=bv;if(bk==="bgRot"){touch();draw();return;}
         if(q("[data-ev-bgratio]").checked){var r=bgRatio();if(bk==="bgW") cur.bgH=+(bv*r).toFixed(1);if(bk==="bgH") cur.bgW=+(bv/r).toFixed(1);}touch();draw();bgSync();return;}
       if(k){if(k==="name") cur.name=t.value;else{var v=parseFloat(String(t.value).replace(",","."));if(isNaN(v)) return;if((k==="w"||k==="h")&&(v<40||v>500)) return;if(k==="w"||k==="h") lockArt();cur[k]=v;if(k==="w"||k==="h"){q("[data-ev-size]").innerHTML=sizeOpts();q("[data-ev-orient]").innerHTML=orientOpts();bgSync();}}touch();draw();return;}
-      var fk=t.getAttribute("data-evf-in"),f=sel&&fld(sel);if(fk&&f){if(fk==="text"||fk==="color"||fk==="font"||fk==="align") f[fk]=t.value;else if(fk==="bold"||fk==="italic"||fk==="round"||fk==="border") f[fk]=t.checked;else{var n=parseFloat(String(t.value).replace(",","."));if(isNaN(n)) return;f[fk]=n;}touch();draw();return;}
+      var fk=t.getAttribute("data-evf-in"),f=sel&&fld(sel);if(fk&&f){if(fk==="text"||fk==="color"||fk==="font"||fk==="align") f[fk]=t.value;else if(fk==="bold"||fk==="italic"||fk==="round"||fk==="border") f[fk]=t.checked;else{var n=parseFloat(String(t.value).replace(",","."));if(isNaN(n)) return;if(fk==="rot") n=((n%360)+360)%360;f[fk]=n;}touch();draw();return;}
       if(t.matches("[data-ev-person]")){person=findPerson(t.value);var info=q("[data-ev-pinfo]"),bq=q('[data-ev="addqr"]');
         if(person){info.textContent="Envelope nº "+(person.envelope||"—")+(person.phone?" • "+person.phone:"");bq.style.display="";}else{info.textContent=t.value?"Escolha um nome da lista (rol de dizimistas).":"";bq.style.display="none";}draw();}
     });
@@ -17762,6 +17768,7 @@ A.envEditor=function(){if(!canCollect()) return;
       var mv=e.target.closest("[data-evf-mv]");if(mv){var f=sel&&fld(sel);if(!f) return;var p=mv.getAttribute("data-evf-mv").split(",");f.x=+(f.x+Number(p[0])*.5).toFixed(1);f.y=+(f.y+Number(p[1])*.5).toFixed(1);touch();draw();syncXY();return;}
       var fb=e.target.closest("[data-evf]");if(fb){var a2=fb.getAttribute("data-evf"),f2=sel&&fld(sel);if(!f2) return;
         if(a2==="del"){cur.fields=cur.fields.filter(function(x){return x.id!==f2.id;});sel=null;touch();fieldBox();draw();}
+        if(a2==="rotl"||a2==="rotr"){f2.rot=((((Number(f2.rot)||0)+(a2==="rotr"?90:-90))%360)+360)%360;var ri=fbox.querySelector('[data-evf-in="rot"]');if(ri) ri.value=f2.rot;touch();draw();return;}
         if(a2==="hc"){f2.align="center";f2.x=+(cur.w/2).toFixed(1);touch();fieldBox();draw();}return;}
       var b=e.target.closest("[data-ev]");if(!b) return;var a=b.getAttribute("data-ev");
       if(a==="qr"||a==="addqr"){addQr();return;}
