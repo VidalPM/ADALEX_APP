@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.63";var APP_BUILD=1796866175553;
+var APP_VERSION="10.64";var APP_BUILD=1796866252189;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17748,16 +17748,29 @@ function envPickMany(tpl){var L=envPeople(),pre=envSelGet();
     d.querySelector("[data-epm-go]").addEventListener("click",function(){var ids=[].slice.call(d.querySelectorAll("[data-epm]:checked")).map(function(i){return i.getAttribute("data-epm");});if(!ids.length){toast("Marque pelo menos um nome.","error");return;}
       envSelSet(ids);d._allowClose=true;d.close();setTimeout(function(){envGenDialog(tpl,L.filter(function(t){return ids.indexOf(t.id)>=0;}),function(){envPickMany(tpl);});},150);});});}
 /* opções do PDF: com ou sem fundo, com ou sem QR */
+function envPrintPages(pages,wmm,hmm){
+  var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Envelopes</title><style>@page{size:'+wmm+'mm '+hmm+'mm;margin:0}html,body{margin:0;padding:0;background:#fff}img{width:'+wmm+'mm;height:'+hmm+'mm;display:block;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>'+
+    pages.map(function(p){return '<img src="'+p.url+'">';}).join("")+'<script>(function(){var im=document.images,n=im.length,ok=0;function go(){setTimeout(function(){window.focus();window.print();},200);}function one(){ok++;if(ok>=n) go();}for(var i=0;i<n;i++){if(im[i].complete) one();else{im[i].onload=one;im[i].onerror=one;}}if(!n) go();})();<\/script></body></html>';
+  var fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(fr);
+  try{var w=fr.contentWindow;w.document.open();w.document.write(html);w.document.close();setTimeout(function(){try{fr.remove();}catch(e){}},120000);}
+  catch(e){try{fr.remove();}catch(x){}var nw=window.open("","_blank");if(nw){nw.document.open();nw.document.write(html);nw.document.close();}else toast("Não foi possível abrir a impressão.","error");}
+}
 function envGenDialog(tpl,list,back){var hasQr=(tpl.fields||[]).some(function(f){return f.kind==="qr";}),one=list.length===1;
-  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem;text-align:center">⬇️ Gerar PDF do envelope</div><div class="help" style="margin:0;text-align:center">'+(one?esc(list[0].name)+(list[0].envelope?" • Env. "+esc(list[0].envelope):""):list.length+" envelopes")+" • "+String(tpl.w).replace(".",",")+" x "+String(tpl.h).replace(".",",")+' mm</div>'+
+  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem;text-align:center">🖨️ Imprimir ou gerar PDF</div><div class="help" style="margin:0;text-align:center">'+(one?esc(list[0].name)+(list[0].envelope?" • Env. "+esc(list[0].envelope):""):list.length+" envelopes")+" • "+String(tpl.w).replace(".",",")+" x "+String(tpl.h).replace(".",",")+' mm</div>'+
     '<label class="vp-chip" style="justify-content:flex-start"><input type="radio" name="eg_bg" value="0" checked> 🖨️ Só os dados (para imprimir sobre o envelope que já tenho)</label>'+
     '<label class="vp-chip" style="justify-content:flex-start'+(tpl.bg?"":";opacity:.5")+'"><input type="radio" name="eg_bg" value="1"'+(tpl.bg?"":" disabled")+'> 🖼️ Com a arte de fundo'+(tpl.bg?"":" (modelo sem arte)")+'</label>'+
     (hasQr?'<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-eg-qr checked> 🔳 Incluir o QR '+(one?"de "+esc(list[0].name):"de cada membro")+'</label>':'<div class="help" style="margin:0">Para incluir o QR do membro, toque em “+ QR do membro” no editor e posicione no envelope.</div>')+
     '<div data-eg-view style="display:grid;justify-items:center"></div>'+
     '<div class="help" style="margin:0">Na impressão, escolha o tamanho do papel igual ao envelope e <b>“Tamanho real / 100%”</b> (sem “ajustar à página”).</div>'+
-    '<div style="display:grid;gap:.45rem"><button class="btn-soft" data-eg="view">👁 Visualizar</button><button class="btn-main" data-eg="pdf">⬇️ Baixar PDF</button><button class="btn-soft" data-eg="back">↩️ Voltar'+(back?" para a seleção dos nomes":" ao editor")+'</button></div></div>',function(d){
+    '<div style="display:grid;gap:.45rem"><button class="btn-soft" data-eg="view">👁 Visualizar</button><button class="btn-soft" data-eg="print">🖨️ Imprimir</button><button class="btn-main" data-eg="pdf">⬇️ Baixar PDF</button><button class="btn-soft" data-eg="back">↩️ Voltar'+(back?" para a seleção dos nomes":" ao editor")+'</button></div></div>',function(d){
     function opt(){var r=d.querySelector('input[name="eg_bg"]:checked'),qq=d.querySelector("[data-eg-qr]");return {bg:r&&r.value==="1",qr:qq?qq.checked:true};}
-    d.addEventListener("click",function(e){var b=e.target.closest("[data-eg]");if(!b) return;var a=b.getAttribute("data-eg");if(a==="back"){d._allowClose=true;d.close();if(back) setTimeout(back,150);return;}var o=opt();b.disabled=true;
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-eg]");if(!b) return;var a=b.getAttribute("data-eg");if(a==="back"){d._allowClose=true;d.close();if(back) setTimeout(back,150);return;}
+      if(a==="printgo"){if(d._pp){envPrintPages(d._pp,tpl.w,tpl.h);toast("Abrindo a impressão de "+d._pp.length+" envelope(s)…","info");}return;}
+      var o=opt();b.disabled=true;
+      if(a==="print"){toast("Preparando a visualização…","info");setTimeout(function(){envBuild(tpl,list,o,function(blob,pages){b.disabled=false;d._pp=pages;var vw=d.querySelector("[data-eg-view]");
+        vw.innerHTML='<div style="font-weight:800;margin-bottom:.3rem">🖨️ Confira antes de imprimir</div><div style="display:grid;gap:.6rem;justify-items:center;max-height:50vh;overflow:auto;width:100%">'+pages.slice(0,30).map(function(pg,i){return (list.length>1?'<div class="help" style="margin:0">'+(i+1)+" de "+list.length+" — "+esc(list[i].name)+"</div>":"")+'<img src="'+pg.url+'" style="max-width:100%;max-height:46vh;border:1px solid #d6d3d1;box-shadow:0 3px 10px rgba(0,0,0,.15)">';}).join("")+"</div>"+(list.length>30?'<div class="help" style="margin:.2rem 0 0">Mostrando os 30 primeiros; serão impressos todos os '+list.length+".</div>":"")+
+          '<button class="btn-main" data-eg="printgo" style="margin-top:.5rem;background:linear-gradient(90deg,#16a34a,#15803d)">✅ Está certo — imprimir '+(list.length>1?list.length+" envelopes":"agora")+'</button>';
+        vw.scrollIntoView({behavior:"smooth",block:"start"});});},60);return;}
       if(a==="view"){var vl=list.slice(0,30);envBuild(tpl,vl,o,function(blob,pages){b.disabled=false;d.querySelector("[data-eg-view]").innerHTML='<div style="display:grid;gap:.6rem;justify-items:center;max-height:55vh;overflow:auto;width:100%">'+pages.map(function(pg,i){return (vl.length>1?'<div class="help" style="margin:0">'+(i+1)+" de "+list.length+" — "+esc(vl[i].name)+"</div>":"")+'<img src="'+pg.url+'" style="max-width:100%;max-height:50vh;border:1px solid #d6d3d1;box-shadow:0 3px 10px rgba(0,0,0,.15)">';}).join("")+"</div>"+(list.length>vl.length?'<div class="help" style="margin:.2rem 0 0">Mostrando os 30 primeiros; o PDF terá todos os '+list.length+".</div>":"");});return;}
       toast("Gerando o PDF…","info");
       setTimeout(function(){envBuild(tpl,list,o,function(blob){b.disabled=false;envDownload(blob,"envelope-"+(one?envSlug(list[0].name)+(list[0].envelope?"-"+list[0].envelope:""):envSlug(tpl.name)+"-"+list.length)+(o.bg?"-com-fundo":"")+".pdf");toast(list.length+" envelope(s) no PDF.","success");});},60);
