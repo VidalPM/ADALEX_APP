@@ -11523,9 +11523,18 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
 setInterval(function(){var t=window.__tg;if(t&&Date.now()-t.t>2000&&!document.querySelector("dialog[open]")&&!document.querySelector("[data-dep-ov]")) window.__tg=null;},1000);
 pageTiles=function(pg){return pageToolKeys(pg).map(toolByK).filter(function(x){try{return x&&(x.ok()||toolAllowed(x.k,"view"))&&subOk(x.k);}catch(e){return false;}}).map(function(x){return {k:x.k,ic:x.ic,t:(typeof x.t==="function"?x.t():x.t)+(subOnlyList().indexOf(x.k)>=0?" ⭐":""),s:x.s,act:x.act,attrs:x.attrs};});};
 /* tela inicial: ferramentas liberadas para a pessoa */
+/* 10.70: agrupadas pela página a que pertencem, páginas e botões em ordem alfabética */
+function tpTxt(t){try{return String(typeof t.t==="function"?t.t():t.t||"");}catch(e){return "";}}
+function tpAbc(a,b){var f=function(x){return String(x||"").replace(/^[^0-9A-Za-zÀ-ÿ]+/,"");};return f(a).localeCompare(f(b),"pt-BR",{sensitivity:"base",numeric:true});}
+var TP_PAGE_NAMES={secretaria:"Secretaria",tesouraria:"Tesouraria",ebd:"EBD"};
+function tpPageOf(t){var pgs=["secretaria","tesouraria","ebd"];for(var i=0;i<pgs.length;i++){try{if(pageToolKeys(pgs[i]).indexOf(t.k)>=0) return TP_PAGE_NAMES[pgs[i]];}catch(e){}}
+  var g=t.g==="membros"?"secretaria":t.g;return TP_PAGE_NAMES[g]||"Outras ferramentas";}
+function tpHomeGroups(L){var M={},N=[];L.forEach(function(t){var n=tpPageOf(t);if(!M[n]){M[n]=[];N.push(n);}M[n].push(t);});
+  N.sort(function(a,b){if(a==="Outras ferramentas") return 1;if(b==="Outras ferramentas") return -1;return tpAbc(a,b);});
+  return N.map(function(n){return {n:n,L:M[n].slice().sort(function(a,b){return tpAbc(tpTxt(a),tpTxt(b));})};});}
 function tpMyExtra(){if(!session||!session.identified) return [];var m=false;try{m=isMasterSession();}catch(e){}if(m) return [];return tpTools().filter(function(t){var ok=false;try{ok=t.ok();}catch(e){}return !ok&&toolAllowed(t.k,"view");});}
 (function(){var _r=render;render=function(){try{tpSeed();}catch(e){}var o=_r.apply(this,arguments);try{if(session&&session.identified&&!ui.welcomePreview&&String(ui.page||"home")==="home"){var L=tpMyExtra(),sec=document.querySelector("#appRoot section");if(L.length&&sec&&!sec.querySelector("[data-tp-home]")){var w=document.createElement("div");w.setAttribute("data-tp-home","1");w.className="card";w.style.cssText="display:grid;gap:.45rem;padding:.8rem";
-  w.innerHTML='<b>🔐 Ferramentas liberadas para você</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.4rem">'+L.map(function(t){return '<button type="button" class="btn-soft" data-act="'+esc(t.act)+'" style="min-height:52px;font-weight:800;justify-content:flex-start;text-align:left">'+t.ic+" "+esc(typeof t.t==="function"?t.t():t.t)+(toolAllowed(t.k,"edit")?"":' <small class="help">(ver)</small>')+"</button>";}).join("")+"</div>";
+  w.innerHTML='<b>🔐 Ferramentas liberadas para você</b>'+tpHomeGroups(L).map(function(G){return '<div style="font-weight:900;margin-top:.35rem;color:var(--muted,#475569)">Acessos liberados '+esc(G.n)+'</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.4rem">'+G.L.map(function(t){return '<button type="button" class="btn-soft" data-act="'+esc(t.act)+'"'+(t.attrs||"")+' style="min-height:52px;font-weight:800;justify-content:flex-start;text-align:left">'+t.ic+" "+esc(tpTxt(t))+(toolAllowed(t.k,"edit")?"":' <small class="help">(ver)</small>')+"</button>";}).join("")+"</div>";}).join("");
   var ref=sec.querySelector("[data-util-home]")||sec.querySelector("[data-today-btn]");sec.insertBefore(w,ref?ref.nextSibling:(sec.children[1]||null));}}}catch(e){}return o;};})();
 /* editor por ferramenta */
 var TP_GN={membros:"Membros",secretaria:"Secretaria",tesouraria:"Tesouraria",ebd:"EBD"};
@@ -15767,7 +15776,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.69";var APP_BUILD=1796868407549;
+var APP_VERSION="10.70";var APP_BUILD=1796869655682;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
