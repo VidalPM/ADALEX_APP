@@ -1027,7 +1027,29 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.43';
+const CODIGO_VERSAO = '10.62';
+/* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
+function pgGrupoTem_(st, pg, u) {
+  const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
+  if (!G.length || !u || off.indexOf(u.id) >= 0) return false;
+  return G.some(function (g) { return vpGrupo_(st, String(g || ''), u); });
+}
+function vpDeps_(st) { return (st.departments || []).filter(function (d) { return d && d.active !== false && !/d[ií]zimo|ofert|parcela|campanha|\bpix\b/i.test(String(d.name || '')); }); }
+function vpEquipe_(d, u) { if (!d) return false; if (d.leader && mesmaPessoa_(d.leader, '', u)) return true; return (d.team || []).some(function (t) { return t && mesmaPessoa_(t.name, t.memberCodeRef, u); }); }
+function vpDir_(st, re, ids, u) { return (st.directorate || []).some(function (e) { return e && e.name && ((ids && ids.indexOf(e.id) >= 0) || (re && re.test(String(e.role || '')))) && mesmaPessoa_(e.name, e.memberCodeRef, u); }); }
+function vpGrupo_(st, g, u) {
+  const c = st.church || {}, man = ((c.vpMembers || {})[g]) || [];
+  if (u.id && man.indexOf(u.id) >= 0) return true;
+  if (g === 'dir') return vpDir_(st, null, null, u) || (st.directorate || []).some(function (e) { return e && e.name && mesmaPessoa_(e.name, e.memberCodeRef, u); });
+  if (g === 'vp_dirigente') return vpDir_(st, /dirigente/i, ['dirigente', 'vice_dirigente'], u) || (((c.pageMembers || {}).dirigente) || []).indexOf(u.id) >= 0;
+  if (g === 'vp_lider_dep') return vpDeps_(st).some(function (d) { return (d.leader && mesmaPessoa_(d.leader, '', u)) || (d.team || []).some(function (t) { return t && t.role && /l[ií]der|president|dirigente|coordenador|superintendente|regente|diretor/i.test(t.role) && mesmaPessoa_(t.name, t.memberCodeRef, u); }); });
+  if (g === 'vp_dir_dep') return vpDeps_(st).some(function (d) { return vpEquipe_(d, u); });
+  if (g === 'vp_patrimonio') return vpDir_(st, /patrim/i, ['patrimonio'], u) || vpDeps_(st).some(function (d) { return /patrim/i.test(d.name || '') && vpEquipe_(d, u); });
+  if (g === 'vp_conselho_fiscal') return vpDir_(st, /fiscal/i, null, u) || vpDeps_(st).some(function (d) { return /fiscal/i.test(d.name || '') && vpEquipe_(d, u); });
+  if (g === 'vp_assist_social') return vpDeps_(st).some(function (d) { return /assist[eê]ncia\s+social/i.test(d.name || '') && vpEquipe_(d, u); });
+  const d = (st.departments || []).filter(function (x) { return x && x.id === g; })[0];
+  return vpEquipe_(d, u);
+}
 function visAcesso_(st, senha) {
   /* v10.34: quem o gestor colocou na lista da página entra com a senha pessoal de 4 dígitos */
   /* v10.38: QR da Recepção (gerado pelo gestor, líderes ou quem ele liberou) dá acesso à Recepção enquanto vale */
@@ -1041,6 +1063,12 @@ function visAcesso_(st, senha) {
     const pm = ((st && st.church) || {}).pageMembers || {}, id = String(senha.uid);
     const addP = (pm.recepcao || []).indexOf(id) >= 0, verP = addP || (pm.apresentacao || []).indexOf(id) >= 0;
     if (verP) return { add: addP, ver: true, nome: '' };
+    /* v10.62: grupos liberados na página (Diretoria, equipes de departamento, perfis por função), menos quem o gestor desativou */
+    const uG = (st && st.users || []).filter(function (x) { return x && x.id === id; })[0];
+    if (uG) {
+      const addG = pgGrupoTem_(st, 'recepcao', uG), verG = addG || pgGrupoTem_(st, 'apresentacao', uG);
+      if (verG) return { add: addG, ver: true, nome: uG.name || '' };
+    }
     const u = quemEdita_(st || {}, senha);
     return (u && st && podePublicar_(st, u)) ? { add: true, ver: true, nome: u.name || '' } : null;
   }

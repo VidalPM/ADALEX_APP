@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.62";var APP_BUILD=1796863049335;
+var APP_VERSION="10.62";var APP_BUILD=1796863610442;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17426,7 +17426,7 @@ function ebdQuestionsHtml(calls){var L=(calls||[]).filter(function(c){return c&&
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="10.43",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="10.62",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -17762,6 +17762,46 @@ function envGenDialog(tpl,list){var hasQr=(tpl.fields||[]).some(function(f){retu
     });});}
 TOOL_CATALOG.push({k:"envedit",g:"tesouraria",ic:"✉️",t:"Editor de envelope",s:"Arte, campos, QR do membro e PDF",act:"envEditor",ok:canCollect});
 (function(){try{var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("envedit")<0&&toolByK("envedit")){r=r.slice();var i=r.indexOf("envqr");r.splice(i>=0?i+1:r.length,0,"envedit");}return r;};}catch(e){}})();
+
+
+/* ===================== v10.62 — PÁGINAS COM LISTA (Avisos e Visitantes, Recepção, Dirigente): GRUPOS + ATIVAR/DESATIVAR CADA PESSOA ===================== */
+function pmOff(pg){var M=(state.church&&state.church.pageMembersOff)||{};return Array.isArray(M[pg])?M[pg]:[];}
+function pmGroups(pg){var M=(state.church&&state.church.pageGroups)||{};return Array.isArray(M[pg])?M[pg]:[];}
+function pmGroupOpts(){var L=[["dir","🏛️ Diretoria da igreja"]];try{VP_ROLES.forEach(function(r){L.push([r.id,r.ic+" "+r.label]);});}catch(e){}
+  (state.departments||[]).filter(function(d){return d&&d.active!==false&&!/d[ií]zimo|ofert|parcela|campanha|\bpix\b/i.test(String(d.name||""));}).forEach(function(d){L.push([d.id,"👥 Equipe "+deptShortName(d)]);});return L;}
+function pmGroupLabel(g){var o=pmGroupOpts().filter(function(x){return x[0]===g;})[0];return o?o[1]:g;}
+function pmGroupHas(g,u){if(!u) return false;try{if(String(g).indexOf("vp_")===0) return vpHas(g,u);return tpInTeam(g,u);}catch(e){return false;}}
+function pmGroupMembers(g){return (state.users||[]).filter(function(u){return u&&!isInactive(u)&&pmGroupHas(g,u);});}
+(function(){var _pi=pmIn;pmIn=function(pg){if(_pi(pg)) return true;try{if(!session||!session.identified||!session.userId||session.sim) return false;if(pmOff(pg).indexOf(session.userId)>=0) return false;var G=pmGroups(pg);if(!G.length) return false;var u=findUser(session.userId);return G.some(function(g){return pmGroupHas(g,u);});}catch(e){return false;}};
+  var _vpo2=visPageOk;visPageOk=function(pg){if(pmGestor()) return true;if(pmIn(pg)||(pg==="apresentacao"&&pmIn("recepcao"))) return true;if(pmGroups(pg).length||pmOff(pg).length) return false;return _vpo2(pg);};
+  var _vca2=visCanAdd;visCanAdd=function(){if(pmGestor()||pmIn("recepcao")) return true;if(pmGroups("recepcao").length) return false;return _vca2();};
+  var _dpo2=dgPageOk;dgPageOk=function(){if(pmGestor()||pmIn("dirigente")) return true;if(pmGroups("dirigente").length||pmOff("dirigente").length) return false;return _dpo2();};canDirigente=function(){return dgPageOk();};})();
+function pmSw(on,attrs){return '<button type="button" class="pa-sw'+(on?" on":"")+'" '+attrs+' role="switch" aria-checked="'+on+'" title="'+(on?"Acesso ativo — toque para desativar":"Acesso desativado — toque para ativar")+'"><span></span></button>';}
+pmCardHtml=function(pg){var on=pmList(pg),off=pmOff(pg),ids=on.concat(off.filter(function(x){return on.indexOf(x)<0;})),L=ids.map(findUser).filter(Boolean),G=pmGroups(pg),nOn=L.filter(function(u){return on.indexOf(u.id)>=0;}).length;
+  var head='<div class="card" data-pm-card="'+pg+'" style="display:grid;gap:.45rem;padding:.75rem;border:2px dashed #b45309;background:#fffbeb"><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:12rem">⚙️ Configurar esta página <span class="help" style="margin:0">(só o gestor vê)</span></b><button class="btn-soft btn-sm" data-act="pmToggle" style="width:auto">'+(ui.pmOpen===pg?"Fechar":"Abrir")+"</button></div>";
+  if(ui.pmOpen!==pg) return head+'<p class="help" style="margin:0">'+(nOn||G.length?nOn+" pessoa(s) ativa(s)"+(G.length?" e "+G.length+" grupo(s)":"")+" com acesso.":"Ninguém na lista ainda: só o gestor"+(pg==="dirigente"?" e o Pastor Dirigente":" e os acessos de antes")+" veem esta página.")+"</p></div>";
+  return head+'<div><b style="font-size:.92rem">👥 Grupos com acesso</b><p class="help" style="margin:.15rem 0 .35rem">Todos do grupo veem a página'+(pg==="apresentacao"?" (leitura dos avisos, visitantes e pedidos na igreja)":"")+' e entram com a senha pessoal de 4 dígitos. Quem estiver desativado abaixo fica de fora mesmo estando no grupo.</p>'+
+    (G.length?G.map(function(g){var n=pmGroupMembers(g).length;return '<div style="display:flex;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px solid #f5e7c6"><span style="flex:1;min-width:0">'+esc(pmGroupLabel(g))+' <span class="help" style="margin:0">('+n+")</span></span>"+'<button class="btn-soft btn-sm" data-act="pmGrpSee" data-pg="'+pg+'" data-g="'+esc(g)+'" style="width:auto">👁 Pessoas</button><button class="btn-danger btn-sm" data-act="pmGrpDel" data-pg="'+pg+'" data-g="'+esc(g)+'" style="width:auto">✕</button></div>';}).join(""):'<p class="help" style="margin:0">Nenhum grupo.</p>')+
+    '<button class="btn-main btn-sm" data-act="pmGrpAdd" data-pg="'+pg+'" style="width:auto;margin-top:.4rem">➕ Adicionar grupo</button></div>'+
+    '<div><b style="font-size:.92rem">👤 Pessoas</b><p class="help" style="margin:.15rem 0 .35rem">Ligue ou desligue o acesso de cada pessoa. Desligada, ela deixa de ver a página (também se estiver num grupo), mas continua na lista para ligar de novo.'+(pg==="recepcao"?" Quem está na Recepção também vê Avisos e Visitantes.":"")+'</p>'+
+    (L.length?L.map(function(u){var a=on.indexOf(u.id)>=0;return '<div style="display:flex;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px solid #f5e7c6;'+(a?"":"opacity:.6")+'">'+avatar(u.photo,u.name,30)+'<span style="flex:1;min-width:0">'+esc(u.name)+(a?"":' <span class="help" style="margin:0">(desativado)</span>')+"</span>"+pmSw(a,'data-act="pmOnOff" data-pg="'+pg+'" data-id="'+esc(u.id)+'"')+'<button class="btn-danger btn-sm" data-act="pmDel" data-pg="'+pg+'" data-id="'+esc(u.id)+'" style="width:auto" title="Tirar da lista">✕</button></div>';}).join(""):'<p class="help" style="margin:0">Ninguém na lista.</p>')+
+    '<button class="btn-main btn-sm" data-act="pmAdd" data-pg="'+pg+'" style="width:auto;margin-top:.4rem">➕ Adicionar pessoa</button></div>'+
+    (pg==="dirigente"&&typeof dgTabHtml==="function"?dgTabHtml():"")+
+    '<p class="help" style="margin:0">As mudanças aparecem para todos depois que o app publicar (o gestor publica sozinho).</p></div>';};
+function pmSet(key,pg,L){var c=state.church,M=c[key]=c[key]||{};M[pg]=L;}
+A.pmOnOff=function(el){if(!pmGestor()) return;var pg=el.getAttribute("data-pg"),id=el.getAttribute("data-id"),on=pmList(pg).slice(),off=pmOff(pg).slice();
+  if(on.indexOf(id)>=0){on=on.filter(function(x){return x!==id;});if(off.indexOf(id)<0) off.push(id);toast("Acesso desativado.","success");}else{off=off.filter(function(x){return x!==id;});on.push(id);toast("Acesso ativado.","success");}
+  pmSet("pageMembers",pg,on);pmSet("pageMembersOff",pg,off);save();render();};
+(function(){var _pd=A.pmDel;A.pmDel=function(el){var pg=el.getAttribute("data-pg"),id=el.getAttribute("data-id");if(pmGestor()) pmSet("pageMembersOff",pg,pmOff(pg).filter(function(x){return x!==id;}));return _pd.apply(this,arguments);};
+  var _pa=A.pmAdd;A.pmAdd=function(el){var pg=el.getAttribute("data-pg");if(!pmGestor()) return;memberPick("Quem pode acessar: "+esc(PM_PAGES[pg]||pg),function(id){var L=pmList(pg).slice();if(L.indexOf(id)<0) L.push(id);pmSet("pageMembers",pg,L);pmSet("pageMembersOff",pg,pmOff(pg).filter(function(x){return x!==id;}));save();render();toast("Acesso liberado.","success");});};})();
+A.pmGrpAdd=function(el){if(!pmGestor()) return;var pg=el.getAttribute("data-pg"),G=pmGroups(pg),O=pmGroupOpts().filter(function(o){return G.indexOf(o[0])<0;});
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.4rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">👥 Qual grupo terá acesso?</div><p class="help" style="margin:0">'+esc(PM_PAGES[pg]||pg)+'</p><div style="display:grid;gap:.35rem;max-height:60vh;overflow:auto">'+O.map(function(o){return '<button type="button" class="btn-soft" data-pg-g="'+esc(o[0])+'" style="justify-content:flex-start;text-align:left">'+esc(o[1])+' <span class="help" style="margin:0 0 0 .3rem">('+pmGroupMembers(o[0]).length+")</span></button>";}).join("")+"</div></div>",function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-pg-g]");if(!b) return;var L=pmGroups(pg).slice();L.push(b.getAttribute("data-pg-g"));pmSet("pageGroups",pg,L);save();d._allowClose=true;d.close();render();toast("Grupo liberado.","success");});});};
+A.pmGrpDel=function(el){if(!pmGestor()) return;var pg=el.getAttribute("data-pg"),g=el.getAttribute("data-g");pmSet("pageGroups",pg,pmGroups(pg).filter(function(x){return x!==g;}));save();render();toast("Grupo retirado.","success");};
+A.pmGrpSee=function(el){var pg=el.getAttribute("data-pg"),g=el.getAttribute("data-g"),off=pmOff(pg),M=pmGroupMembers(g);
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.4rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+esc(pmGroupLabel(g))+'</div><p class="help" style="margin:0">'+M.length+' pessoa(s). Desligue quem não deve acessar esta página.</p><div style="display:grid;gap:.2rem;max-height:60vh;overflow:auto">'+
+    (M.length?M.map(function(u){var a=off.indexOf(u.id)<0;return '<div style="display:flex;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px solid #eee">'+avatar(u.photo,u.name,28)+'<span style="flex:1;min-width:0">'+esc(u.name)+"</span>"+pmSw(a,'data-pgs-u="'+esc(u.id)+'"')+"</div>";}).join(""):'<p class="help" style="margin:0">Ninguém neste grupo.</p>')+"</div></div>",function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-pgs-u]");if(!b) return;var id=b.getAttribute("data-pgs-u"),O=pmOff(pg).slice(),i=O.indexOf(id);if(i>=0) O.splice(i,1);else O.push(id);pmSet("pageMembersOff",pg,O);save();var a=O.indexOf(id)<0;b.classList.toggle("on",a);b.setAttribute("aria-checked",a);render();});});};
 
 
 setupPwa();
