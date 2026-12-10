@@ -15767,7 +15767,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.65";var APP_BUILD=1796866983846;
+var APP_VERSION="10.66";var APP_BUILD=1796867653087;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17459,14 +17459,14 @@ function idleExempt(){try{if(ui.page==="apresentacao") return true;var v=documen
 function idleMark(){if(_idleLock) return;_idleAt=Date.now();}
 ["pointerdown","keydown","touchstart","wheel","scroll","mousemove"].forEach(function(ev){window.addEventListener(ev,idleMark,{passive:true,capture:true});});
 function idleLogout(){try{if(_idleLock){_idleLock._ok=true;_idleLock.close();_idleLock.remove();}}catch(e){}_idleLock=null;
-  try{openLogin();}catch(e){}setTimeout(function(){try{toast("🔒 Você saiu do app por 5 minutos sem uso. Entre de novo.","success");}catch(e){}},300);}
+  try{openLogin();}catch(e){}setTimeout(function(){try{toast("🔒 Você saiu do app por "+idleTxt(idleCfg().out)+" sem uso. Entre de novo.","success");}catch(e){}},300);}
 function idleUnlock(){if(!_idleLock) return;try{_idleLock._ok=true;_idleLock.close();_idleLock.remove();}catch(e){}_idleLock=null;_idleAt=Date.now();try{localStorage.setItem("adalex_idle_at",String(_idleAt));}catch(e){}}
 function idleBioRec(){try{if(!BIO_OK) return null;var k=bioKey(session);return bioList().filter(function(x){return x.k===k;})[0]||null;}catch(e){return null;}}
 function idleLockNow(){if(_idleLock||!session||!session.identified||ui.welcomePreview) return;
   var pin=isPinSession(),pw=!pin&&syncCred(),bio=idleBioRec(),u=session.userId?findUser(session.userId):null,nm=String((u&&u.name)||"").split(" ")[0];
   var d=document.createElement("dialog");d.className="adalex";d.setAttribute("data-idle-lock","1");
   d.style.cssText="border:0;border-radius:22px;padding:0;max-width:22rem;width:calc(100% - 2rem);background:#fff;color:#1c1917;box-shadow:0 20px 60px rgba(0,0,0,.35);margin:auto;position:fixed;inset:0;height:fit-content";
-  d.innerHTML='<div style="padding:1.4rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2.4rem">🔒</div><div style="font-weight:900;font-size:1.15rem">App bloqueado</div><p class="help" style="margin:0">'+(nm?esc(nm)+", o":"O")+' app foi bloqueado depois de 1 minuto sem uso. Sem uso por 5 minutos, ele sai sozinho.</p>'+
+  d.innerHTML='<div style="padding:1.4rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2.4rem">🔒</div><div style="font-weight:900;font-size:1.15rem">App bloqueado</div><p class="help" style="margin:0">'+(nm?esc(nm)+", o":"O")+' app foi bloqueado depois de '+idleTxt(idleCfg().lock)+' sem uso.'+(idleCfg().out>0?' Sem uso por '+idleTxt(idleCfg().out)+', ele sai sozinho.':'')+'</p>'+
     (bio?'<button class="btn-main" data-il="bio">👆 Desbloquear com biometria</button>':"")+
     (pin?'<input class="fld" data-il-pin inputmode="numeric" maxlength="4" autocomplete="off" placeholder="PIN (4 números)" style="text-align:center;font-size:1.15rem;letter-spacing:.15em">':"")+
     (pw?'<input class="fld" data-il-pw type="password" autocomplete="current-password" placeholder="Sua senha" style="text-align:center">':"")+
@@ -17488,7 +17488,7 @@ function idleLockNow(){if(_idleLock||!session||!session.identified||ui.welcomePr
   setTimeout(function(){var i=d.querySelector("[data-il-pin],[data-il-pw]");if(i) try{i.focus();}catch(e){}},150);}
 function idleTick(){try{if(!session||!session.identified||ui.welcomePreview){_idleAt=Date.now();return;}if(idleExempt()){if(!_idleLock) _idleAt=Date.now();return;}
   try{localStorage.setItem("adalex_idle_at",String(_idleAt));}catch(e){}
-  var t=Date.now()-_idleAt;if(t>=IDLE_OUT_MS){idleLogout();return;}if(t>=IDLE_LOCK_MS&&!_idleLock) idleLockNow();}catch(e){}}
+  var t=Date.now()-_idleAt,LO=idleCfg();if(LO.out>0&&t>=LO.out){idleLogout();return;}if(LO.lock>0&&t>=LO.lock&&!_idleLock) idleLockNow();}catch(e){}}
 setInterval(idleTick,5000);
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible") setTimeout(idleTick,50);});
 (function(){var _ol=openLogin;openLogin=function(){try{if(_idleLock){_idleLock._ok=true;_idleLock.close();_idleLock.remove();_idleLock=null;}}catch(e){}_idleAt=Date.now();return _ol.apply(this,arguments);};})();
@@ -17842,6 +17842,22 @@ A.pmGrpSee=function(el){var pg=el.getAttribute("data-pg"),g=el.getAttribute("dat
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.4rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+esc(pmGroupLabel(g))+'</div><p class="help" style="margin:0">'+M.length+' pessoa(s). Desligue quem não deve acessar esta página.</p><div style="display:grid;gap:.2rem;max-height:60vh;overflow:auto">'+
     (M.length?M.map(function(u){var a=off.indexOf(u.id)<0;return '<div style="display:flex;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px solid #eee">'+avatar(u.photo,u.name,28)+'<span style="flex:1;min-width:0">'+esc(u.name)+"</span>"+pmSw(a,'data-pgs-u="'+esc(u.id)+'"')+"</div>";}).join(""):'<p class="help" style="margin:0">Ninguém neste grupo.</p>')+"</div></div>",function(d){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-pgs-u]");if(!b) return;var id=b.getAttribute("data-pgs-u"),O=pmOff(pg).slice(),i=O.indexOf(id);if(i>=0) O.splice(i,1);else O.push(id);pmSet("pageMembersOff",pg,O);save();var a=O.indexOf(id)<0;b.classList.toggle("on",a);b.setAttribute("aria-checked",a);render();});});};
+
+
+/* ===================== v10.66 — TEMPO DE BLOQUEIO E DE SAÍDA POR INATIVIDADE NAS CONFIGURAÇÕES (padrão 5 e 15 min) ===================== */
+var IDLE_OPTS=[0,1,2,3,5,10,15,20,30,45,60,120];
+function idleCfg(){var c=state.church||{},l=c.idleLockMin,o=c.idleOutMin;l=(l===undefined||l===null||l==="")?5:+l;o=(o===undefined||o===null||o==="")?15:+o;if(!(l>=0)) l=5;if(!(o>=0)) o=15;if(l>0&&o>0&&o<l) o=l;return {lock:l*60000,out:o*60000,lm:l,om:o};}
+function idleTxt(ms){var m=Math.round(ms/60000);return m>=60&&m%60===0?(m/60)+(m===60?" hora":" horas"):m+(m===1?" minuto":" minutos");}
+function idleCardHtml(){var C=idleCfg(),sel=function(id,v,lab0){return '<select class="fld" id="'+id+'">'+IDLE_OPTS.map(function(m){return '<option value="'+m+'"'+(m===v?" selected":"")+">"+(m===0?lab0:idleTxt(m*60000))+"</option>";}).join("")+"</select>";};
+  return '<div class="card" data-idle-card style="display:grid;gap:.55rem"><div style="font-weight:800">🔒 Bloqueio e saída por inatividade</div><p class="help" style="margin:0">Vale para todos os celulares depois de publicar.</p>'+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="idl_l">Bloquear a tela depois de</label>'+sel("idl_l",C.lm,"Nunca bloquear")+'</div><div><label class="lbl" for="idl_o">Sair (deslogar) depois de</label>'+sel("idl_o",C.om,"Nunca sair sozinho")+'</div></div>'+
+    '<button type="button" class="btn-main btn-sm" data-act="idleSave" style="width:auto">💾 Salvar tempos</button></div>';}
+A.idleSave=function(){if(!isMasterSession()&&!(typeof isManager==="function"&&isManager())) return;var l=+((document.getElementById("idl_l")||{}).value||5),o=+((document.getElementById("idl_o")||{}).value||15);
+  if(l>0&&o>0&&o<l){toast("O tempo para sair precisa ser maior que o do bloqueio.","error");return;}
+  state.church.idleLockMin=l;state.church.idleOutMin=o;save();render();
+  if(isMasterSession()&&typeof HAS_SERVER==="function"&&HAS_SERVER()&&typeof svPublish==="function") svPublish(function(){toast("🔒 Tempos salvos e publicados para todos.","success");},function(m){toast("Tempos salvos neste aparelho. Use “Publicar para todos” ("+(m||"sem conexão")+").","error");});
+  else toast("🔒 Tempos salvos. Use “Publicar para todos” para valer em todos os celulares.","success");};
+(function(){var _tc=tabChurch;tabChurch=function(){var h=_tc.apply(this,arguments);try{return idleCardHtml()+h;}catch(e){return h;}};})();
 
 
 setupPwa();
