@@ -15799,7 +15799,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.71";var APP_BUILD=1796875737933;
+var APP_VERSION="10.72";var APP_BUILD=1796876129403;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17533,10 +17533,11 @@ function jfaCardHtml(){return '<button type="button" data-act="jfaOpen" data-jfa
 function jfaStore(os){var url=os==="ios"?JFA_IOS:JFA_PLAY;
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">📖</div><div style="font-weight:900;font-size:1.1rem">Instale a Bíblia JFA Offline</div><p style="margin:0;line-height:1.5;font-size:.92rem">Recomendamos a <b>Bíblia JFA Offline</b>, a melhor versão da Bíblia sem internet para a sua <b>meditação diária</b>. É só instalar uma vez.</p>'+
     (os?'<a class="btn-main" href="'+url+'" target="_blank" rel="noopener" style="text-decoration:none;display:flex;justify-content:center">⬇️ Instalar agora</a>':'<a class="btn-main" href="'+JFA_PLAY+'" target="_blank" rel="noopener" style="text-decoration:none;display:flex;justify-content:center">🤖 Android (Google Play)</a><a class="btn-main" href="'+JFA_IOS+'" target="_blank" rel="noopener" style="text-decoration:none;display:flex;justify-content:center">🍎 iPhone (App Store)</a>')+
-    '<p class="help" style="margin:0">Depois de instalar, toque de novo em “Quero ler a Bíblia agora” para abrir.</p></div>');}
+    '<p class="help" style="margin:0">Depois de instalar, toque de novo em “Quero ler a Bíblia agora”: o app abre direto.</p></div>');}
 A.jfaOpen=function(){var os=jfaOs();
   if(os==="android"){var t0=Date.now(),gone=false,vis=function(){if(document.hidden) gone=true;};document.addEventListener("visibilitychange",vis);
-    try{location.href="intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package="+JFA_PKG+";S.browser_fallback_url="+encodeURIComponent(JFA_PLAY)+";end";}catch(e){}
+    /* v10.72: o Chrome não abre a tela inicial de outro app por "intent" (cai sempre na loja). Pedimos à Play Store "market://launch": se a Bíblia já estiver instalada, ela abre direto; se não, aparece a página para instalar. */
+    try{location.href="intent://launch?id="+JFA_PKG+"#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url="+encodeURIComponent(JFA_PLAY)+";end";}catch(e){}
     setTimeout(function(){document.removeEventListener("visibilitychange",vis);if(!gone&&!document.hidden&&Date.now()-t0<4000) jfaStore("android");},2200);return;}
   if(os==="ios"){try{window.open(JFA_IOS,"_blank","noopener");}catch(e){location.href=JFA_IOS;}return;}
   jfaStore("");};
