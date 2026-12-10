@@ -1027,7 +1027,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.62';
+const CODIGO_VERSAO = '10.74';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1317,6 +1317,61 @@ function ebdRqCriar_(st, senha, horas, classes) {
     return { ok: true, items: out };
   } finally { lock.releaseLock(); }
 }
+/* ===================== v10.74 — PERGUNTAS DO PROFESSOR ESCALADO NA EBD =====================
+   O professor escalado (church.ebdEscala) entra com o link individual, confirma a senha de 4 números
+   e envia as perguntas só da classe e do dia em que foi escalado. A liberação sai sozinha da escala publicada.
+   Arquivo próprio: adalex_ebd_perguntas.json  { "AAAA-MM-DD|idClasse": { q, by, uid, at } } */
+const ARQ_EBD_PERG = 'adalex_ebd_perguntas.json';
+function ebdPergHoje_() { return Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd'); }
+function ebdPergGestor_(st, u) { return !!(u && (u.master || podePublicar_(st, u) || ['ebd', 'diretoria', 'admin_geral'].indexOf(u.role) >= 0)); }
+function ebdPergLer_() { try { const o = lerJson_(ARQ_EBD_PERG); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (err) { return {}; } }
+function ebdPergEscalas_(st, u) {
+  const E = (((st && st.church) || {}).ebdEscala || {}).days || {}, hoje = ebdPergHoje_(), todos = ebdPergGestor_(st, u), out = [];
+  Object.keys(E).filter(function (iso) { return /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso >= hoje; }).sort().forEach(function (iso) {
+    (E[iso] || []).forEach(function (x) {
+      if (!x || !x.classId || !x.teacher) return;
+      if (!todos && !mesmaPessoa_(x.teacher, '', u)) return;
+      out.push({ iso: iso, cls: String(x.classId), cn: String(x.className || ''), aula: String(x.aula || ''), tema: String(x.theme || ''), prof: String(x.teacher || ''), meu: mesmaPessoa_(x.teacher, '', u) });
+    });
+  });
+  return out;
+}
+/* lista as classes liberadas para quem entrou (professor: só as dele; gestor/EBD: todas) com as perguntas já enviadas */
+function ebdPergMinhas(cred) {
+  const st = lerJson_(ARQ_DADOS) || {};
+  const u = quemEdita_(st, cred || {});
+  if (!u) return { ok: false, senha: true, msg: '❌ Senha pessoal de 4 números incorreta.' };
+  const P = ebdPergLer_();
+  const items = ebdPergEscalas_(st, u).map(function (x) { const s = P[x.iso + '|' + x.cls]; if (s) { x.q = s.q || ''; x.at = s.at || 0; x.by = s.by || ''; } return x; });
+  return { ok: true, nome: u.name || '', gestor: ebdPergGestor_(st, u), hoje: ebdPergHoje_(), items: items };
+}
+function ebdPergSalvar(cred, iso, cls, texto) {
+  const st = lerJson_(ARQ_DADOS) || {};
+  const u = quemEdita_(st, cred || {});
+  if (!u) return { ok: false, senha: true, msg: '❌ Senha pessoal de 4 números incorreta.' };
+  iso = String(iso || ''); cls = String(cls || '');
+  const ok = ebdPergEscalas_(st, u).some(function (x) { return x.iso === iso && x.cls === cls; });
+  if (!ok) return { ok: false, semPermissao: true, msg: 'Esta classe não está liberada para você nesta data. Só o professor escalado envia as perguntas, até o dia da aula.' };
+  const q = String(texto || '').replace(/\r/g, '').trim().slice(0, 1500);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const P = ebdPergLer_(), k = iso + '|' + cls;
+    if (q) P[k] = { q: q, by: String(u.name || '').slice(0, 80), uid: String(u.id || ''), at: Date.now() };
+    else delete P[k];
+    /* guarda só os últimos 400 dias */
+    const lim = Utilities.formatDate(new Date(Date.now() - 400 * 864e5), 'America/Sao_Paulo', 'yyyy-MM-dd');
+    Object.keys(P).forEach(function (kk) { if (kk.slice(0, 10) < lim) delete P[kk]; });
+    gravarTxt_(ARQ_EBD_PERG, JSON.stringify(P));
+    return { ok: true, at: q ? P[k].at : 0 };
+  } finally { lock.releaseLock(); }
+}
+/* o app da EBD (chamada e relatórios) busca as perguntas a partir de uma data */
+function ebdPergListar(desde) {
+  const P = ebdPergLer_(), d = String(desde || ''), out = {};
+  Object.keys(P).forEach(function (k) { if (!d || k.slice(0, 10) >= d) out[k] = { q: P[k].q || '', by: P[k].by || '', at: P[k].at || 0 }; });
+  return { ok: true, items: out };
+}
 /* v10.36 — PEDIDOS DE ORAÇÃO para leitura no culto (página Avisos e Visitantes): quem vê a lista de visitantes também lê os pedidos */
 function oracaoListar(senha, desde) {
   const st = lerJson_(ARQ_DADOS);
@@ -1405,7 +1460,7 @@ function avisoExcluir(cred, id) {
     return { ok: true };
   });
 }
-function apiFns_() { return { avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, ebdRqEntrar: ebdRqEntrar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');

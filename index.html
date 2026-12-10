@@ -4152,7 +4152,7 @@ A.ebdCall=function(el){
           '<div><label class="lbl">Bíblias</label><input class="fld" type="number" min="0" data-c="bibles" value="'+esc(call.bibles)+'"></div>'+
           '<div><label class="lbl">Revistas</label><input class="fld" type="number" min="0" data-c="mags" value="'+esc(call.mags)+'"></div>'+
           '</div>'+(function(){if(call._lo===undefined) call._lo=offSplit(call).other;var o=offSplit(call);return '<div class="card" style="display:grid;gap:.4rem;padding:.7rem;background:#f0fdf4;border-color:#bbf7d0"><b style="font-size:.88rem">💰 Oferta da classe nesta aula</b><div class="safe-grid-sm"><div><label class="lbl">Pix (R$)</label><input class="fld" inputmode="decimal" data-c="offPix" value="'+esc(o.pix?offF(o.pix):"")+'" placeholder="0,00"></div><div><label class="lbl">Dinheiro (R$)</label><input class="fld" inputmode="decimal" data-c="offCash" value="'+esc(o.cash?offF(o.cash):"")+'" placeholder="0,00"></div></div>'+(call._lo>0?'<p class="help" style="margin:0">Oferta lançada antes, sem forma informada: <b>'+money(call._lo)+'</b> (continua somada no total).</p>':"")+'<div style="font-weight:800" data-off-tot></div></div>';})()+
-        (ebdKidsClass(call.classId)?'<div class="card" style="display:grid;gap:.35rem;padding:.7rem;background:#eff6ff;border-color:#bfdbfe"><label class="lbl" for="cl_q" style="margin:0">❓ Pergunta do(a) professor(a) para a classe</label><textarea class="fld" id="cl_q" rows="2" data-c="question" placeholder="Ex.: Quem foi o profeta que enfrentou os profetas de Baal?">'+esc(call.question||"")+'</textarea><p class="help" style="margin:0">Aparece no relatório da classe e no relatório geral do dia, para a secretária ler para a classe.</p></div>':"")+
+        ((ebdKidsClass(call.classId)||ebdTqText(call.date,call.classId))?'<div class="card" style="display:grid;gap:.35rem;padding:.7rem;background:#eff6ff;border-color:#bfdbfe"><label class="lbl" for="cl_q" style="margin:0">❓ Pergunta do(a) professor(a) para a classe</label><textarea class="fld" id="cl_q" rows="2" data-c="question" placeholder="Ex.: Quem foi o profeta que enfrentou os profetas de Baal?">'+esc(call.question||ebdTqText(call.date,call.classId))+'</textarea>'+(!String(call.question||"").trim()&&ebdTqText(call.date,call.classId)?'<p class="help" style="margin:0;color:#1d4ed8">✍️ Enviada pelo(a) professor(a) escalado(a)'+(ebdTqBy(call.date,call.classId)?": "+esc(ebdTqBy(call.date,call.classId)):"")+'.</p>':"")+'<p class="help" style="margin:0">Aparece no relatório da classe e no relatório geral do dia, para a secretária ler para a classe.</p></div>':"")+
         areaF("Observações da aula","cl_notes",call.notes||"","",2);
       count();
     }
@@ -4296,7 +4296,7 @@ function reportLesson(c){
     "<h2>Ausentes — falta automática ("+aus.length+")</h2><table><tr><th>Nº</th><th>Nome</th><th>Telefone</th></tr>"+aus.map(function(e){return "<tr><td>"+esc(e.num)+"</td><td>"+esc(e.name)+"</td><td>"+esc(e.phone||e.guardianPhone||"")+"</td></tr>";}).join("")+"</table>"+
     birthdaysHtml(c.classId,c.date)+
     ((c.offerers||[]).length?"<h2>Ofertaram ("+c.offerers.length+")</h2><p>"+studs.filter(function(e){return c.offerers.indexOf(e.id)>=0;}).map(function(e){return esc(e.name);}).join(", ")+"</p>":"")+
-    (c.question?'<h2>❓ Pergunta do(a) professor(a) para a classe</h2><p style="font-size:1.15em;font-weight:700;border:2px solid #2563eb;border-radius:10px;padding:.6em .8em">'+esc(c.question)+"</p>":"")+
+    ((c.question||ebdTqText(c.date,c.classId))?'<h2>❓ Pergunta do(a) professor(a) para a classe</h2><p style="font-size:1.15em;font-weight:700;border:2px solid #2563eb;border-radius:10px;padding:.6em .8em;white-space:pre-line">'+esc(c.question||ebdTqText(c.date,c.classId))+"</p>":"")+
     (c.notes?"<h2>Observações</h2><p>"+esc(c.notes)+"</p>":"");
   openReport("Relatório da aula — "+ebdClassName(c.classId)+" — "+fmtISO(c.date),inner,"ebd");
 }
@@ -11242,8 +11242,8 @@ A.ebdEscala=function(){var now=new Date(),ym={y:now.getFullYear(),m:now.getMonth
     function dayLabel(iso){return CC_WD[ccDate(iso).getDay()]+", "+fmtISO(iso);}
     function dayClear(iso,after){openConfirm("Limpar a escala de "+dayLabel(iso)+"? Só este dia será apagado; os outros dias continuam como estão.",function(){delete E.days[iso];save();draw();toast("Escala de "+fmtISO(iso)+" limpa.","success");after&&after();});}
     function dayMenu(iso){var R=E.days[iso]||[];
-      openDialog('<div style="padding:1.2rem 1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">👩‍🏫 '+esc(dayLabel(iso))+'</div><p class="help" style="margin:0">'+R.length+' classe(s) escalada(s) neste dia: '+esc(R.map(function(x){return x.className+(x.teacher?" ("+x.teacher.split(" ")[0]+")":"");}).join(", "))+'</p><button class="btn-main" data-dm="ed">✏️ Editar a escala deste dia</button><button class="btn-soft" data-dm="cl" style="color:#b91c1c">🧹 Limpar a escala deste dia</button></div>',function(q){
-        q.addEventListener("click",function(e){var x=e.target.closest("[data-dm]");if(!x) return;var k=x.getAttribute("data-dm");if(k==="ed"){q._allowClose=true;q.close();dayDlg(iso);}else dayClear(iso,function(){q._allowClose=true;q.close();});});});}
+      openDialog('<div style="padding:1.2rem 1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">👩‍🏫 '+esc(dayLabel(iso))+'</div><p class="help" style="margin:0">'+R.length+' classe(s) escalada(s) neste dia: '+esc(R.map(function(x){return x.className+(x.teacher?" ("+x.teacher.split(" ")[0]+")":"");}).join(", "))+'</p><button class="btn-main" data-dm="ed">✏️ Editar a escala deste dia</button><button class="btn-soft" data-dm="lk">📲 Link das perguntas (professores)</button><button class="btn-soft" data-dm="cl" style="color:#b91c1c">🧹 Limpar a escala deste dia</button></div>',function(q){
+        q.addEventListener("click",function(e){var x=e.target.closest("[data-dm]");if(!x) return;var k=x.getAttribute("data-dm");if(k==="lk"){tqSendLinks(iso);return;}if(k==="ed"){q._allowClose=true;q.close();dayDlg(iso);}else dayClear(iso,function(){q._allowClose=true;q.close();});});});}
     function dayDlg(iso){var P=priv(),C=(P.ebdClasses||[]).filter(classActive),R=clone(E.days[iso]||[]);
       C.forEach(function(c){if(!R.some(function(x){return x.classId===c.id;})){var li=ebdLessonInfo(c.id,iso);R.push({classId:c.id,className:c.name,aula:li.n?String(li.n):"",theme:li.t,teacher:"",_new:true});}});
       var names=state.users.filter(function(u){return u.name&&!isInactive(u);}).map(function(u){return '<option value="'+esc(u.name)+'">';}).join("");
@@ -15822,7 +15822,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.73";var APP_BUILD=1796963400000;
+var APP_VERSION="10.74";var APP_BUILD=1796963460000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17479,9 +17479,85 @@ function ebdQuestionsHtml(calls){var L=(calls||[]).filter(function(c){return c&&
   return '<h2>❓ Perguntas das classes — para a secretária ler</h2><table><tr><th>Classe</th><th>Professor(a)</th><th>Pergunta</th></tr>'+L.map(function(c){return "<tr><td>"+esc(ebdClassName(c.classId))+"</td><td>"+esc(c.teacherPresent==="nao"?(c.substitute||c.teacher||""):(c.teacher||""))+'</td><td style="font-weight:700">'+esc(c.question)+"</td></tr>";}).join("")+"</table>";}
 
 
+/* ===================== v10.74 — EBD: LINK DO PROFESSOR ESCALADO PARA ENVIAR AS PERGUNTAS DA CLASSE =====================
+   Cada professor tem um link (?pp=<id>). Ele entra, confirma a senha de 4 números e vê só as classes e os dias em que está
+   na escala da EBD (de hoje em diante). A liberação sai sozinha da escala publicada. As perguntas ficam no servidor
+   (adalex_ebd_perguntas.json) e aparecem na chamada (campo da pergunta) e nos relatórios da classe e do dia. */
+var TQ_K="adalex_ebd_tq",TQ_PP="adalex_pp",TQ={busy:false,last:0};
+(function(){try{var q=new URLSearchParams(location.search);if(q.get("pp")!==null){sessionStorage.setItem(TQ_PP,q.get("pp")||"1");q.delete("pp");var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);}}catch(e){}})();
+function tqPending(){try{return sessionStorage.getItem(TQ_PP)||"";}catch(e){return "";}}
+function tqNorm(s){return plain(s).replace(/[^a-z ]/g," ").replace(/\s+/g," ").trim();}
+function tqCache(){try{return JSON.parse(localStorage.getItem(TQ_K)||"{}")||{};}catch(e){return {};}}
+function ebdTqText(iso,cid){try{var x=(tqCache().items||{})[String(iso||"")+"|"+String(cid||"")];return x&&x.q?String(x.q):"";}catch(e){return "";}}
+function ebdTqBy(iso,cid){try{var x=(tqCache().items||{})[String(iso||"")+"|"+String(cid||"")];return x&&x.by?String(x.by):"";}catch(e){return "";}}
+function tqLink(uid){return location.origin+location.pathname+"?pp="+encodeURIComponent(uid||"1");}
+function tqCanSee(){try{return !!(session&&session.identified&&!session.sim&&(canEbdTools()||pmGestor()||(session.userId&&eaUsers().indexOf(session.userId)>=0)||inlineAllowed("ebd_aula")));}catch(e){return false;}}
+/* busca as perguntas enviadas (para a chamada e os relatórios) */
+function ebdTqPull(cb,force){if(!HAS_SERVER()||TQ.busy){cb&&cb(false);return;}if(!force&&Date.now()-TQ.last<180000){cb&&cb(false);return;}TQ.busy=true;TQ.last=Date.now();
+  var d=new Date(Date.now()-60*864e5),desde=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  gasRun("ebdPergListar",[desde],function(r){TQ.busy=false;if(r&&r.ok&&r.items){try{localStorage.setItem(TQ_K,JSON.stringify({at:Date.now(),items:r.items}));}catch(e){}cb&&cb(true);}else cb&&cb(false);},function(){TQ.busy=false;cb&&cb(false);});}
+/* escalas do próprio aparelho (para o aviso na tela inicial) */
+function tqMyEsc(){try{var u=session&&session.userId?findUser(session.userId):null;if(!u||!u.name) return [];var me=tqNorm(u.name),E=(state.church.ebdEscala||{}).days||{},t=nfToday(),L=[];
+  Object.keys(E).filter(function(k){return k>=t;}).sort().forEach(function(iso){(E[iso]||[]).forEach(function(x){if(x&&x.teacher&&tqNorm(x.teacher)===me) L.push({iso:iso,x:x});});});return L;}catch(e){return [];}}
+function tqCred(cb){
+  if(isPinSession()){var u=findUser(session.userId);if(!u){cb(null);return;}pinGate("✍️ Perguntas da EBD",function(p){cb(p?{uid:u.id,pin:p}:null);},true);return;}
+  var pw=syncCred();if(pw){cb({senha:pw});return;}
+  cb(null);}
+A.ebdTq=function(){
+  if(!session||!session.identified){try{sessionStorage.setItem(TQ_PP,"1");}catch(e){}toast("Entre com o QR da sua carteira ou com seu CPF e senha.");try{openLogin();}catch(e){}return;}
+  if(!HAS_SERVER()){toast("Esta ferramenta precisa do servidor de dados.","error");return;}
+  tqCred(function(cred){if(!cred){toast("Entre com a sua conta de membro (CPF ou QR da carteira) para enviar as perguntas.","error");return;}
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">✍️ Perguntas para a classe — EBD</div><div data-tq><p class="help">Buscando a sua escala…</p></div></div>',function(d){
+      d.classList.add("dz-dialog");var box=d.querySelector("[data-tq]"),R=null;
+      function load(){gasRun("ebdPergMinhas",[cred],function(r){if(!r||!r.ok){if(r&&r.senha){try{if(cred.pin){PIN_MEM="";session.pinOk=false;saveSession();}}catch(e){}}box.innerHTML='<p class="help" style="color:#b91c1c">'+esc((r&&r.msg)||"Não foi possível buscar a escala.")+"</p>";return;}R=r;draw();},
+        function(e){var m=String((e&&e.message)||e||"");box.innerHTML='<p class="help" style="color:#b91c1c">'+(/permitida/i.test(m)?"O servidor ainda não tem esta ferramenta. O gestor precisa colar o Codigo.gs 10.74 no Apps Script.":"Servidor indisponível. Tente de novo.")+"</p>";});}
+      function draw(){var L=R.items||[];
+        if(!L.length){box.innerHTML='<div class="card" style="padding:.8rem;text-align:center;display:grid;gap:.35rem"><div style="font-size:2rem">📅</div><b>Você não está escalado(a) em nenhuma classe a partir de hoje.</b><p class="help" style="margin:0">Quando a escala de professores da EBD for publicada com o seu nome, a classe aparece aqui sozinha, liberada até o dia da aula.</p></div>';return;}
+        var by={};L.forEach(function(x,i){x._i=i;(by[x.iso]=by[x.iso]||[]).push(x);});
+        box.innerHTML='<p class="help" style="margin:0">'+(R.gestor?"Você vê todas as classes escaladas (gestor/EBD).":"Olá, "+esc(String(R.nome||"").split(" ")[0])+"! Estas são as classes em que você está escalado(a).")+' Escreva a(s) pergunta(s) e toque em <b>Enviar</b>. A secretária lê para a classe no fim da aula.</p>'+
+          Object.keys(by).sort().map(function(iso){return '<div style="font-weight:900;margin-top:.35rem">📅 '+esc(CC_WD[ccDate(iso).getDay()]+", "+fmtISO(iso))+(iso===R.hoje?' <span style="color:#15803d">(hoje)</span>':"")+"</div>"+by[iso].map(function(x){
+            return '<div class="card" style="display:grid;gap:.35rem;padding:.65rem;border-left:4px solid '+(x.q?"#16a34a":"#2563eb")+'"><b>🏫 '+esc(x.cn)+"</b>"+'<div class="help" style="margin:0">'+(x.aula?"Lição "+esc(x.aula):"")+(x.tema?" — "+esc(x.tema):"")+(R.gestor?"<br>Professor(a): <b>"+esc(x.prof)+"</b>":"")+"</div>"+
+              '<label class="lbl" for="tq_'+x._i+'" style="margin:0">❓ Pergunta(s) para a classe</label><textarea class="fld" id="tq_'+x._i+'" rows="3" data-tq-t="'+x._i+'" placeholder="Ex.: Quem foi o profeta que enfrentou os profetas de Baal?">'+esc(x.q||"")+"</textarea>"+
+              '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><button type="button" class="btn-main btn-sm" data-tq-s="'+x._i+'" style="width:auto">📨 Enviar</button><span class="help" style="margin:0" data-tq-st="'+x._i+'">'+(x.q?"✅ Enviada"+(x.at?" em "+new Date(x.at).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+(R.gestor&&x.by?" por "+esc(x.by):""):"Ainda não enviada.")+"</span></div></div>";}).join("");}).join("");}
+      d.addEventListener("click",function(e){var b=e.target.closest("[data-tq-s]");if(!b||!R) return;var i=+b.getAttribute("data-tq-s"),x=R.items[i],t=String((d.querySelector('[data-tq-t="'+i+'"]')||{}).value||"").trim(),st=d.querySelector('[data-tq-st="'+i+'"]');
+        busy(b,true,"Enviando...");gasRun("ebdPergSalvar",[cred,x.iso,x.cls,t],function(r){busy(b,false,"📨 Enviar");if(!r||!r.ok){toast((r&&r.msg)||"Não foi possível enviar.","error");return;}x.q=t;x.at=r.at||Date.now();
+          if(st) st.textContent=t?"✅ Enviada agora":"Pergunta apagada.";var cd=b.closest(".card");if(cd) cd.style.borderLeftColor=t?"#16a34a":"#2563eb";d._dirty=false;toast(t?"✅ Pergunta enviada para "+x.cn+".":"Pergunta apagada.","success");TQ.last=0;},function(){busy(b,false,"📨 Enviar");toast("Servidor indisponível. Tente de novo.","error");});});
+      d.addEventListener("input",function(e){if(e.target.matches("[data-tq-t]")) d._dirty=true;});
+      load();});});};
+/* enviar o link aos professores escalados de um dia (pela escala) */
+function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[],L=R.filter(function(x){return x&&x.teacher;});
+  if(!L.length){toast("Nenhum professor escalado neste dia.","error");return;}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">📲 Link das perguntas — '+esc(fmtISO(iso))+'</div><p class="help" style="margin:0">Cada professor recebe o próprio link. Ao abrir, ele entra com o QR da carteira ou CPF e senha e só vê a classe em que está escalado.</p>'+
+    L.map(function(x,i){var u=userByName(x.teacher);return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.55rem .65rem"><div style="flex:1;min-width:0"><b>'+esc(x.teacher)+'</b><div class="help" style="margin:0">🏫 '+esc(x.className||"")+"</div></div>"+(u?'<button type="button" class="btn-main btn-sm" data-tl="'+i+'" style="width:auto">📲 Enviar</button><button type="button" class="btn-soft btn-sm" data-tc="'+i+'" style="width:auto" title="Copiar o link">📋</button>':'<small class="help" style="margin:0;color:#b91c1c">sem cadastro de membro</small>')+"</div>";}).join("")+"</div>",function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-tl],[data-tc]");if(!b) return;var x=L[+(b.getAttribute("data-tl")||b.getAttribute("data-tc"))],u=userByName(x.teacher);if(!u) return;var url=tqLink(u.id);
+      if(b.hasAttribute("data-tc")){try{navigator.clipboard.writeText(url).then(function(){toast("Link copiado.","success");},function(){prompt("Copie o link:",url);});}catch(err){prompt("Copie o link:",url);}return;}
+      var txt="Olá, "+String(u.name||"").split(" ")[0]+"! A paz do Senhor.\n\nVocê está escalado(a) na *Escola Bíblica Dominical* em *"+fmtISO(iso)+"*, classe *"+(x.className||"")+"*"+(x.aula?" — lição "+x.aula:"")+(x.theme?" ("+x.theme+")":"")+".\n\n✍️ Pelo link abaixo envie a(s) pergunta(s) para a classe. A secretária lê no fim da aula.\n"+url+"\n\nEntre com o QR da sua carteira de membro ou com seu CPF e senha.\n— "+((state.church||{}).name||"");
+      waSendTo({uid:u.id,name:u.name,text:txt,what:"link das perguntas"});});});}
+/* pergunta enviada pelo professor entra no relatório geral do dia */
+(function(){var _q=ebdQuestionsHtml;ebdQuestionsHtml=function(calls){try{var C=(calls||[]).map(function(c){if(c&&!String(c.question||"").trim()&&ebdTqText(c.date,c.classId)){var o=Object.assign({},c);o.question=ebdTqText(c.date,c.classId);return o;}return c;});
+  var dt=((calls||[]).filter(function(c){return c&&c.date;})[0]||{}).date;
+  if(dt){var have={};C.forEach(function(c){if(c) have[c.classId]=1;});var I=tqCache().items||{};Object.keys(I).forEach(function(k){if(k.slice(0,10)!==dt) return;var cid=k.slice(11);if(have[cid]||!I[k].q) return;C.push({date:dt,classId:cid,question:I[k].q,teacher:I[k].by||ebdEscTeacher(dt,cid)});});}
+  return _q(C);}catch(e){return _q(calls);}};})();
+/* busca automática para quem faz a chamada / relatórios; abre a ferramenta depois do login pelo link */
+(function(){var _r=render;render=function(){
+  try{if(tqPending()&&session&&session.identified&&!ui.welcomePreview&&!session.sim){try{sessionStorage.removeItem(TQ_PP);}catch(e){}setTimeout(function(){(function wait(n){if(document.querySelector("dialog[open]")&&n<40){setTimeout(function(){wait(n+1);},800);return;}A.ebdTq();})(0);},400);}}catch(e){}
+  var r=_r.apply(this,arguments);
+  try{if(tqCanSee()) ebdTqPull();}catch(e){}
+  try{var go=document.querySelector("[data-lock-go]");if(go&&tqPending()&&!document.querySelector("[data-tq-banner]")){var f=go.closest("form")||go.parentNode,b=document.createElement("div");b.setAttribute("data-tq-banner","");
+    b.style.cssText="background:#dbeafe;color:#1e3a8a;border-radius:12px;padding:.65rem .75rem;font-weight:700;text-align:center;line-height:1.35";
+    b.innerHTML="✍️ Perguntas para a classe da EBD<br><span style='font-weight:500'>Professor(a) escalado(a): leia o <b>QR da sua carteira de membro</b> ou digite seu <b>CPF e senha</b>. Depois, confirme a sua senha de 4 números.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}}catch(e){}
+  try{if(session&&session.identified&&!ui.welcomePreview&&!session.sim){var pg=String(ui.page||"home"),mine=tqMyEsc();
+    if((pg==="home"&&mine.length)||pg==="ebd"){var root=document.getElementById("appRoot"),sec=root&&root.querySelector("section");
+      if(sec&&!sec.querySelector("[data-tq-card]")&&(mine.length||(pg==="ebd"&&(canEbdTools()||pmGestor())))){var n=mine[0],w=document.createElement("div");w.setAttribute("data-tq-card","1");
+        w.innerHTML='<div class="card" style="display:grid;gap:.4rem;padding:.75rem;border-left:5px solid #2563eb;background:#eff6ff"><b>✍️ Perguntas para a classe (professor escalado)</b><div class="help" style="margin:0">'+(n?"Você está escalado(a) na EBD em <b>"+esc(fmtISO(n.iso))+"</b> — classe <b>"+esc(n.x.className||"")+"</b>"+(mine.length>1?" e mais "+(mine.length-1)+" aula(s)":"")+". Envie as perguntas para a secretária ler no fim da aula.":"Cada professor escalado envia as perguntas da sua classe pelo próprio link. Pela escala de professores, toque num dia e em “📲 Link das perguntas” para enviar o link a cada um.")+'</div><button type="button" class="btn-main btn-sm" data-act="ebdTq" style="width:auto;justify-self:start">'+(n?"✍️ Enviar as perguntas":"✍️ Ver as perguntas enviadas")+"</button></div>";
+        var bb=sec.querySelector(".back-bar"),ref=pg==="home"?(sec.querySelector("[data-util-home]")||sec.querySelector("[data-today-btn]")):(sec.querySelector("[data-ea-card]")||sec.querySelector("[data-nt-page]")||bb);
+        sec.insertBefore(w,ref?ref.nextSibling:(sec.children[1]||null));}}}}catch(e){}
+  return r;};})();
+
+
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="10.62",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="10.74",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
