@@ -3797,12 +3797,14 @@ A.tiAdd=function(){var name=v("tin_name").trim();if(!name){toast("Informe o nome
 A.tiEdit=function(el){ui.tiEdit=el.getAttribute("data-id");render();};
 A.tiCancel=function(){ui.tiEdit=null;render();};
 A.tiSave=function(el){var t=priv().tithers.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(!t) return;var name=v("tie_name").trim(),u=findMemberByName(name);
+  var nenv=v("tie_env").trim(),dupBy=nenv?envTakenBy(nenv,{id:t.id,userId:u?u.id:"",name:u?u.name:name}):"";if(dupBy){toast("O envelope "+nenv+" já é de "+dupBy+". Números de envelope não são reaproveitados.","error");return;}
+  if(t.envelope&&envNum(t.envelope)!==envNum(nenv)) envReserve(t);
   Object.assign(t,{name:u?u.name:name,userId:u?u.id:"",envelope:v("tie_env").trim(),since:v("tie_since"),status:v("tie_status"),notes:v("tie_notes")});ui.tiEdit=null;privTouch();render();toast("Salvo.","success");};
-A.tiDel=function(el){var id=el.getAttribute("data-id");openConfirm("Tirar esta pessoa do rol de dizimistas?",function(){priv().tithers=priv().tithers.filter(function(x){return x.id!==id;});privTouch();render();});};
+A.tiDel=function(el){var id=el.getAttribute("data-id");openConfirm("Tirar esta pessoa do rol de dizimistas? O número do envelope fica guardado para ela e não será dado a outra pessoa.",function(){priv().tithers.forEach(function(x){if(x.id===id) envReserve(x);});priv().tithers=priv().tithers.filter(function(x){return x.id!==id;});privTouch();render();});};
 A.tiSearch=function(){ui.tiQ=v("ti_q");render();};
 A.tiBatch=function(){var P=priv(),n=0,dup=0;String(v("ti_batch")).split(/\r?\n/).map(function(l){return l.trim();}).filter(Boolean).forEach(function(l,i){
-  var p=l.split(/;|\t|\|/).map(function(x){return x.trim();});var u=findMemberByName(p[0]);if(u&&titherOf(u.id)){dup++;return;}
-  P.tithers.push({id:"ti"+(Date.now()+i),name:u?u.name:p[0],userId:u?u.id:"",envelope:p[1]||"",since:todayISO(),status:"Ativo"});n++;});
+  var p=l.split(/;|\t|\|/).map(function(x){return x.trim();});var u=findMemberByName(p[0]);if(u&&titherOf(u.id)){dup++;return;}var old=u?P.tithers.filter(function(x){return x.userId===u.id;})[0]:null;if(old){old.status="Ativo";n++;return;}
+  P.tithers.push({id:"ti"+(Date.now()+i),name:u?u.name:p[0],userId:u?u.id:"",envelope:p[1]||envOwnFor(u?u.id:"",u?"":p[0]),since:todayISO(),status:"Ativo"});n++;});
   privTouch();render();toast(n+" adicionado(s)"+(dup?", "+dup+" já estavam":"")+".","success");};
 
 /* ---------- ficha do membro: marcar Aluno EBD / Dizimista ---------- */
@@ -3857,7 +3859,7 @@ function applyMemberFlags(u){
     if(eb.checked&&!e){var old=P.ebdEnroll.filter(function(x){return x.userId===u.id;})[0];if(old) old.status="Ativo";else P.ebdEnroll.push({id:"en"+Date.now(),num:nextEnrollNum({userId:u.id}),name:u.name,userId:u.id,classId:"",date:todayISO(),status:"Ativo"});changed=true;}
     if(!eb.checked&&e){e.status="Inativo";changed=true;}}
   if(dz){var t=titherOf(u.id);
-    if(dz.checked&&!t){var o2=P.tithers.filter(function(x){return x.userId===u.id;})[0];if(o2) o2.status="Ativo";else P.tithers.push({id:"ti"+Date.now(),name:u.name,userId:u.id,since:todayISO(),status:"Ativo"});changed=true;}
+    if(dz.checked&&!t){var o2=P.tithers.filter(function(x){return x.userId===u.id;})[0];if(o2) o2.status="Ativo";else P.tithers.push({id:"ti"+Date.now(),name:u.name,userId:u.id,envelope:envOwnFor(u.id),since:todayISO(),status:"Ativo"});changed=true;}
     if(!dz.checked&&t){t.status="Inativo";changed=true;}}
   P.ebdEnroll.forEach(function(x){if(x.userId===u.id) x.name=u.name;});P.tithers.forEach(function(x){if(x.userId===u.id) x.name=u.name;});
   if(changed) P.updatedAt=Date.now();
@@ -6332,7 +6334,22 @@ A.ebdBoletim=function(el){var id=el.getAttribute("data-id"),e=priv().ebdEnroll.f
 /* ===================== DIZIMISTAS: cadastro em popup, QR 3x3 cm e lançamento de contribuições ===================== */
 function contribTypes(){var P=priv();if(!P.contribTypes||!P.contribTypes.length) P.contribTypes=["Dízimo","Oferta","Oferta missionária","Voto","Construção"];return P.contribTypes;}
 function contribs(){var P=priv();P.contribs=P.contribs||[];return P.contribs;}
-function nextEnvelope(){var m=0;priv().tithers.forEach(function(t){var n=parseInt(String(t.envelope||"").replace(/\D/g,""),10);if(n>m) m=n;});return String(m+1).padStart(3,"0");}
+/* v10.73 — números de envelope nunca são reaproveitados: só o próprio dono volta a usar o seu */
+function envNum(x){var n=parseInt(String(x==null?"":x).replace(/\D/g,""),10);return isNaN(n)?0:n;}
+function envReserved(){var P=priv();if(!P.envReserved||typeof P.envReserved!=="object"||Array.isArray(P.envReserved)) P.envReserved={};return P.envReserved;}
+function envReserve(t,env){env=env==null?(t&&t.envelope):env;var n=envNum(env);if(!t||!n) return;var R=envReserved(),k=String(n),o=R[k];
+  if(o&&(o.userId&&t.userId&&o.userId!==t.userId)) return;
+  R[k]={env:String(env),titherId:t.id||"",userId:t.userId||"",name:t.name||"",at:todayISO()};}
+function envSamePerson(o,t){if(!o||!t) return false;if(o.titherId&&t.id&&o.titherId===t.id) return true;if(o.userId&&t.userId) return o.userId===t.userId;return !!(o.name&&t.name&&plainName(o.name)===plainName(t.name));}
+/* devolve o nome de outra pessoa que já usa/usou este número (ou "" se está livre para t) */
+function envTakenBy(env,t){var n=envNum(env);if(!n) return "";t=t||{};var P=priv(),hit="";
+  P.tithers.some(function(x){if(x.id!==t.id&&envNum(x.envelope)===n&&!(t.userId&&x.userId===t.userId)){hit=x.name||"outro dizimista";return true;}return false;});
+  if(hit) return hit;var o=envReserved()[String(n)];if(o&&!envSamePerson(o,t)) return (o.name||"outro dizimista")+" (número guardado, mesmo inativo)";return "";}
+/* número do envelope que já foi desta pessoa (dizimista inativo ou retirado do rol) */
+function envOwnFor(uid,name){if(!uid&&!name) return "";var P=priv(),pn=name?plainName(name):"",t=P.tithers.filter(function(x){return envNum(x.envelope)&&(uid?x.userId===uid:(!x.userId&&plainName(x.name)===pn));})[0];if(t) return String(t.envelope);
+  var R=envReserved(),k=Object.keys(R).filter(function(k){var o=R[k];return uid?o.userId===uid:(!o.userId&&o.name&&plainName(o.name)===pn);})[0];return k?String(R[k].env||k):"";}
+function envMaxUsed(){var P=priv(),m=envNum(P.envMax);P.tithers.forEach(function(t){m=Math.max(m,envNum(t.envelope));});Object.keys(envReserved()).forEach(function(k){m=Math.max(m,envNum(k));});(P.contribs||[]).forEach(function(c){if(c&&c.envelope) m=Math.max(m,envNum(c.envelope));});return m;}
+function nextEnvelope(uid,name){var own=envOwnFor(uid,name);if(own&&!envTakenBy(own,{userId:uid||"",name:name||""})) return own;return String(envMaxUsed()+1).padStart(3,"0");}
 function titherQrPayload(t){return location.origin+location.pathname+"?dz="+encodeURIComponent(t.id)+"&de="+encodeURIComponent(t.envelope||"");}
 function titherQrPayloadOld(t){var u=t.userId?findUser(t.userId):null;return ["ADXDIZ",t.id,t.envelope||"",String(t.name||"").replace(/\|/g," "),u&&u.memberCode?u.memberCode:""].join("|");}
 function parseTitherQr(s){var mu=String(s||"").match(/[?&]dz=([^&#\s]+)(?:&de=([^&#\s]*))?/);if(mu) return {id:decodeURIComponent(mu[1]),env:decodeURIComponent(mu[2]||""),name:""};var p=String(s||"").trim().split("|");if(p[0]!=="ADXDIZ"||!p[1]) return null;return {id:p[1],env:p[2]||"",name:p[3]||""};}
@@ -6350,15 +6367,21 @@ function openTitherForm(t){
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">💰 '+(isNew?"Novo dizimista":"Editar dizimista")+'</div>'+titherFormHtml(t)+'<button class="btn-main" data-tf-save>Salvar</button></div>',function(d){
     d._guard=EDIT_GUARD_MSG;
     var nm=d.querySelector("#tf_name");
-    nm.addEventListener("change",function(){var u=findMemberByName(nm.value.trim()),ph=d.querySelector("#tf_phone");if(u&&ph&&!ph.value) ph.value=u.phone||u.whatsapp||"";});
+    nm.addEventListener("change",function(){var u=findMemberByName(nm.value.trim()),ph=d.querySelector("#tf_phone");if(u&&ph&&!ph.value) ph.value=u.phone||u.whatsapp||"";
+      if(isNew){var own=envOwnFor(u?u.id:"",u?"":nm.value.trim()),ef=d.querySelector("#tf_env");if(own&&ef){ef.value=own;toast("Esta pessoa já teve o envelope nº "+own+" — ele volta a ser dela.","info");}}});
     d.querySelector("[data-tf-save]").addEventListener("click",function(){
       function g(id){var el=d.querySelector("#"+id);return el?el.value.trim():"";}
       var name=g("tf_name");if(!name){toast("Informe o nome.","error");return;}
       var u=findMemberByName(name),P=priv();
       if(u){var other=P.tithers.filter(function(x){return x.userId===u.id&&x.id!==t.id&&x.status!=="Inativo";})[0];if(other){toast(u.name+" já está no rol (envelope "+(other.envelope||"—")+").","error");return;}}
-      var env=g("tf_env");if(env){var dupE=P.tithers.filter(function(x){return String(x.envelope)===env&&x.id!==t.id;})[0];if(dupE){toast("O envelope "+env+" já é de "+dupE.name+".","error");return;}}
+      var back=isNew?P.tithers.filter(function(x){return u?x.userId===u.id:(!x.userId&&plainName(x.name)===plainName(name));})[0]:null;
+      var env=g("tf_env");if(back&&back.envelope) env=String(back.envelope);
+      var me={id:back?back.id:t.id,userId:u?u.id:"",name:u?u.name:name};
+      if(env){var dupBy=envTakenBy(env,me);if(dupBy){toast("O envelope "+env+" já é de "+dupBy+". Números de envelope não são reaproveitados.","error");return;}}
       var o={name:u?u.name:name,userId:u?u.id:"",envelope:env,since:g("tf_since"),phone:g("tf_phone"),status:g("tf_status")||"Ativo",notes:g("tf_notes")};
-      if(isNew){o.id="ti"+Date.now();P.tithers.push(o);}else Object.assign(t,o);
+      if(!isNew&&t.envelope&&envNum(t.envelope)!==envNum(env)) envReserve(t);
+      if(back){o.since=back.since||o.since;Object.assign(back,o);t=back;isNew=false;toast((o.name||"")+" voltou ao rol com o mesmo envelope nº "+(env||"—")+".","success");}
+      else if(isNew){o.id="ti"+Date.now();P.tithers.push(o);}else Object.assign(t,o);
       privTouch();d._allowClose=true;d.close();render();
       if(!isNew){toast("Dizimista salvo.","success");return;}
       var saved=isNew?o:t;
@@ -7098,7 +7121,7 @@ function applyImport(plan,opt){
     if(d.ficha.movimentacoes.length>=(cur.movimentacoes||[]).length) nf.movimentacoes=d.ficha.movimentacoes;
     delete nf.matricula;nf.importedAt=new Date().toISOString();fichas()[u.id]=nf;
     it._uid=u.id;
-    if(opt.diz&&/^sim$/i.test(d.ficha.dizimista)&&!P.tithers.some(function(t){return t.userId===u.id;})){P.tithers.push({id:"ti"+Date.now()+"_"+it.i,name:u.name,userId:u.id,envelope:nextEnvelope(),since:todayISO(),phone:u.whatsapp||"",status:"Ativo"});stats.diz++;}
+    if(opt.diz&&/^sim$/i.test(d.ficha.dizimista)&&!P.tithers.some(function(t){return t.userId===u.id;})){P.tithers.push({id:"ti"+Date.now()+"_"+it.i,name:u.name,userId:u.id,envelope:nextEnvelope(u.id),since:todayISO(),phone:u.whatsapp||"",status:"Ativo"});stats.diz++;}
   });
   P.siglocCodesV1=true;
   if(opt.code){
@@ -8748,7 +8771,7 @@ function quickFlagsHtml(u){
     '<label class="qf-chip'+(e?" on":"")+'"><input type="checkbox" data-qf="ebd" data-id="'+u.id+'"'+(e?" checked":"")+(isReadOnly()?" disabled":"")+'> 📖 Aluno(a) EBD'+(e?' <small>'+esc(ebdClassName(e.classId))+"</small>":"")+"</label></div>";
 }
 function qfSetDiz(u,on){var P=priv(),t=titherOf(u.id),F=fichas();
-  if(on&&!t){var o=P.tithers.filter(function(x){return x.userId===u.id;})[0];if(o){o.status="Ativo";o.name=u.name;}else P.tithers.push({id:"ti"+Date.now(),name:u.name,userId:u.id,since:todayISO(),status:"Ativo"});}
+  if(on&&!t){var o=P.tithers.filter(function(x){return x.userId===u.id;})[0];if(o){o.status="Ativo";o.name=u.name;}else P.tithers.push({id:"ti"+Date.now(),name:u.name,userId:u.id,envelope:envOwnFor(u.id),since:todayISO(),status:"Ativo"});}
   if(!on&&t) t.status="Inativo";
   if(F[u.id]&&F[u.id].dizimista!=null) F[u.id].dizimista=on?"Sim":"Não";
   privTouch();toast(on?u.name.split(" ")[0]+" incluído(a) no rol de dizimistas.":u.name.split(" ")[0]+" retirado(a) do rol (histórico mantido).","success");}
@@ -15799,7 +15822,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.72";var APP_BUILD=1796876129403;
+var APP_VERSION="10.73";var APP_BUILD=1796963400000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17920,6 +17943,156 @@ A.idleSave=function(){if(!isMasterSession()&&!(typeof isManager==="function"&&is
   if(isMasterSession()&&typeof HAS_SERVER==="function"&&HAS_SERVER()&&typeof svPublish==="function") svPublish(function(){toast("🔒 Tempos salvos e publicados para todos.","success");},function(m){toast("Tempos salvos neste aparelho. Use “Publicar para todos” ("+(m||"sem conexão")+").","error");});
   else toast("🔒 Tempos salvos. Use “Publicar para todos” para valer em todos os celulares.","success");};
 (function(){var _tc=tabChurch;tabChurch=function(){var h=_tc.apply(this,arguments);try{return idleCardHtml()+h;}catch(e){return h;}};})();
+
+/* ===================== v10.73 — LISTAS ORGANIZADAS: NOMES FORMAIS, ORDEM ALFABÉTICA, DUPLICADOS E NUMERAÇÕES ===================== */
+/* "ANTONIA RIBEIRO ALVES" / "Alzira De Assunção Da Silva" -> "Antonia Ribeiro Alves" / "Alzira de Assunção da Silva" */
+var LS_PART={de:1,da:1,do:1,das:1,dos:1,e:1,di:1,du:1,del:1,della:1,van:1,von:1,der:1};
+function personName(s){
+  s=String(s==null?"":s).replace(/[ \s]+/g," ").replace(/\s+([.,])/g,"$1").trim();if(!s) return "";
+  var W=s.split(" ");
+  return W.map(function(w,i){
+    var core=w.replace(/[.,]+$/,""),tail=w.slice(core.length),lo=core.toLowerCase();
+    if(tail==="."&&core.length>3) tail="";                     /* "Neves." -> "Neves" (ponto perdido no meio do nome) */
+    if(/^(ii|iii|iv|vi|vii|viii)$/i.test(core)) return core.toUpperCase()+tail;
+    if(i>0&&i<W.length-1&&LS_PART[lo]) return lo+tail;          /* de, da, do, das, dos, e… sempre minúsculos */
+    if(/^d'/i.test(core)&&core.length>2) return "D'"+core.charAt(2).toUpperCase()+core.slice(3).toLowerCase()+tail;
+    return lo.replace(/(^|[-'(])([a-zà-ÿ])/g,function(m,a,b){return a+b.toUpperCase();})+tail;
+  }).join(" ").replace(/,$/,"");
+}
+function lsCmp(a,b){return String(a&&a.name||"").localeCompare(String(b&&b.name||""),"pt-BR",{sensitivity:"base"});}
+function lsKey(n){return plainName(n).split(" ").filter(function(t){return t&&!LS_PART[t];}).join(" ");}
+/* roda em todo save(): nomes formais + listas em ordem alfabética (novos entram já na ordem) */
+function listsAutoTidy(){try{
+  (state.users||[]).forEach(function(u){if(u&&u.name){var n=personName(u.name);if(n!==u.name) u.name=n;}});
+  var P=state.priv;if(P){
+    var UB={};(state.users||[]).forEach(function(u){if(u&&u.id) UB[u.id]=u;});
+    (P.tithers||[]).forEach(function(t){if(!t) return;if(t.userId&&UB[t.userId]&&UB[t.userId].name) t.name=UB[t.userId].name;else if(t.name){var n=personName(t.name);if(n!==t.name) t.name=n;}});
+    (P.ebdEnroll||[]).forEach(function(e){if(!e) return;if(e.userId&&UB[e.userId]&&UB[e.userId].name) e.name=UB[e.userId].name;else if(e.name){var n=personName(e.name);if(n!==e.name) e.name=n;}});
+    if(Array.isArray(P.tithers)) P.tithers.sort(lsCmp);
+    if(Array.isArray(P.ebdEnroll)) P.ebdEnroll.sort(lsCmp);
+    if(Array.isArray(P.tithers)){var m=envNum(P.envMax);P.tithers.forEach(function(t){m=Math.max(m,envNum(t.envelope));});if(m&&m!==envNum(P.envMax)) P.envMax=m;}
+  }
+  if(typeof sortUsersAlpha==="function") sortUsersAlpha();
+}catch(e){}}
+(function(){var _sLs=save;save=function(){listsAutoTidy();return _sLs.apply(this,arguments);};})();
+
+/* ---------- análise ---------- */
+function lsUserScore(u){var s=0;if(String(u.memberCode||"").trim()) s+=4;if(u.cpf) s+=3;if(u.photo) s+=2;s+=(u.functions||[]).length;if(u.accessPassword) s+=1;if(u.perms&&Object.keys(u.perms).length) s+=1;if(u.pages&&Object.keys(u.pages).length) s+=1;
+  var P=priv();if(P.tithers.some(function(t){return t.userId===u.id;})) s+=2;if(P.ebdEnroll.some(function(e){return e.userId===u.id;})) s+=2;if(P.fichas&&P.fichas[u.id]) s+=2;return s;}
+function lsGroups(list,keyFn){var M={},out=[];list.forEach(function(x){var k=keyFn(x);if(!k) return;(M[k]=M[k]||[]).push(x);});Object.keys(M).forEach(function(k){if(M[k].length>1) out.push({k:k,items:M[k]});});return out;}
+function lsUserDups(){
+  var U=(state.users||[]).filter(function(u){return u&&u.id&&u.name;});
+  var exact=lsGroups(U,function(u){return lsKey(u.name);});
+  exact.forEach(function(g){g.items.sort(function(a,b){return lsUserScore(b)-lsUserScore(a);});});
+  var inExact={};exact.forEach(function(g){g.items.forEach(function(u){inExact[u.id]=1;});});
+  var maybe=[],seen={};
+  U.forEach(function(a){if(inExact[a.id]) return;var ta=lsKey(a.name).split(" ").filter(function(t){return t.length>1;});if(ta.length<2) return;
+    U.forEach(function(b){if(a===b||inExact[b.id]||seen[b.id+"|"+a.id]) return;var tb=lsKey(b.name).split(" ").filter(function(t){return t.length>1;});if(tb.length<2) return;
+      if(ta[0]!==tb[0]||ta[ta.length-1]!==tb[tb.length-1]) return;
+      var sm=ta.length<=tb.length?ta:tb,bg=sm===ta?tb:ta;if(!sm.every(function(t){return bg.indexOf(t)>=0;})) return;
+      seen[a.id+"|"+b.id]=1;var it=[a,b].sort(function(x,y){return lsUserScore(y)-lsUserScore(x);});maybe.push({k:it[0].id+"|"+it[1].id,items:it});});});
+  return {exact:exact,maybe:maybe};}
+function lsTitherKey(t){return t.userId?"u:"+t.userId:(t.name?"n:"+lsKey(t.name):"");}
+function lsTitherDups(){var P=priv(),byName={};state.users.forEach(function(u){byName[lsKey(u.name)]=u.id;});
+  var G=lsGroups(P.tithers,function(t){if(t.userId) return "u:"+t.userId;var uid=byName[lsKey(t.name)];return uid?"u:"+uid:(t.name?"n:"+lsKey(t.name):"");});
+  var C={};contribs().forEach(function(c){if(c.titherId) C[c.titherId]=(C[c.titherId]||0)+1;});
+  G.forEach(function(g){g.items.sort(function(a,b){return (b.status!=="Inativo")-(a.status!=="Inativo")||(C[b.id]||0)-(C[a.id]||0)||!!b.userId-!!a.userId||(envNum(a.envelope)||1e9)-(envNum(b.envelope)||1e9);});});return G;}
+function lsEnrollDups(){var P=priv(),byName={};state.users.forEach(function(u){byName[lsKey(u.name)]=u.id;});
+  var G=lsGroups(P.ebdEnroll,function(e){if(e.userId) return "u:"+e.userId;var uid=byName[lsKey(e.name)];return uid?"u:"+uid:(e.name?"n:"+lsKey(e.name):"");});
+  G.forEach(function(g){g.items.sort(function(a,b){return (b.status!=="Inativo")-(a.status!=="Inativo")||!!b.userId-!!a.userId||!!b.classId-!!a.classId||String(a.date||"").localeCompare(String(b.date||""));});});return G;}
+function lsCodeClash(){var G=lsGroups((state.users||[]).filter(function(u){return String(u.memberCode||"").trim();}),function(u){return String(u.memberCode).trim().replace(/^0+/,"");});
+  G.forEach(function(g){g.items.sort(function(a,b){return String(a.id).localeCompare(String(b.id),"pt-BR",{numeric:true});});});return G;}
+function lsEnvClash(){var G=lsGroups(priv().tithers.filter(function(t){return envNum(t.envelope);}),function(t){return String(envNum(t.envelope));});
+  return G.filter(function(g){return g.items.some(function(t,i){return i>0&&!envSamePerson(g.items[0],t);});}).map(function(g){g.items.sort(function(a,b){return (b.status!=="Inativo")-(a.status!=="Inativo")||String(a.since||"9").localeCompare(String(b.since||"9"));});return g;});}
+function lsNameChanges(){var L=[];var add=function(where,n){var f=personName(n);if(n&&f!==n) L.push({w:where,a:n,b:f});};
+  (state.users||[]).forEach(function(u){add("Membro",u.name);});priv().tithers.forEach(function(t){if(!t.userId) add("Dizimista",t.name);});priv().ebdEnroll.forEach(function(e){if(!e.userId) add("Aluno EBD",e.name);});
+  (state.directorate||[]).forEach(function(x){add("Diretoria",x.name);});(state.departments||[]).forEach(function(d){add("Líder — "+(d.name||""),d.leader);(d.team||[]).forEach(function(x){add("Equipe — "+(d.name||""),x.name);});});
+  var seen={};return L.filter(function(x){var k=x.a;if(seen[k]) return false;seen[k]=1;return true;});}
+
+/* ---------- juntar registros (sem perder nada: campos vazios são completados e todas as referências passam para quem fica) ---------- */
+function lsIsObj(o){return o&&typeof o==="object"&&!Array.isArray(o);}
+function lsFill(keep,drop){Object.keys(drop).forEach(function(k){if(k==="id") return;var a=keep[k],b=drop[k];
+  if(Array.isArray(a)&&Array.isArray(b)){b.forEach(function(x){if(typeof x!=="object"&&a.indexOf(x)<0) a.push(x);});return;}
+  if(lsIsObj(a)&&lsIsObj(b)){Object.keys(b).forEach(function(kk){if(a[kk]===undefined||a[kk]===""||a[kk]===null) a[kk]=b[kk];});return;}
+  if(a===undefined||a===null||a===""||(Array.isArray(a)&&!a.length)) keep[k]=b;});}
+function lsRemap(root,from,to){var n=0;
+  (function walk(o,depth){if(!o||typeof o!=="object"||depth>14) return;
+    if(Array.isArray(o)){var prim=false;for(var i=0;i<o.length;i++){var v=o[i];if(v===from){o[i]=to;n++;prim=true;}else if(typeof v==="object") walk(v,depth+1);}
+      if(prim){var s={};for(var j=o.length-1;j>=0;j--){if(typeof o[j]!=="object"){var kk=typeof o[j]+":"+o[j];if(s[kk]&&o[j]===to) o.splice(j,1);else s[kk]=1;}}}return;}
+    Object.keys(o).forEach(function(k){var v=o[k];
+      if(k===from){if(o[to]===undefined) o[to]=v;else if(lsIsObj(o[to])&&lsIsObj(v)) lsFill(o[to],v);delete o[k];n++;k=to;v=o[k];}
+      if(v===from){o[k]=to;n++;}else if(v&&typeof v==="object") walk(v,depth+1);});})(root,0);
+  return n;}
+function lsMergeUser(keep,drop){if(!keep||!drop||keep===drop) return;
+  state.users=state.users.filter(function(u){return u!==drop;});
+  if(String(drop.memberCode||"").trim()&&String(keep.memberCode||"").trim()&&String(drop.memberCode).trim()!==String(keep.memberCode).trim()){keep.oldCodes=(keep.oldCodes||[]);if(keep.oldCodes.indexOf(drop.memberCode)<0) keep.oldCodes.push(drop.memberCode);}
+  lsFill(keep,drop);lsRemap(state,drop.id,keep.id);}
+function lsMergeTither(keep,drop){var P=priv();if(!keep||!drop||keep===drop) return;
+  P.tithers=P.tithers.filter(function(t){return t!==drop;});
+  if(drop.status!=="Inativo") keep.status="Ativo";
+  if(envNum(drop.envelope)&&envNum(drop.envelope)!==envNum(keep.envelope)){if(!envNum(keep.envelope)) keep.envelope=drop.envelope;else{envReserve({id:keep.id,userId:keep.userId||drop.userId||"",name:keep.name},drop.envelope);keep.oldEnvelopes=keep.oldEnvelopes||[];keep.oldEnvelopes.push(String(drop.envelope));}}
+  var env=keep.envelope;lsFill(keep,drop);keep.envelope=env;if(drop.since&&(!keep.since||drop.since<keep.since)) keep.since=drop.since;
+  lsRemap(state,drop.id,keep.id);}
+function lsMergeEnroll(keep,drop){var P=priv();if(!keep||!drop||keep===drop) return;
+  P.ebdEnroll=P.ebdEnroll.filter(function(e){return e!==drop;});
+  if(drop.status!=="Inativo") keep.status="Ativo";var num=keep.num;lsFill(keep,drop);keep.num=num||drop.num;if(drop.date&&(!keep.date||drop.date<keep.date)) keep.date=drop.date;
+  lsRemap(state,drop.id,keep.id);}
+function lsNextCode(){var m=0;(state.users||[]).forEach(function(u){[u.memberCode].concat(u.oldCodes||[]).forEach(function(c){var n=parseInt(String(c||"").replace(/\D/g,""),10);if(n>m&&n<1e7) m=n;});});return String(m+1);}
+function lsBackup(){try{var txt=JSON.stringify(state),b=new Blob([txt],{type:"application/json"}),a=document.createElement("a"),d=new Date(),p=function(n){return String(n).padStart(2,"0");};
+  a.href=URL.createObjectURL(b);a.download="adalex-copia-antes-de-organizar-"+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+"-"+p(d.getHours())+p(d.getMinutes())+".json";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},4000);return true;}catch(e){return false;}}
+
+/* ---------- janela ---------- */
+function lsCanUse(){try{return isMasterSession()||canEditMembers();}catch(e){return false;}}
+A.listsReview=function(){if(!lsCanUse()){toast("Só o gestor ou a secretaria pode organizar as listas.","error");return;}
+  var D=lsUserDups(),TD=lsTitherDups(),ED=lsEnrollDups(),CC=lsCodeClash(),EC=lsEnvClash(),NC=lsNameChanges();
+  var uLbl=function(u){var t=priv().tithers.filter(function(x){return x.userId===u.id;})[0];return '<b>'+esc(personName(u.name))+'</b> <span class="help" style="margin:0">— nº '+esc(u.memberCode||"sem nº")+((u.functions||[]).length?" • "+esc(u.functions.join(", ")):"")+(t?" • env. "+esc(t.envelope||"—"):"")+(u.cpf?" • com CPF":"")+'</span>';};
+  var radios=function(gi,items,lbl,kind){return items.map(function(x,i){return '<label style="display:flex;gap:.45rem;align-items:flex-start;padding:.2rem 0"><input type="radio" name="ls_'+kind+'_'+gi+'" value="'+i+'"'+(i===0?" checked":"")+'> <span>'+lbl(x)+'</span></label>';}).join("");};
+  var sec=function(title,help,body){return '<div style="border:1px solid #e5e7eb;border-radius:14px;padding:.7rem;display:grid;gap:.45rem"><div style="font-weight:900">'+title+'</div>'+(help?'<p class="help" style="margin:0">'+help+'</p>':"")+body+'</div>';};
+  var grp=function(kind,gi,on,items,lbl,q){return '<div style="border-top:1px dashed #ddd;padding-top:.4rem"><label style="display:flex;gap:.45rem;font-weight:800"><input type="checkbox" data-ls-on="'+kind+'_'+gi+'"'+(on?" checked":"")+'> '+q+'</label><div style="padding-left:1.4rem"><div class="help" style="margin:0">Quem fica (os dados dos outros vêm para ele):</div>'+radios(gi,items,lbl,kind)+'</div></div>';};
+  var h='<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.08rem;padding-right:2.4rem">🔤 Organizar listas</div>'+
+    '<p class="help" style="margin:0">Membros, obreiros, dizimistas e alunos da EBD. Nada é perdido: quando dois cadastros são da mesma pessoa, os dados se juntam no que fica (funções, foto, envelope, matrícula, lançamentos, chamadas). Antes de aplicar, o app baixa uma <b>cópia de segurança</b> dos dados.</p>';
+  h+=sec("✍️ Nomes escritos de forma formal ("+NC.length+")","Sem caixa alta e com “de, da, do, das, dos, e” sempre em minúsculo. A partir de agora isso é feito sozinho em todo cadastro novo ou editado.",
+    NC.length?'<div style="max-height:11rem;overflow:auto;font-size:.85rem;display:grid;gap:.15rem">'+NC.slice(0,300).map(function(x){return '<div><span class="help" style="margin:0">'+esc(x.w)+':</span> '+esc(x.a)+' → <b>'+esc(x.b)+'</b></div>';}).join("")+'</div>':'<div class="help" style="margin:0">✅ Todos os nomes já estão corretos.</div>');
+  h+=sec("🔁 Membros cadastrados duas vezes ("+D.exact.length+")","Mesmo nome (sem contar acentos, maiúsculas e “de/da/dos”).",D.exact.length?D.exact.map(function(g,gi){return grp("ux",gi,true,g.items,uLbl,"Juntar em um só cadastro");}).join(""):'<div class="help" style="margin:0">✅ Nenhum.</div>');
+  if(D.maybe.length) h+=sec("🤔 Talvez sejam a mesma pessoa ("+D.maybe.length+")","Nomes parecidos (um tem um sobrenome a mais). Marque só se tiver certeza — pai e filho, por exemplo, não devem ser juntados.",D.maybe.map(function(g,gi){return grp("um",gi,false,g.items,uLbl,"É a mesma pessoa — juntar");}).join(""));
+  var tLbl=function(t){return '<b>'+esc(personName(t.name))+'</b> <span class="help" style="margin:0">— envelope '+esc(t.envelope||"—")+" • "+esc(t.status||"Ativo")+(t.since?" • desde "+esc(fmtISO(t.since)):"")+'</span>';};
+  h+=sec("💰 Dizimistas repetidos no rol ("+TD.length+")","Fica um só registro. O envelope do que sai continua guardado para a mesma pessoa e nunca vai para outra.",TD.length?TD.map(function(g,gi){return grp("td",gi,true,g.items,tLbl,"Juntar");}).join(""):'<div class="help" style="margin:0">✅ Nenhum.</div>');
+  var eLbl=function(e){return '<b>'+esc(personName(e.name))+'</b> <span class="help" style="margin:0">— matrícula '+esc(e.num||"—")+" • "+esc(e.classId?ebdClassName(e.classId):"sem classe")+" • "+esc(e.status||"Ativo")+'</span>';};
+  h+=sec("📖 Alunos da EBD matriculados duas vezes ("+ED.length+")","",ED.length?ED.map(function(g,gi){return grp("ed",gi,true,g.items,eLbl,"Juntar");}).join(""):'<div class="help" style="margin:0">✅ Nenhum.</div>');
+  var cLbl=function(u){return '<b>'+esc(personName(u.name))+'</b>';};
+  h+=sec("🔢 Números de membro repetidos ("+CC.length+")","Pessoas diferentes com o mesmo número. Quem você marcar fica com o número; os outros recebem um número novo (a carteirinha deles precisará ser impressa de novo).",CC.length?CC.map(function(g,gi){return '<div style="border-top:1px dashed #ddd;padding-top:.4rem"><label style="display:flex;gap:.45rem;font-weight:800"><input type="checkbox" data-ls-on="cc_'+gi+'" checked> Nº '+esc(g.items[0].memberCode)+' — corrigir</label><div style="padding-left:1.4rem">'+radios(gi,g.items,cLbl,"cc")+'</div></div>';}).join(""):'<div class="help" style="margin:0">✅ Nenhum.</div>');
+  h+=sec("✉️ Envelopes com o mesmo número ("+EC.length+")","Quem você marcar fica com o número; os outros recebem o próximo número livre. Números de envelope nunca são reaproveitados: mesmo inativo, o número continua da pessoa.",EC.length?EC.map(function(g,gi){return '<div style="border-top:1px dashed #ddd;padding-top:.4rem"><label style="display:flex;gap:.45rem;font-weight:800"><input type="checkbox" data-ls-on="ec_'+gi+'" checked> Envelope '+esc(g.items[0].envelope)+' — corrigir</label><div style="padding-left:1.4rem">'+radios(gi,g.items,tLbl,"ec")+'</div></div>';}).join(""):'<div class="help" style="margin:0">✅ Nenhum.</div>');
+  h+='<p class="help" style="margin:0">As listas ficam sempre em ordem alfabética, e quem entrar depois já entra no lugar certo.</p><button class="btn-main" data-ls-go>✅ Aplicar e organizar</button></div>';
+  openDialog(h,function(d){
+    d.querySelector("[data-ls-go]").addEventListener("click",function(){
+      var on=function(k){var c=d.querySelector('[data-ls-on="'+k+'"]');return !!(c&&c.checked);},pick=function(kind,gi){var r=d.querySelector('input[name="ls_'+kind+'_'+gi+'"]:checked');return r?+r.value:0;};
+      openConfirm("Aplicar as correções marcadas? Uma cópia de segurança será baixada antes.",function(){
+        lsBackup();var st={names:NC.length,users:0,tithers:0,enroll:0,codes:0,envs:0};
+        try{
+          D.exact.forEach(function(g,gi){if(!on("ux_"+gi)) return;var k=g.items[pick("ux",gi)];g.items.forEach(function(u){if(u!==k){lsMergeUser(k,u);st.users++;}});});
+          D.maybe.forEach(function(g,gi){if(!on("um_"+gi)) return;var k=g.items[pick("um",gi)];g.items.forEach(function(u){if(u!==k&&state.users.indexOf(u)>=0&&state.users.indexOf(k)>=0){lsMergeUser(k,u);st.users++;}});});
+          var skipT={};TD.forEach(function(g,gi){if(!on("td_"+gi)) g.items.forEach(function(t){skipT[t.id]=1;});else{var k=g.items[pick("td",gi)];g.items.forEach(function(t){if(t!==k){lsMergeTither(k,t);st.tithers++;}});}});
+          lsTitherDups().forEach(function(g){if(g.items.some(function(t){return skipT[t.id];})) return;var k=g.items[0];g.items.slice(1).forEach(function(t){lsMergeTither(k,t);st.tithers++;});});
+          var skipE={};ED.forEach(function(g,gi){if(!on("ed_"+gi)) g.items.forEach(function(e){skipE[e.id]=1;});else{var k=g.items[pick("ed",gi)];g.items.forEach(function(e){if(e!==k){lsMergeEnroll(k,e);st.enroll++;}});}});
+          lsEnrollDups().forEach(function(g){if(g.items.some(function(e){return skipE[e.id];})) return;var k=g.items[0];g.items.slice(1).forEach(function(e){lsMergeEnroll(k,e);st.enroll++;});});
+          CC.forEach(function(g,gi){if(!on("cc_"+gi)) return;var k=g.items[pick("cc",gi)];g.items.forEach(function(u){if(u!==k&&state.users.indexOf(u)>=0){u.oldCodes=u.oldCodes||[];u.oldCodes.push(u.memberCode);u.memberCode=lsNextCode();st.codes++;}});});
+          EC.forEach(function(g,gi){if(!on("ec_"+gi)) return;var k=g.items[pick("ec",gi)];g.items.forEach(function(t){if(t!==k&&priv().tithers.indexOf(t)>=0&&!envSamePerson(k,t)){t.oldEnvelopes=t.oldEnvelopes||[];t.oldEnvelopes.push(String(t.envelope));t.envelope=String(envMaxUsed()+1).padStart(3,"0");st.envs++;}});});
+          (state.directorate||[]).forEach(function(x){if(x.name) x.name=personName(x.name);});
+          (state.departments||[]).forEach(function(dp){if(dp.leader) dp.leader=personName(dp.leader);(dp.team||[]).forEach(function(x){if(x.name) x.name=personName(x.name);});});
+          try{fixEnrollNums();}catch(e){}
+        }catch(err){toast("Erro ao organizar: "+(err&&err.message||err),"error");return;}
+        listsAutoTidy();privTouch();save();d._allowClose=true;d.close();render();
+        var msg="✅ Listas organizadas: "+st.names+" nome(s) corrigido(s), "+st.users+" membro(s), "+st.tithers+" dizimista(s) e "+st.enroll+" aluno(s) juntados"+(st.codes?", "+st.codes+" nº de membro novo(s)":"")+(st.envs?", "+st.envs+" envelope(s) renumerado(s)":"")+".";
+        if(isMasterSession()&&typeof HAS_SERVER==="function"&&HAS_SERVER()&&typeof svPublish==="function") svPublish(function(){try{privSyncPush(syncCred(),function(){});}catch(e){}toast(msg+" Publicado para todos.","success");},function(m){toast(msg+" Salvo neste aparelho; use “Publicar para todos”.","success");});
+        else toast(msg,"success");
+      });
+    });
+  });};
+TOOL_CATALOG.push({k:"m_tidy",g:"membros",ic:"🔤",t:"Organizar listas",s:"Nomes formais, ordem alfabética e duplicados",act:"listsReview",ok:lsCanUse});
+(function(){var _st=secToolsTiles;secToolsTiles=function(){var T=_st.apply(this,arguments);try{if(lsCanUse()&&!T.some(function(t){return t.k==="m_tidy";})) T.push({k:"m_tidy",ic:"🔤",t:"Organizar listas",s:"Nomes formais, ordem alfabética e duplicados",act:"listsReview"});}catch(e){}return T;};
+  var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="secretaria"&&lsCanUse()&&r.indexOf("m_tidy")<0&&toolByK("m_tidy")){r=r.slice();r.push("m_tidy");}return r;};})();
+listsAutoTidy();
+
 
 
 setupPwa();
