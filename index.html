@@ -17604,7 +17604,7 @@ function envLoadImg(src,cb){if(!src){cb(null);return;}var im=new Image();im.onlo
 function envDraw(ctx,k,tpl,t,img,o){
   o=o||{};var W=tpl.w*k,H=tpl.h*k,ox=o.print?(Number(tpl.offX)||0)*k:0,oy=o.print?(Number(tpl.offY)||0)*k:0,boxes={};
   ctx.save();ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
-  if(o.bg&&img){ctx.drawImage(img,0,0,W,H);}
+  if(o.bg&&img){if(tpl.bgFree){var bx=(Number(tpl.bgX)||0)*k,by=(Number(tpl.bgY)||0)*k,bw=(Number(tpl.bgW)||tpl.w)*k,bh=(Number(tpl.bgH)||tpl.h)*k,rot=(Number(tpl.bgRot)||0)*Math.PI/180;ctx.save();ctx.translate(bx+bw/2,by+bh/2);ctx.rotate(rot);ctx.drawImage(img,-bw/2,-bh/2,bw,bh);if(o.sel==="__bg"){ctx.strokeStyle="#ea580c";ctx.lineWidth=Math.max(1.5,.4*k);ctx.setLineDash([1.5*k,1*k]);ctx.strokeRect(-bw/2,-bh/2,bw,bh);}ctx.restore();}else ctx.drawImage(img,0,0,W,H);}
   (tpl.fields||[]).forEach(function(f){
     var x=f.x*k+ox,y=f.y*k+oy,b;
     if(f.kind==="photo"){if(o.photo===false) return;var pw=(Number(f.w)||25)*k,phh=(Number(f.h)||32)*k,pim=envPhotoReady(envPhotoSrc(t)),rr=f.round?Math.min(pw,phh)*.12:0;
@@ -17665,6 +17665,12 @@ A.envEditor=function(){if(!canCollect()) return;
         '<div><label class="lbl" for="ev_size">Medidas do envelope</label><select class="fld" id="ev_size" data-ev-size></select></div>'+
         '<div class="safe-grid-sm"><div><label class="lbl" for="ev_w">Largura (mm)</label><input class="fld" id="ev_w" type="number" min="40" max="500" step="0.5" data-ev-in="w"></div><div><label class="lbl" for="ev_h">Altura (mm)</label><input class="fld" id="ev_h" type="number" min="40" max="500" step="0.5" data-ev-in="h"></div></div>'+
         '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-ev="bg" style="width:auto">🖼️ Arte de fundo</button><button type="button" class="btn-soft btn-sm" data-ev="bgdel" style="width:auto">Remover arte</button><button type="button" class="btn-soft btn-sm" data-ev="bgsize" style="width:auto" title="Usa a proporção da imagem para a altura">📐 Medida pela arte</button></div>'+
+        '<div style="background:#fff7ed;border-radius:12px;padding:.55rem;display:grid;gap:.4rem"><label class="vp-chip" style="justify-content:flex-start;background:#fff"><input type="checkbox" data-ev-bgfree> ✋ Ajustar a arte livremente (sem esticar no papel)</label>'+
+          '<div data-ev-bgbox style="display:none;gap:.4rem"><div class="safe-grid-sm"><div><label class="lbl">Largura da arte (mm)</label><input class="fld" type="number" step="0.5" min="5" data-ev-bg="bgW"></div><div><label class="lbl">Altura da arte (mm)</label><input class="fld" type="number" step="0.5" min="5" data-ev-bg="bgH"></div><div><label class="lbl">Posição X (mm)</label><input class="fld" type="number" step="0.5" data-ev-bg="bgX"></div><div><label class="lbl">Posição Y (mm)</label><input class="fld" type="number" step="0.5" data-ev-bg="bgY"></div></div>'+
+          '<div style="display:flex;gap:.3rem;align-items:end;flex-wrap:wrap"><div style="flex:1;min-width:110px"><label class="lbl">Girar (graus)</label><input class="fld" type="number" step="1" data-ev-bg="bgRot"></div><button type="button" class="btn-soft btn-sm" data-ev="bgrotl" style="width:auto" title="Girar 90° para a esquerda">⟲ 90°</button><button type="button" class="btn-soft btn-sm" data-ev="bgrotr" style="width:auto" title="Girar 90° para a direita">⟳ 90°</button></div>'+
+          '<label class="vp-chip" style="width:auto;justify-self:start;background:#fff"><input type="checkbox" data-ev-bgratio checked> Manter a proporção da imagem</label>'+
+          '<div style="display:flex;gap:.3rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-ev="bgcenter" style="width:auto">⊕ Centralizar</button><button type="button" class="btn-soft btn-sm" data-ev="bgfitw" style="width:auto">↔ Largura do papel</button><button type="button" class="btn-soft btn-sm" data-ev="bgfith" style="width:auto">↕ Altura do papel</button></div>'+
+          '<div class="help" style="margin:0">Você também pode arrastar a arte no desenho (toque fora dos campos).</div></div></div>'+
         '<div style="border-top:1px solid #e7e5e4;padding-top:.5rem"><label class="lbl" for="ev_person">Nome que vai no envelope</label><input class="fld" id="ev_person" list="ev_people" data-ev-person placeholder="Digite ou escolha (rol de dizimistas)"><datalist id="ev_people">'+people.map(function(t){return '<option value="'+esc(t.name)+'">'+esc(t.envelope?"Env. "+t.envelope:"")+"</option>";}).join("")+'</datalist><div class="help" data-ev-pinfo style="margin:.2rem 0 0">'+(people.length?"":"Cadastre os dizimistas no Rol de dizimistas para aparecerem aqui.")+'</div>'+
         '<button type="button" class="btn-soft btn-sm" data-ev="addqr" style="margin-top:.35rem;display:none">🔳 Acrescentar o QR deste membro no envelope</button></div>'+
         '<div><div class="lbl">Acrescentar campo</div><div style="display:flex;gap:.3rem;flex-wrap:wrap">'+
@@ -17680,7 +17686,10 @@ A.envEditor=function(){if(!canCollect()) return;
     var cv=d.querySelector("[data-ev-cv]"),fbox=d.querySelector("[data-ev-fbox]"),showBg=d.querySelector("[data-ev-showbg]");
     function q(s){return d.querySelector(s);}
     function touch(){dirty=true;d._guard=EDIT_GUARD_MSG;}function clean(){dirty=false;d._guard=null;}
-    function fillTop(){q("[data-ev-tpl]").innerHTML=tplOpts();q("#ev_name").value=cur.name||"";q("[data-ev-size]").innerHTML=sizeOpts();q("#ev_w").value=cur.w;q("#ev_h").value=cur.h;q("#ev_ox").value=cur.offX||0;q("#ev_oy").value=cur.offY||0;}
+    function fillTop(){q("[data-ev-tpl]").innerHTML=tplOpts();q("#ev_name").value=cur.name||"";q("[data-ev-size]").innerHTML=sizeOpts();q("#ev_w").value=cur.w;q("#ev_h").value=cur.h;q("#ev_ox").value=cur.offX||0;q("#ev_oy").value=cur.offY||0;bgSync();}
+    function bgSync(){var on=!!cur.bgFree;q("[data-ev-bgfree]").checked=on;q("[data-ev-bgbox]").style.display=on?"grid":"none";["bgW","bgH","bgX","bgY","bgRot"].forEach(function(k){var el=q('[data-ev-bg="'+k+'"]');if(el&&document.activeElement!==el) el.value=+(Number(cur[k])||0).toFixed(1);});}
+    function bgRatio(){return img&&img.naturalWidth?img.naturalHeight/img.naturalWidth:(cur.bgH&&cur.bgW?cur.bgH/cur.bgW:cur.h/cur.w);}
+    function bgFit(mode){var rr=bgRatio(),sw=Math.abs(Math.round((Number(cur.bgRot)||0)/90))%2===1,r=sw?1/rr:rr,dw,dh;if(mode==="h"){dh=cur.h;dw=cur.h/r;}else if(mode==="w"){dw=cur.w;dh=cur.w*r;}else{if(cur.w*r<=cur.h){dw=cur.w;dh=cur.w*r;}else{dh=cur.h;dw=cur.h/r;}}cur.bgW=+(sw?dh:dw).toFixed(1);cur.bgH=+(sw?dw:dh).toFixed(1);cur.bgX=+((cur.w-cur.bgW)/2).toFixed(1);cur.bgY=+((cur.h-cur.bgH)/2).toFixed(1);}
     function fld(id){return (cur.fields||[]).filter(function(f){return f.id===id;})[0];}
     function scale(){var avail=Math.min(560,Math.max(220,(cv.parentNode.clientWidth||320)-6)),maxH=Math.max(220,window.innerHeight*(window.innerWidth<700?.45:.62));return Math.min(avail/cur.w,maxH/cur.h);}
     function draw(){var s=scale(),dpr=Math.min(2.5,window.devicePixelRatio||1);cv.style.width=Math.round(cur.w*s)+"px";cv.style.height=Math.round(cur.h*s)+"px";cv.width=Math.round(cur.w*s*dpr);cv.height=Math.round(cur.h*s*dpr);
@@ -17719,14 +17728,17 @@ A.envEditor=function(){if(!canCollect()) return;
     var drag=null;
     function mm(e){var r=cv.getBoundingClientRect(),s=r.width/cur.w;return {x:(e.clientX-r.left)/s,y:(e.clientY-r.top)/s};}
     cv.addEventListener("pointerdown",function(e){var p=mm(e),hit=null,fs=cur.fields||[];for(var i=fs.length-1;i>=0;i--){var b=boxes[fs[i].id];if(b&&p.x>=b.x-1.5&&p.x<=b.x+b.w+1.5&&p.y>=b.y-1.5&&p.y<=b.y+b.h+1.5){hit=fs[i];break;}}
+      if(!hit&&cur.bgFree&&img&&showBg.checked){var bx=Number(cur.bgX)||0,by=Number(cur.bgY)||0,bw=Number(cur.bgW)||cur.w,bh=Number(cur.bgH)||cur.h,ra=(Number(cur.bgRot)||0)*Math.PI/180,cx=bx+bw/2,cy=by+bh/2,ex=Math.abs(Math.cos(ra))*bw/2+Math.abs(Math.sin(ra))*bh/2,ey=Math.abs(Math.sin(ra))*bw/2+Math.abs(Math.cos(ra))*bh/2;if(p.x>=cx-ex&&p.x<=cx+ex&&p.y>=cy-ey&&p.y<=cy+ey){e.preventDefault();if(sel!=="__bg"){sel="__bg";fieldBox();}drag={bg:true,dx:p.x-bx,dy:p.y-by,id:e.pointerId};try{cv.setPointerCapture(e.pointerId);}catch(x){}draw();return;}}
       if(!hit){if(sel){sel=null;fieldBox();draw();}return;}
       e.preventDefault();if(sel!==hit.id){sel=hit.id;fieldBox();}drag={f:hit,dx:p.x-hit.x,dy:p.y-hit.y,id:e.pointerId};try{cv.setPointerCapture(e.pointerId);}catch(x){}draw();});
-    cv.addEventListener("pointermove",function(e){if(!drag||e.pointerId!==drag.id) return;e.preventDefault();var p=mm(e),f=drag.f;f.x=Math.round(Math.max(-5,Math.min(cur.w,p.x-drag.dx))*2)/2;f.y=Math.round(Math.max(-5,Math.min(cur.h,p.y-drag.dy))*2)/2;touch();draw();syncXY();});
+    cv.addEventListener("pointermove",function(e){if(!drag||e.pointerId!==drag.id) return;e.preventDefault();var p=mm(e),f=drag.f;if(drag.bg){cur.bgX=Math.round((p.x-drag.dx)*2)/2;cur.bgY=Math.round((p.y-drag.dy)*2)/2;touch();draw();bgSync();return;}f.x=Math.round(Math.max(-5,Math.min(cur.w,p.x-drag.dx))*2)/2;f.y=Math.round(Math.max(-5,Math.min(cur.h,p.y-drag.dy))*2)/2;touch();draw();syncXY();});
     function endDrag(e){if(drag&&(!e||e.pointerId===drag.id)){drag=null;try{cv.releasePointerCapture(e.pointerId);}catch(x){}}}
     cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",endDrag);
     cv.addEventListener("click",function(e){e.stopPropagation();});
     /* campos do topo */
-    d.addEventListener("input",function(e){var t=e.target,k=t.getAttribute("data-ev-in");
+    d.addEventListener("input",function(e){var t=e.target,k=t.getAttribute("data-ev-in"),bk=t.getAttribute("data-ev-bg");
+      if(bk){var bv=parseFloat(String(t.value).replace(",","."));if(isNaN(bv)) return;if((bk==="bgW"||bk==="bgH")&&bv<5) return;if(bk==="bgRot") bv=((bv%360)+360)%360;cur[bk]=bv;if(bk==="bgRot"){touch();draw();return;}
+        if(q("[data-ev-bgratio]").checked){var r=bgRatio();if(bk==="bgW") cur.bgH=+(bv*r).toFixed(1);if(bk==="bgH") cur.bgW=+(bv/r).toFixed(1);}touch();draw();bgSync();return;}
       if(k){if(k==="name") cur.name=t.value;else{var v=parseFloat(String(t.value).replace(",","."));if(isNaN(v)) return;if((k==="w"||k==="h")&&(v<40||v>500)) return;cur[k]=v;if(k==="w"||k==="h") q("[data-ev-size]").innerHTML=sizeOpts();}touch();draw();return;}
       var fk=t.getAttribute("data-evf-in"),f=sel&&fld(sel);if(fk&&f){if(fk==="text"||fk==="color"||fk==="font"||fk==="align") f[fk]=t.value;else if(fk==="bold"||fk==="italic"||fk==="round"||fk==="border") f[fk]=t.checked;else{var n=parseFloat(String(t.value).replace(",","."));if(isNaN(n)) return;f[fk]=n;}touch();draw();return;}
       if(t.matches("[data-ev-person]")){person=findPerson(t.value);var info=q("[data-ev-pinfo]"),bq=q('[data-ev="addqr"]');
@@ -17734,6 +17746,7 @@ A.envEditor=function(){if(!canCollect()) return;
     });
     d.addEventListener("change",function(e){var t=e.target;
       if(t.matches("[data-evf-in]")){var ev=new Event("input",{bubbles:true});t.dispatchEvent(ev);return;}
+      if(t.matches("[data-ev-bgfree]")){cur.bgFree=t.checked;if(t.checked&&!(cur.bgW>0&&cur.bgH>0)) bgFit();if(t.checked&&!cur.bg) toast("Coloque a arte de fundo para ajustar.","info");touch();bgSync();draw();return;}
       if(t.matches("[data-ev-size]")){var s=ENV_SIZES.filter(function(x){return x.k===t.value;})[0];if(s){cur.w=s.w;cur.h=s.h;q("#ev_w").value=s.w;q("#ev_h").value=s.h;touch();draw();}return;}
       if(t.matches("[data-ev-tpl]")){var id=t.value,go=function(){var x=envTpls().filter(function(y){return y.id===id;})[0];if(x) pickTpl(x);};
         if(dirty){t.value=cur.id;openConfirm("Trocar de modelo sem salvar as mudanças deste?",go);}else go();}
@@ -17751,10 +17764,13 @@ A.envEditor=function(){if(!canCollect()) return;
       if(a==="new"){var go=function(){var n=envNewTpl();n.name="Novo envelope";pickTpl(n);isNew=true;touch();fillTop();};if(dirty) openConfirm("Começar um modelo novo sem salvar as mudanças deste?",go);else go();return;}
       if(a==="dup"){var c=JSON.parse(JSON.stringify(cur));c.id="et"+Date.now();c.name=(cur.name||"Envelope")+" (cópia)";cur=c;sel=null;touch();fillTop();fieldBox();draw();toast("Cópia criada. Salve para guardar.","info");return;}
       if(a==="del"){var exists=envTpls().some(function(x){return x.id===cur.id;});openConfirm(exists?"Excluir o modelo “"+(cur.name||"")+"”? Os dados dos membros não são afetados.":"Descartar este modelo novo?",function(){var P=priv();P.envTpls=envTpls().filter(function(x){return x.id!==cur.id;});if(exists) privTouch();var nx=P.envTpls[0]||envNewTpl();pickTpl(nx);toast(exists?"Modelo excluído.":"Modelo descartado.","success");});return;}
-      if(a==="bg"){pickFile(function(data){cur.bg=data;touch();showBg.checked=true;loadBg();toast("Arte colocada. Confira se as medidas do envelope estão certas.","success");},"envbg");return;}
+      if(a==="bg"){pickFile(function(data){cur.bg=data;touch();showBg.checked=true;if(cur.bgFree) envLoadImg(data,function(im){img=im;bgFit();bgSync();draw();});else loadBg();toast("Arte colocada. Confira se as medidas do envelope estão certas.","success");},"envbg");return;}
       if(a==="bgdel"){if(!cur.bg){toast("Este modelo não tem arte de fundo.","info");return;}cur.bg="";img=null;touch();draw();return;}
       if(a==="bgsize"){if(!img){toast("Coloque a arte de fundo primeiro.","error");return;}cur.h=+(cur.w*img.naturalHeight/img.naturalWidth).toFixed(1);q("#ev_h").value=cur.h;q("[data-ev-size]").innerHTML=sizeOpts();touch();draw();toast("Altura ajustada para "+String(cur.h).replace(".",",")+" mm pela proporção da arte.","success");return;}
       if(a==="save"){saveTpl();return;}
+      if(a==="bgcenter"){cur.bgX=+((cur.w-(Number(cur.bgW)||cur.w))/2).toFixed(1);cur.bgY=+((cur.h-(Number(cur.bgH)||cur.h))/2).toFixed(1);touch();bgSync();draw();return;}
+      if(a==="bgrotl"||a==="bgrotr"){cur.bgRot=((((Number(cur.bgRot)||0)+(a==="bgrotr"?90:-90))%360)+360)%360;touch();bgSync();draw();return;}
+      if(a==="bgfitw"||a==="bgfith"){bgFit(a==="bgfitw"?"w":"h");touch();bgSync();draw();return;}
       if(a==="pdf1"){if(!person){toast("Escolha primeiro o nome que vai no envelope.","error");q("[data-ev-person]").focus();return;}if(dirty) saveTpl(true);envGenDialog(cur,[person]);return;}
       if(a==="pdfn"){if(!people.length){toast("Nenhum dizimista ativo no rol.","error");return;}if(dirty) saveTpl(true);envPickMany(cur);return;}
     });
