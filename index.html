@@ -8596,7 +8596,7 @@ function ctDocHtml(c){
     "<p><b>§ "+(T.cpp?4:3)+"º</b> O atraso no pagamento sujeitará a CONTRATANTE a multa moratória de "+esc(c.lateFine==null?2:c.lateFine)+"% e juros de mora de 1% (um por cento) ao mês, pro rata die, sobre o valor em atraso.</p>"+
     (ctMonths(c.start,end)>12?"<p><b>§ "+(T.cpp?5:4)+"º</b> Os valores serão reajustados a cada 12 (doze) meses, contados da data de início, pela variação acumulada do IPCA/IBGE, vedado reajuste em periodicidade inferior a um ano (Lei nº 10.192/2001).</p>":"");
   h+=C("DAS OBRIGAÇÕES DA CONTRATADA")+"<p>São obrigações da CONTRATADA: (a) executar os serviços com zelo, boa técnica e observância das normas técnicas e de segurança aplicáveis; (b) fornecer e exigir o uso de equipamentos de proteção individual, respondendo integralmente por si e por eventual auxiliar que empregar; (c) responder pelos danos que, por dolo ou culpa, causar à CONTRATANTE ou a terceiros (arts. 186 e 927 do Código Civil); (d) manter seu CNPJ ativo e em dia com o recolhimento do DAS-MEI, apresentando comprovantes quando solicitado; (e) emitir a NFS-e correspondente a cada pagamento; (f) não subcontratar o objeto sem autorização escrita da CONTRATANTE; (g) zelar pelo patrimônio, pelo ambiente e pelas atividades religiosas da CONTRATANTE durante a execução.</p>"+(T.x?"<p><b>Parágrafo único.</b> "+esc(T.x)+"</p>":"");
-  h+=C("DAS OBRIGAÇÕES DA CONTRATANTE")+"<p>São obrigações da CONTRATANTE: (a) permitir o acesso da CONTRATADA aos locais de execução; (b) prestar as informações necessárias; (c) efetuar os pagamentos nos prazos ajustados; (d) designar "+(c.fiscal?"<b>"+esc(c.fiscal)+"</b>":"um responsável")+" para acompanhar, atestar e receber os serviços.</p>";
+  h+=C("DAS OBRIGAÇÕES DA CONTRATANTE")+"<p>São obrigações da CONTRATANTE: (a) permitir o acesso da CONTRATADA aos locais de execução; (b) prestar as informações necessárias; (c) efetuar os pagamentos nos prazos ajustados; (d) designar "+(c.fiscal?"<b>"+esc(c.fiscal)+"</b>"+(cpfOk(c.fiscalCpf)?", CPF "+esc(fmtCpf(c.fiscalCpf))+",":""):"um responsável")+" para acompanhar, atestar e receber os serviços.</p>";
   h+=C("DA AUTONOMIA E DA INEXISTÊNCIA DE VÍNCULO EMPREGATÍCIO")+"<p>A CONTRATADA executará os serviços com autonomia técnica e organizacional, por meios próprios, sem subordinação jurídica, sem exclusividade e sem controle de jornada, podendo prestar serviços a terceiros. O presente contrato não gera vínculo empregatício entre a CONTRATANTE e a CONTRATADA, seu titular ou eventual auxiliar (art. 442-B da CLT), nem caracteriza cessão de mão de obra.</p>";
   h+=C("DA GARANTIA")+"<p>A CONTRATADA garante os serviços executados pelo prazo de "+esc(c.warranty==null?90:c.warranty)+" dias contados da sua conclusão, obrigando-se a refazer, sem ônus, o que apresentar defeito decorrente da execução, sem prejuízo das garantias legais.</p>";
   h+=C("DA RESCISÃO")+"<p><b>§ 1º</b> Qualquer das partes poderá rescindir este contrato, sem justa causa, mediante aviso prévio escrito de "+esc(c.notice==null?30:c.notice)+" dias (art. 599 do Código Civil), sendo devidos apenas os serviços efetivamente prestados até a data do término.</p><p><b>§ 2º</b> O descumprimento de qualquer cláusula, não sanado em até 5 (cinco) dias após notificação, autoriza a rescisão imediata pela parte inocente, com aplicação de multa compensatória de "+esc(c.penalty==null?10:c.penalty)+"% sobre o valor remanescente do contrato, limitada ao valor da obrigação principal (art. 412 do Código Civil), sem prejuízo de perdas e danos comprovados.</p><p><b>§ 3º</b> O contrato poderá ainda ser rescindido de pleno direito em caso de baixa, inaptidão ou suspensão do CNPJ da CONTRATADA, ou de caso fortuito ou força maior que impeça sua execução (art. 393 do Código Civil).</p>";
@@ -8636,7 +8636,7 @@ function ctIssues(c){
 var CT_CHECKS=[["cnpjAtivo","Conferi o CNPJ do MEI na Receita Federal: situação ATIVA e optante pelo SIMEI."],["ccmei","Conferi no CCMEI/cartão CNPJ que a atividade contratada consta no registro do MEI."],["poderes","O representante da igreja tem poderes para assinar, conforme o Estatuto/ata de eleição."],["govbr","Os dois signatários têm conta gov.br nível prata ou ouro (necessária para assinar)."]];
 /* ---------- formulário ---------- */
 function ctForm(c0,onSaved){
-  var isNew=!c0,D=ctDefaults(),c=c0?clone(c0):{type:"geral",start:todayISO(),termN:12,termU:"meses",valueKind:"mensal",payDay:10,payMethod:"Pix",materials:"contratada",warranty:90,notice:30,penalty:10,lateFine:2,parcelas:1,repName:D.repName||"",repCpf:D.repCpf||"",repRole:D.repRole||"Presidente",forum:D.forum||churchCity(),witnesses:[{},{}],checks:{}};
+  var isNew=!c0,D=ctDefaults(),c=c0?clone(c0):{type:"geral",start:todayISO(),termN:12,termU:"meses",valueKind:"mensal",payDay:10,payMethod:"Pix",materials:"contratada",warranty:90,notice:30,penalty:10,lateFine:2,parcelas:1,repName:D.repName||"",repCpf:D.repCpf||"",repRole:D.repRole||"Presidente",repId:D.repId||"",forum:D.forum||churchCity(),witnesses:[{},{}],checks:{}};
   c.witnesses=c.witnesses&&c.witnesses.length?c.witnesses:[{},{}];
   var F=function(id,lab,val,ph,extra,full){return '<div'+(full?' style="grid-column:1/-1"':"")+'><label class="lbl" for="'+id+'">'+lab+'</label><input class="fld" id="'+id+'" value="'+esc(val==null?"":val)+'"'+(ph?' placeholder="'+esc(ph)+'"':"")+(extra||"")+"></div>";};
   var S=function(id,lab,opts,val,full){return '<div'+(full?' style="grid-column:1/-1"':"")+'><label class="lbl" for="'+id+'">'+lab+'</label><select class="fld" id="'+id+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(o[0])===String(val)?" selected":"")+">"+esc(o[1])+"</option>";}).join("")+"</select></div>";};
@@ -8644,8 +8644,9 @@ function ctForm(c0,onSaved){
   var H=function(t){return '<div style="grid-column:1/-1;font-weight:900;font-size:.95rem;margin-top:.6rem;border-bottom:2px solid #e7e5e4;padding-bottom:.25rem">'+t+"</div>";};
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📝 '+(isNew?"Novo contrato com MEI":"Editar contrato "+esc(c.num||""))+'</div><p class="help" style="margin:0">Contrato de prestação de serviços (arts. 593 a 609 do Código Civil) com Microempreendedor Individual. As cláusulas legais são incluídas automaticamente conforme o tipo de serviço.</p><div class="safe-grid-sm">'+
     H("1. Contratante (igreja)")+'<div style="grid-column:1/-1" class="help">'+esc(state.church.name)+" • CNPJ "+esc(state.church.cnpj||"—")+" • "+esc(state.church.address||"")+"</div>"+
-    F("ct_rn","Representante legal *",c.repName,"Nome completo")+F("ct_rr","Cargo *",c.repRole,"Presidente / Pastor presidente")+F("ct_rc","CPF do representante *",c.repCpf,"000.000.000-00",' inputmode="numeric"')+F("ct_fi","Responsável por acompanhar (fiscal)",c.fiscal,"Ex.: Diácono Fulano")+
-    H("2. Contratada (MEI)")+F("ct_mn","Nome empresarial (razão social) *",c.meiName,"Como no cartão CNPJ","",true)+F("ct_mf","Nome fantasia",c.meiFantasia,"")+F("ct_mc","CNPJ *",c.meiCnpj,"00.000.000/0000-00",' inputmode="numeric"')+
+    ctPickBtn("rep","👥 Buscar o representante na lista de membros")+F("ct_rn","Representante legal *",c.repName,"Nome completo")+F("ct_rr","Cargo *",c.repRole,"Presidente / Pastor presidente")+F("ct_rc","CPF do representante *",c.repCpf,"000.000.000-00",' inputmode="numeric"')+'<div data-ct-hint="rep" style="grid-column:1/-1;display:none"></div>'+
+    ctPickBtn("fis","👥 Buscar o fiscal na lista de membros")+F("ct_fi","Responsável por acompanhar (fiscal)",c.fiscal,"Ex.: Diácono Fulano")+F("ct_fc","CPF do fiscal",c.fiscalCpf,"000.000.000-00",' inputmode="numeric"')+'<div data-ct-hint="fis" style="grid-column:1/-1;display:none"></div>'+
+    H("2. Contratada (MEI)")+F("ct_mn","Nome empresarial (razão social) *",c.meiName,"Como no cartão CNPJ","",true)+F("ct_mf","Nome fantasia",c.meiFantasia,"")+F("ct_mc","CNPJ * (busca automática na Receita)",c.meiCnpj,"00.000.000/0000-00",' inputmode="numeric"')+'<div data-ct-cnpj style="grid-column:1/-1"><p class="help" style="margin:0">Digite o CNPJ: o app busca razão social, endereço, situação e titular nos dados abertos da Receita Federal.</p></div>'+
     F("ct_mt","Titular do MEI *",c.meiTitular,"Nome completo")+F("ct_mcp","CPF do titular *",c.meiCpf,"000.000.000-00",' inputmode="numeric"')+F("ct_ma","Endereço da sede *",c.meiAddress,"Rua, nº, bairro, cidade/UF","",true)+
     F("ct_me","E-mail",c.meiEmail,"")+F("ct_mp","WhatsApp / telefone",c.meiPhone,"(41) 9 0000-0000",' inputmode="tel"')+F("ct_mx","Chave Pix (do CNPJ do MEI)",c.meiPix,"")+F("ct_mb","Banco / agência / conta",c.meiBank,"")+
     '<div style="grid-column:1/-1"><a class="help" href="https://solucoes.receita.fazenda.gov.br/servicos/cnpjreva/cnpj_solicitacao.asp" target="_blank" rel="noopener">🔎 Consultar CNPJ na Receita Federal</a> • <a class="help" href="https://www.gov.br/mei" target="_blank" rel="noopener">Portal do Empreendedor (CCMEI)</a></div>'+
@@ -8667,8 +8668,9 @@ function ctForm(c0,onSaved){
     F("ct_w1n","Testemunha 1 — nome",c.witnesses[0].name)+F("ct_w1c","Testemunha 1 — CPF",c.witnesses[0].cpf,"",' inputmode="numeric"')+F("ct_w2n","Testemunha 2 — nome",c.witnesses[1].name)+F("ct_w2c","Testemunha 2 — CPF",c.witnesses[1].cpf,"",' inputmode="numeric"')+
     '</div><div data-ct-iss></div><div style="display:flex;gap:.45rem;flex-wrap:wrap"><button class="btn-soft" data-ct-prev style="flex:0 0 auto;width:auto">👁 Ver documento</button><button class="btn-main" data-ct-save style="flex:1">Salvar contrato</button></div></div>',function(d){
     d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");var $=function(s){return d.querySelector(s);};
+    var ctPick={rep:c.repId||"",fis:c.fiscalId||""};ctFormExtras(d,ctPick);
     function read(){var o=clone(c);
-      o.repName=$("#ct_rn").value.trim();o.repRole=$("#ct_rr").value.trim();o.repCpf=fmtCpf($("#ct_rc").value.trim());o.fiscal=$("#ct_fi").value.trim();
+      o.repName=$("#ct_rn").value.trim();o.repRole=$("#ct_rr").value.trim();o.repCpf=fmtCpf($("#ct_rc").value.trim());o.fiscal=$("#ct_fi").value.trim();o.fiscalCpf=fmtCpf($("#ct_fc").value.trim());o.repId=ctPick.rep||"";o.fiscalId=ctPick.fis||"";
       o.meiName=$("#ct_mn").value.trim();o.meiFantasia=$("#ct_mf").value.trim();o.meiCnpj=fmtCnpj($("#ct_mc").value.trim());o.meiTitular=$("#ct_mt").value.trim();o.meiCpf=fmtCpf($("#ct_mcp").value.trim());o.meiAddress=$("#ct_ma").value.trim();o.meiEmail=$("#ct_me").value.trim();o.meiPhone=$("#ct_mp").value.trim();o.meiPix=$("#ct_mx").value.trim();o.meiBank=$("#ct_mb").value.trim();
       o.type=$("#ct_ty").value;o.objDesc=$("#ct_od").value.trim().replace(/\.$/,"");o.objPlace=$("#ct_ol").value.trim();o.objScope=$("#ct_os").value.trim().replace(/\.$/,"");o.objSchedule=$("#ct_oh").value.trim();o.materials=$("#ct_mat").value;
       o.start=$("#ct_st").value;o.termN=parseInt($("#ct_tn").value,10)||0;o.termU=$("#ct_tu").value;o.valueKind=$("#ct_vk").value;o.value=r2(parseMoneyIn($("#ct_v").value));o.payDay=parseInt($("#ct_pd").value,10)||10;o.parcelas=Math.max(1,parseInt($("#ct_np").value,10)||1);o.firstPay=$("#ct_fp").value;o.payDays=parseInt($("#ct_pe").value,10)||0;o.payMethod=$("#ct_pm").value;
@@ -8683,7 +8685,7 @@ function ctForm(c0,onSaved){
     $("[data-ct-prev]").addEventListener("click",function(){ctOpenDoc(read());});
     $("[data-ct-save]").addEventListener("click",function(){
       if(!ctGuard()) return;var o=read();if(!o.meiName||!o.objDesc){toast("Preencha ao menos o MEI e a descrição do serviço.","error");return;}
-      var D2=ctDefaults();D2.repName=o.repName;D2.repCpf=o.repCpf;D2.repRole=o.repRole;D2.forum=o.forum;
+      var D2=ctDefaults();D2.repName=o.repName;D2.repCpf=o.repCpf;D2.repRole=o.repRole;D2.forum=o.forum;D2.repId=o.repId;ctRememberCpf(o.repId,o.repCpf);ctRememberCpf(o.fiscalId,o.fiscalCpf);
       var t;if(isNew){t=Object.assign(o,{id:"ct"+Date.now(),status:"rascunho",createdAt:new Date().toISOString(),sigs:{},checks:{}});ctLog(t,"Rascunho criado");contracts().push(t);}
       else{t=ctById(c.id);Object.assign(t,o);ctLog(t,"Rascunho editado");}
       privTouch();d._allowClose=true;d.close();render();toast("Contrato salvo como rascunho.","success");if(onSaved) onSaved(t);
@@ -8710,7 +8712,7 @@ function ctSignPanel(c,done){
   var draw;
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.65rem" data-sp></div>',function(d){
     d.classList.add("dz-dialog");var box=d.querySelector("[data-sp]");
-    draw=function(){c=ctById(c.id)||c;var S=c.sigs||{},L=ctSigners(c),okAll=ctSigOk(c),st=ctStatus(c);
+    draw=function(){c=ctById(c.id)||c;var S=c.sigs||{},L=ctSigners(c),okAll=ctSigOk(c)&&ctGovOk(c),st=ctStatus(c);
       var first=String(c.meiTitular||"").split(" ")[0],wa=onlyDig(c.meiPhone);if(wa&&wa.length<=11) wa="55"+wa;
       var msg="Olá "+first+", tudo bem? Segue o *Contrato de Prestação de Serviços nº "+c.num+"* com a "+state.church.name+".\n\nPara assinar com validade jurídica:\n1️⃣ Baixe o PDF que enviei aqui (já assinado pela igreja).\n2️⃣ Acesse "+GOV_SIGN+" e entre com sua conta gov.br (prata ou ouro).\n3️⃣ Envie o PDF, posicione a assinatura e confirme o código recebido no app gov.br.\n4️⃣ Baixe o arquivo assinado e me devolva por aqui.\n\nObrigado!";
       box.innerHTML='<div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🔏 Assinatura gov.br — Contrato '+esc(c.num||"")+"</div>"+
@@ -8718,21 +8720,25 @@ function ctSignPanel(c,done){
         '<div class="ct-steps"><div><b>1</b> Gere o PDF do contrato <button type="button" class="btn-soft btn-sm" data-sp="doc">📄 Abrir contrato (salvar PDF)</button></div>'+
         '<div><b>2</b> O representante da igreja assina primeiro no <a href="'+GOV_SIGN+'" target="_blank" rel="noopener">Assinador gov.br</a> (conta prata/ouro) e baixa o arquivo assinado.</div>'+
         '<div><b>3</b> Envie o arquivo ao MEI para assinar no mesmo PDF '+(wa?'<a class="btn-soft btn-sm" style="display:inline-block;text-decoration:none" href="https://wa.me/'+wa+"?text="+encodeURIComponent(msg)+'" target="_blank" rel="noopener">💬 Instruções por WhatsApp</a>':"")+'</div>'+
-        '<div><b>4</b> Confira as assinaturas do arquivo final no <a href="'+GOV_VALID+'" target="_blank" rel="noopener">VALIDAR (ITI)</a> e registre abaixo.</div></div>'+
+        '<div><b>4</b> Envie abaixo o PDF final, assinado pelos dois: o app confere as assinaturas gov.br (nome/CPF, certificado do Governo Federal e integridade do arquivo) e registra sozinho. Conferência oficial: <a href="'+GOV_VALID+'" target="_blank" rel="noopener">VALIDAR (ITI)</a>.</div></div>'+
         '<div class="pq-list">'+L.map(function(s){var g=S[s.k];return '<div class="pq-card"><div style="display:flex;gap:.5rem;align-items:center"><div style="flex:1;min-width:0"><b>'+esc(s.role)+(s.opt?" (opcional)":"")+'</b><div class="help" style="margin:0">'+esc(s.name||"")+" • CPF "+esc(fmtCpf(s.cpf||""))+"</div>"+
-          (g&&g.ok?'<div class="help" style="margin:0;color:#15803d">✔ Assinado via gov.br em '+fmtISO(g.date)+(g.level?" • conta "+esc(g.level):"")+" • conferido no VALIDAR"+(g.code?" • "+esc(g.code):"")+"</div>":'<div class="help" style="margin:0;color:#b45309">⏳ Pendente</div>')+"</div>"+
-          (c.status==="assinatura"&&!isReadOnly()?(g&&g.ok?'<button type="button" class="btn-soft btn-sm" data-sp="unsig" data-k="'+s.k+'" style="width:auto">↩</button>':'<button type="button" class="btn-main btn-sm" data-sp="sig" data-k="'+s.k+'" style="width:auto">Registrar</button>'):"")+"</div></div>";}).join("")+"</div>"+
+          (g&&g.ok?'<div class="help" style="margin:0;color:#15803d">✔ Assinado via gov.br em '+fmtISO(g.date)+(g.via==="pdf"?" • conferido pelo app no PDF assinado"+(g.cert?" ("+esc(g.cert)+")":""):(g.level?" • conta "+esc(g.level):"")+" • conferido no VALIDAR"+(g.code?" • "+esc(g.code):""))+"</div>":'<div class="help" style="margin:0;color:#b45309">⏳ Pendente</div>')+"</div>"+
+          "</div></div>";}).join("")+"</div>"+
+        (c.status==="assinatura"&&!isReadOnly()?'<div class="card" style="padding:.7rem .75rem;display:grid;gap:.45rem;border:2px dashed #0f766e"><b>📎 PDF final assinado no gov.br *</b><p class="help" style="margin:0">Obrigatório: sem as assinaturas gov.br da CONTRATANTE e da CONTRATADA no arquivo, o contrato não fica vigente.</p><label class="btn-main" style="text-align:center;cursor:pointer">Escolher o PDF assinado<input type="file" accept="application/pdf,.pdf" data-sp-pdf style="display:none"></label><div data-sp-res>'+ctGovHtml(c)+'</div></div>':"")+
         (c.status==="assinatura"?'<div><label class="lbl" for="sp_url">Link do PDF final assinado (Google Drive, etc.) *</label><input class="fld" id="sp_url" value="'+esc(c.signedUrl||"")+'" placeholder="https://drive.google.com/..."><p class="help" style="margin:.2rem 0 0">Guarde o arquivo assinado numa pasta da igreja e cole aqui o link de acesso.</p></div>'+
-          '<button class="btn-main" data-sp="act"'+(okAll?"":" disabled")+'>'+(okAll?"✅ Ativar contrato (vigente)":"Registre as assinaturas da CONTRATANTE e da CONTRATADA")+"</button>":(c.signedUrl?'<a class="btn-soft" style="text-align:center;text-decoration:none" href="'+esc(safeUrl(c.signedUrl))+'" target="_blank" rel="noopener">📎 Abrir PDF assinado</a>':""));
+          '<button class="btn-main" data-sp="act"'+(okAll?"":" disabled")+'>'+(okAll?"✅ Ativar contrato (vigente)":"Envie o PDF com as assinaturas gov.br da CONTRATANTE e da CONTRATADA")+"</button>":(c.signedUrl?'<a class="btn-soft" style="text-align:center;text-decoration:none" href="'+esc(safeUrl(c.signedUrl))+'" target="_blank" rel="noopener">📎 Abrir PDF assinado</a>':""));
     };
     draw();
+    box.addEventListener("change",function(e){var inp=e.target.closest("[data-sp-pdf]");if(!inp||!inp.files||!inp.files[0]) return;if(!ctGuard()) return;var f=inp.files[0],res=box.querySelector("[data-sp-res]");if(res) res.innerHTML='<p class="help" style="margin:0">⏳ Conferindo as assinaturas do arquivo…</p>';
+      ctGovCheckFile(f,c).then(function(r){c=ctById(c.id)||c;ctGovApply(c,r);privTouch();render();draw();if(done) done();toast(r.ok?"Assinaturas gov.br conferidas.":"O PDF não tem todas as assinaturas gov.br exigidas.",r.ok?"success":"error");})
+        .catch(function(err){if(res) res.innerHTML='<div class="ct-box bad">Não foi possível ler este PDF: '+esc(String(err&&err.message||err))+"</div>";});});
     box.addEventListener("click",function(e){var b=e.target.closest("[data-sp]");if(!b||b.disabled||b.tagName==="DIV") return;var a=b.getAttribute("data-sp"),k=b.getAttribute("data-k");
       if(a==="doc") ctOpenDoc(c);
       if(a==="sig") ctSigForm(c,k,draw);
       if(a==="unsig"){if(!ctGuard()) return;openConfirm("Desfazer o registro desta assinatura?",function(){delete c.sigs[k];ctLog(c,"Registro de assinatura desfeito: "+k);privTouch();draw();render();});}
       if(a==="act"){if(!ctGuard()) return;var u=(d.querySelector("#sp_url")||{}).value||"";u=u.trim();if(!/^https?:\/\/\S+\.\S+/.test(u)){toast("Cole o link do PDF final assinado (começando com https://).","error");return;}
-        if(!ctSigOk(c)){toast("Faltam assinaturas obrigatórias.","error");return;}
-        c.signedUrl=u;c.status="vigente";c.activatedAt=todayISO();ctLog(c,"Contrato ativado: assinaturas gov.br conferidas no VALIDAR");privTouch();render();draw();if(done) done();toast("Contrato "+c.num+" vigente.","success");
+        if(!ctSigOk(c)||!ctGovOk(c)){toast("Faltam as assinaturas gov.br no PDF final (envie o arquivo assinado).","error");return;}
+        c.signedUrl=u;c.status="vigente";c.activatedAt=todayISO();ctLog(c,"Contrato ativado: assinaturas gov.br conferidas no PDF final ("+((c.govCheck||{}).file||"")+")");privTouch();render();draw();if(done) done();toast("Contrato "+c.num+" vigente.","success");
         if(!c.payableId&&typeof payForm==="function") setTimeout(function(){openConfirm("Deseja lançar os pagamentos deste contrato em Contas a pagar?",function(){ctToPayable(c,done);});},400);}
     });
   });
@@ -8750,6 +8756,156 @@ function ctSigForm(c,k,done){
       ctLog(c,"Assinatura gov.br registrada: "+s.role+" ("+s.name+")");privTouch();d._allowClose=true;d.close();render();if(done) done();});
   });
 }
+/* ---------- contratos: busca de CNPJ, membros (representante/fiscal) e conferência gov.br do PDF ---------- */
+function ctPickBtn(k,label){return '<div style="grid-column:1/-1"><button type="button" class="btn-soft btn-sm" data-ct-pick="'+k+'" style="width:auto">'+label+"</button></div>";}
+function ctMemberCargo(u){var f={};try{f=(fichas()||{})[u.id]||{};}catch(e){}
+  if(f.cargoMinisterial) return String(f.cargoMinisterial).trim();
+  var m=(u.functions||[]).filter(function(x){return /^(pastor|evangelista|presb[ií]tero|di[aá]cono|diaconisa|cooperador|mission[aá]ri)/i.test(String(x));})[0];
+  return m?String(m).trim():"";}
+function ctCpfOf(u){if(!u) return "";var dg=onlyDig(u.cpf);if(u.cpf&&!isHashed(u.cpf)&&cpfOk(dg)) return dg;
+  var ok=function(v){var x=onlyDig(v);return cpfOk(x)&&(!u.cpf||cpfMatches(u.cpf,x));};
+  var D=ctDefaults(),mem=(D.cpfs||{})[u.id];if(mem&&ok(mem)) return onlyDig(mem);
+  var f={};try{f=(fichas()||{})[u.id]||{};}catch(e){}if(f.cpf&&ok(f.cpf)) return onlyDig(f.cpf);
+  var pn=plain(u.name),hit="";
+  (state.submissions||[]).some(function(s){if(!s||!s.data) return false;if(s.userId!==u.id&&plain(s.name||"")!==pn&&plain(s.data["Nome completo"]||"")!==pn) return false;
+    return Object.keys(s.data).some(function(k){if(/cpf/i.test(k)&&ok(s.data[k])){hit=onlyDig(s.data[k]);return true;}return false;});});
+  if(hit) return hit;
+  (contracts()||[]).some(function(c){[[c.repId,c.repCpf],[c.fiscalId,c.fiscalCpf]].forEach(function(p){if(!hit&&p[0]===u.id&&ok(p[1])) hit=onlyDig(p[1]);});return !!hit;});
+  return hit;}
+function ctRememberCpf(uid,cpf){if(!uid||!cpfOk(cpf)) return;var u=findUser(uid);if(u&&u.cpf&&!cpfMatches(u.cpf,cpf)) return;var D=ctDefaults();D.cpfs=D.cpfs||{};D.cpfs[uid]=onlyDig(cpf);}
+function ctTitle(s){s=String(s||"").trim();if(!s) return "";return personName(s.toLowerCase()).replace(/\b(?=[ivxlc]+\b)(X{0,3})(IX|IV|V?I{0,3})\b/gi,function(m){return m?m.toUpperCase():m;});}
+function ctFmtPhone(v){var d=onlyDig(v);if(d.length===11) return "("+d.slice(0,2)+") "+d.slice(2,3)+" "+d.slice(3,7)+"-"+d.slice(7);if(d.length===10) return "("+d.slice(0,2)+") "+d.slice(2,6)+"-"+d.slice(6);return String(v||"").trim();}
+function ctAddr(tp,lg,nu,co,ba,ci,uf,cep){tp=String(tp||"").trim();lg=String(lg||"").trim();if(tp&&lg.toUpperCase().indexOf(tp.toUpperCase())!==0) lg=tp+" "+lg;
+  var cp=onlyDig(cep),P=[ctTitle(lg)+(nu&&!/^s\/?n$/i.test(String(nu).trim())?", nº "+String(nu).trim():(nu?", s/nº":""))];
+  if(co&&String(co).trim()) P.push(ctTitle(co));if(ba&&String(ba).trim()) P.push(ctTitle(ba));
+  if(ci) P.push(ctTitle(ci)+(uf?"/"+String(uf).trim().toUpperCase():""));if(cp.length===8) P.push("CEP "+cp.slice(0,5)+"-"+cp.slice(5));
+  return P.filter(Boolean).join(", ");}
+var _ctCnpjCache={};
+function ctCnpjLookup(dg){
+  if(_ctCnpjCache[dg]) return Promise.resolve(_ctCnpjCache[dg]);
+  function get(url){return new Promise(function(ok,no){var ctl=window.AbortController?new AbortController():null,t=setTimeout(function(){try{if(ctl) ctl.abort();}catch(e){}no(new Error("tempo esgotado"));},12000);
+    fetch(url,ctl?{signal:ctl.signal}:{}).then(function(r){clearTimeout(t);if(r.status===404||r.status===400){var e=new Error("CNPJ não encontrado na Receita");e.nf=true;throw e;}if(!r.ok) throw new Error("serviço indisponível ("+r.status+")");return r.json();}).then(ok,function(e){clearTimeout(t);no(e);});});}
+  function jsonp(url){return new Promise(function(ok,no){var cb="__ctcnpj"+Date.now()+Math.floor(Math.random()*1e4),sc=document.createElement("script"),done=false;
+    var end=function(){done=true;try{delete window[cb];}catch(e){window[cb]=undefined;}if(sc.parentNode) sc.parentNode.removeChild(sc);};
+    var t=setTimeout(function(){if(!done){end();no(new Error("tempo esgotado"));}},12000);
+    window[cb]=function(j){clearTimeout(t);end();ok(j);};sc.onerror=function(){clearTimeout(t);end();no(new Error("serviço indisponível"));};sc.src=url+(url.indexOf("?")<0?"?":"&")+"callback="+cb;document.head.appendChild(sc);});}
+  var S=[
+    function(){return get("https://brasilapi.com.br/api/cnpj/v1/"+dg).then(function(j){return {fonte:"BrasilAPI",razao:j.razao_social,fantasia:j.nome_fantasia,situacao:j.descricao_situacao_cadastral,mei:j.opcao_pelo_mei==null?null:!!j.opcao_pelo_mei,natureza:j.natureza_juridica,cnae:j.cnae_fiscal_descricao,
+      endereco:ctAddr(j.descricao_tipo_de_logradouro,j.logradouro,j.numero,j.complemento,j.bairro,j.municipio,j.uf,j.cep),email:j.email,phone:j.ddd_telefone_1,socios:(j.qsa||[]).map(function(q){return q.nome_socio;})};});},
+    function(){return get("https://publica.cnpj.ws/cnpj/"+dg).then(function(j){var e=j.estabelecimento||{};return {fonte:"CNPJ.ws",razao:j.razao_social,fantasia:e.nome_fantasia,situacao:e.situacao_cadastral,mei:j.simples?/^s/i.test(String(j.simples.mei||"")):null,natureza:(j.natureza_juridica||{}).descricao,cnae:(e.atividade_principal||{}).descricao,
+      endereco:ctAddr(e.tipo_logradouro,e.logradouro,e.numero,e.complemento,e.bairro,(e.cidade||{}).nome,(e.estado||{}).sigla,e.cep),email:e.email,phone:(e.ddd1||"")+(e.telefone1||""),socios:(j.socios||[]).map(function(q){return q.nome;})};});},
+    function(){return jsonp("https://receitaws.com.br/v1/cnpj/"+dg).then(function(j){if(!j||j.status==="ERROR"){var e=new Error((j&&j.message)||"CNPJ não encontrado na Receita");if(/inv[aá]lido|n[aã]o encontrado/i.test(e.message)) e.nf=true;throw e;}
+      return {fonte:"ReceitaWS",razao:j.nome,fantasia:j.fantasia,situacao:j.situacao,mei:j.simei?!!j.simei.optante:null,natureza:j.natureza_juridica,cnae:((j.atividade_principal||[])[0]||{}).text,endereco:ctAddr("",j.logradouro,j.numero,j.complemento,j.bairro,j.municipio,j.uf,j.cep),email:j.email,phone:String(j.telefone||"").split("/")[0],socios:(j.qsa||[]).map(function(q){return q.nome;})};});}
+  ];
+  return new Promise(function(ok,no){var i=0,errs=[];(function next(){if(i>=S.length){var nf=errs.filter(function(e){return e.nf;})[0];no(nf||errs[errs.length-1]||new Error("sem resposta"));return;}
+    S[i++]().then(function(r){if(!r||!r.razao) throw new Error("resposta vazia");
+      var m=String(r.razao).trim().match(/^(.*?)[\s.\-]*(\d{11})$/);r.titular="";r.titularCpf="";
+      if(m&&cpfOk(m[2])){r.titular=personName(m[1].toLowerCase());r.titularCpf=m[2];}
+      else if(r.mei||/individual/i.test(String(r.natureza||""))) r.titular=personName(String(r.razao).replace(/[\d.\-\/\s]+$/,"").toLowerCase());
+      else if(r.socios&&r.socios[0]) r.titular=personName(String(r.socios[0]).toLowerCase());
+      _ctCnpjCache[dg]=r;ok(r);},function(e){errs.push(e);next();});})();});
+}
+function ctFormExtras(d,pick){
+  var $=function(s){return d.querySelector(s);},F={rep:{n:"#ct_rn",c:"#ct_rc"},fis:{n:"#ct_fi",c:"#ct_fc"}};
+  function hint(k,html,kind){var h=d.querySelector('[data-ct-hint="'+k+'"]');if(!h) return;h.style.display=html?"":"none";h.innerHTML=html?'<div class="ct-box '+(kind||"")+'" style="margin:0">'+html+"</div>":"";}
+  function cpfCheck(k){var u=pick[k]&&findUser(pick[k]);if(!u){hint(k,"");return;}var dg=onlyDig($(F[k].c).value),nm="<b>"+esc(personName(u.name))+"</b>";
+    if(!dg){hint(k,"👤 "+nm+" (lista de membros). O CPF fica protegido no cadastro: digite-o aqui uma vez — o app confere com o cadastro e lembra nos próximos contratos.","warn");return;}
+    if(dg.length<11){hint(k,"👤 "+nm+" — digite os 11 números do CPF.","warn");return;}
+    if(!cpfOk(dg)){hint(k,"✖ CPF inválido (confira os números).","bad");return;}
+    if(u.cpf&&!cpfMatches(u.cpf,dg)){hint(k,"✖ Este CPF não confere com o cadastro de "+nm+".","bad");return;}
+    hint(k,"✔ "+nm+" — dados puxados da lista de membros"+(u.cpf?"; CPF confere com o cadastro.":"."),"ok");}
+  d.querySelectorAll("[data-ct-pick]").forEach(function(b){b.addEventListener("click",function(){var k=b.getAttribute("data-ct-pick");
+    memberPick(k==="rep"?"👥 Representante legal da igreja":"👥 Responsável por acompanhar (fiscal)",function(id){var u=findUser(id);if(!u) return;pick[k]=id;var nm=personName(u.name),cg=ctMemberCargo(u);
+      if(k==="rep"){$("#ct_rn").value=nm;if(cg&&!$("#ct_rr").value.trim()) $("#ct_rr").value=cg;}else $("#ct_fi").value=(cg?cg+" ":"")+nm;
+      $(F[k].c).value=fmtCpf(ctCpfOf(u)||"");cpfCheck(k);if(!$(F[k].c).value){try{$(F[k].c).focus();}catch(e){}}
+      d.dispatchEvent(new Event("input"));});});});
+  ["rep","fis"].forEach(function(k){$(F[k].n).addEventListener("input",function(){if(pick[k]){pick[k]="";hint(k,"");}});$(F[k].c).addEventListener("input",function(){cpfCheck(k);});cpfCheck(k);});
+  var cn=$("#ct_mc"),box=$("[data-ct-cnpj]"),last="";
+  function look(force){var dg=onlyDig(cn.value);if(dg.length!==14) return;
+    if(!cnpjOk(dg)){box.innerHTML='<div class="ct-box bad" style="margin:0">✖ CNPJ inválido (confira os números).</div>';return;}
+    if(dg===last&&!force) return;last=dg;
+    box.innerHTML='<p class="help" style="margin:0">⏳ Buscando o CNPJ '+esc(fmtCnpj(dg))+" na Receita Federal…</p>";
+    ctCnpjLookup(dg).then(function(r){if(onlyDig(cn.value)!==dg) return;cn.value=fmtCnpj(dg);
+      var set=function(id,v,onlyEmpty){v=String(v==null?"":v).trim();if(!v) return;var el=$(id);if(onlyEmpty&&el.value.trim()) return;el.value=v;};
+      set("#ct_mn",r.razao);set("#ct_mf",r.fantasia?ctTitle(r.fantasia):"");set("#ct_ma",r.endereco);set("#ct_mt",r.titular);if(r.titularCpf) set("#ct_mcp",fmtCpf(r.titularCpf));
+      set("#ct_me",String(r.email||"").toLowerCase(),true);set("#ct_mp",ctFmtPhone(r.phone),true);
+      var sit=String(r.situacao||"").toUpperCase(),W=[];
+      if(sit&&sit!=="ATIVA") W.push("Situação cadastral <b>"+esc(sit)+"</b>: não contrate CNPJ que não esteja ATIVO.");
+      if(r.mei===false) W.push("Este CNPJ <b>não é optante pelo MEI/SIMEI</b>. Este modelo de contrato é para MEI.");
+      if(!r.titularCpf) W.push("O CPF do titular não veio da Receita: confira e digite no campo “CPF do titular”.");
+      box.innerHTML='<div class="ct-box '+(W.length?"warn":"ok")+'" style="margin:0">✔ Dados da Receita Federal preenchidos: <b>'+esc(r.razao)+"</b>"+(sit?" • Situação: <b>"+esc(sit)+"</b>":"")+" • MEI: <b>"+(r.mei===true?"sim":r.mei===false?"não":"não informado")+"</b>"+(r.cnae?"<br>Atividade principal: "+esc(r.cnae):"")+
+        (W.length?"<ul>"+W.map(function(x){return "<li>"+x+"</li>";}).join("")+"</ul>":"")+'<div class="help" style="margin:.25rem 0 0">Fonte: dados abertos da Receita ('+esc(r.fonte)+"). Confira antes de assinar.</div></div>";
+      d.dispatchEvent(new Event("input"));})
+    .catch(function(e){if(onlyDig(cn.value)!==dg) return;last="";box.innerHTML='<div class="ct-box '+(e&&e.nf?"bad":"warn")+'" style="margin:0">'+(e&&e.nf?"✖ CNPJ não encontrado na Receita Federal.":"Não foi possível buscar agora ("+esc(String(e&&e.message||e))+"). Preencha à mão ou consulte no link da Receita abaixo.")+' <button type="button" class="btn-soft btn-sm" data-ct-cnpj-retry style="width:auto">🔄 Tentar de novo</button></div>';});}
+  cn.addEventListener("input",function(){look(false);});cn.addEventListener("change",function(){look(false);});
+  box.addEventListener("click",function(e){if(e.target.closest("[data-ct-cnpj-retry]")) look(true);});
+}
+/* ---- conferência das assinaturas gov.br dentro do PDF (PAdES: /ByteRange + PKCS#7) ---- */
+function ctDerWalk(u8,pos,end,cb,depth){
+  while(pos<end){var start=pos,tag=u8[pos++];if(pos>=end) break;if((tag&0x1f)===0x1f){while(pos<end&&(u8[pos++]&0x80));}
+    var lb=u8[pos++],len,indef=false;if(lb===0x80){indef=true;len=0;}else if(lb&0x80){var nb=lb&0x7f;if(nb>4) return end;len=0;for(var i=0;i<nb;i++) len=len*256+u8[pos++];}else len=lb;
+    if(tag===0&&lb===0) return pos;
+    var cons=!!(tag&0x20),ve=indef?end:pos+len;if(ve>end) ve=end;
+    var node={tag:tag,s:pos,e:ve,kids:null};
+    if(cons&&depth<40){node.kids=[];var sub=[];var after=ctDerWalk(u8,pos,ve,function(n){sub.push(n);},depth+1);node.kids=sub;if(indef){ve=after;node.e=after;}}
+    cb(node);pos=indef?ve:pos+len;if(pos<=start) return end;}
+  return pos;}
+function ctOid(u8,s,e){var o=[],v=0;for(var i=s;i<e;i++){v=v*128+(u8[i]&0x7f);if(!(u8[i]&0x80)){if(!o.length){o.push(v<80?Math.floor(v/40):2);o.push(v<80?v%40:v-80);}else o.push(v);v=0;}}return o.join(".");}
+function ctDerStr(u8,n){var b=u8.subarray(n.s,n.e);try{if(n.tag===0x1e){var t="";for(var i=0;i+1<b.length;i+=2) t+=String.fromCharCode(b[i]*256+b[i+1]);return t;}return new TextDecoder(n.tag===0x0c?"utf-8":"latin1").decode(b);}catch(e){return "";}}
+function ctSigInfo(der){
+  var cns=[],strs=[],digest=null,time="";
+  function visit(n){if(n.kids){var k=n.kids;
+      if(n.tag===0x30&&k.length===2&&k[0].tag===0x06){var oid=ctOid(der,k[0].s,k[0].e),v=k[1];
+        if([0x0c,0x13,0x14,0x16,0x1e].indexOf(v.tag)>=0){var sv=ctDerStr(der,v);if(oid==="2.5.4.3") cns.push(sv);strs.push(sv);}
+        if(oid==="1.2.840.113549.1.9.4"&&v.kids&&v.kids[0]&&v.kids[0].tag===0x04) digest=der.slice(v.kids[0].s,v.kids[0].e);
+        if(oid==="1.2.840.113549.1.9.5"&&v.kids&&v.kids[0]){var ts=ctDerStr(der,v.kids[0]),m=ts.match(v.kids[0].tag===0x17?/^(\d{2})(\d{2})(\d{2})/:/^(\d{4})(\d{2})(\d{2})/);if(m){var y=m[1].length===2?(+m[1]<50?"20":"19")+m[1]:m[1];time=y+"-"+m[2]+"-"+m[3];}}}
+      k.forEach(visit);}
+    else if([0x0c,0x13,0x16].indexOf(n.tag)>=0) strs.push(ctDerStr(der,n));}
+  var roots=[];ctDerWalk(der,0,der.length,function(n){roots.push(n);},0);roots.forEach(visit);
+  var all=strs.join(" | "),isCa=function(s){return /(^|\s)AC\s|autoridade|certificadora|raiz|\bCA\b|root/i.test(s);};
+  var people=cns.filter(function(s){return s&&!isCa(s);});
+  return {people:people,gov:/governo federal do brasil|gov-?br/i.test(all),icp:/icp-?brasil/i.test(all),digest:digest,time:time};}
+function ctNormName(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z ]/g," ").replace(/\s+/g," ").trim();}
+function ctNameMatch(cert,name,cpf){var cd=onlyDig(cert),pd=onlyDig(cpf);if(pd.length===11&&cd.indexOf(pd)>=0) return true;
+  var a=ctNormName(String(cert).split(":")[0]),b=ctNormName(name);if(!a||!b) return false;if(a===b) return true;
+  var ta=a.split(" "),tb=b.split(" ").filter(function(t){return t.length>2;});if(!tb.length) return false;
+  if(tb.every(function(t){return ta.indexOf(t)>=0;})) return true;
+  var ba=b.split(" ");return ta[0]===ba[0]&&ta[ta.length-1]===ba[ba.length-1]&&ta.length>1&&ba.length>1;}
+function ctHex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");}
+function ctGovCheckFile(file,c){
+  return file.arrayBuffer().then(function(buf){
+    var u8=new Uint8Array(buf),n=u8.length;if(n>60*1024*1024) throw new Error("arquivo grande demais");
+    var str=new TextDecoder("latin1").decode(u8);if(str.slice(0,1024).indexOf("%PDF")<0) throw new Error("o arquivo não é um PDF");
+    var re=/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g,m,seen={},raw=[];
+    while((m=re.exec(str))){var a=+m[1],b=+m[2],c2=+m[3],d2=+m[4],key=[a,b,c2,d2].join(",");if(seen[key]||a!==0||b<=0||c2<b||c2+d2>n) continue;seen[key]=1;
+      var hex=str.slice(b,c2).replace(/[^0-9a-fA-F]/g,"");if(hex.length<200) continue;var der=new Uint8Array(hex.length>>1);for(var i=0;i<der.length;i++) der[i]=parseInt(hex.substr(i*2,2),16);
+      var md=str.slice(Math.max(0,m.index-3000),m.index+3000).match(/\/M\s*\(D:(\d{4})(\d{2})(\d{2})/);
+      raw.push({br:[a,b,c2,d2],der:der,pdfDate:md?md[1]+"-"+md[2]+"-"+md[3]:""});}
+    var whole=crypto.subtle.digest("SHA-256",buf);
+    return Promise.all(raw.map(function(s){var inf=ctSigInfo(s.der),alg={20:"SHA-1",32:"SHA-256",48:"SHA-384",64:"SHA-512"}[inf.digest?inf.digest.length:0];
+      var out={cert:inf.people[0]||"",people:inf.people,gov:inf.gov,icp:inf.icp,date:inf.time||s.pdfDate||"",covers:s.br[2]+s.br[3]===n,digestOk:null};
+      if(!alg) return out;var part=new Uint8Array(s.br[1]+s.br[3]);part.set(u8.subarray(0,s.br[1]),0);part.set(u8.subarray(s.br[2],s.br[2]+s.br[3]),s.br[1]);
+      return crypto.subtle.digest(alg,part).then(function(h){out.digestOk=ctHex(h)===ctHex(inf.digest);return out;});}))
+    .then(function(sigs){return whole.then(function(wh){
+      var match={},parties=ctSigners(c);
+      parties.forEach(function(p){sigs.forEach(function(s,i){if(match[p.k]!=null) return;if((s.gov||s.icp)&&s.digestOk!==false&&s.people.some(function(cn){return ctNameMatch(cn,p.name,p.cpf);})) match[p.k]=i;});});
+      return {file:file.name,size:n,sha256:ctHex(wh),at:new Date().toISOString(),sigs:sigs.map(function(s){return {cert:String(s.cert||"").split(":")[0].trim(),gov:s.gov,icp:s.icp,date:s.date,digestOk:s.digestOk};}),match:match,
+        intact:sigs.length?sigs.some(function(s){return s.covers;}):false,ok:match.contratante!=null&&match.contratada!=null};});});
+  });
+}
+function ctGovApply(c,r){c.govCheck=r;c.sigs=c.sigs||{};
+  Object.keys(c.sigs).forEach(function(k){if(c.sigs[k]&&c.sigs[k].via==="pdf"&&r.match[k]==null) delete c.sigs[k];});
+  ctSigners(c).forEach(function(p){var i=r.match[p.k];if(i==null) return;var s=r.sigs[i];c.sigs[p.k]={ok:true,via:"pdf",date:s.date||todayISO(),cert:s.cert,by:(findUser(session&&session.userId)||{}).name||(session&&session.role)||"",at:r.at};});
+  ctLog(c,"PDF assinado conferido ("+r.file+"): "+r.sigs.length+" assinatura(s); "+(r.ok?"CONTRATANTE e CONTRATADA conferem":"faltam assinaturas exigidas"));}
+function ctGovOk(c){return !!(c.govCheck&&c.govCheck.ok&&c.govCheck.match&&c.govCheck.match.contratante!=null&&c.govCheck.match.contratada!=null);}
+function ctGovHtml(c){var r=c.govCheck;if(!r) return "";var P=ctSigners(c);
+  var L=r.sigs.map(function(s,i){var who=P.filter(function(p){return r.match[p.k]===i;}).map(function(p){return p.role;}).join(", ");
+    var good=(s.gov||s.icp)&&s.digestOk!==false;
+    return "<li>"+(good?"✔":"✖")+" <b>"+esc(s.cert||"(nome não identificado)")+"</b>"+(s.date?" — "+fmtISO(s.date):"")+" • "+(s.gov?"gov.br":s.icp?"ICP-Brasil":"<b>não é gov.br</b>")+(s.digestOk===false?" • <b>arquivo alterado depois da assinatura</b>":"")+(who?" → "+esc(who):good?" → <i>não corresponde a nenhuma parte</i>":"")+"</li>";}).join("");
+  var miss=P.filter(function(p){return !p.opt&&r.match[p.k]==null;}).map(function(p){return "<li>Falta a assinatura gov.br de <b>"+esc(p.role)+"</b>: "+esc(p.name||"")+" (CPF "+esc(fmtCpf(p.cpf||""))+")</li>";}).join("");
+  return '<div class="ct-box '+(r.ok?"ok":"bad")+'" style="margin:0"><b>'+(r.ok?"✔ PDF conferido: assinaturas gov.br válidas das duas partes.":r.sigs.length?"✖ O PDF não tem todas as assinaturas exigidas.":"✖ Este PDF não tem nenhuma assinatura digital. Assine no gov.br e envie o arquivo baixado de lá.")+"</b>"+
+    (L?"<ul>"+L+"</ul>":"")+(miss?"<ul>"+miss+"</ul>":"")+(r.ok&&!r.intact?'<div class="help" style="margin:.2rem 0 0">Obs.: o arquivo recebeu acréscimos depois da última assinatura; confira no VALIDAR.</div>':"")+
+    '<div class="help" style="margin:.25rem 0 0">'+esc(r.file)+" • SHA-256 "+esc(String(r.sha256).slice(0,16))+"…</div></div>";}
 /* ---------- aditivo, rescisão, contas a pagar ---------- */
 function ctTermDoc(c,title,body){return '<style>.ct{font-family:Georgia,serif;font-size:11.5pt;line-height:1.55;text-align:justify}.ct-sig{display:grid;grid-template-columns:1fr 1fr;gap:2em;margin-top:2.6em;font-size:10pt;text-align:center}.ct-sig div{border-top:1px solid #333;padding-top:.3em}</style><div class="ct"><h2 style="text-align:center;font-size:13pt">'+esc(title)+"</h2><p>Pelo presente instrumento, <b>"+esc(state.church.name)+"</b>, CNPJ "+esc(state.church.cnpj||"")+", representada por "+esc(c.repName||"")+" ("+esc(c.repRole||"")+"), CPF "+esc(fmtCpf(c.repCpf||""))+", CONTRATANTE, e <b>"+esc(c.meiName||"")+"</b>, MEI, CNPJ "+esc(fmtCnpj(c.meiCnpj||""))+", representada por seu titular "+esc(c.meiTitular||"")+", CPF "+esc(fmtCpf(c.meiCpf||""))+", CONTRATADA, partes no Contrato de Prestação de Serviços nº "+esc(c.num||"")+", firmado em "+fmtISO(c.signDate||c.start)+", ajustam o seguinte:</p>"+body+"<p>As partes assinam eletronicamente por meio da assinatura avançada gov.br (MP nº 2.200-2/2001, art. 10, § 2º; Lei nº 14.063/2020), verificável em "+GOV_VALID+".</p><p style=\"text-align:right\">"+esc(churchCity())+", "+esc(dateLong(todayISO()))+'.</p><div class="ct-sig"><div><b>CONTRATANTE</b><br>'+esc(c.repName||"")+'</div><div><b>CONTRATADA</b><br>'+esc(c.meiTitular||"")+"</div></div></div>";}
 function ctAditivo(c,done){
@@ -8830,7 +8986,7 @@ A.contracts=function(){
       if(a==="edit") ctForm(c,draw);
       if(a==="send") ctSendToSign(c,function(){V.tab="and";draw();});
       if(a==="sign") ctSignPanel(c,draw);
-      if(a==="back"){if(!ctGuard()) return;openConfirm("Voltar o contrato a rascunho para corrigir? Os registros de assinatura serão apagados, e o PDF deverá ser assinado de novo.",function(){c.status="rascunho";c.sigs={};c.signedUrl="";ctLog(c,"Voltou a rascunho");privTouch();render();draw();});}
+      if(a==="back"){if(!ctGuard()) return;openConfirm("Voltar o contrato a rascunho para corrigir? Os registros de assinatura serão apagados, e o PDF deverá ser assinado de novo.",function(){c.status="rascunho";c.sigs={};c.signedUrl="";delete c.govCheck;ctLog(c,"Voltou a rascunho");privTouch();render();draw();});}
       if(a==="del"){if(!ctGuard()) return;openConfirm("Excluir este rascunho?",function(){priv().contracts=contracts().filter(function(x){return x!==c;});privTouch();render();draw();});}
       if(a==="pay") ctToPayable(c,draw);
       if(a==="adit") ctAditivo(c,draw);
@@ -15981,7 +16137,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.87";var APP_BUILD=1797196000000;
+var APP_VERSION="10.88";var APP_BUILD=1797197000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
