@@ -3780,9 +3780,13 @@ A.ebdClassSave=function(){ebdCollectClasses();ebdTidyTeachers();privTouch();rend
 A.ebdClassDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta classe? Os alunos dela ficam “Sem classe”.",function(){ebdCollectClasses();var P=priv();P.ebdClasses=P.ebdClasses.filter(function(c){return c.id!==id;});P.ebdEnroll.forEach(function(e){if(e.classId===id) e.classId="";});privTouch();render();});};
 
 /* ---------- aba: Tesouraria - Dizimistas ---------- */
+/* v10.84: dizimistas sempre na mesma ordem alfabética da lista de membros (pelo nome atual do membro ligado) */
+function tiName(t){var u=t&&t.userId?findUser(t.userId):null;return String((u&&u.name)||(t&&t.name)||"");}
+function tiAlpha(a,b){return tiName(a).localeCompare(tiName(b),"pt-BR",{sensitivity:"base"})||String(a&&a.envelope||"").localeCompare(String(b&&b.envelope||""),"pt-BR",{numeric:true});}
+function tiSorted(L){return (L||[]).slice().sort(tiAlpha);}
 function tabTithers(){
   var P=priv(),q=String(ui.tiQ||"").toLowerCase();
-  var list=P.tithers.filter(function(t){return !q||(t.name+" "+(t.envelope||"")).toLowerCase().indexOf(q)>=0;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
+  var list=P.tithers.filter(function(t){return !q||(t.name+" "+(t.envelope||"")).toLowerCase().indexOf(q)>=0;}).sort(tiAlpha);
   var act=P.tithers.filter(function(t){return t.status!=="Inativo";}).length;
   var rows=list.map(function(t){
     var u=t.userId?findUser(t.userId):null;
@@ -6445,7 +6449,7 @@ function titherQrAction(list){
   });
 }
 A.tiQrOne=function(el){var t=priv().tithers.filter(function(x){return x.id===el.getAttribute("data-id");})[0];titherQrAction([t]);};
-A.tiQrBatch=function(){var L=priv().tithers.filter(function(t){return t.status!=="Inativo";}).sort(function(a,b){return (parseInt(a.envelope,10)||9e9)-(parseInt(b.envelope,10)||9e9)||String(a.name).localeCompare(String(b.name),"pt-BR");});titherQrAction(L);};
+A.tiQrBatch=function(){var L=priv().tithers.filter(function(t){return t.status!=="Inativo";}).sort(tiAlpha);titherQrAction(L);};
 /* ---------- lançamento de contribuição ---------- */
 function openContribForm(t,after){
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">💵 Lançar contribuição</div>'+
@@ -6645,7 +6649,7 @@ A.tiCollect=function(){
   });
 };
 function openCollectManual(){
-  var P=priv(),act=P.tithers.filter(function(t){return t.status!=="Inativo";}),sel=null;
+  var P=priv(),act=tiSorted(P.tithers.filter(function(t){return t.status!=="Inativo";})),sel=null;
   function opts(){return act.map(function(t){return '<option value="'+esc(t.name)+'">Envelope '+esc(t.envelope||"—")+"</option>"+(t.envelope?'<option value="'+esc(t.envelope)+'">'+esc(t.name)+"</option>":"");}).join("")+state.users.filter(function(u){return u.name&&!act.some(function(t){return t.userId===u.id;});}).map(function(u){return '<option value="'+esc(u.name)+'">Membro (não dizimista)</option>';}).join("");}
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✍️ Lançar contribuição</div>'+
     '<div><label class="lbl" for="cm_who">Contribuinte (nome ou nº do envelope)</label><input class="fld" id="cm_who" list="cm_list" placeholder="Digite o nome ou o número do envelope" autocomplete="off"><datalist id="cm_list">'+opts()+'</datalist></div>'+
@@ -6748,7 +6752,7 @@ A.tesExpenseDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excl
 function rptDizimistasMes(ym){
   var L=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),act=priv().tithers.filter(function(t){return t.status!=="Inativo";});
   var rows=act.map(function(t){var mine=L.filter(function(c){return c.titherId===t.id||(t.userId&&c.userId===t.userId);});var dz=mine.filter(isDizimo).reduce(function(s,c){return s+c.value;},0),ot=mine.filter(function(c){return !isDizimo(c);}).reduce(function(s,c){return s+c.value;},0);return {t:t,dz:dz,ot:ot,n:mine.length,last:mine.map(function(c){return c.date;}).sort().pop()||""};})
-    .sort(function(a,b){return (parseInt(a.t.envelope,10)||9e9)-(parseInt(b.t.envelope,10)||9e9)||String(a.t.name).localeCompare(String(b.t.name),"pt-BR");});
+    .sort(function(a,b){return tiAlpha(a.t,b.t);});
   var deu=rows.filter(function(r){return r.dz>0;}),nao=rows.filter(function(r){return !(r.dz>0);});
   var avulsos=L.filter(function(c){return isDizimo(c)&&!c.titherId&&!act.some(function(t){return t.userId&&t.userId===c.userId;});});
   var TD=rows.reduce(function(s,r){return s+r.dz;},0)+avulsos.reduce(function(s,c){return s+c.value;},0),TO=rows.reduce(function(s,r){return s+r.ot;},0);
@@ -6793,7 +6797,7 @@ function infoOfUser(uid){var u=findUser(uid)||{},t=priv().tithers.filter(functio
 A.tesIndiv=function(el){var uid=el.getAttribute("data-uid"),yr=String(new Date().getFullYear());openReport("Extrato individual de contribuições — "+((findUser(uid)||{}).name||""),indivReportHtml(infoOfUser(uid),contribsOfUser(uid),yr),"tesouraria");};
 A.tesReports=function(){
   var ym=todayISO().slice(0,7),y=new Date().getFullYear(),first=ym+"-01";
-  var people=priv().tithers.filter(function(t){return t.status!=="Inativo";}).map(function(t){return {k:"t:"+t.id,l:t.name+(t.envelope?" — env. "+t.envelope:"")};})
+  var people=tiSorted(priv().tithers.filter(function(t){return t.status!=="Inativo";})).map(function(t){return {k:"t:"+t.id,l:t.name+(t.envelope?" — env. "+t.envelope:"")};})
     .concat(contribs().filter(function(c){return !c.titherId&&c.name&&c.name!=="Anônimo";}).map(function(c){return {k:"n:"+c.name,l:c.name+" (avulso)"};}).filter(function(x,i,a){return a.map(function(z){return z.k;}).indexOf(x.k)===i;}));
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📊 Relatórios da Tesouraria</div>'+
     '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>👥 Dizimistas do mês</b><span class="help" style="margin:0">Quem devolveu o dízimo, valores e quem ainda não lançou.</span><input class="fld" type="month" data-tr-ym value="'+ym+'"><button class="btn-main btn-sm" data-tr="diz">Gerar lista</button></div>'+
@@ -10082,7 +10086,7 @@ function rptDizimistas2(ym,tipo){
   var L=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),act=priv().tithers.filter(function(t){if(t.status==="Inativo") return false;var u=t.userId&&findUser(t.userId);return !(u&&u.active===false);});
   var rows=act.map(function(t){var mine=L.filter(function(c){return c.titherId===t.id||(t.userId&&c.userId===t.userId);});var u=t.userId?findUser(t.userId):null;var cg=u?obCargoOf(u):"";
     return {t:t,u:u,cargo:cg,ob:!!cg,dz:mine.filter(isDizimo).reduce(function(s,c){return s+c.value;},0),ot:mine.filter(function(c){return !isDizimo(c);}).reduce(function(s,c){return s+c.value;},0),n:mine.filter(isDizimo).length,last:mine.filter(isDizimo).map(function(c){return c.date;}).sort().pop()||"",pay:mine.filter(isDizimo).map(function(c){return c.pay||"";}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;}).join(", ")};})
-    .sort(function(a,b){return String(a.t.name).localeCompare(String(b.t.name),"pt-BR");});
+    .sort(function(a,b){return tiAlpha(a.t,b.t);});
   var TIT={completo:"Completo",devolveram:"Quem devolveu",nao:"Quem não devolveu"}[tipo];
   function sect(lab,ic,R){var deu=R.filter(function(r){return r.dz>0;}),nao=R.filter(function(r){return !(r.dz>0);}),tot=deu.reduce(function(s,r){return s+r.dz;},0);
     var h='<h2>'+ic+" "+lab+" ("+R.length+" no rol)</h2>";
@@ -10767,7 +10771,7 @@ function dgMonthReport(ym){var inM=contribs().filter(function(c){return String(c
     "<h2>🎁 Ofertas especiais</h2>"+(esp.length?"<table><tr><th>Data</th><th>Quem ofertou</th><th class=n>Valor</th></tr>"+esp.sort(function(a,b){return a.date<b.date?-1:1;}).map(function(c){return "<tr><td>"+fmtISO(c.date).slice(0,5)+"</td><td>"+esc(c.name||"Anônimo")+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")+"<tr><th colspan=2>Total de ofertas especiais</th><th class=n>"+money(sum(esp))+"</th></tr></table>":'<p class=sub>Nenhuma oferta especial no mês.</p>')+
     "<h2>🎯 Campanhas, cantinas e outras entradas</h2>"+(camp.length?"<table><tr><th>Origem</th><th class=n>Valor</th></tr>"+Object.keys(cg).sort().map(function(k){return "<tr><td>"+esc(k)+"</td><td class=n>"+money(cg[k])+"</td></tr>";}).join("")+"<tr><th>Total</th><th class=n>"+money(sum(camp))+"</th></tr></table>":'<p class=sub>Nenhuma entrada de campanha, cantina ou outra no mês.</p>')+FIN_NOTE;
   reportPreview("Relatório financeiro — "+ymLabel(ym),h,"tesouraria");}
-function dgTithers(){return (priv().tithers||[]).filter(function(t){return t.status!=="Inativo";});}
+function dgTithers(){return tiSorted((priv().tithers||[]).filter(function(t){return t.status!=="Inativo";}));}
 function dgList(title,rows,cols,note){reportPreview(title,'<p class=sub>'+rows.length+" pessoa(s)"+(note?" • "+note:"")+"</p><table><tr><th class=n>#</th>"+cols.map(function(c){return "<th>"+c[0]+"</th>";}).join("")+"</tr>"+rows.map(function(r,i){return "<tr><td class=n>"+(i+1)+"</td>"+cols.map(function(c){return "<td>"+esc(c[1](r)||"")+"</td>";}).join("")+"</tr>";}).join("")+"</table>","secretaria");}
 function dgSortName(L,f){return L.sort(function(a,b){return String(f(a)).localeCompare(String(f(b)),"pt-BR",{sensitivity:"base"});});}
 function dgFullMembers(){var U=memSortCat(state.users.filter(function(u){return u.name;})),F=fichas()||{};
@@ -15906,7 +15910,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.83";var APP_BUILD=1797097599550;
+var APP_VERSION="10.84";var APP_BUILD=1797185100000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17358,7 +17362,7 @@ function dzOpen(url){var q=parseTitherQr(url);if(!q){toast("QR do envelope invá
     b.innerHTML="💰 Envelope de contribuição<br><span style='font-weight:500'>Para lançar, leia o <b>QR da sua carteira de membro</b> ou digite seu <b>CPF e senha</b>. Só quem lança entradas da tesouraria tem acesso.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}}catch(e){}
   return r;};})();
 /* escolher de quem gerar as etiquetas */
-A.tiQrPick=function(){if(!canCollect()) return;var L=(priv().tithers||[]).filter(function(t){return t.status!=="Inativo";}).sort(function(a,b){return (parseInt(a.envelope,10)||9e9)-(parseInt(b.envelope,10)||9e9)||String(a.name).localeCompare(String(b.name),"pt-BR");});
+A.tiQrPick=function(){if(!canCollect()) return;var L=(priv().tithers||[]).filter(function(t){return t.status!=="Inativo";}).sort(tiAlpha);
   if(!L.length){toast("Nenhum dizimista ativo no rol. Cadastre os dizimistas primeiro.","error");return;}
   openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🔳 QR dos envelopes</div><p class="help" style="margin:0">Etiquetas de 3 x 3 cm (48 por folha A4) para colar nos envelopes. Quem lança entradas escaneia com a câmera do celular e o app abre o lançamento com o dizimista e a data preenchidos.</p><input class="fld" data-tqp-q placeholder="Procurar pelo nome ou envelope"><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-tqp-all style="width:auto">Marcar todos</button><button type="button" class="btn-soft btn-sm" data-tqp-none style="width:auto">Desmarcar</button></div><div data-tqp-list style="display:grid;gap:.3rem;max-height:45vh;overflow:auto">'+
     L.map(function(t){return '<label class="vp-chip on" data-n="'+esc(plain((t.name||"")+" "+(t.envelope||"")))+'" style="justify-content:flex-start"><input type="checkbox" data-tqp="'+esc(t.id)+'" checked> '+esc(t.envelope?"Env. "+t.envelope+" — ":"")+esc(t.name||"")+"</label>";}).join("")+'</div><button class="btn-main" data-tqp-go>🔳 Gerar etiquetas</button></div>',function(d){
@@ -17917,7 +17921,7 @@ var ENV_FONTS={arial:"Arial, Helvetica, sans-serif",times:"'Times New Roman', Ti
 var ENV_PT=25.4/72;
 function envTpls(){var P=priv();if(!Array.isArray(P.envTpls)) P.envTpls=[];return P.envTpls;}
 function envNewTpl(){return {id:"et"+Date.now(),name:"Envelope de dízimo",w:162,h:229,bg:"",offX:0,offY:0,fields:[{id:"f1",kind:"t",text:"{nome}",x:81,y:150,pt:16,bold:true,align:"center",color:"#000000",font:"arial"},{id:"f2",kind:"t",text:"Envelope nº {envelope}",x:81,y:160,pt:12,bold:false,align:"center",color:"#000000",font:"arial"}]};}
-function envPeople(){return (priv().tithers||[]).filter(function(t){return t.status!=="Inativo";}).sort(function(a,b){return (parseInt(a.envelope,10)||9e9)-(parseInt(b.envelope,10)||9e9)||String(a.name).localeCompare(String(b.name),"pt-BR");});}
+function envPeople(){return (priv().tithers||[]).filter(function(t){return t.status!=="Inativo";}).sort(tiAlpha);}
 function envSample(){return {id:"",name:"Nome do Membro",envelope:"000",phone:"(00) 00000-0000"};}
 function envFill(text,t){var d=new Date(),ph="";try{ph=t.id?personPhone(t.userId,t.id,t.name)||t.phone||"":t.phone||"";}catch(e){ph=t.phone||"";}
   return String(text||"").replace(/\{nome\}/gi,t.name||"").replace(/\{envelope\}/gi,t.envelope||"").replace(/\{telefone\}/gi,ph).replace(/\{m[eê]s\}/gi,MESES_F[d.getMonth()]).replace(/\{ano\}/gi,String(d.getFullYear())).replace(/\{data\}/gi,fmtISO(todayISO()));}
@@ -18298,7 +18302,7 @@ function listsAutoTidy(){try{
     var UB={};(state.users||[]).forEach(function(u){if(u&&u.id) UB[u.id]=u;});
     (P.tithers||[]).forEach(function(t){if(!t) return;if(t.userId&&UB[t.userId]&&UB[t.userId].name) t.name=UB[t.userId].name;else if(t.name){var n=personName(t.name);if(n!==t.name) t.name=n;}});
     (P.ebdEnroll||[]).forEach(function(e){if(!e) return;if(e.userId&&UB[e.userId]&&UB[e.userId].name) e.name=UB[e.userId].name;else if(e.name){var n=personName(e.name);if(n!==e.name) e.name=n;}});
-    if(Array.isArray(P.tithers)) P.tithers.sort(lsCmp);
+    if(Array.isArray(P.tithers)) P.tithers.sort(typeof tiAlpha==="function"?tiAlpha:lsCmp);
     if(Array.isArray(P.ebdEnroll)) P.ebdEnroll.sort(lsCmp);
     if(Array.isArray(P.tithers)){var m=envNum(P.envMax);P.tithers.forEach(function(t){m=Math.max(m,envNum(t.envelope));});if(m&&m!==envNum(P.envMax)) P.envMax=m;}
   }
