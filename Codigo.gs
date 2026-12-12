@@ -1027,7 +1027,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.76';
+const CODIGO_VERSAO = '10.78';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1608,7 +1608,100 @@ function dossieResumo(cred) {
   return { ok: true, dz: out };
 }
 
-function apiFns_() { return { dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+/* ===================== v10.78 — LIVRO CAIXA NO DRIVE =====================
+   ADALEX_DIGITAL_DADOS / LIVRO_CAIXA / <AAAA> / <AAAA-MM - Mês> /
+       Livro Caixa - <Mês de AAAA>.pdf   (todas as entradas e saídas do mês, com saldo e links)
+       Entradas (créditos) / Saídas (débitos) / Recibos / Notas fiscais / Substituídos / Cancelados
+   Cada lançamento gera o seu comprovante em PDF. Nada é apagado: um comprovante refeito
+   (lançamento editado) vai para "Substituídos"; lançamento excluído no app vai para "Cancelados".
+   Índice: adalex_livro_caixa.json (só o servidor lê). Mesma senha que salva os dados da tesouraria. */
+const ARQ_LIVRO_CAIXA = 'adalex_livro_caixa.json';
+const LC_SUBS_ = { 'Entradas (créditos)': 1, 'Saídas (débitos)': 1, 'Recibos': 1, 'Notas fiscais': 1 };
+const LC_MESES_ = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+function lcLer_() { try { const o = lerJson_(ARQ_LIVRO_CAIXA); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (err) { return {}; } }
+function lcGravar_(o) { gravarTxt_(ARQ_LIVRO_CAIXA, JSON.stringify(o)); }
+function lcYm_(ym) { ym = String(ym || ''); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error('Mês inválido.'); return ym; }
+function lcMesNome_(ym) { return LC_MESES_[Number(ym.slice(5, 7)) - 1] + ' de ' + ym.slice(0, 4); }
+function lcMesPasta_(ym) {
+  const raiz = pastaUnica_(pasta_(), 'LIVRO_CAIXA');
+  const ano = pastaUnica_(raiz, ym.slice(0, 4));
+  return pastaUnica_(ano, ym + ' - ' + LC_MESES_[Number(ym.slice(5, 7)) - 1]);
+}
+function lcArq_(id) { if (!id) return null; try { const f = DriveApp.getFileById(id); return f.isTrashed() ? null : f; } catch (err) { return null; } }
+function lcAuth_(cred) { const st = lerJson_(ARQ_DADOS); return autorizado_(st, cred); }
+
+/* guarda o comprovante (PDF/imagem) de um lançamento; chave = "in:<id>", "out:<id>", "rec:<id>" ou "nota:<id>" */
+function livroCaixaArquivar(cred, o) {
+  if (!lcAuth_(cred)) return { ok: false, msg: '❌ Senha incorreta ou sem permissão para o livro caixa.' };
+  o = o || {};
+  const ym = lcYm_(o.ym), sub = LC_SUBS_[o.pasta] ? o.pasta : 'Entradas (créditos)';
+  const chave = String(o.chave || '').replace(/[^\w:.-]/g, '').slice(0, 80);
+  if (!/^(in|out|rec|nota):/.test(chave)) return { ok: false, msg: 'Lançamento inválido.' };
+  const b64 = dzBase64_(o.b64);
+  if (!b64 || b64.length > 14000000) return { ok: false, msg: 'Arquivo inválido ou grande demais.' };
+  const mime = /^(application\/pdf|image\/(jpeg|png|webp))$/.test(String(o.mime || '')) ? o.mime : 'application/pdf';
+  const ext = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[mime];
+  let nome = dzLimpa_(String(o.nome || 'Comprovante').replace(/\.(pdf|jpe?g|png|webp)$/i, '')) || 'Comprovante';
+  nome += ext;
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const idx = lcLer_(), e = idx[chave], h = String(o.h || '');
+    const velho = e ? lcArq_(e.f) : null;
+    if (velho && e.h === h && e.ym === ym) return { ok: true, id: e.f, mesmo: true };
+    const mes = lcMesPasta_(ym);
+    const nf = pastaUnica_(mes, sub).createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, nome));
+    if (velho) {
+      try { velho.setName('Substituído em ' + dzAgora_() + ' - ' + velho.getName()); velho.moveTo(pastaUnica_(lcMesPasta_(e.ym || ym), 'Substituídos')); } catch (err) {}
+    }
+    idx[chave] = { f: nf.getId(), h: h, ym: ym, p: sub, at: new Date().toISOString() };
+    lcGravar_(idx);
+    return { ok: true, id: nf.getId(), url: nf.getUrl() };
+  } finally { lock.releaseLock(); }
+}
+
+/* monta (ou refaz) o PDF do livro caixa do mês. O app manda o HTML; {{LINK:chave}} vira o link do comprovante.
+   ids = todos os lançamentos do mês que existem no app: comprovantes de lançamentos excluídos vão para "Cancelados". */
+function livroCaixaMes(cred, ym, html, ids) {
+  if (!lcAuth_(cred)) return { ok: false, msg: '❌ Senha incorreta ou sem permissão para o livro caixa.' };
+  ym = lcYm_(ym);
+  html = String(html || '');
+  if (!html || html.length > 4000000) return { ok: false, msg: 'Livro caixa inválido.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const idx = lcLer_(), mes = lcMesPasta_(ym), vivos = {};
+    (ids || []).forEach(function (k) { vivos[String(k)] = 1; });
+    Object.keys(idx).forEach(function (k) {
+      const e = idx[k];
+      if (!e || e.ym !== ym || !/^(in|out|rec|nota):/.test(k)) return;
+      const id = k.slice(k.indexOf(':') + 1), f = lcArq_(e.f);
+      if (!vivos[id] && f && !e.cancel) { try { f.moveTo(pastaUnica_(mes, 'Cancelados')); e.cancel = true; } catch (err) {} }
+      else if (vivos[id] && f && e.cancel) { try { f.moveTo(pastaUnica_(mes, e.p || 'Entradas (créditos)')); delete e.cancel; } catch (err) {} }
+    });
+    html = html.replace(/\{\{LINK:([\w:.-]+)\}\}/g, function (m, k) { const e = idx[k], f = e && !e.cancel ? lcArq_(e.f) : null; return f ? f.getUrl() : '#'; });
+    const nome = 'Livro Caixa - ' + lcMesNome_(ym) + '.pdf';
+    const blob = Utilities.newBlob(html, 'text/html', 'livro.html').getAs('application/pdf').setName(nome);
+    const nf = mes.createFile(blob);
+    const ant = lcArq_((idx['livro:' + ym] || {}).f);
+    if (ant && ant.getId() !== nf.getId()) { try { ant.setTrashed(true); } catch (err) {} }
+    idx['livro:' + ym] = { f: nf.getId(), ym: ym, at: new Date().toISOString() };
+    lcGravar_(idx);
+    return { ok: true, id: nf.getId(), url: nf.getUrl(), pasta: mes.getUrl() };
+  } finally { lock.releaseLock(); }
+}
+
+/* o que já está no Drive (para o app não reenviar) + link da pasta do mês */
+function livroCaixaStatus(cred, ym) {
+  if (!lcAuth_(cred)) return { ok: false, msg: '❌ Senha incorreta ou sem permissão para o livro caixa.' };
+  ym = lcYm_(ym);
+  const idx = lcLer_(), out = {};
+  Object.keys(idx).forEach(function (k) { const e = idx[k]; if (e && e.ym === ym && !e.cancel && /^(in|out|rec|nota):/.test(k)) out[k] = e.h || ''; });
+  const lv = lcArq_((idx['livro:' + ym] || {}).f);
+  let pasta = '';
+  try { pasta = lcMesPasta_(ym).getUrl(); } catch (err) {}
+  return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
+}
+
+function apiFns_() { return { livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');

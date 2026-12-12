@@ -6493,7 +6493,7 @@ function contribsHtml(){
   mo.forEach(function(c){byT[c.type]=(byT[c.type]||0)+c.value;tot+=c.value;});
   return '<details class="card" style="margin-bottom:.7rem"'+(L.length?" open":"")+'><summary style="font-weight:800;cursor:pointer">💵 Lançamentos de contribuições</summary><div style="display:grid;gap:.45rem;margin-top:.6rem">'+
     '<div class="help" style="margin:0"><b>Este mês:</b> '+money(tot)+(Object.keys(byT).length?" — "+Object.keys(byT).map(function(k){return esc(k)+": "+money(byT[k]);}).join(" • "):"")+'</div>'+
-    (L.slice(0,40).map(function(c){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(c.name)+'</b><div class="help" style="margin:0">'+fmtISO(c.date)+" • "+esc(c.type)+" • env. "+esc(c.envelope||"—")+(c.note?" • "+esc(c.note):"")+'</div></div><b style="white-space:nowrap">'+money(c.value)+'</b><button class="btn-soft btn-sm" data-act="contribReceipt" data-id="'+c.id+'" title="Comprovante">🧾</button>'+(c.name!=="Anônimo"?'<button class="btn-soft btn-sm" data-act="contribWa" data-id="'+c.id+'" title="Enviar comprovante pelo WhatsApp" aria-label="Enviar comprovante pelo WhatsApp">📲</button>':"")+'<button class="btn-danger btn-sm" data-act="contribDel" data-id="'+c.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhum lançamento ainda. Leia o QR de um envelope ou toque em 💵 ao lado do dizimista.</p>')+
+    (L.slice(0,40).map(function(c){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(c.name)+'</b><div class="help" style="margin:0">'+fmtISO(c.date)+" • "+esc(c.type)+" • env. "+esc(c.envelope||"—")+(c.note?" • "+esc(c.note):"")+'</div></div><b style="white-space:nowrap">'+money(c.value)+'</b><button class="btn-soft btn-sm" data-act="contribReceipt" data-id="'+c.id+'" title="Comprovante">🧾</button><button class="btn-soft btn-sm" data-act="lcRecibo" data-k="in" data-id="'+c.id+'" title="'+(c.recibo?"Ver recibo":"Emitir recibo")+'">'+(c.recibo?"📄":"📝")+'</button>'+(c.name!=="Anônimo"?'<button class="btn-soft btn-sm" data-act="contribWa" data-id="'+c.id+'" title="Enviar comprovante pelo WhatsApp" aria-label="Enviar comprovante pelo WhatsApp">📲</button>':"")+'<button class="btn-danger btn-sm" data-act="contribDel" data-id="'+c.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhum lançamento ainda. Leia o QR de um envelope ou toque em 💵 ao lado do dizimista.</p>')+
     "</div></details>";
 }
 
@@ -6712,17 +6712,25 @@ A.tesExpense=function(el){
     '<div style="grid-column:1/-1;display:none" data-ex-ed><label class="lbl" for="ex_cats">Categorias de saída (uma por linha)</label><textarea class="fld" id="ex_cats" rows="6">'+esc(expenseCats().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-ex-savecats style="margin-top:.3rem">Salvar categorias</button></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="ex_desc">Descrição / favorecido</label><input class="fld" id="ex_desc" value="'+esc(x.desc||"")+'" placeholder="Ex.: Conta de luz - Copel"></div>'+
     '<div><label class="lbl" for="ex_pay">Forma de pagamento</label><select class="fld" id="ex_pay">'+["Dinheiro","Pix","Cartão","Transferência","Boleto","Outro"].map(function(p){return "<option"+(p===x.pay?" selected":"")+">"+p+"</option>";}).join("")+'</select></div>'+
-    '<div><label class="lbl" for="ex_doc">Nº do comprovante / nota</label><input class="fld" id="ex_doc" value="'+esc(x.doc||"")+'"></div></div>'+
+    '<div><label class="lbl" for="ex_doc">Nº do comprovante / nota</label><input class="fld" id="ex_doc" value="'+esc(x.doc||"")+'"></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="ex_org">Pago por (igreja ou departamento)</label><select class="fld" id="ex_org">'+lcOrgOptions(x.org||"")+'</select></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl">📎 Nota fiscal / comprovante do fornecedor (foto ou PDF)</label><div style="display:flex;gap:.35rem;flex-wrap:wrap;align-items:center"><button type="button" class="btn-soft btn-sm" data-ex-nota="cam" style="width:auto">📷 Fotografar</button><button type="button" class="btn-soft btn-sm" data-ex-nota="file" style="width:auto">📁 Escolher arquivo</button><span class="help" data-ex-nota-lbl style="margin:0">'+(x.nota?"✅ Nota já anexada ("+esc(x.nota.name||"arquivo")+")":"Sem nota anexada")+'</span></div></div></div>'+
     '<button class="btn-main" data-ex-save>Salvar saída</button></div>',function(d){
+    var notaFile=null;
+    d.addEventListener("click",function(e){var nb=e.target.closest("[data-ex-nota]");if(!nb) return;var inp=document.createElement("input");inp.type="file";inp.accept=nb.getAttribute("data-ex-nota")==="cam"?"image/*":"image/*,application/pdf";if(nb.getAttribute("data-ex-nota")==="cam") inp.setAttribute("capture","environment");
+      inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;if(f.size>9e6){toast("Arquivo grande demais (máx. 9 MB).","error");return;}notaFile=f;d.querySelector("[data-ex-nota-lbl]").textContent="✅ "+f.name+" (será guardada no livro caixa do Drive)";};inp.click();});
     d._guard=EDIT_GUARD_MSG;
     d.querySelector("[data-ex-edit]").addEventListener("click",function(){var sl=d.querySelector("#ex_cat");finCatsEditor("out",function(){sl.innerHTML=catOptionsHtml("out",sl.value);});});
     d.querySelector("[data-ex-savecats]").addEventListener("click",function(){var L=d.querySelector("#ex_cats").value.split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean);if(!L.length){toast("Informe ao menos uma categoria.","error");return;}priv().expenseCats=L;privTouch();d.querySelector("#ex_cat").innerHTML=L.map(function(c){return "<option>"+esc(c)+"</option>";}).join("");d.querySelector("[data-ex-ed]").style.display="none";toast("Categorias salvas.","success");});
     d.querySelector("[data-ex-save]").addEventListener("click",function(){
       var v=parseMoneyIn(d.querySelector("#ex_val").value),dt=d.querySelector("#ex_date").value;
       if(!dt){toast("Informe a data.","error");return;}if(!(v>0)){toast("Informe o valor.","error");return;}
-      var o={date:dt,value:Math.round(v*100)/100,cat:d.querySelector("#ex_cat").value,desc:d.querySelector("#ex_desc").value.trim(),pay:d.querySelector("#ex_pay").value,doc:d.querySelector("#ex_doc").value.trim()};
-      if(isNew){o.id="ex"+Date.now();o.at=new Date().toISOString();o.by=(findUser(session.userId)||{}).name||"";expenses().push(o);}else Object.assign(x,o);
+      var o={date:dt,value:Math.round(v*100)/100,cat:d.querySelector("#ex_cat").value,desc:d.querySelector("#ex_desc").value.trim(),pay:d.querySelector("#ex_pay").value,doc:d.querySelector("#ex_doc").value.trim(),org:d.querySelector("#ex_org").value};
+      if(notaFile) o.nota={name:notaFile.name,mime:notaFile.type||"",at:new Date().toISOString()};
+      if(isNew){o.id="ex"+Date.now();o.at=new Date().toISOString();o.by=(findUser(session.userId)||{}).name||"";lcExpNum(o);expenses().push(o);}else Object.assign(x,o);
+      var sx=isNew?o:x;if(notaFile) lcQueueNota(sx,notaFile);
       privTouch();d._allowClose=true;d.close();render();toast("Saída de "+money(o.value)+" salva ("+o.cat+").","success");
+      setTimeout(function(){showExpenseReceipt(sx,null,isNew);},200);
     });
   });
 };
@@ -6825,7 +6833,7 @@ A.myContribs=function(){
 function tesExpensesHtml(){
   var L=expenses().slice().sort(function(a,b){return a.date<b.date?1:-1;}),ym=todayISO().slice(0,7),tm=L.filter(function(e){return String(e.date).slice(0,7)===ym;}).reduce(function(s,e){return s+e.value;},0);
   return '<details class="card" style="margin-bottom:.7rem"><summary style="font-weight:800;cursor:pointer">📤 Saídas (despesas)</summary><div style="display:grid;gap:.45rem;margin-top:.6rem"><div class="help" style="margin:0"><b>Este mês:</b> '+money(tm)+'</div><button class="btn-soft btn-sm" data-act="tesExpense" style="justify-self:start">📤 Lançar saída</button>'+
-    (L.slice(0,30).map(function(e){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(e.desc||e.cat)+'</b><div class="help" style="margin:0">'+fmtISO(e.date)+" • "+esc(e.cat)+" • "+esc(e.pay||"")+(e.doc?" • nº "+esc(e.doc):"")+'</div></div><b style="white-space:nowrap;color:#b91c1c">'+money(e.value)+'</b><button class="btn-soft btn-sm" data-act="tesExpenseWa" data-id="'+e.id+'" title="Enviar recibo pelo WhatsApp" aria-label="Enviar recibo pelo WhatsApp">📲</button><button class="btn-soft btn-sm" data-act="tesExpense" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="tesExpenseDel" data-id="'+e.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhuma saída lançada.</p>')+"</div></details>";
+    (L.slice(0,30).map(function(e){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(e.desc||e.cat)+'</b><div class="help" style="margin:0">'+fmtISO(e.date)+" • "+esc(e.cat)+" • "+esc(e.pay||"")+(e.doc?" • nº "+esc(e.doc):"")+'</div></div><b style="white-space:nowrap;color:#b91c1c">'+money(e.value)+'</b><button class="btn-soft btn-sm" data-act="lcExpReceipt" data-id="'+e.id+'" title="Comprovante" aria-label="Comprovante">🧾</button><button class="btn-soft btn-sm" data-act="lcRecibo" data-k="out" data-id="'+e.id+'" title="'+(e.recibo?"Ver recibo":"Emitir recibo")+'" aria-label="Recibo">'+(e.recibo?"📄":"📝")+'</button><button class="btn-soft btn-sm" data-act="tesExpenseWa" data-id="'+e.id+'" title="Enviar recibo pelo WhatsApp" aria-label="Enviar recibo pelo WhatsApp">📲</button><button class="btn-soft btn-sm" data-act="tesExpense" data-id="'+e.id+'">✏️</button><button class="btn-danger btn-sm" data-act="tesExpenseDel" data-id="'+e.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhuma saída lançada.</p>')+"</div></details>";
 }
 
 /* ===================== SECRETARIA: presença em Reunião Local e Culto de Ceia + relatórios do membro ===================== */
@@ -15898,7 +15906,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.77";var APP_BUILD=1797051600000;
+var APP_VERSION="10.78";var APP_BUILD=1797055200000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17633,7 +17641,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="10.76",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="10.78",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -18363,6 +18371,309 @@ A.dossieOpen=function(el){var u=findUser(el.getAttribute("data-id"));if(u) dzDia
 TOOL_CATALOG.push({k:"m_dossie",g:"membros",ic:"📁",t:"Dossiê do membro",s:"Pasta no Drive: foto HD, cartas, documentos",act:"dossieTool",ok:dzCanUse});
 (function(){var _st=secToolsTiles;secToolsTiles=function(){var T=_st.apply(this,arguments);try{if(dzCanUse()&&!T.some(function(t){return t.k==="m_dossie";})){var i=T.findIndex(function(t){return t.k==="m_photo";});T.splice(i>=0?i+1:T.length,0,{k:"m_dossie",ic:"📁",t:"Dossiê do membro",s:"Pasta no Drive: foto HD, cartas, documentos",act:"dossieTool"});}}catch(e){}return T;};
   var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="secretaria"&&dzCanUse()&&r.indexOf("m_dossie")<0&&toolByK("m_dossie")){r=r.slice();var i=r.indexOf("m_photo");r.splice(i>=0?i+1:r.length,0,"m_dossie");}return r;};})();
+
+/* ===================== v10.78 — LIVRO CAIXA: COMPROVANTE DE SAÍDA, RECIBO PADRONIZADO E ARQUIVO MENSAL NO DRIVE =====================
+   Toda movimentação (entrada ou saída) gera o seu comprovante; depois do comprovante (imprimindo ou não)
+   o app pergunta se deseja emitir o recibo daquela movimentação (A4, 2 vias, logo da igreja ou do departamento).
+   Tudo vai para o Drive: ADALEX_DIGITAL_DADOS / LIVRO_CAIXA / AAAA / AAAA-MM - Mês / (Entradas, Saídas, Recibos, Notas fiscais)
+   + "Livro Caixa - Mês de AAAA.pdf" refeito a cada movimentação. Nada é apagado (servidor move para Substituídos/Cancelados).
+   Envio automático só dos lançamentos feitos a partir desta versão neste aparelho; meses antigos: ferramenta 📒 Livro caixa. */
+var LC={q:[],busy:false,off:false,warned:false,credWarned:false,asked:{},mt:{},keys:{}};
+var LC_DONE_K="adalex_lc_done_v1",LC_START_K="adalex_lc_start_v1";
+function lcDoneMap(){try{return JSON.parse(localStorage.getItem(LC_DONE_K)||"{}")||{};}catch(e){return {};}}
+function lcSetDone(k,h){var m=lcDoneMap();m[k]=h;try{localStorage.setItem(LC_DONE_K,JSON.stringify(m));}catch(e){}}
+function lcStart(){var v="";try{v=localStorage.getItem(LC_START_K)||"";if(!v){v=new Date().toISOString();localStorage.setItem(LC_START_K,v);}}catch(e){v=new Date().toISOString();}return v;}
+lcStart();
+/* ---------- igreja ou departamento (quem paga / quem recebe) ---------- */
+function lcOrgs(){var ch=state.church||{},L=[{id:"",name:ch.name||"Igreja",logo:ch.logoUrl||"",dept:false}];
+  (state.departments||[]).forEach(function(d){if(!d||d.active===false||!d.name||/d[ií]zimo|ofert|parcela|campanha|\bpix\b/i.test(String(d.name))) return;
+    var lg="";try{lg=getPageLogo("dep:"+d.id)||d.photo||"";}catch(e){lg=d.photo||"";}L.push({id:"dep:"+d.id,name:d.name,logo:lg,dept:true});});
+  return L;}
+function lcOrgOf(id){var L=lcOrgs();return L.filter(function(o){return o.id===(id||"");})[0]||L[0];}
+function lcOrgOptions(sel){return lcOrgs().map(function(o){return '<option value="'+esc(o.id)+'"'+(o.id===(sel||"")?" selected":"")+">"+(o.dept?"Departamento: ":"⛪ ")+esc(o.name)+"</option>";}).join("");}
+function lcLogoSrc(raw){if(!raw) return "";try{return imgSrc(driveLink(safeUrl(raw)));}catch(e){try{return imgSrc(raw);}catch(x){return "";}}}
+function lcExpNum(x){if(x.num) return x.num;var PP=priv();PP.expenseSeq=Math.max(Number(PP.expenseSeq)||0,expenses().reduce(function(m,e){return Math.max(m,Number(e.num)||0);},0))+1;x.num=PP.expenseSeq;return x.num;}
+function lcDataLonga(iso){var m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m) return "";return (+m[3])+" de "+MESES[+m[2]-1]+" de "+m[1];}
+function lcNum(n){return String(n||"").padStart(6,"0");}
+function lcCity(){var P=priv();if(P.lcCity) return P.lcCity;var a=String((state.church||{}).address||""),m=a.match(/([A-Za-zÀ-ÿ' .]{3,})\s*[-\/–]\s*([A-Z]{2})\b/);return m?m[1].trim().replace(/^.*,\s*/,"")+" - "+m[2]:"";}
+/* PDF de uma imagem com largura em pontos (bobina 80 mm ≈ 226,8 pt; A4 = 595,28 pt) */
+function lcImgPdf(dataUrl,pxW,pxH,wPt){
+  var bin=atob(dataUrl.split(",")[1]),img=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++) img[i]=bin.charCodeAt(i);
+  var W=+(wPt||595.28).toFixed(2),H=+(W*pxH/pxW).toFixed(2),parts=[],len=0,offs=[],enc=new TextEncoder();
+  function add(x){var u=typeof x==="string"?enc.encode(x):x;parts.push(u);len+=u.length;}
+  add("%PDF-1.4\n");offs[1]=len;add("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");offs[2]=len;add("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+  offs[3]=len;add("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n");
+  offs[4]=len;add("4 0 obj\n<< /Type /XObject /Subtype /Image /Width "+pxW+" /Height "+pxH+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+img.length+" >>\nstream\n");add(img);add("\nendstream\nendobj\n");
+  var cs="q "+W+" 0 0 "+H+" 0 0 cm /Im0 Do Q";offs[5]=len;add("5 0 obj\n<< /Length "+cs.length+" >>\nstream\n"+cs+"\nendstream\nendobj\n");
+  var xref=len,x="xref\n0 6\n0000000000 65535 f \n";for(var k=1;k<=5;k++) x+=("0000000000"+offs[k]).slice(-10)+" 00000 n \n";
+  add(x);add("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");return new Blob(parts,{type:"application/pdf"});}
+function lcCanvasPdf(cv,wPt){return lcImgPdf(cv.toDataURL("image/jpeg",.9),cv.width,cv.height,wPt);}
+function lcDownload(blob,name){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1500);}
+function lcSlug(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w]+/g,"-").replace(/^-|-$/g,"").toLowerCase().slice(0,40);}
+
+/* ===================== COMPROVANTE DE SAÍDA (térmico, igual ao de entrada) ===================== */
+function drawExpenseReceipt(x,mmW){
+  var dpmm=8,W=mmW*dpmm,pad=(mmW===80?4:2)*dpmm,cw=W-2*pad,cv=document.createElement("canvas");cv.width=W;cv.height=4000;
+  var ctx=cv.getContext("2d"),y=pad,ch=state.church||{},org=lcOrgOf(x.org),base=mmW===80?24:20;
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,cv.height);ctx.fillStyle="#000";ctx.textBaseline="top";
+  function font(sz,b){ctx.font=(b?"bold ":"")+sz+"px 'DejaVu Sans Mono','Courier New',monospace";}
+  function center(t,sz,b){font(sz,b);txtFit(ctx,t,cw,4).forEach(function(l){ctx.textAlign="center";ctx.fillText(l,W/2,y);y+=sz*1.25;});ctx.textAlign="left";}
+  function left(t,sz,b){font(sz,b);txtFit(ctx,t,cw,6).forEach(function(l){ctx.fillText(l,pad,y);y+=sz*1.25;});}
+  function kv(k,v,b){font(base,false);var kw=ctx.measureText(k+" ").width;ctx.fillText(k,pad,y);font(base,b);txtFit(ctx,String(v||"—"),cw-kw,4).forEach(function(l){ctx.textAlign="right";ctx.fillText(l,W-pad,y);ctx.textAlign="left";y+=base*1.25;});}
+  function sep(c){font(base,false);var s=c||"-",n=Math.floor(cw/ctx.measureText(s).width);ctx.fillText(new Array(n+1).join(s),pad,y);y+=base*1.2;}
+  center(ch.name||"Igreja",base+2,true);if(ch.cnpj) center("CNPJ "+ch.cnpj,base-4);if(ch.address) center(ch.address,base-4);
+  y+=4;sep("=");center("COMPROVANTE DE SAÍDA",base+1,true);center("(DÉBITO)",base-2,true);center("Nº "+lcNum(x.num),base,true);sep("=");
+  kv("Data:",fmtISO(x.date));kv("Categoria:",x.cat,true);if(x.pay) kv("Forma:",x.pay);if(org.dept) kv("Pago por:",org.name);
+  sep();left("Descrição / favorecido:",base);left(x.desc||"—",base,true);
+  if(x.doc) kv("Doc./nota nº:",x.doc);
+  kv("Nota fiscal:",x.nota?"anexada":"não anexada");if(x.recibo) kv("Recibo nº:",lcNum(x.recibo.num));
+  sep();center("VALOR",base,true);center(money(x.value),base*2,true);center("("+numExtenso(x.value)+")",base-3);sep();
+  if(x.at) kv("Lançado em:",new Date(x.at).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}));
+  if(x.by) left("Por: "+x.by,base-2);
+  y+=6;var qs=Math.round(Math.min(cw*.42,30*dpmm));drawQr(ctx,["ADXSAI",x.id,x.num||"",x.value,x.date].join("|"),Math.round((W-qs)/2),Math.round(y),qs);y+=qs+6;
+  y+=base*1.6;ctx.fillRect(pad+cw*.12,y,cw*.76,2);y+=6;center("Tesouraria",base-2);y+=6;sep("=");
+  center("Livro caixa — "+ymLabel(String(x.date).slice(0,7)),base-3);y+=pad*1.5;
+  var out=document.createElement("canvas");out.width=W;out.height=Math.ceil(y);out.getContext("2d").drawImage(cv,0,0);return out;
+}
+function lcExpWa(x){var u=expensePayee(x);waSendTo({uid:u?u.id:"",name:u?u.name:"",text:"*COMPROVANTE DE SAÍDA nº "+lcNum(x.num)+"*\n"+expenseWaText(x).replace(/^\*RECIBO DE PAGAMENTO\*[^\n]*\n/,""),what:"comprovante",pick:true});}
+function showExpenseReceipt(x,onExit,fresh){
+  lcExpNum(x);var mm=receiptW(),cv=drawExpenseReceipt(x,mm),url=cv.toDataURL("image/png");
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🧾 Comprovante de saída</div>'+
+    (fresh?'<p class="help" style="margin:0;text-align:center">Deseja imprimir o comprovante desta saída?</p>':"")+
+    '<div style="background:#e7e5e4;border-radius:10px;padding:.7rem;display:flex;justify-content:center;max-height:52vh;overflow:auto"><img data-rc-img src="'+url+'" alt="Comprovante" style="width:'+(mm===80?260:210)+'px;height:auto;box-shadow:0 4px 14px rgba(0,0,0,.18);background:#fff"></div>'+
+    '<div class="vp-chips" style="justify-content:center"><label class="vp-chip'+(mm===58?" on":"")+'"><input type="radio" name="rx_w" value="58"'+(mm===58?" checked":"")+'> Bobina 58 mm</label><label class="vp-chip'+(mm===80?" on":"")+'"><input type="radio" name="rx_w" value="80"'+(mm===80?" checked":"")+'> Bobina 80 mm</label></div>'+
+    '<div style="display:grid;gap:.45rem"><button class="btn-main" data-rx="print">🖨️ Sim, imprimir</button><button class="btn-soft" data-rx="pdf">⬇️ Baixar PDF</button><button class="btn-main" data-rx="wa" style="background:#16a34a;border-color:#16a34a">📲 Enviar pelo WhatsApp</button>'+
+    (fresh?"":'<button class="btn-soft" data-rx="rec">'+(x.recibo?"📄 Ver recibo":"📝 Emitir recibo")+'</button>')+
+    '<button class="btn-soft" data-rx="exit">'+(fresh?"Não imprimir / continuar":"Sair")+'</button></div></div>',function(d){
+    var done=false,goRec=false;function exit(){if(done) return;done=true;setTimeout(function(){if(goRec){lcRecibo("out",x,onExit);return;}if(fresh) lcAskRecibo("out",x,onExit);else if(onExit) onExit();},200);}
+    d.addEventListener("close",exit);
+    d.addEventListener("change",function(e){if(e.target.name==="rx_w"){mm=+e.target.value;priv().receiptW=mm;privTouch();cv=drawExpenseReceipt(x,mm);url=cv.toDataURL("image/png");var im=d.querySelector("[data-rc-img]");im.src=url;im.style.width=(mm===80?260:210)+"px";d.querySelectorAll('input[name="rx_w"]').forEach(function(r){r.closest(".vp-chip").classList.toggle("on",r.checked);});}});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-rx]");if(!b) return;var a=b.getAttribute("data-rx");
+      if(a==="print") printReceiptImage(url,mm);
+      if(a==="pdf") lcDownload(lcCanvasPdf(drawExpenseReceipt(x,80),226.77),"comprovante-saida-"+lcNum(x.num)+".pdf");
+      if(a==="wa") lcExpWa(x);
+      if(a==="rec"){goRec=true;d.close();}
+      if(a==="exit") d.close();});
+  });
+}
+A.lcExpReceipt=function(el){var x=expenses().filter(function(e){return e.id===el.getAttribute("data-id");})[0];if(x) showExpenseReceipt(x);};
+/* entradas: depois do comprovante (imprimindo ou não), pergunta se deseja emitir o recibo */
+(function(){var _sr=showReceipt;showReceipt=function(c,onExit){
+  var fresh=c&&!c.recibo&&!LC.asked[c.id]&&c.at&&(Date.now()-new Date(c.at).getTime())<15*60000,goRec=false;
+  if(fresh) LC.asked[c.id]=1;
+  var r=_sr(c,function(){if(goRec){lcRecibo("in",c,onExit);return;}if(fresh) lcAskRecibo("in",c,onExit);else if(onExit) onExit();});
+  try{var ds=document.querySelectorAll("dialog.adalex"),d=ds[ds.length-1],ex=d&&d.querySelector('[data-rc="exit"]');
+    if(ex){if(fresh){ex.textContent="Não imprimir / continuar";var pr=d.querySelector('[data-rc="print"]');if(pr) pr.textContent="🖨️ Sim, imprimir";}
+      else{ex.insertAdjacentHTML("beforebegin",'<button class="btn-soft" data-lc-rec>'+(c.recibo?"📄 Ver recibo":"📝 Emitir recibo")+"</button>");d.querySelector("[data-lc-rec]").addEventListener("click",function(){goRec=true;d.close();});}}}catch(e){}
+  return r;};})();
+
+/* ===================== RECIBO PADRONIZADO (A4, 2 vias) ===================== */
+function lcAskRecibo(kind,rec,after){
+  var isOut=kind==="out";
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.2rem">📄</div><div style="font-weight:900;font-size:1.08rem">Deseja emitir o recibo desta '+(isOut?"saída":"entrada")+'?</div>'+
+    '<div class="help" style="margin:0">'+esc(isOut?(rec.desc||rec.cat||""):(rec.name||""))+" • "+money(rec.value)+" • "+fmtISO(rec.date)+'</div>'+
+    (isOut&&!rec.nota?'<div class="help" style="margin:0;color:#b45309">Esta saída está sem nota fiscal. Para ajuda de custo, oferta a pregador, combustível ou serviço sem nota, o recibo assinado é o documento do livro caixa.</div>':"")+
+    '<div style="display:grid;gap:.45rem"><button class="btn-main" data-ar="yes">📝 Sim, emitir recibo</button><button class="btn-soft" data-ar="no">Não</button></div></div>',function(d){
+    var yes=false,done=false;d.addEventListener("close",function(){if(done) return;done=true;setTimeout(function(){if(yes) lcRecibo(kind,rec,after);else if(after) after();},150);});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-ar]");if(!b) return;yes=b.getAttribute("data-ar")==="yes";d.close();});
+  });
+}
+function lcRecFind(kind,id){return (kind==="out"?expenses():contribs()).filter(function(r){return r.id===id;})[0];}
+A.lcRecibo=function(el){var k=el.getAttribute("data-k"),r=lcRecFind(k,el.getAttribute("data-id"));if(r) lcRecibo(k,r);};
+function lcRecibo(kind,rec,after){if(rec.recibo) lcReciboShow(kind,rec,after);else lcReciboForm(kind,rec,after);}
+function lcReciboForm(kind,rec,after){
+  var isOut=kind==="out",R=rec.recibo||{},P=priv(),me=(findUser(session&&session.userId)||{}).name||"";
+  var pu=isOut?expensePayee(rec):(rec.titherId?findUser((priv().tithers.filter(function(t){return t.id===rec.titherId;})[0]||{}).userId):null)||findMemberByName(rec.name||"");
+  var nome=R.nome||(isOut?(pu?pu.name:""):(rec.name&&rec.name!=="Anônimo"?rec.name:""));
+  var ref=R.ref||(isOut?(rec.desc||rec.cat||""):(rec.type||"Contribuição")+(rec.note?" — "+rec.note:""));
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📝 Recibo da '+(isOut?"saída":"entrada")+' — '+money(rec.value)+'</div>'+
+    '<div class="safe-grid-sm">'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="rb_org">'+(isOut?"Quem paga (emitente)":"Quem recebe (emitente)")+'</label><select class="fld" id="rb_org">'+lcOrgOptions(R.org!=null?R.org:(rec.org||""))+'</select></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="rb_nome">'+(isOut?"Nome de quem recebeu o valor (pessoa ou empresa)":"Nome de quem entregou o valor")+'</label><input class="fld" id="rb_nome" list="rb_list" value="'+esc(nome)+'" placeholder="Nome completo" autocomplete="off">'+memberDatalist("rb_list")+'</div>'+
+    '<div><label class="lbl" for="rb_doc">CPF / CNPJ</label><input class="fld" id="rb_doc" inputmode="numeric" value="'+esc(R.doc||"")+'" placeholder="'+(isOut?"Obrigatório para o recibo":"Opcional")+'"></div>'+
+    '<div><label class="lbl" for="rb_date">Data</label><input class="fld" type="date" id="rb_date" value="'+esc(R.date||rec.date||todayISO())+'"></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="rb_ref">Referente a</label><input class="fld" id="rb_ref" value="'+esc(ref)+'" placeholder="Ex.: oferta ao pregador do culto de domingo"></div>'+
+    '<div><label class="lbl" for="rb_city">Cidade</label><input class="fld" id="rb_city" value="'+esc(R.cidade||lcCity())+'" placeholder="Cidade - UF"></div>'+
+    '<div><label class="lbl" for="rb_resp">Responsável (tesouraria)</label><input class="fld" id="rb_resp" value="'+esc(R.resp||P.lcResp||me)+'"></div></div>'+
+    '<button class="btn-main" data-rb-save>Gerar recibo</button></div>',function(d){
+    d._guard=EDIT_GUARD_MSG;
+    d.querySelector("#rb_nome").addEventListener("change",function(){var u=findMemberByName(this.value.trim()),dc=d.querySelector("#rb_doc");if(u&&!dc.value){var f={};try{f=(fichas()||{})[u.id]||{};}catch(e){}var cpf=u.cpf||f.cpf||"";if(cpf) dc.value=cpf;}});
+    d.querySelector("[data-rb-save]").addEventListener("click",function(){
+      var o={org:d.querySelector("#rb_org").value,nome:personName?personName(d.querySelector("#rb_nome").value.trim()):d.querySelector("#rb_nome").value.trim(),doc:d.querySelector("#rb_doc").value.trim(),date:d.querySelector("#rb_date").value,ref:d.querySelector("#rb_ref").value.trim(),cidade:d.querySelector("#rb_city").value.trim(),resp:d.querySelector("#rb_resp").value.trim()};
+      if(!o.nome){toast(isOut?"Informe quem recebeu o valor.":"Informe quem entregou o valor.","error");return;}
+      if(isOut&&!o.doc){toast("Informe o CPF ou CNPJ de quem recebeu.","error");return;}
+      if(!o.date||!o.ref){toast("Preencha a data e o motivo (referente a).","error");return;}
+      var PP=priv();if(R.num) o.num=R.num;else{PP.reciboSeq=Math.max(Number(PP.reciboSeq)||0,contribs().concat(expenses()).reduce(function(m,r){return Math.max(m,Number(r.recibo&&r.recibo.num)||0);},0))+1;o.num=PP.reciboSeq;}
+      o.at=R.at||new Date().toISOString();o.by=R.by||me;
+      if(o.cidade) PP.lcCity=o.cidade;if(o.resp) PP.lcResp=o.resp;
+      rec.recibo=o;privTouch();d._allowClose=true;d.close();try{render();}catch(e){}
+      setTimeout(function(){lcReciboShow(kind,rec,after);},180);
+    });
+  });
+}
+function lcReciboCanvas(kind,rec){
+  var R=rec.recibo||{},org=lcOrgOf(R.org),ch=state.church||{},isOut=kind==="out";
+  return Promise.all([loadImg(lcLogoSrc(org.logo)),org.dept?loadImg(lcLogoSrc(ch.logoUrl)):Promise.resolve(null)]).then(function(im){
+    var logo=im[0]||im[1],k=200/25.4,W=Math.round(210*k),H=Math.round(297*k),cv=document.createElement("canvas");cv.width=W;cv.height=H;
+    var ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);ctx.textBaseline="top";
+    function F(mm,b,it){ctx.font=(it?"italic ":"")+(b?"bold ":"")+Math.round(mm*k)+"px Arial, Helvetica, sans-serif";}
+    function T(t,x,y,al){ctx.textAlign=al||"left";ctx.fillText(t,x*k,y*k);ctx.textAlign="left";}
+    function L(x1,y1,x2,y2,w){ctx.lineWidth=(w||.3)*k;ctx.beginPath();ctx.moveTo(x1*k,y1*k);ctx.lineTo(x2*k,y2*k);ctx.stroke();}
+    var vias=[isOut?"1ª via — Tesouraria (livro caixa)":"1ª via — Tesouraria (livro caixa)",isOut?"2ª via — Recebedor":"2ª via — Contribuinte"];
+    vias.forEach(function(via,vi){var oy=vi*148.5;ctx.fillStyle="#000";ctx.strokeStyle="#1f2937";
+      ctx.lineWidth=.5*k;ctx.strokeRect(10*k,(oy+8)*k,190*k,132*k);
+      if(logo){var bw=26,bh=26,r=Math.min(bw/logo.width,bh/logo.height);try{ctx.drawImage(logo,(14+(bw-logo.width*r)/2)*k,(oy+12+(bh-logo.height*r)/2)*k,logo.width*r*k,logo.height*r*k);}catch(e){}}
+      var hx=logo?44:15,hw=(150-hx)*k,y=oy+12.5;
+      F(4.6,true);txtFit(ctx,String(org.name||"").toUpperCase(),hw,2).forEach(function(l){T(l,hx,y);y+=5.6;});
+      if(org.dept){F(3.2,false);txtFit(ctx,ch.name||"",hw,1).forEach(function(l){T(l,hx,y);y+=4.2;});}
+      F(3,false);if(ch.cnpj){T("CNPJ "+ch.cnpj,hx,y);y+=4;}if(ch.address){txtFit(ctx,ch.address,hw,2).forEach(function(l){T(l,hx,y);y+=3.8;});}
+      ctx.fillStyle="#f3f4f6";ctx.fillRect(152*k,(oy+12)*k,44*k,27*k);ctx.fillStyle="#000";ctx.lineWidth=.3*k;ctx.strokeRect(152*k,(oy+12)*k,44*k,27*k);
+      F(6.5,true);T("RECIBO",174,oy+13.5,"center");F(3.4,true);T("Nº "+lcNum(R.num),174,oy+21.5,"center");F(5,true);T(money(rec.value),174,oy+27.5,"center");
+      L(10,oy+43,200,oy+43,.3);
+      var rf=String(R.ref||"");if(/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]/.test(rf)) rf=rf.charAt(0).toLowerCase()+rf.slice(1);var val=money(rec.value)+" ("+numExtenso(rec.value)+")",docTxt=R.doc?(String(R.doc).replace(/\D/g,"").length>11?", CNPJ ":", CPF ")+R.doc:"";
+      var txt=isOut?"Recebi de "+org.name+(org.dept&&ch.name?" ("+ch.name+")":"")+(ch.cnpj?", CNPJ "+ch.cnpj:"")+", a importância de "+val+", referente a "+rf+(rec.pay?", paga em "+String(rec.pay).toLowerCase():"")+". Para maior clareza, firmo o presente recibo, dando plena, geral e irrevogável quitação do valor acima."
+        :"Recebemos de "+R.nome+docTxt+" a importância de "+val+", referente a "+rf+(rec.pay?", recebida em "+String(rec.pay).replace(/\s*\(.*\)/,"").toLowerCase():"")+". Para maior clareza, firmamos o presente recibo, dando plena quitação do valor acima.";
+      F(4.1,false);var yy=oy+50;txtFit(ctx,txt,176*k,7).forEach(function(l){T(l,17,yy);yy+=6.4;});
+      F(3.9,false);T((R.cidade?R.cidade+", ":"")+lcDataLonga(R.date)+".",178,oy+98,"right");
+      try{drawQr(ctx,["ADXRCB",rec.id,R.num||"",rec.value,R.date].join("|"),180*k,(oy+92)*k,16*k);}catch(e){}
+      var sy=oy+122;
+      if(isOut){L(18,sy,96,sy);L(114,sy,192,sy);F(3.4,true);T(R.nome||"",57,sy+1.6,"center");T(R.resp||"",153,sy+1.6,"center");F(2.9,false);T((String(R.doc||"").replace(/\D/g,"").length>11?"CNPJ ":"CPF ")+(R.doc||""),57,sy+6,"center");T("Tesouraria — "+(org.dept?deptShortName({name:org.name}):"Igreja"),153,sy+6,"center");}
+      else{L(60,sy,150,sy);F(3.4,true);T(R.resp||"",105,sy+1.6,"center");F(2.9,false);T("Tesouraria — "+org.name,105,sy+6,"center");}
+      F(2.5,false,true);ctx.fillStyle="#555";T(via+" • "+(isOut?"Saída":"Entrada")+" nº "+lcNum(rec.num)+" • Livro caixa de "+ymLabel(String(rec.date).slice(0,7)),105,oy+134.5,"center");ctx.fillStyle="#000";
+    });
+    ctx.strokeStyle="#9ca3af";ctx.setLineDash([2*k,1.5*k]);L(4,148.5,206,148.5,.3);ctx.setLineDash([]);F(3,false);ctx.fillStyle="#6b7280";T("✂ recorte aqui",105,145,"center");
+    return cv;});
+}
+function lcPrintA4(url){
+  var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Recibo</title><style>@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}img{width:210mm;display:block}</style></head><body><img src="'+url+'" onload="setTimeout(function(){window.focus();window.print();},200)"></body></html>';
+  var fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(fr);
+  try{var w=fr.contentWindow;w.document.open();w.document.write(html);w.document.close();setTimeout(function(){try{fr.remove();}catch(e){}},60000);}catch(e){try{fr.remove();}catch(x){}toast("Não foi possível abrir a impressão.","error");}
+}
+function lcReciboWaText(kind,rec){var R=rec.recibo||{},org=lcOrgOf(R.org);
+  return "*RECIBO nº "+lcNum(R.num)+"*\n"+org.name+((state.church||{}).cnpj?"\nCNPJ "+state.church.cnpj:"")+"\n\n"+(kind==="out"?"Recebido por: ":"Recebido de: ")+R.nome+(R.doc?" ("+R.doc+")":"")+"\n💰 *Valor: "+money(rec.value)+"* ("+numExtenso(rec.value)+")\n📝 Referente a: "+R.ref+"\n📅 "+(R.cidade?R.cidade+", ":"")+lcDataLonga(R.date)+"\n\nTesouraria — "+(R.resp||"");}
+function lcReciboShow(kind,rec,after){
+  toast("Montando o recibo…");
+  lcReciboCanvas(kind,rec).then(function(cv){var url=cv.toDataURL("image/jpeg",.9),R=rec.recibo,fn="recibo-"+lcNum(R.num)+"-"+lcSlug(R.nome)+".pdf";
+    lcQueue(kind==="out"?"out":"in",rec,true);
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📄 Recibo nº '+lcNum(R.num)+'</div>'+
+      '<div style="background:#e7e5e4;border-radius:10px;padding:.6rem;display:flex;justify-content:center;max-height:55vh;overflow:auto"><img src="'+url+'" alt="Recibo" style="width:100%;max-width:520px;height:auto;box-shadow:0 4px 14px rgba(0,0,0,.18);background:#fff"></div>'+
+      '<p class="help" style="margin:0;text-align:center">Folha A4 com 2 vias. A 1ª via assinada fica no livro caixa; o recibo já foi enviado para a pasta do mês no Drive.</p>'+
+      '<div style="display:grid;gap:.45rem"><button class="btn-main" data-rv="print">🖨️ Imprimir (A4)</button><button class="btn-soft" data-rv="pdf">⬇️ Baixar PDF</button><button class="btn-main" data-rv="wa" style="background:#16a34a;border-color:#16a34a">📲 Enviar pelo WhatsApp</button><button class="btn-soft" data-rv="edit">✏️ Corrigir dados do recibo</button><button class="btn-soft" data-rv="exit">Concluir</button></div></div>',function(d){
+      var done=false,edit=false;d.addEventListener("close",function(){if(done) return;done=true;setTimeout(function(){if(edit) lcReciboForm(kind,rec,after);else if(after) after();},150);});
+      d.addEventListener("click",function(e){var b=e.target.closest("[data-rv]");if(!b) return;var a=b.getAttribute("data-rv");
+        if(a==="print") lcPrintA4(url);
+        if(a==="pdf") lcDownload(lcImgPdf(url,cv.width,cv.height,595.28),fn);
+        if(a==="wa"){var u=findMemberByName(R.nome);waSendTo({uid:u?u.id:"",name:u?u.name:R.nome,text:lcReciboWaText(kind,rec),what:"recibo",pick:!u});}
+        if(a==="edit"){edit=true;d.close();}
+        if(a==="exit") d.close();});
+    });
+  });
+}
+
+/* ===================== ARQUIVO NO DRIVE (fila em segundo plano) ===================== */
+function lcCred(){try{return syncCred()||"";}catch(e){return "";}}
+function lcOn(){try{return !LC.off&&HAS_SERVER()&&!!lcCred()&&canCollect();}catch(e){return false;}}
+function lcCall(fn,args){return new Promise(function(res,rej){gasRun(fn,args,function(r){if(r&&r.ok) res(r);else{lcOld(r&&r.msg);rej(new Error((r&&r.msg)||"Falha no servidor."));}},function(e){var m=(e&&e.message)||String(e);lcOld(m);rej(new Error(m));});});}
+function lcOld(m){if(/n[ãa]o permitida/i.test(String(m||""))){LC.off=true;if(!LC.warned&&(isMasterSession()||canCollect())){LC.warned=true;toast("📒 Livro caixa no Drive: cole o Codigo.gs 10.78 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).","error");}return true;}return false;}
+function lcHash(kind,r){
+  if(kind==="in") return dzFp(JSON.stringify([r.num,r.date,r.value,r.type,r.pay,r.name,r.envelope,r.note]));
+  if(kind==="out") return dzFp(JSON.stringify([r.num,r.date,r.value,r.cat,r.desc,r.pay,r.doc,r.org||"",!!r.nota]));
+  if(kind==="rec") return dzFp(JSON.stringify([r.recibo,r.value,r.date,r.pay]));
+  return "";}
+function lcName(kind,r){var ym=String(r.date||"");
+  if(kind==="in") return "Entrada "+lcNum(r.num)+" - "+ym+" - "+(r.type||"")+" - "+(r.name||"")+" - "+money(r.value);
+  if(kind==="out") return "Saída "+lcNum(r.num)+" - "+ym+" - "+(r.cat||"")+" - "+(r.desc||"")+" - "+money(r.value);
+  if(kind==="rec") return "Recibo "+lcNum(r.recibo&&r.recibo.num)+" - "+ym+" - "+((r.recibo&&r.recibo.nome)||"")+" - "+money(r.value);
+  return "Nota fiscal - Saída "+lcNum(r.num)+" - "+ym+" - "+(r.desc||r.cat||"");}
+var LC_PASTA={in:"Entradas (créditos)",out:"Saídas (débitos)",rec:"Recibos",nota:"Notas fiscais"};
+function lcPush(kind,r,blobFn,h,force){var key=kind+":"+r.id;if(!force&&lcDoneMap()[key]===h) return;
+  if(LC.keys[key]===h) return;LC.keys[key]=h;
+  LC.q.push({key:key,kind:kind,r:r,ym:String(r.date).slice(0,7),h:h,blobFn:blobFn});lcPump();}
+/* comprovante (in/out) e, se houver, recibo do lançamento */
+function lcQueue(kind,r,withRec){if(!r||!r.id||!/^\d{4}-\d{2}/.test(String(r.date||""))) return;
+  if(!lcOn()){lcNoCred();return;}
+  if(kind==="out") lcExpNum(r);
+  lcPush(kind,r,function(){var cv=kind==="out"?drawExpenseReceipt(r,80):drawReceipt(r,80);return Promise.resolve({blob:lcCanvasPdf(cv,226.77),mime:"application/pdf"});},lcHash(kind,r));
+  if(r.recibo) lcPush("rec",r,function(){return lcReciboCanvas(kind,r).then(function(cv){return {blob:lcCanvasPdf(cv,595.28),mime:"application/pdf"};});},lcHash("rec",r));
+}
+function lcQueueNota(x,file){if(!lcOn()){toast("A nota ficou só neste aparelho: para guardar no Drive, entre com a senha da Tesouraria ou master.","error");return;}
+  var h=dzFp(file.name+"|"+file.size+"|"+((x.nota&&x.nota.at)||""));
+  lcPush("nota",x,function(){if(/^image\//.test(file.type)&&file.type!=="image/png"){return new Promise(function(res){compressFile(file,"hd",function(du){if(!du){res({blob:file,mime:file.type});return;}fetch(du).then(function(r){return r.blob();}).then(function(b){res({blob:b,mime:"image/jpeg"});},function(){res({blob:file,mime:file.type});});});});}
+    return Promise.resolve({blob:file,mime:file.type||"application/pdf"});},h,true);}
+function lcNoCred(){if(LC.off||LC.credWarned||!canCollect()) return;LC.credWarned=true;toast("📒 Para guardar os comprovantes no livro caixa do Drive, entre com a senha da Tesouraria ou master (Backup & Publicar).","error");}
+function lcPump(){if(LC.busy||!LC.q.length) return;LC.busy=true;var j=LC.q.shift();
+  Promise.resolve().then(function(){return j.blobFn();}).then(function(o){return dzBlobB64(o.blob).then(function(b64){return lcCall("livroCaixaArquivar",[lcCred(),{ym:j.ym,pasta:LC_PASTA[j.kind],chave:j.key,nome:lcName(j.kind,j.r),h:j.h,b64:b64,mime:o.mime}]);});})
+    .then(function(){lcSetDone(j.key,j.h);lcMonthSoon(j.ym);if(!LC.q.length) toast("📒 Comprovante guardado no livro caixa do Drive ("+ymLabel(j.ym)+").","success");},
+      function(e){delete LC.keys[j.key];if(!LC.off) toast("Não foi possível guardar no livro caixa do Drive: "+e.message,"error");})
+    .then(function(){LC.busy=false;setTimeout(lcPump,60);});}
+/* livro caixa do mês (HTML → PDF no servidor) */
+function lcMonthRows(ym){
+  var P=priv(),open=Number(P.cashOpening)||0,C=contribs(),E=expenses(),from=ym+"-01";
+  var ant=open+C.filter(function(c){return c.date<from;}).reduce(function(s,c){return s+(+c.value||0);},0)-E.filter(function(e){return e.date<from;}).reduce(function(s,e){return s+(+e.value||0);},0);
+  var rows=C.filter(function(c){return String(c.date).slice(0,7)===ym;}).map(function(c){return {k:"in",r:c,d:c.date,at:c.at||"",num:c.num,hist:(c.name||"")+(c.envelope?" (env. "+c.envelope+")":"")+(c.note?" — "+c.note:""),cat:c.type||"",pay:c.pay||"",doc:c.recibo?"Recibo "+lcNum(c.recibo.num):"",cr:+c.value||0,db:0};})
+    .concat(E.filter(function(e){return String(e.date).slice(0,7)===ym;}).map(function(e){var o=lcOrgOf(e.org);return {k:"out",r:e,d:e.date,at:e.at||"",num:e.num,hist:(e.desc||"")+(o.dept?" ["+deptShortName({name:o.name})+"]":""),cat:e.cat||"",pay:e.pay||"",doc:[e.doc?"NF/doc. "+e.doc:"",e.nota?"Nota anexada":"",e.recibo?"Recibo "+lcNum(e.recibo.num):""].filter(Boolean).join(" • "),cr:0,db:+e.value||0};}))
+    .sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:(a.at<b.at?-1:1);});
+  var s=ant;rows.forEach(function(x){s+=x.cr-x.db;x.saldo=s;});
+  return {ant:ant,rows:rows,cr:rows.reduce(function(t,x){return t+x.cr;},0),db:rows.reduce(function(t,x){return t+x.db;},0),fim:s};
+}
+function lcMonthInner(ym,drive){
+  var M=lcMonthRows(ym),ch=state.church||{};
+  function lk(key,lbl){return drive?' <a href="{{LINK:'+key+'}}" style="color:#1d4ed8;font-size:7pt">'+lbl+"</a>":"";}
+  var byIn={},byOut={};M.rows.forEach(function(x){if(x.cr) byIn[x.cat]=(byIn[x.cat]||0)+x.cr;if(x.db) byOut[x.cat]=(byOut[x.cat]||0)+x.db;});
+  var h='<div class="grid"><div class=box>Saldo anterior<b>'+money(M.ant)+'</b></div><div class=box>Entradas (créditos)<b style="color:#15803d">'+money(M.cr)+'</b></div><div class=box>Saídas (débitos)<b style="color:#b91c1c">'+money(M.db)+'</b></div><div class=box>Saldo final<b>'+money(M.fim)+"</b></div></div>";
+  h+="<h2>Movimentação de "+esc(ymLabel(ym))+" ("+M.rows.length+" lançamentos)</h2><table><tr><th>Data</th><th>Nº</th><th>Histórico</th><th>Categoria</th><th>Forma</th><th>Documento</th><th class=n>Crédito</th><th class=n>Débito</th><th class=n>Saldo</th></tr>"+
+    '<tr><td colspan=8><i>Saldo anterior</i></td><td class=n>'+money(M.ant)+"</td></tr>"+
+    M.rows.map(function(x){var id=x.r.id;return "<tr><td>"+fmtISO(x.d)+"</td><td>"+(x.k==="in"?"E":"S")+lcNum(x.num)+"</td><td>"+esc(x.hist)+"</td><td>"+esc(x.cat)+"</td><td>"+esc(x.pay)+"</td><td>"+esc(x.doc)+lk(x.k+":"+id,"comprovante")+(x.r.recibo?lk("rec:"+id,"recibo"):"")+(x.r.nota?lk("nota:"+id,"nota"):"")+"</td><td class=n>"+(x.cr?money(x.cr):"")+"</td><td class=n>"+(x.db?money(x.db):"")+"</td><td class=n>"+money(x.saldo)+"</td></tr>";}).join("")+
+    '<tr><th colspan=6>Totais do mês</th><th class=n>'+money(M.cr)+"</th><th class=n>"+money(M.db)+"</th><th class=n>"+money(M.fim)+"</th></tr></table>";
+  function cats(o,t){var k=Object.keys(o).sort(function(a,b){return o[b]-o[a];});return "<h2>"+t+"</h2><table><tr><th>Categoria</th><th class=n>Valor</th></tr>"+(k.map(function(c){return "<tr><td>"+esc(c||"—")+"</td><td class=n>"+money(o[c])+"</td></tr>";}).join("")||'<tr><td colspan=2>Nenhum lançamento.</td></tr>')+"</table>";}
+  h+=cats(byIn,"Resumo das entradas (créditos) por tipo")+cats(byOut,"Resumo das saídas (débitos) por categoria");
+  h+='<table style="margin-top:28px;border:0"><tr>'+["Tesoureiro(a)","Pastor presidente","Conselho fiscal"].map(function(t){return '<td style="border:0;text-align:center;padding-top:34px"><div style="border-top:1px solid #000;margin:0 10px;padding-top:3px">'+t+"</div></td>";}).join("")+"</tr></table>";
+  return h;
+}
+function lcMonthDriveHtml(ym){var ch=state.church||{};
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Arial,Helvetica,sans-serif;font-size:8.5pt;color:#111}h1{font-size:14pt;margin:0}h2{font-size:10.5pt;margin:14px 0 5px;border-bottom:1px solid #999}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:3px 4px;text-align:left;vertical-align:top}th{background:#eee}.n{text-align:right;white-space:nowrap}.grid{margin:8px 0}.box{display:inline-block;width:21%;border:1px solid #bbb;padding:5px;margin-right:1%;font-size:8pt}.box b{display:block;font-size:11pt}</style></head><body>'+
+    "<h1>"+esc(ch.name||"Igreja")+"</h1><div>"+(ch.cnpj?"CNPJ "+esc(ch.cnpj)+" — ":"")+esc(ch.address||"")+'</div><h1 style="margin-top:8px">LIVRO CAIXA — '+esc(ymLabel(ym).toUpperCase())+"</h1>"+
+    lcMonthInner(ym,true)+'<p style="font-size:7pt;color:#666;margin-top:14px">Gerado pelo ADALEX DIGITAL em '+new Date().toLocaleString("pt-BR")+". Comprovantes, recibos e notas fiscais estão nas pastas deste mês.</p></body></html>";}
+function lcMonthIds(ym){return contribs().concat(expenses()).filter(function(r){return String(r.date).slice(0,7)===ym;}).map(function(r){return r.id;});}
+function lcMonthSig(ym){return dzFp(JSON.stringify(contribs().concat(expenses()).filter(function(r){return String(r.date).slice(0,7)===ym;}).map(function(r){return [r.id,r.value,r.date,r.type||r.cat,r.name||r.desc,r.num,r.recibo?r.recibo.num:0,!!r.nota];})));}
+function lcMonthSoon(ym,quiet){clearTimeout(LC.mt[ym]);LC.mt[ym]=setTimeout(function(){
+  if(!lcOn()) return;if(LC.q.some(function(j){return j.ym===ym;})||LC.busy){lcMonthSoon(ym,quiet);return;}
+  var sig=lcMonthSig(ym);lcCall("livroCaixaMes",[lcCred(),ym,lcMonthDriveHtml(ym),lcMonthIds(ym)]).then(function(r){lcSetDone("ym:"+ym,sig);LC.lastUrl=r.url;if(!quiet) toast("📒 Livro caixa de "+ymLabel(ym)+" atualizado no Drive.","success");},function(e){if(!LC.off&&!quiet) toast("Livro caixa do mês não atualizado no Drive: "+e.message,"error");});},6000);}
+/* procura lançamentos novos ou alterados (a partir desta versão, neste aparelho) */
+function lcScan(){if(!lcOn()) return;var st=lcStart(),done=lcDoneMap(),months={};
+  contribs().forEach(function(c){if((c.at||"")<st&&!done["in:"+c.id]) return;months[String(c.date).slice(0,7)]=1;if(done["in:"+c.id]!==lcHash("in",c)||(c.recibo&&done["rec:"+c.id]!==lcHash("rec",c))) lcQueue("in",c);});
+  expenses().forEach(function(x){if((x.at||"")<st&&!done["out:"+x.id]) return;months[String(x.date).slice(0,7)]=1;if(done["out:"+x.id]!==lcHash("out",x)||(x.recibo&&done["rec:"+x.id]!==lcHash("rec",x))) lcQueue("out",x);});
+  Object.keys(done).forEach(function(k){if(/^ym:/.test(k)) months[k.slice(3)]=1;});
+  Object.keys(months).forEach(function(ym){if(/^\d{4}-\d{2}$/.test(ym)&&done["ym:"+ym]&&done["ym:"+ym]!==lcMonthSig(ym)) lcMonthSoon(ym,true);});}
+var _lcScanT=null;function lcScanSoon(){clearTimeout(_lcScanT);_lcScanT=setTimeout(function(){try{lcScan();}catch(e){}},3500);}
+(function(){var _pt=privTouch;privTouch=function(){var r=_pt.apply(this,arguments);lcScanSoon();return r;};})();
+setTimeout(lcScanSoon,20000);
+
+/* ===================== FERRAMENTA 📒 LIVRO CAIXA (Tesouraria) ===================== */
+A.lcTool=function(){if(!canCollect()){toast("Sem permissão.","error");return;}
+  var ym=todayISO().slice(0,7);
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📒 Livro caixa</div>'+
+    '<div><label class="lbl" for="lc_ym">Mês</label><input class="fld" type="month" id="lc_ym" value="'+ym+'"></div><div data-lc-sum class="card" style="padding:.6rem .7rem"></div>'+
+    '<div style="display:grid;gap:.45rem"><button class="btn-main" data-lc="view">👁 Ver / imprimir o livro caixa do mês</button><button class="btn-soft" data-lc="arch">☁️ Guardar o mês inteiro no Drive (comprovantes + livro)</button><button class="btn-soft" data-lc="open">📂 Abrir a pasta do mês no Drive</button></div>'+
+    '<p class="help" style="margin:0">No Drive: pasta ADALEX_DIGITAL_DADOS › LIVRO_CAIXA › ano › mês, com Entradas, Saídas, Recibos, Notas fiscais e o PDF do livro caixa. Lançamentos novos vão sozinhos; use “Guardar o mês inteiro” para meses anteriores.</p></div>',function(d){
+    function sum(){ym=d.querySelector("#lc_ym").value||ym;var M=lcMonthRows(ym);d.querySelector("[data-lc-sum]").innerHTML='<div class="help" style="margin:0">Saldo anterior <b>'+money(M.ant)+'</b><br>Entradas <b style="color:#15803d">'+money(M.cr)+'</b> • Saídas <b style="color:#b91c1c">'+money(M.db)+'</b><br>Saldo final <b>'+money(M.fim)+"</b> • "+M.rows.length+" lançamento(s)</div>";}
+    sum();d.querySelector("#lc_ym").addEventListener("change",sum);
+    function needCred(go){if(lcCred()) go();else askPassword("📒 Livro caixa no Drive","Digite a senha da Tesouraria, sua senha pessoal ou a senha master.",function(p,dd){setSyncCred(p);dd._allowClose=true;dd.close();setTimeout(go,150);});}
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-lc]");if(!b) return;var a=b.getAttribute("data-lc");
+      if(a==="view"){openReport("Livro caixa — "+ymLabel(ym),lcMonthInner(ym,false),"tesouraria");return;}
+      if(a==="open"){needCred(function(){var w=window.open("about:blank","_blank");lcCall("livroCaixaStatus",[lcCred(),ym]).then(function(r){if(w) w.location.href=r.pasta;else openWaHref(r.pasta);},function(er){try{w&&w.close();}catch(x){}toast(er.message,"error");});});return;}
+      if(a==="arch"){needCred(function(){toast("Conferindo o que já está no Drive…");lcCall("livroCaixaStatus",[lcCred(),ym]).then(function(r){var have=r.itens||{},n=0;
+        contribs().concat(expenses()).filter(function(x){return String(x.date).slice(0,7)===ym;}).forEach(function(x){var k=expenses().indexOf(x)>=0?"out":"in";if(k==="out") lcExpNum(x);
+          var miss=have[k+":"+x.id]!==lcHash(k,x)||(x.recibo&&have["rec:"+x.id]!==lcHash("rec",x));if(miss){n++;LC.keys[k+":"+x.id]=null;LC.keys["rec:"+x.id]=null;
+            lcPush(k,x,function(){var cv=k==="out"?drawExpenseReceipt(x,80):drawReceipt(x,80);return Promise.resolve({blob:lcCanvasPdf(cv,226.77),mime:"application/pdf"});},lcHash(k,x),true);
+            if(x.recibo) lcPush("rec",x,function(){return lcReciboCanvas(k,x).then(function(cv){return {blob:lcCanvasPdf(cv,595.28),mime:"application/pdf"};});},lcHash("rec",x),true);}});
+        privTouch();lcMonthSoon(ym);toast(n?n+" comprovante(s) sendo guardado(s) no Drive. O livro caixa do mês é refeito no fim.":"Comprovantes do mês já estavam no Drive. Refazendo o livro caixa…","success");},function(er){toast(er.message,"error");});});}
+    });
+  });
+};
+TOOL_CATALOG.push({k:"livrocx",g:"tesouraria",ic:"📒",t:"Livro caixa",s:"Entradas, saídas, recibos e comprovantes no Drive",act:"lcTool",ok:canCollect});
+(function(){try{var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("livrocx")<0&&toolByK("livrocx")){r=r.slice();var i=r.indexOf("expense");r.splice(i>=0?i+1:r.length,0,"livrocx");}return r;};}catch(e){}
+  var _tt=tesToolsTiles;tesToolsTiles=function(){var T=_tt.apply(this,arguments);try{if(canCollect()&&!T.some(function(t){return t.k==="livrocx";})){var i=T.findIndex(function(t){return t.k==="expense";});T.splice(i>=0?i+1:T.length,0,{k:"livrocx",ic:"📒",t:"Livro caixa",s:"Recibos e comprovantes no Drive",act:"lcTool"});}}catch(e){}return T;};})();
 
 
 
