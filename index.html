@@ -8665,17 +8665,18 @@ function ctForm(c0,onSaved){
     F("ct_pn","Multa rescisória (% do restante)",c.penalty,"10",' type="number" min="0" max="100"')+F("ct_lf","Multa por atraso no pagamento (%)",c.lateFine,"2",' type="number" min="0" max="10" step="0.5"')+F("ct_fo","Foro (comarca)",c.forum,"Paranaguá/PR","",true)+
     A("ct_ex","Cláusulas específicas (opcional)",c.extra,"Condições particulares combinadas com o MEI")+
     H("6. Testemunhas (opcional)")+'<p class="help" style="grid-column:1/-1;margin:0">Com assinatura gov.br as testemunhas são dispensáveis (art. 784, § 4º, do CPC), mas podem ser incluídas.</p>'+
-    F("ct_w1n","Testemunha 1 — nome",c.witnesses[0].name)+F("ct_w1c","Testemunha 1 — CPF",c.witnesses[0].cpf,"",' inputmode="numeric"')+F("ct_w2n","Testemunha 2 — nome",c.witnesses[1].name)+F("ct_w2c","Testemunha 2 — CPF",c.witnesses[1].cpf,"",' inputmode="numeric"')+
+    ctPickBtn("w1","👥 Buscar a testemunha 1 na lista de membros")+F("ct_w1n","Testemunha 1 — nome",c.witnesses[0].name)+F("ct_w1c","Testemunha 1 — CPF",c.witnesses[0].cpf,"",' inputmode="numeric"')+'<div data-ct-hint="w1" style="grid-column:1/-1;display:none"></div>'+
+    ctPickBtn("w2","👥 Buscar a testemunha 2 na lista de membros")+F("ct_w2n","Testemunha 2 — nome",c.witnesses[1].name)+F("ct_w2c","Testemunha 2 — CPF",c.witnesses[1].cpf,"",' inputmode="numeric"')+'<div data-ct-hint="w2" style="grid-column:1/-1;display:none"></div>'+
     '</div><div data-ct-iss></div><div style="display:flex;gap:.45rem;flex-wrap:wrap"><button class="btn-soft" data-ct-prev style="flex:0 0 auto;width:auto">👁 Ver documento</button><button class="btn-main" data-ct-save style="flex:1">Salvar contrato</button></div></div>',function(d){
     d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");var $=function(s){return d.querySelector(s);};
-    var ctPick={rep:c.repId||"",fis:c.fiscalId||""};ctFormExtras(d,ctPick);
+    var ctPick={rep:c.repId||"",fis:c.fiscalId||"",w1:(c.witnesses[0]||{}).userId||"",w2:(c.witnesses[1]||{}).userId||""};ctFormExtras(d,ctPick);
     function read(){var o=clone(c);
       o.repName=$("#ct_rn").value.trim();o.repRole=$("#ct_rr").value.trim();o.repCpf=fmtCpf($("#ct_rc").value.trim());o.fiscal=$("#ct_fi").value.trim();o.fiscalCpf=fmtCpf($("#ct_fc").value.trim());o.repId=ctPick.rep||"";o.fiscalId=ctPick.fis||"";
       o.meiName=$("#ct_mn").value.trim();o.meiFantasia=$("#ct_mf").value.trim();o.meiCnpj=fmtCnpj($("#ct_mc").value.trim());o.meiTitular=$("#ct_mt").value.trim();o.meiCpf=fmtCpf($("#ct_mcp").value.trim());o.meiAddress=$("#ct_ma").value.trim();o.meiEmail=$("#ct_me").value.trim();o.meiPhone=$("#ct_mp").value.trim();o.meiPix=$("#ct_mx").value.trim();o.meiBank=$("#ct_mb").value.trim();
       o.type=$("#ct_ty").value;o.objDesc=$("#ct_od").value.trim().replace(/\.$/,"");o.objPlace=$("#ct_ol").value.trim();o.objScope=$("#ct_os").value.trim().replace(/\.$/,"");o.objSchedule=$("#ct_oh").value.trim();o.materials=$("#ct_mat").value;
       o.start=$("#ct_st").value;o.termN=parseInt($("#ct_tn").value,10)||0;o.termU=$("#ct_tu").value;o.valueKind=$("#ct_vk").value;o.value=r2(parseMoneyIn($("#ct_v").value));o.payDay=parseInt($("#ct_pd").value,10)||10;o.parcelas=Math.max(1,parseInt($("#ct_np").value,10)||1);o.firstPay=$("#ct_fp").value;o.payDays=parseInt($("#ct_pe").value,10)||0;o.payMethod=$("#ct_pm").value;
       o.warranty=parseInt($("#ct_wa").value,10)||0;o.notice=parseInt($("#ct_no").value,10)||0;o.penalty=parseFloat(String($("#ct_pn").value).replace(",","."))||0;o.lateFine=parseFloat(String($("#ct_lf").value).replace(",","."))||0;o.forum=$("#ct_fo").value.trim();o.extra=$("#ct_ex").value.trim();
-      o.witnesses=[{name:$("#ct_w1n").value.trim(),cpf:fmtCpf($("#ct_w1c").value.trim())},{name:$("#ct_w2n").value.trim(),cpf:fmtCpf($("#ct_w2c").value.trim())}];return o;}
+      o.witnesses=[{name:$("#ct_w1n").value.trim(),cpf:fmtCpf($("#ct_w1c").value.trim()),userId:ctPick.w1||""},{name:$("#ct_w2n").value.trim(),cpf:fmtCpf($("#ct_w2c").value.trim()),userId:ctPick.w2||""}];return o;}
     function sync(){var o=read();d.querySelectorAll("[data-ctk]").forEach(function(el){el.style.display=el.getAttribute("data-ctk")===o.valueKind?"":"none";});
       var I=ctIssues(o),end=ctEnd(o);
       $("[data-ct-iss]").innerHTML=(end?'<div class="help" style="margin:0 0 .4rem">📆 Vigência: <b>'+fmtISO(o.start)+"</b> a <b>"+fmtISO(end)+"</b></div>":"")+
@@ -8685,7 +8686,7 @@ function ctForm(c0,onSaved){
     $("[data-ct-prev]").addEventListener("click",function(){ctOpenDoc(read());});
     $("[data-ct-save]").addEventListener("click",function(){
       if(!ctGuard()) return;var o=read();if(!o.meiName||!o.objDesc){toast("Preencha ao menos o MEI e a descrição do serviço.","error");return;}
-      var D2=ctDefaults();D2.repName=o.repName;D2.repCpf=o.repCpf;D2.repRole=o.repRole;D2.forum=o.forum;D2.repId=o.repId;ctRememberCpf(o.repId,o.repCpf);ctRememberCpf(o.fiscalId,o.fiscalCpf);
+      var D2=ctDefaults();D2.repName=o.repName;D2.repCpf=o.repCpf;D2.repRole=o.repRole;D2.forum=o.forum;D2.repId=o.repId;ctRememberCpf(o.repId,o.repCpf);ctRememberCpf(o.fiscalId,o.fiscalCpf);o.witnesses.forEach(function(w){ctRememberCpf(w.userId,w.cpf);});
       var t;if(isNew){t=Object.assign(o,{id:"ct"+Date.now(),status:"rascunho",createdAt:new Date().toISOString(),sigs:{},checks:{}});ctLog(t,"Rascunho criado");contracts().push(t);}
       else{t=ctById(c.id);Object.assign(t,o);ctLog(t,"Rascunho editado");}
       privTouch();d._allowClose=true;d.close();render();toast("Contrato salvo como rascunho.","success");if(onSaved) onSaved(t);
@@ -8823,21 +8824,21 @@ function ctCnpjLookup(dg){
       _ctCnpjCache[dg]=r;ok(r);},function(e){errs.push(e);next();});})();});
 }
 function ctFormExtras(d,pick){
-  var $=function(s){return d.querySelector(s);},F={rep:{n:"#ct_rn",c:"#ct_rc"},fis:{n:"#ct_fi",c:"#ct_fc"}};
+  var $=function(s){return d.querySelector(s);},F={rep:{n:"#ct_rn",c:"#ct_rc"},fis:{n:"#ct_fi",c:"#ct_fc"},w1:{n:"#ct_w1n",c:"#ct_w1c"},w2:{n:"#ct_w2n",c:"#ct_w2c"}},PK=["rep","fis","w1","w2"];
   function hint(k,html,kind){var h=d.querySelector('[data-ct-hint="'+k+'"]');if(!h) return;h.style.display=html?"":"none";h.innerHTML=html?'<div class="ct-box '+(kind||"")+'" style="margin:0">'+html+"</div>":"";}
   function cpfCheck(k){var u=pick[k]&&findUser(pick[k]);if(!u){hint(k,"");return;}var dg=onlyDig($(F[k].c).value),nm="<b>"+esc(personName(u.name))+"</b>";
-    if(!dg){hint(k,"👤 "+nm+" (lista de membros). Nome e cargo puxados. O CPF desta pessoa foi gravado de forma protegida e ainda não há cópia legível: digite-o aqui uma vez (o app confere com o cadastro e passa a puxar sozinho) ou traga os CPFs de uma lista. <button type=\"button\" class=\"btn-soft btn-sm\" data-ct-cv=\""+k+"\" style=\"width:auto;margin-top:.3rem\">🪪 Trazer CPFs de uma lista</button>","warn");return;}
+    if(!dg){hint(k,"👤 "+nm+" (lista de membros). "+(k==="rep"||k==="fis"?"Nome e cargo puxados":"Nome puxado")+". O CPF desta pessoa foi gravado de forma protegida e ainda não há cópia legível: digite-o aqui uma vez (o app confere com o cadastro e passa a puxar sozinho) ou traga os CPFs de uma lista. <button type=\"button\" class=\"btn-soft btn-sm\" data-ct-cv=\""+k+"\" style=\"width:auto;margin-top:.3rem\">🪪 Trazer CPFs de uma lista</button>","warn");return;}
     if(dg.length<11){hint(k,"👤 "+nm+" — digite os 11 números do CPF.","warn");return;}
     if(!cpfOk(dg)){hint(k,"✖ CPF inválido (confira os números).","bad");return;}
     if(u.cpf&&!cpfMatches(u.cpf,dg)){hint(k,"✖ Este CPF não confere com o cadastro de "+nm+".","bad");return;}
     hint(k,"✔ "+nm+" — dados puxados da lista de membros"+(u.cpf?"; CPF confere com o cadastro.":"."),"ok");}
   d.querySelectorAll("[data-ct-pick]").forEach(function(b){b.addEventListener("click",function(){var k=b.getAttribute("data-ct-pick");
-    memberPick(k==="rep"?"👥 Representante legal da igreja":"👥 Responsável por acompanhar (fiscal)",function(id){var u=findUser(id);if(!u) return;pick[k]=id;var nm=personName(u.name),cg=ctMemberCargo(u,k==="rep");
-      if(k==="rep"){$("#ct_rn").value=nm;if(cg) $("#ct_rr").value=cg;}else $("#ct_fi").value=(cg?cg+" ":"")+nm;
+    memberPick(k==="rep"?"👥 Representante legal da igreja":k==="fis"?"👥 Responsável por acompanhar (fiscal)":"👥 Testemunha "+k.slice(1),function(id){var u=findUser(id);if(!u) return;pick[k]=id;var nm=personName(u.name),cg=ctMemberCargo(u,k==="rep");
+      if(k==="rep"){$("#ct_rn").value=nm;if(cg) $("#ct_rr").value=cg;}else if(k==="fis") $("#ct_fi").value=(cg?cg+" ":"")+nm;else $(F[k].n).value=nm;
       $(F[k].c).value=fmtCpf(ctCpfOf(u)||"");cpfCheck(k);if(!$(F[k].c).value){try{$(F[k].c).focus();}catch(e){}}
       d.dispatchEvent(new Event("input"));});});});
-  d.addEventListener("click",function(e){var b=e.target.closest("[data-ct-cv]");if(!b) return;cpfVaultImport(function(){["rep","fis"].forEach(function(k){var u=pick[k]&&findUser(pick[k]);if(u&&!onlyDig($(F[k].c).value)){var x=ctCpfOf(u);if(x){$(F[k].c).value=fmtCpf(x);cpfCheck(k);d.dispatchEvent(new Event("input"));}}});});});
-  ["rep","fis"].forEach(function(k){$(F[k].n).addEventListener("input",function(){if(pick[k]){pick[k]="";hint(k,"");}});$(F[k].c).addEventListener("input",function(){cpfCheck(k);});cpfCheck(k);});
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-ct-cv]");if(!b) return;cpfVaultImport(function(){PK.forEach(function(k){var u=pick[k]&&findUser(pick[k]);if(u&&!onlyDig($(F[k].c).value)){var x=ctCpfOf(u);if(x){$(F[k].c).value=fmtCpf(x);cpfCheck(k);d.dispatchEvent(new Event("input"));}}});});});
+  PK.forEach(function(k){$(F[k].n).addEventListener("input",function(){if(pick[k]){pick[k]="";hint(k,"");}});$(F[k].c).addEventListener("input",function(){cpfCheck(k);});cpfCheck(k);});
   var cn=$("#ct_mc"),box=$("[data-ct-cnpj]"),last="";
   function look(force){var dg=onlyDig(cn.value);if(dg.length!==14) return;
     if(!cnpjOk(dg)){box.innerHTML='<div class="ct-box bad" style="margin:0">✖ CNPJ inválido (confira os números).</div>';return;}
@@ -16157,7 +16158,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.97";var APP_BUILD=1797108303006;
+var APP_VERSION="10.98";var APP_BUILD=1797210000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
