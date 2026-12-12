@@ -8594,7 +8594,7 @@ function ctDocBody(c){
     "<p><b>§ 2º</b> O preço inclui todos os custos, encargos e tributos de responsabilidade da CONTRATADA, recolhidos por meio do Documento de Arrecadação do Simples Nacional (DAS-MEI). Não haverá retenção de ISS pela CONTRATANTE, por vedação legal enquanto a CONTRATADA for optante pelo SIMEI (art. 21, § 4º, da LC nº 123/2006).</p>"+
     (T.cpp?"<p><b>§ 3º</b> Por se tratar de serviço de "+esc(T.l.toLowerCase())+", a CONTRATANTE recolherá, às suas expensas e sem desconto do preço, a Contribuição Previdenciária Patronal de 20% (vinte por cento) sobre o valor dos serviços, nos termos do art. 18-B, § 1º, da LC nº 123/2006 c/c o art. 22, III, da Lei nº 8.212/1991, prestando as informações exigidas nas obrigações acessórias previdenciárias.</p>":"")+
     "<p><b>§ "+(T.cpp?4:3)+"º</b> O atraso no pagamento sujeitará a CONTRATANTE a multa moratória de "+esc(c.lateFine==null?2:c.lateFine)+"% e juros de mora de 1% (um por cento) ao mês, pro rata die, sobre o valor em atraso.</p>"+
-    (ctMonths(c.start,end)>12?"<p><b>§ "+(T.cpp?5:4)+"º</b> Os valores serão reajustados a cada 12 (doze) meses, contados da data de início, pela variação acumulada do IPCA/IBGE, vedado reajuste em periodicidade inferior a um ano (Lei nº 10.192/2001).</p>":"");
+    ctReajClause(c,end,T);
   h+=C("DAS OBRIGAÇÕES DA CONTRATADA")+"<p>São obrigações da CONTRATADA: (a) executar os serviços com zelo, boa técnica e observância das normas técnicas e de segurança aplicáveis; (b) fornecer e exigir o uso de equipamentos de proteção individual, respondendo integralmente por si e por eventual auxiliar que empregar; (c) responder pelos danos que, por dolo ou culpa, causar à CONTRATANTE ou a terceiros (arts. 186 e 927 do Código Civil); (d) manter seu CNPJ ativo e em dia com o recolhimento do DAS-MEI, apresentando comprovantes quando solicitado; (e) emitir a NFS-e correspondente a cada pagamento; (f) não subcontratar o objeto sem autorização escrita da CONTRATANTE; (g) zelar pelo patrimônio, pelo ambiente e pelas atividades religiosas da CONTRATANTE durante a execução.</p>"+(T.x?"<p><b>Parágrafo único.</b> "+esc(T.x)+"</p>":"");
   h+=C("DAS OBRIGAÇÕES DA CONTRATANTE")+"<p>São obrigações da CONTRATANTE: (a) permitir o acesso da CONTRATADA aos locais de execução; (b) prestar as informações necessárias; (c) efetuar os pagamentos nos prazos ajustados; (d) designar "+(c.fiscal?"<b>"+esc(c.fiscal)+"</b>"+(cpfOk(c.fiscalCpf)?", CPF "+esc(fmtCpf(c.fiscalCpf))+",":""):"um responsável")+" para acompanhar, atestar e receber os serviços.</p>";
   h+=C("DA AUTONOMIA E DA INEXISTÊNCIA DE VÍNCULO EMPREGATÍCIO")+"<p>A CONTRATADA executará os serviços com autonomia técnica e organizacional, por meios próprios, sem subordinação jurídica, sem exclusividade e sem controle de jornada, podendo prestar serviços a terceiros. O presente contrato não gera vínculo empregatício entre a CONTRATANTE e a CONTRATADA, seu titular ou eventual auxiliar (art. 442-B da CLT), nem caracteriza cessão de mão de obra.</p>";
@@ -8632,6 +8632,7 @@ function ctIssues(c){
   if(T.w) W.push(T.w);
   if(c.valueKind==="mensal"&&!T.cpp&&ctMonths(c.start,end)>6) W.push("Contrato mensal e longo: mantenha autonomia do MEI (sem horário fixo, sem ordens diretas, sem exclusividade) para não caracterizar vínculo de emprego.");
   if(!c.meiEmail&&!c.meiPhone) W.push("Informe e-mail ou telefone do MEI para as comunicações.");
+  if(c.reajIdx==="sm") W.push("Reajuste pelo salário mínimo: a Constituição (art. 7º, IV) proíbe usar o salário mínimo como indexador, e a cláusula pode ser questionada na Justiça. O IPCA ou o INPC são os índices mais seguros. Se mantiver, combine com o contador/advogado.");
   if(c.docHtml&&c.docBase&&ctDocBody(Object.assign({},c,{docHtml:""}))!==c.docBase) W.push("O texto do contrato foi editado à mão e os dados do formulário mudaram depois: o texto NÃO se atualiza sozinho. Confira o texto (✏️ Editar texto) ou volte ao texto automático.");
   return {E:E,W:W};
 }
@@ -8663,6 +8664,7 @@ function ctForm(c0,onSaved,seed){
     '<div data-ctk="total">'+F("ct_fp","1º pagamento em",c.firstPay||"","",' type="date"').replace(/^<div>|<\/div>$/g,"")+"</div>"+
     '<div data-ctk="evento">'+F("ct_pe","Pagar em até (dias após o evento)",c.payDays||5,"5",' type="number" min="0" max="60"').replace(/^<div>|<\/div>$/g,"")+"</div>"+
     S("ct_pm","Forma de pagamento",[["Pix","Pix"],["Transferência bancária","Transferência bancária"],["Boleto","Boleto"],["Dinheiro, mediante recibo","Dinheiro (com recibo)"]],c.payMethod)+
+    S("ct_rj","Reajuste anual (a cada 12 meses)",[["sm","Pelo % de aumento do salário mínimo"],["ipca","Pelo IPCA/IBGE"],["inpc","Pelo INPC/IBGE"],["nenhum","Sem reajuste"]],c.reajIdx||"ipca",true)+
     H("5. Garantias, multas e rescisão")+F("ct_wa","Garantia dos serviços (dias)",c.warranty,"90",' type="number" min="0"')+F("ct_no","Aviso prévio para rescindir (dias)",c.notice,"30",' type="number" min="0"')+
     F("ct_pn","Multa rescisória (% do restante)",c.penalty,"10",' type="number" min="0" max="100"')+F("ct_lf","Multa por atraso no pagamento (%)",c.lateFine,"2",' type="number" min="0" max="10" step="0.5"')+F("ct_fo","Foro (comarca)",c.forum,"Paranaguá/PR","",true)+
     A("ct_ex","Cláusulas específicas (opcional)",c.extra,"Condições particulares combinadas com o MEI")+
@@ -8676,7 +8678,7 @@ function ctForm(c0,onSaved,seed){
       o.repName=$("#ct_rn").value.trim();o.repRole=$("#ct_rr").value.trim();o.repCpf=fmtCpf($("#ct_rc").value.trim());o.fiscal=$("#ct_fi").value.trim();o.fiscalCpf=fmtCpf($("#ct_fc").value.trim());o.repId=ctPick.rep||"";o.fiscalId=ctPick.fis||"";
       o.meiName=$("#ct_mn").value.trim();o.meiFantasia=$("#ct_mf").value.trim();o.meiCnpj=fmtCnpj($("#ct_mc").value.trim());o.meiTitular=$("#ct_mt").value.trim();o.meiCpf=fmtCpf($("#ct_mcp").value.trim());o.meiAddress=$("#ct_ma").value.trim();o.meiEmail=$("#ct_me").value.trim();o.meiPhone=$("#ct_mp").value.trim();o.meiPix=$("#ct_mx").value.trim();o.meiBank=$("#ct_mb").value.trim();
       o.type=$("#ct_ty").value;o.objDesc=$("#ct_od").value.trim().replace(/\.$/,"");o.objPlace=$("#ct_ol").value.trim();o.objScope=$("#ct_os").value.trim().replace(/\.$/,"");o.objSchedule=$("#ct_oh").value.trim();o.materials=$("#ct_mat").value;
-      o.start=$("#ct_st").value;o.termN=parseInt($("#ct_tn").value,10)||0;o.termU=$("#ct_tu").value;o.valueKind=$("#ct_vk").value;o.value=r2(parseMoneyIn($("#ct_v").value));o.payDay=parseInt($("#ct_pd").value,10)||10;o.parcelas=Math.max(1,parseInt($("#ct_np").value,10)||1);o.firstPay=$("#ct_fp").value;o.payDays=parseInt($("#ct_pe").value,10)||0;o.payMethod=$("#ct_pm").value;
+      o.start=$("#ct_st").value;o.termN=parseInt($("#ct_tn").value,10)||0;o.termU=$("#ct_tu").value;o.valueKind=$("#ct_vk").value;o.value=r2(parseMoneyIn($("#ct_v").value));o.payDay=parseInt($("#ct_pd").value,10)||10;o.parcelas=Math.max(1,parseInt($("#ct_np").value,10)||1);o.firstPay=$("#ct_fp").value;o.payDays=parseInt($("#ct_pe").value,10)||0;o.payMethod=$("#ct_pm").value;o.reajIdx=$("#ct_rj").value;
       o.warranty=parseInt($("#ct_wa").value,10)||0;o.notice=parseInt($("#ct_no").value,10)||0;o.penalty=parseFloat(String($("#ct_pn").value).replace(",","."))||0;o.lateFine=parseFloat(String($("#ct_lf").value).replace(",","."))||0;o.forum=$("#ct_fo").value.trim();o.extra=$("#ct_ex").value.trim();
       o.witnesses=[{name:$("#ct_w1n").value.trim(),cpf:fmtCpf($("#ct_w1c").value.trim()),userId:ctPick.w1||""},{name:$("#ct_w2n").value.trim(),cpf:fmtCpf($("#ct_w2c").value.trim()),userId:ctPick.w2||""}];return o;}
     function sync(){var o=read();d.querySelectorAll("[data-ctk]").forEach(function(el){el.style.display=el.getAttribute("data-ctk")===o.valueKind?"":"none";});
@@ -8984,7 +8986,7 @@ function ctTextEdit(c,onSave){
       if(a==="auto"){openConfirm("Descartar as edições e voltar ao texto gerado pelos dados do formulário?",function(){ed.innerHTML=auto;});return;}
       try{ed.focus();document.execCommand(a,false,null);}catch(x){}});
   });}
-function ctModelSeed(m,keepMei,keepText){var K=["type","objDesc","objPlace","objScope","objSchedule","materials","termN","termU","valueKind","value","payDay","parcelas","payDays","payMethod","payOnDelivery","warranty","notice","penalty","lateFine","forum","extra","repName","repCpf","repRole","repId","fiscal","fiscalCpf","fiscalId"];
+function ctModelSeed(m,keepMei,keepText){var K=["reajIdx","type","objDesc","objPlace","objScope","objSchedule","materials","termN","termU","valueKind","value","payDay","parcelas","payDays","payMethod","payOnDelivery","warranty","notice","penalty","lateFine","forum","extra","repName","repCpf","repRole","repId","fiscal","fiscalCpf","fiscalId"];
   if(keepMei) K=K.concat(["meiName","meiFantasia","meiCnpj","meiTitular","meiCpf","meiAddress","meiEmail","meiPhone","meiPix","meiBank"]);
   var o={};K.forEach(function(k){if(m[k]!=null&&m[k]!=="") o[k]=clone(m[k]);});o.witnesses=clone(m.witnesses&&m.witnesses.length?m.witnesses:[{},{}]);
   if(keepText&&m.docHtml){o.docHtml=m.docHtml;o.docBase=m.docBase||"";}o.modelOf=m.num||m.id;return o;}
@@ -9006,6 +9008,81 @@ function ctUseModel(m,done){if(!m) return;if(!ctGuard()) return;
     '<button class="btn-main" data-um-go>Criar rascunho e abrir</button></div>',function(d){
     d.querySelector("[data-um-go]").addEventListener("click",function(){var km=d.querySelector('[data-um="mei"]').checked,kt=!!(d.querySelector('[data-um="txt"]')||{}).checked;d._allowClose=true;d.close();setTimeout(function(){ctForm(null,done,ctModelSeed(m,km,kt));},60);});
   });}
+/* ---------- contratos: reajuste anual (salário mínimo, IPCA, INPC) com dados oficiais do Banco Central ---------- */
+var CT_IDX={sm:{l:"Salário mínimo nacional",sgs:1619,kind:"valor"},ipca:{l:"IPCA/IBGE",sgs:433,kind:"pct"},inpc:{l:"INPC/IBGE",sgs:188,kind:"pct"},nenhum:{l:"Sem reajuste"}};
+function ctIdxOf(c){return CT_IDX[c.reajIdx]?c.reajIdx:"ipca";}
+function ctReajClause(c,end,T){var k=ctIdxOf(c);if(k==="nenhum") return "";if(!c.reajIdx&&!(ctMonths(c.start,end)>12)) return "";
+  var n=(T.cpp?5:4),how=k==="sm"?"pelo mesmo percentual de reajuste do salário mínimo nacional fixado pelo Governo Federal no período (comparando o valor vigente na data-base com o vigente na data do reajuste)":"pela variação acumulada do "+CT_IDX[k].l+" nos 12 (doze) meses anteriores";
+  return "<p><b>§ "+n+"º</b> Os valores serão reajustados a cada 12 (doze) meses, contados da data de início ("+fmtISO(c.start)+"), "+how+", tomando-se como fonte os dados oficiais publicados pelo Banco Central do Brasil, vedado reajuste em periodicidade inferior a um ano (Lei nº 10.192/2001). O reajuste será formalizado por termo aditivo assinado pelas partes.</p>";}
+function ctAddMonths(iso,n){var d=dOf(iso),y=d.getFullYear(),m=d.getMonth()+n,day=d.getDate(),last=new Date(y,m+1,0).getDate();return dToIso(new Date(y,m,Math.min(day,last)));}
+function ctBR(iso){var p=String(iso).split("-");return p[2]+"/"+p[1]+"/"+p[0];}
+function ctSgs(code,ini,fim){var url="https://api.bcb.gov.br/dados/serie/bcdata.sgs."+code+"/dados?formato=json&dataInicial="+ctBR(ini)+"&dataFinal="+ctBR(fim);
+  return new Promise(function(ok,no){var ctl=window.AbortController?new AbortController():null,t=setTimeout(function(){try{if(ctl) ctl.abort();}catch(e){}no(new Error("tempo esgotado"));},15000);
+    fetch(url,ctl?{signal:ctl.signal}:{}).then(function(r){clearTimeout(t);if(r.status===404) return [];if(!r.ok) throw new Error("Banco Central indisponível ("+r.status+")");return r.json();})
+      .then(function(j){ok((Array.isArray(j)?j:[]).map(function(x){var p=String(x.data).split("/");return {d:p[2]+"-"+p[1]+"-"+p[0],v:parseFloat(String(x.valor).replace(",","."))};}).filter(function(x){return !isNaN(x.v);}));},function(e){clearTimeout(t);no(e);});});}
+/* calcula o reajuste devido: {due,base,next,pct,detail,src} */
+function ctReajCalc(c){var k=ctIdxOf(c),I=CT_IDX[k],base=c.reajBase||c.start,next=ctAddMonths(base,12),today=todayISO();
+  if(k==="nenhum") return Promise.resolve({none:true,k:k});
+  var r={k:k,base:base,next:next,early:today<next,src:"Banco Central do Brasil — SGS série "+I.sgs+" ("+I.l+")",url:"https://www3.bcb.gov.br/sgspub/consultarvalores/consultarValoresSeries.do?method=consultarValores&optSelecionaSerie="+I.sgs};
+  if(I.kind==="valor"){
+    var ini=ctAddMonths(base,-14);
+    return ctSgs(I.sgs,ini,r.early?today:next).then(function(L){if(!L.length) throw new Error("sem dados do salário mínimo");L.sort(function(a,b){return a.d<b.d?-1:1;});
+      var b=null,n=null;L.forEach(function(x){if(x.d<=base) b=x;if(x.d<=(r.early?today:next)) n=x;});if(!b) b=L[0];
+      r.vBase=b.v;r.dBase=b.d;r.vNew=n.v;r.dNew=n.d;r.pct=n.v/b.v-1;r.detail="Salário mínimo "+money(b.v)+" (vigente em "+fmtISO(base)+") → "+money(n.v)+" (desde "+fmtISO(n.d)+")";return r;});}
+  var m0=String(base).slice(0,7)+"-01",mEnd=ctAddMonths(m0,11),fim=dToIso(new Date(dOf(mEnd).getFullYear(),dOf(mEnd).getMonth()+1,0));
+  return ctSgs(I.sgs,m0,fim).then(function(L){L.sort(function(a,b){return a.d<b.d?-1:1;});var acc=1;L.forEach(function(x){acc*=1+x.v/100;});
+    r.months=L.length;r.pct=acc-1;r.detail=I.l+" acumulado de "+ymLbl(m0.slice(0,7),true)+" a "+(L.length?ymLbl(L[L.length-1].d.slice(0,7),true):"—")+" ("+L.length+" de 12 meses publicados)";r.partial=L.length<12;return r;});}
+function ctReajBody(c,P){return "<p><b>CLÁUSULA 1ª</b> – Em cumprimento à cláusula de reajuste do contrato, o valor "+(c.valueKind==="mensal"?"mensal ":c.valueKind==="evento"?"por evento ":"")+"passa de <b>"+money(P.from)+"</b> para <b>"+money(P.to)+" ("+numExtenso(P.to)+")</b>, correspondente ao reajuste de <b>"+numBR(P.pct*100,2)+"%</b> ("+esc(CT_IDX[P.k].l)+": "+esc(P.detail)+"), com efeitos a partir de <b>"+fmtISO(P.eff)+"</b>.</p>"+
+  "<p><b>CLÁUSULA 2ª</b> – Fonte do índice: "+esc(P.src)+", consultada em "+fmtISO(P.at)+". O próximo reajuste somente poderá ocorrer após 12 (doze) meses desta data-base.</p><p><b>CLÁUSULA 3ª</b> – Permanecem inalteradas as demais cláusulas e condições do contrato original e de seus aditivos.</p>";}
+function ctReajDoc(c){var P=c.reajPend;if(!P) return;ctReport("Reajuste — Contrato "+c.num,ctTermDoc(c,"TERMO ADITIVO DE REAJUSTE AO CONTRATO DE PRESTAÇÃO DE SERVIÇOS Nº "+c.num,ctReajBody(c,P)));}
+function ctReajApply(c,r){var P=c.reajPend;if(!P) return;var n=(c.aditivos||[]).length+1;c.aditivos=c.aditivos||[];
+  c.aditivos.push({n:n,date:todayISO(),newValue:P.to,kind:"reajuste",pct:P.pct,idx:P.k,eff:P.eff,text:"Reajuste de "+numBR(P.pct*100,2)+"% ("+CT_IDX[P.k].l+")",govCheck:r,url:""});
+  c.value=P.to;c.reajBase=P.eff;c.reajHist=c.reajHist||[];c.reajHist.push(P);delete c.reajPend;
+  var msg="";if(c.payableId&&typeof payById==="function"){var p=payById(c.payableId);if(p&&!p.closedAt&&p.kind==="recorrente"){p.value=P.to;if(typeof payLog==="function") payLog(p,"Valor reajustado para "+money(P.to)+" (contrato "+c.num+")");msg=" Contas a pagar atualizada.";}}
+  ctLog(c,n+"º aditivo (reajuste "+numBR(P.pct*100,2)+"%) aplicado: "+money(P.from)+" → "+money(P.to)+" a partir de "+fmtISO(P.eff));return msg;}
+function ctReajCheck(c,done){
+  if(!ctGuard()) return;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem" data-rj></div>',function(d){
+    d.classList.add("dz-dialog");var box=d.querySelector("[data-rj]"),R=null;
+    var head=function(){return '<div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🔄 Reajuste — Contrato '+esc(c.num||"")+'</div><div class="help" style="margin:0">'+esc(c.meiFantasia||c.meiName||"")+" • valor atual <b>"+money(c.value)+"</b> • índice: <b>"+esc(CT_IDX[ctIdxOf(c)].l)+"</b> • data-base "+fmtISO(c.reajBase||c.start)+"</div>";};
+    function pending(){var P=c.reajPend;
+      box.innerHTML=head()+'<div class="ct-box warn" style="margin:0"><b>Reajuste aguardando assinatura:</b> '+money(P.from)+" → <b>"+money(P.to)+"</b> (+"+numBR(P.pct*100,2)+"%) a partir de "+fmtISO(P.eff)+'.<br><span class="help" style="margin:0">'+esc(P.detail)+"</span></div>"+
+        '<div class="ct-steps"><div><b>1</b> <button type="button" class="btn-soft btn-sm" data-rj="doc">📄 Abrir o termo de reajuste (salvar PDF)</button></div><div><b>2</b> A igreja assina no <a href="'+GOV_SIGN+'" target="_blank" rel="noopener">Assinador gov.br</a>; depois o MEI assina o mesmo arquivo.</div><div><b>3</b> Envie aqui o PDF com as duas assinaturas: o app confere e aplica o novo valor.</div></div>'+
+        '<label class="btn-main" style="text-align:center;cursor:pointer">📎 Enviar o PDF do reajuste assinado<input type="file" accept="application/pdf,.pdf" data-rj-pdf style="display:none"></label><div data-rj-res></div>'+
+        '<button type="button" class="btn-soft btn-sm" data-rj="cancel" style="width:auto">✖ Cancelar este reajuste</button>';}
+    function result(){var P=R,h=head();
+      if(R.none){box.innerHTML=h+'<div class="ct-box" style="margin:0">Este contrato está marcado como <b>sem reajuste</b>. Para mudar, edite o contrato (campo “Reajuste anual”) ou faça um aditivo.</div>';return;}
+      var nv=r2((+c.value||0)*(1+P.pct));
+      h+='<div class="ct-box '+(P.early||P.pct<=0?"":"ok")+'" style="margin:0">'+esc(P.detail)+"<br>Variação: <b>"+(P.pct>=0?"+":"")+numBR(P.pct*100,2)+"%</b>"+(P.partial?" (parcial)":"")+'<div class="help" style="margin:.2rem 0 0">Fonte oficial: <a href="'+esc(P.url)+'" target="_blank" rel="noopener">'+esc(P.src)+"</a></div></div>";
+      if(P.early) h+='<div class="ct-box warn" style="margin:0">Ainda não completou 12 meses da data-base. O próximo reajuste pode ser feito a partir de <b>'+fmtISO(P.next)+"</b> (Lei nº 10.192/2001). Acima, a variação até agora, só para acompanhar.</div>";
+      else if(P.partial) h+='<div class="ct-box warn" style="margin:0">O índice dos 12 meses ainda não foi todo publicado. Tente de novo depois da divulgação.</div>';
+      else if(P.pct<=0) h+='<div class="ct-box" style="margin:0">Sem aumento no período: o valor continua o mesmo.</div>';
+      else h+='<div class="card" style="padding:.7rem .75rem"><div>Valor atual <b>'+money(c.value)+'</b> → novo valor <b style="font-size:1.1rem">'+money(nv)+'</b></div><div class="safe-grid-sm" style="margin-top:.4rem"><div><label class="lbl" for="rj_v">Novo valor (R$)</label><input class="fld" id="rj_v" inputmode="decimal" value="'+numBR(nv,2)+'"></div><div><label class="lbl" for="rj_e">A partir de</label><input class="fld" id="rj_e" type="date" value="'+esc(P.next)+'"></div></div></div>'+
+        '<button class="btn-main" data-rj="gen">📄 Gerar termo de reajuste para assinatura gov.br</button>';
+      box.innerHTML=h;}
+    function fail(e){box.innerHTML=head()+'<div class="ct-box warn" style="margin:0">Não foi possível consultar o Banco Central agora ('+esc(String(e&&e.message||e))+'). Você pode conferir no <a href="https://www.gov.br/" target="_blank" rel="noopener">gov.br</a> / <a href="https://www.ibge.gov.br/" target="_blank" rel="noopener">IBGE</a> e informar o percentual:</div>'+
+      '<div class="safe-grid-sm"><div><label class="lbl" for="rj_p">Percentual de reajuste (%)</label><input class="fld" id="rj_p" inputmode="decimal" placeholder="Ex.: 7,5"></div><div><label class="lbl" for="rj_s">Fonte consultada</label><input class="fld" id="rj_s" placeholder="Ex.: Decreto nº … (salário mínimo)"></div></div><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft" data-rj="retry" style="width:auto">🔄 Tentar de novo</button><button class="btn-main" data-rj="manual" style="flex:1">Calcular</button></div>';}
+    function run(){if(c.reajPend){pending();return;}box.innerHTML=head()+'<p class="help" style="margin:0">⏳ Consultando os dados oficiais do Banco Central…</p>';ctReajCalc(c).then(function(r){R=r;result();},fail);}
+    run();
+    box.addEventListener("change",function(e){var inp=e.target.closest("[data-rj-pdf]");if(!inp||!inp.files||!inp.files[0]) return;var res=box.querySelector("[data-rj-res]");res.innerHTML='<p class="help" style="margin:0">⏳ Conferindo as assinaturas…</p>';
+      ctGovCheckFile(inp.files[0],c).then(function(r){
+        if(!r.ok){var keep=c.govCheck;c.govCheck=r;res.innerHTML=ctGovHtml(c);c.govCheck=keep;return;}
+        var P=c.reajPend,msg=ctReajApply(c,r);privTouch();render();if(done) done();d._allowClose=true;d.close();toast("Reajuste aplicado: novo valor "+money(P.to)+"."+msg,"success");})
+      .catch(function(err){res.innerHTML='<div class="ct-box bad">Não foi possível ler este PDF: '+esc(String(err&&err.message||err))+"</div>";});});
+    box.addEventListener("click",function(e){var b=e.target.closest("[data-rj]");if(!b||b.tagName==="DIV") return;var a=b.getAttribute("data-rj");
+      if(a==="retry") run();
+      if(a==="manual"){var pc=parseFloat(String(box.querySelector("#rj_p").value).replace(",","."));if(!(pc>0)){toast("Informe o percentual.","error");return;}var base=c.reajBase||c.start;
+        R={k:ctIdxOf(c),base:base,next:ctAddMonths(base,12),early:todayISO()<ctAddMonths(base,12),pct:pc/100,detail:"Percentual informado manualmente",src:box.querySelector("#rj_s").value.trim()||"informado pelo usuário",url:"https://www.gov.br/"};result();}
+      if(a==="gen"){var nv=r2(parseMoneyIn(box.querySelector("#rj_v").value)),ef=box.querySelector("#rj_e").value||R.next;if(!(nv>0)){toast("Informe o novo valor.","error");return;}
+        c.reajPend={k:R.k,from:+c.value||0,to:nv,pct:nv/(+c.value||1)-1,eff:ef,detail:R.detail,src:R.src,at:todayISO()};ctLog(c,"Reajuste calculado: "+money(c.value)+" → "+money(nv)+" ("+R.detail+")");privTouch();render();if(done) done();pending();setTimeout(function(){ctReajDoc(c);},150);}
+      if(a==="doc") ctReajDoc(c);
+      if(a==="cancel") openConfirm("Cancelar este reajuste pendente? O valor do contrato não muda.",function(){delete c.reajPend;ctLog(c,"Reajuste pendente cancelado");privTouch();render();if(done) done();run();});
+    });
+  });}
+function ctReajAll(done){var L=contracts().filter(function(c){return c.status==="vigente";});
+  if(!L.length){toast("Nenhum contrato vigente.","error");return;}if(L.length===1){ctReajCheck(L[0],done);return;}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🔄 Verificar reajuste</div><p class="help" style="margin:0">Escolha o contrato vigente.</p>'+L.map(function(c){var b=c.reajBase||c.start,nx=ctAddMonths(b,12);return '<button type="button" class="card" data-ra="'+c.id+'" style="text-align:left;padding:.5rem .65rem;cursor:pointer;width:100%"><b style="font-size:.88rem">Nº '+esc(c.num||"")+" • "+esc(c.meiFantasia||c.meiName||"")+'</b><span class="help" style="display:block;margin:0">'+money(c.value)+" • "+esc(CT_IDX[ctIdxOf(c)].l)+" • "+(c.reajPend?"⏳ reajuste aguardando assinatura":(todayISO()>=nx?"✅ reajuste já pode ser feito":"próximo em "+fmtISO(nx)))+"</span></button>";}).join("")+"</div>",function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-ra]");if(!b) return;var c=ctById(b.getAttribute("data-ra"));d._allowClose=true;d.close();setTimeout(function(){ctReajCheck(c,done);},60);});});}
 /* ---------- aditivo, rescisão, contas a pagar ---------- */
 function ctTermDoc(c,title,body){return ctCss()+'<div class="ct"><h2 class="ct-t">'+esc(title)+"</h2><p>Pelo presente instrumento, <b>"+esc(state.church.name)+"</b>, CNPJ "+esc(state.church.cnpj||"")+", representada por "+esc(c.repName||"")+" ("+esc(c.repRole||"")+"), CPF "+esc(fmtCpf(c.repCpf||""))+", CONTRATANTE, e <b>"+esc(c.meiName||"")+"</b>, MEI, CNPJ "+esc(fmtCnpj(c.meiCnpj||""))+", representada por seu titular "+esc(c.meiTitular||"")+", CPF "+esc(fmtCpf(c.meiCpf||""))+", CONTRATADA, partes no Contrato de Prestação de Serviços nº "+esc(c.num||"")+", firmado em "+fmtISO(c.signDate||c.start)+", ajustam o seguinte:</p>"+body+"<p>As partes assinam eletronicamente por meio da assinatura avançada gov.br (MP nº 2.200-2/2001, art. 10, § 2º; Lei nº 14.063/2020), verificável em "+GOV_VALID+".</p><p style=\"text-align:right\">"+esc(churchCity())+", "+esc(dateLong(todayISO()))+'.</p><div class="ct-sig"><div><b>CONTRATANTE</b><br>'+esc(c.repName||"")+'</div><div><b>CONTRATADA</b><br>'+esc(c.meiTitular||"")+"</div></div></div>";}
 function ctAditivo(c,done){
@@ -9062,7 +9139,7 @@ A.contracts=function(){
       d.querySelectorAll("[data-ctt]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-ctt")===V.tab);});
       var L=contracts().filter(function(c){var s=c.status||"rascunho";return V.tab==="vig"?s==="vigente":(V.tab==="and"?(s==="rascunho"||s==="assinatura"):(s==="encerrado"||s==="rescindido"));}).sort(function(a,b){return String(b.num||"z").localeCompare(String(a.num||"z"));});
       var vig=contracts().filter(function(c){return c.status==="vigente";}),monthly=vig.filter(function(c){return c.valueKind==="mensal";}).reduce(function(s,c){return s+(+c.value||0);},0),soon=vig.filter(function(c){var e=ctEffEnd(c);return e&&e>=todayISO()&&(dOf(e)-dOf(todayISO()))/864e5<=30;}).length;
-      var h='<div style="display:flex;gap:.4rem;flex-wrap:wrap">'+(isReadOnly()?"":'<button type="button" class="btn-main btn-sm" data-ct="new" style="width:auto">➕ Novo contrato</button><button type="button" class="btn-soft btn-sm" data-ct="fmt" style="width:auto">🅰️ Formatação</button>')+'<button type="button" class="btn-soft btn-sm" data-ct="guide" style="width:auto">📘 Requisitos legais</button></div>'+
+      var h='<div style="display:flex;gap:.4rem;flex-wrap:wrap">'+(isReadOnly()?"":'<button type="button" class="btn-main btn-sm" data-ct="new" style="width:auto">➕ Novo contrato</button><button type="button" class="btn-soft btn-sm" data-ct="fmt" style="width:auto">🅰️ Formatação</button><button type="button" class="btn-soft btn-sm" data-ct="reajall" style="width:auto">🔄 Verificar reajuste</button>')+'<button type="button" class="btn-soft btn-sm" data-ct="guide" style="width:auto">📘 Requisitos legais</button></div>'+
         '<div class="dk-g">'+dashKpi("Vigentes",String(vig.length),"","")+dashKpi("Compromisso mensal",money(monthly),"contratos mensais","")+dashKpi("Vencem em 30 dias",String(soon),"",soon?"#b45309":DV.good)+dashKpi("Aguardando assinatura",String(contracts().filter(function(c){return c.status==="assinatura";}).length),"","")+"</div>";
       h+=L.length?'<div class="pq-list">'+L.map(function(c){var st=ctStatus(c),end=ctEffEnd(c),T=CT_TYPES[c.type]||CT_TYPES.geral,left=end?Math.round((dOf(end)-dOf(todayISO()))/864e5):null,s=c.status||"rascunho";
         return '<div class="pq-card"><div style="display:flex;gap:.5rem;align-items:flex-start"><div style="flex:1;min-width:0"><b>'+(c.num?"Nº "+esc(c.num)+" • ":"")+esc(c.meiFantasia||c.meiName||"(sem nome)")+'</b><div class="help" style="margin:0">'+esc(T.l)+" • "+esc(String(c.objDesc||"").slice(0,90))+'</div><span class="pq-st" style="color:'+st.c+";background:"+st.bg+'">'+esc(st.l)+"</span></div><b style=\"white-space:nowrap\">"+money(c.value)+'<span class="help" style="display:block;margin:0;text-align:right">'+({mensal:"/mês",total:"total",evento:"/evento"}[c.valueKind]||"")+"</span></b></div>"+
@@ -9072,7 +9149,7 @@ A.contracts=function(){
           (s!=="rascunho"?'<button type="button" class="btn-soft btn-sm" data-ct="sign" data-id="'+c.id+'" style="width:auto">🔏 Assinaturas gov.br</button>':"")+
           (isReadOnly()?"":'<button type="button" class="btn-soft btn-sm" data-ct="model" data-id="'+c.id+'" style="width:auto">📋 Usar como modelo</button>')+(isReadOnly()?"":(s==="rascunho"?'<button type="button" class="btn-soft btn-sm" data-ct="edit" data-id="'+c.id+'" style="width:auto">✏️ Editar</button><button type="button" class="btn-soft btn-sm" data-ct="text" data-id="'+c.id+'" style="width:auto">✏️ Texto</button><button type="button" class="btn-main btn-sm" data-ct="send" data-id="'+c.id+'" style="width:auto">✍️ Enviar para assinatura</button><button type="button" class="btn-danger btn-sm" data-ct="del" data-id="'+c.id+'" style="width:auto">🗑</button>':"")+
             (s==="assinatura"?'<button type="button" class="btn-soft btn-sm" data-ct="back" data-id="'+c.id+'" style="width:auto">↩ Voltar a rascunho</button>':"")+
-            (s==="vigente"?(c.payableId?"":'<button type="button" class="btn-soft btn-sm" data-ct="pay" data-id="'+c.id+'" style="width:auto">📅 Contas a pagar</button>')+'<button type="button" class="btn-soft btn-sm" data-ct="adit" data-id="'+c.id+'" style="width:auto">➕ Aditivo</button><button type="button" class="btn-soft btn-sm" data-ct="end" data-id="'+c.id+'" style="width:auto">🗄 Encerrar</button><button type="button" class="btn-danger btn-sm" data-ct="resc" data-id="'+c.id+'" style="width:auto">⏹ Rescindir</button>':""))+
+            (s==="vigente"?'<button type="button" class="btn-'+(c.reajPend?"main":"soft")+' btn-sm" data-ct="reaj" data-id="'+c.id+'" style="width:auto">🔄 Reajuste'+(c.reajPend?" (assinar)":"")+"</button>"+(c.payableId?"":'<button type="button" class="btn-soft btn-sm" data-ct="pay" data-id="'+c.id+'" style="width:auto">📅 Contas a pagar</button>')+'<button type="button" class="btn-soft btn-sm" data-ct="adit" data-id="'+c.id+'" style="width:auto">➕ Aditivo</button><button type="button" class="btn-soft btn-sm" data-ct="end" data-id="'+c.id+'" style="width:auto">🗄 Encerrar</button><button type="button" class="btn-danger btn-sm" data-ct="resc" data-id="'+c.id+'" style="width:auto">⏹ Rescindir</button>':""))+
           '<button type="button" class="btn-soft btn-sm" data-ct="hist" data-id="'+c.id+'" style="width:auto">📜</button></div></div>';}).join("")+"</div>":'<p class="help">Nenhum contrato nesta lista.</p>';
       body.innerHTML=h;
     }
@@ -9081,10 +9158,12 @@ A.contracts=function(){
       var b=e.target.closest("[data-ct]");if(!b) return;var a=b.getAttribute("data-ct"),c=ctById(b.getAttribute("data-id")||"");
       if(a==="new") ctNewChooser(function(){V.tab="and";draw();});
       if(a==="fmt") ctFmtDialog(null,draw);
+      if(a==="reajall") ctReajAll(draw);
       if(a==="guide") ctGuide();
       if(!c) return;
       if(a==="doc") ctOpenDoc(c);
       if(a==="edit") ctForm(c,draw);
+      if(a==="reaj") ctReajCheck(c,draw);
       if(a==="model") ctUseModel(c,function(){V.tab="and";draw();});
       if(a==="text"){if(!ctGuard()) return;ctTextEdit(c,function(h,base){if(h){c.docHtml=h;c.docBase=base;}else{delete c.docHtml;delete c.docBase;}ctLog(c,h?"Texto editado à mão":"Texto voltou ao automático");privTouch();render();draw();});}
       if(a==="send") ctSendToSign(c,function(){V.tab="and";draw();});
@@ -16263,7 +16342,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.100";var APP_BUILD=1797216000000;
+var APP_VERSION="10.101";var APP_BUILD=1797220000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
