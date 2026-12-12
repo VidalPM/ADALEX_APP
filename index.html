@@ -16156,7 +16156,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.91";var APP_BUILD=1797205000000;
+var APP_VERSION="10.92";var APP_BUILD=1797104970614;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17313,11 +17313,11 @@ A.rqGen=function(){if(!rqCanGen()){toast("Você não tem permissão para gerar o
       rqCred(function(cred){if(!cred){busy(b,false,"Gerar QR");return;}gasRun("recQrCriar",[cred,h],function(r){busy(b,false,"Gerar QR");
         if(!r||!r.ok){if(r&&r.senha){try{if(cred&&cred.pin){PIN_MEM="";session.pinOk=false;saveSession();}else setSyncCred("");}catch(e){}}toast((r&&r.msg)||"Não foi possível gerar o QR.","error");return;}
         d._allowClose=true;d.close();rqShow(r.token,r.exp);},function(e){busy(b,false,"Gerar QR");var m=String((e&&e.message)||e||"");toast(/n[ãa]o permitida|desconhecid|unknown|recQrCriar/i.test(m)?"O servidor ainda está com o Codigo.gs antigo: cole o novo no Apps Script e atualize a implantação.":"Sem conexão com o servidor.","error");});});});});};
-function rqShow(tok,exp){var url=rqUrl(tok),ex=new Date(Number(exp)||Date.now()),fx=ex.toLocaleDateString("pt-BR")+" às "+ex.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
-  openDialog('<div style="padding:1.1rem;display:grid;gap:.6rem;justify-items:center;text-align:center"><div style="font-weight:900;font-size:1.15rem;padding-right:2.2rem">🤝 Recepção — escaneie para cadastrar visitantes</div><canvas data-rq-cv width="600" height="600" style="width:min(80vw,340px);height:auto;border-radius:12px;background:#fff"></canvas>'+
+function rqShow(tok,exp,url0,title0){var url=url0||rqUrl(tok),ex=new Date(Number(exp)||Date.now()),fx=ex.toLocaleDateString("pt-BR")+" às "+ex.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.6rem;justify-items:center;text-align:center"><div style="font-weight:900;font-size:1.15rem;padding-right:2.2rem">🤝 Recepção — escaneie para cadastrar visitantes</div>'+(title0?'<div style="font-weight:800;color:#92400e">'+esc(title0)+'</div>':"")+'<canvas data-rq-cv width="600" height="600" style="width:min(80vw,340px);height:auto;border-radius:12px;background:#fff"></canvas>'+
     '<div class="help" style="margin:0">Vale até <b>'+esc(fx)+'</b>. Deixe esta tela aberta para as pessoas escanearem.</div><div style="display:flex;gap:.4rem;flex-wrap:wrap;justify-content:center"><button class="btn-soft btn-sm" data-rq-wa style="width:auto">📲 Enviar link pelo WhatsApp</button><button class="btn-soft btn-sm" data-rq-cp style="width:auto">📋 Copiar link</button></div></div>',function(d){
     var cv=d.querySelector("[data-rq-cv]");try{drawQr(cv.getContext("2d"),url,0,0,600);}catch(e){}
-    d.querySelector("[data-rq-wa]").addEventListener("click",function(){window.open("https://wa.me/?text="+encodeURIComponent("🤝 Recepção da igreja — abra este link para cadastrar visitantes (vale até "+fx+"):\n"+url),"_blank","noopener");});
+    d.querySelector("[data-rq-wa]").addEventListener("click",function(){window.open("https://wa.me/?text="+encodeURIComponent("🤝 Recepção da igreja"+(title0?" — "+title0:"")+" — abra este link para cadastrar visitantes (vale até "+fx+"):\n"+url),"_blank","noopener");});
     d.querySelector("[data-rq-cp]").addEventListener("click",function(){try{navigator.clipboard.writeText(url).then(function(){toast("Link copiado.","success");});}catch(e){toast(url);}});});}
 /* gestor escolhe quem mais pode gerar o QR */
 A.rqCfg=function(){if(!pmGestor()) return;var c=state.church,sel={};(c.recQrGen||[]).forEach(function(id){sel[id]=1;});
@@ -17372,7 +17372,7 @@ function rqListHtml(){var L=(RQL.items||[]).slice(),m={};rqLocal().forEach(funct
   var h='<div data-rq-list style="display:grid;gap:.35rem;width:100%">';
   if(RQL.err) h+='<p class="help" style="margin:0;color:#b45309">'+esc(RQL.err)+"</p>";
   if(!L.length) h+='<p class="help" style="margin:0">'+(RQL.busy?"Carregando os QR gerados…":"Nenhum QR gerado ainda. Toque em “Gerar QR”.")+"</p>";
-  else h+='<b style="font-size:.9rem">QR gerados (os válidos podem ser mostrados de novo)</b>'+L.map(function(x){var ok=(x.valido!==false)&&Number(x.exp)>Date.now();return '<div style="display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;padding:.45rem .55rem;border:1px solid #d6d3d1;border-radius:10px;background:'+(ok?"#fff":"#f5f5f4;opacity:.75")+'"><span style="flex:1;min-width:12rem;font-size:.86rem;line-height:1.35">👤 <b>'+esc(x.by||"—")+"</b><br>Gerado em "+esc(x.at?rqFmt(x.at):"—")+(ok?" • vale até ":" • venceu em ")+esc(rqFmt(x.exp))+"</span>"+(ok?'<button class="btn-soft btn-sm" data-act="rqReuse" data-t="'+esc(x.token)+'" data-e="'+esc(String(x.exp))+'" style="width:auto">📲 Mostrar QR</button>':'<span class="help" style="margin:0;font-weight:700">⌛ Vencido</span>')+"</div>";}).join("");
+  else h+='<b style="font-size:.9rem">QR gerados (os válidos podem ser mostrados de novo)</b>'+L.map(function(x){var ok=(x.valido!==false)&&Number(x.exp)>Date.now();if(x.geral) return ok?'<div style="display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;padding:.45rem .55rem;border:1px solid #86efac;border-radius:10px;background:#f0fdf4"><span style="flex:1;min-width:12rem;font-size:.86rem;line-height:1.35">🏛️ <b>QR geral (permanente)</b><br>Criado por '+esc(x.by||"—")+" em "+esc(x.at?rqFmt(x.at):"—")+'</span><button class="btn-soft btn-sm" data-act="rqGeral" style="width:auto">🏛️ Mostrar</button></div>':"";return '<div style="display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;padding:.45rem .55rem;border:1px solid #d6d3d1;border-radius:10px;background:'+(ok?"#fff":"#f5f5f4;opacity:.75")+'"><span style="flex:1;min-width:12rem;font-size:.86rem;line-height:1.35">'+(x.culto?"⛪ <b>"+esc(cultoLabel(x.culto))+"</b><br>":"")+'👤 <b>'+esc(x.by||"—")+"</b><br>Gerado em "+esc(x.at?rqFmt(x.at):"—")+(ok?" • vale até ":" • venceu em ")+esc(rqFmt(x.exp))+"</span>"+(ok?'<button class="btn-soft btn-sm" data-act="rqReuse" data-t="'+esc(x.token)+'" data-e="'+esc(String(x.exp))+'"'+(x.culto?' data-c="'+esc(JSON.stringify(x.culto))+'"':"")+' style="width:auto">📲 Mostrar QR</button>':'<span class="help" style="margin:0;font-weight:700">⌛ Vencido</span>')+"</div>";}).join("");
   return h+"</div>";}
 function rqListPaint(){var c=document.querySelector("[data-rq-card]");if(!c) return;var old=c.querySelector("[data-rq-list]"),t=document.createElement("div");t.innerHTML=rqListHtml();if(old) old.replaceWith(t.firstChild);else c.appendChild(t.firstChild);}
 function rqListRefresh(force){if(!HAS_SERVER()||RQL.busy) return rqListPaint();if(!force&&RQL.at&&Date.now()-RQL.at<30000) return rqListPaint();RQL.busy=true;rqListPaint();
@@ -17380,7 +17380,7 @@ function rqListRefresh(force){if(!HAS_SERVER()||RQL.busy) return rqListPaint();i
   if(!cred){RQL.busy=false;RQL.at=Date.now();RQL.err="";rqListPaint();return;}
   gasRun("recQrListar",[cred],function(r){RQL.busy=false;RQL.at=Date.now();if(r&&r.ok){RQL.items=r.items||[];RQL.err="";}else RQL.err=(r&&r.msg)||"";rqListPaint();},
     function(e){RQL.busy=false;RQL.at=Date.now();var m=String((e&&e.message)||e||"");RQL.err=/n[ãa]o permitida|desconhecid|unknown|recQrListar/i.test(m)?"Para ver o histórico de todos, cole o Codigo.gs novo no Apps Script. Abaixo, os gerados neste aparelho.":"";rqListPaint();});}
-A.rqReuse=function(el){rqShow(el.getAttribute("data-t"),Number(el.getAttribute("data-e")));};
+A.rqReuse=function(el){var c=null;try{c=JSON.parse(el.getAttribute("data-c")||"null");}catch(e){}if(c&&c.d){rqShow(el.getAttribute("data-t"),Number(el.getAttribute("data-e")),cultoUrl(el.getAttribute("data-t"),c),"⛪ "+cultoLabel(c));return;}rqShow(el.getAttribute("data-t"),Number(el.getAttribute("data-e")));};
 (function(){var _rdL=render;render=function(){var r=_rdL.apply(this,arguments);try{var c=document.querySelector("[data-rq-card]");if(c&&!c.querySelector("[data-rq-list]")&&String(ui.page||"")==="recepcao"){c.style.flexWrap="wrap";rqListRefresh(false);}}catch(e){}return r;};})();
 
 
@@ -17390,11 +17390,11 @@ A.rqReuse=function(el){rqShow(el.getAttribute("data-t"),Number(el.getAttribute("
 var RQM_K="adalex_rq_meta",RQE={cred:"",busy:false,items:null,err:""},RQE_LOCAL="adalex_rqe_local";
 function rqGestorNome(){try{return (state.church&&state.church.rqGestorNome)||"Cp. Edson Vidal";}catch(e){return "Cp. Edson Vidal";}}
 function rqMetaGet(){try{return JSON.parse(sessionStorage.getItem(RQM_K)||"{}")||{};}catch(e){return {};}}
-function rqMetaFrom(q){var pg=q.get("rp"),t=q.get("rq");if(pg==="ebd"&&t) return {pg:"ebd",tok:t,cls:q.get("rc")||"",cn:q.get("rn")||""};return null;}
+function rqMetaFrom(q){var pg=q.get("rp"),t=q.get("rq");if(pg==="ebd"&&t) return {pg:"ebd",tok:t,cls:q.get("rc")||"",cn:q.get("rn")||""};if(pg==="geral"&&t) return {pg:"geral",tok:t};if(pg==="culto"&&t) return {pg:"culto",tok:t,d:q.get("cd")||"",h:q.get("ch")||"",l:q.get("cl")||""};return null;}
 function rqMetaSave(url){try{var q=new URL(url,location.href).searchParams,m=rqMetaFrom(q);if(m) sessionStorage.setItem(RQM_K,JSON.stringify(m));else sessionStorage.removeItem(RQM_K);}catch(e){}}
 function rqEbdPending(){var m=rqMetaGet();return (m.pg==="ebd"&&m.tok&&m.tok===rqPending())?m:null;}
 (function(){try{var q=new URLSearchParams(location.search),ch=false;
-  if(q.get("rp")){var tk=rqPending();if(q.get("rp")==="ebd"&&tk) sessionStorage.setItem(RQM_K,JSON.stringify({pg:"ebd",tok:tk,cls:q.get("rc")||"",cn:q.get("rn")||""}));["rp","rc","rn"].forEach(function(k){q.delete(k);});ch=true;}
+  if(q.get("rp")){var tk=rqPending();if(q.get("rp")==="ebd"&&tk) sessionStorage.setItem(RQM_K,JSON.stringify({pg:"ebd",tok:tk,cls:q.get("rc")||"",cn:q.get("rn")||""}));else if(q.get("rp")==="geral"&&tk) sessionStorage.setItem(RQM_K,JSON.stringify({pg:"geral",tok:tk}));else if(q.get("rp")==="culto"&&tk) sessionStorage.setItem(RQM_K,JSON.stringify({pg:"culto",tok:tk,d:q.get("cd")||"",h:q.get("ch")||"",l:q.get("cl")||""}));["rp","rc","rn","cd","ch","cl"].forEach(function(k){q.delete(k);});ch=true;}
   else if(rqMetaGet().tok&&rqMetaGet().tok!==rqPending()) sessionStorage.removeItem(RQM_K);
   if(q.get("instalar")!==null){window.__instalar=true;q.delete("instalar");ch=true;try{sessionStorage.setItem("adalex_install_shown","1");}catch(e){}}
   if(ch){var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);}}catch(e){}})();
@@ -17452,6 +17452,113 @@ function ebdRqStart(){var r=session&&session.rqEbd;if(!r||RQE.busy) return;var u
     try{var b=document.querySelector("[data-rq-banner]"),m2=rqEbdPending();if(b&&m2&&!b.hasAttribute("data-ebd")){b.setAttribute("data-ebd","");b.style.background="#dbeafe";b.style.color="#1e3a8a";
       b.innerHTML="📋 Chamada da EBD"+(m2.cn?" — "+esc(m2.cn):"")+"<br><span style='font-weight:500'>Para fazer a chamada, entre com a <b>biometria</b> ou digite seu <b>CPF e senha</b>.</span><br><span style='font-weight:500;font-size:.85em'>Não tem cadastro ou acesso? Baixe o app ADALEX DIGITAL e solicite o acesso ao gestor "+esc(rqGestorNome())+".</span>";}}catch(e){}
     return r;};})();
+
+/* ===== v10.92 — QR GERAL DA RECEPÇÃO E CULTOS: um QR permanente (impresso na recepção). Quem escaneia e tem acesso para gerar
+   o QR da Recepção (mesmos níveis de sempre) digita data, horário e local do culto. Não existe dois cultos iguais
+   (mesma data, horário e local): se já foi aberto, a pessoa entra nele e o QR daquele culto é o mesmo. ===== */
+var CU_LOC_K="adalex_culto_local";
+function rqGeralUrl(tok){return rqUrl(tok)+"&rp=geral";}
+function cultoUrl(tok,c){c=c||{};return rqUrl(tok)+"&rp=culto&cd="+encodeURIComponent(c.d||"")+"&ch="+encodeURIComponent(c.h||"")+"&cl="+encodeURIComponent(String(c.l||"").slice(0,60));}
+function cultoLabel(c){if(!c) return "";var d="";try{d=fmtISO(c.d);}catch(e){d=c.d||"";}return d+" às "+(c.h||"")+" — "+(c.l||"");}
+function cultoEnd(d){var t=new Date(String(d||"")+"T23:59:59").getTime();return isNaN(t)?0:t;}
+function cultoCur(){try{var c=session&&session.identified&&session.rqCulto;if(!c||!c.d) return null;if((c.exp||cultoEnd(c.d))<Date.now()){session.rqCulto=null;saveSession();return null;}return c;}catch(e){return null;}}
+function rqGeralPending(){var m=rqMetaGet();return (m.pg==="geral"&&m.tok&&m.tok===rqPending())?m:null;}
+function rqCultoPending(){var m=rqMetaGet();return (m.pg==="culto"&&m.tok&&m.tok===rqPending())?m:null;}
+function cultoLocais(){var L=[];try{L=JSON.parse(localStorage.getItem(CU_LOC_K)||"[]");}catch(e){}if(!Array.isArray(L)) L=[];
+  (RQL.items||[]).forEach(function(x){if(x&&x.culto&&x.culto.l&&L.indexOf(x.culto.l)<0) L.push(x.culto.l);});if(!L.length) L.push("Templo sede");return L.slice(0,12);}
+function cultoLocalAdd(l){try{var L=cultoLocais().filter(function(x){return plain(x)!==plain(l);});L.unshift(l);localStorage.setItem(CU_LOC_K,JSON.stringify(L.slice(0,12)));}catch(e){}}
+function cultoHoras(iso){var N=["dom","seg","ter","qua","qui","sex","sab"],wd=N[new Date(iso+"T12:00:00").getDay()],out=[];
+  (state.services||[]).forEach(function(s){if(!s||s.active===false||!s.time) return;if(plain(String(s.day||"")).slice(0,3)!==wd) return;var t=String(s.time).slice(0,5);if(/^\d{2}:\d{2}$/.test(t)&&!out.some(function(o){return o.t===t;})) out.push({t:t,n:String(s.title||"").replace(/\.$/,"")});});
+  return out.sort(function(a,b){return a.t<b.t?-1:1;});}
+function cultoDenied(msg,venceu){var st=false;try{st=isStandalone();}catch(e){}
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.4rem">'+(venceu?"⌛":"⛔")+'</div><div style="font-weight:900;font-size:1.12rem">'+(venceu?"QR geral trocado":"Sem permissão para abrir culto")+'</div><p style="margin:0;line-height:1.45">'+esc(msg||"Você não tem permissão para abrir culto na Recepção.")+"</p>"+
+    (venceu?"":'<p style="margin:0;line-height:1.45">Se você ajuda na recepção, peça a quem abriu o culto para mostrar o <b>QR do culto</b>, ou solicite o acesso ao gestor <b>'+esc(rqGestorNome())+"</b>.</p>")+(st?"":'<button class="btn-main" data-cud-inst>📲 Baixar o app ADALEX DIGITAL</button>')+'<button class="btn-soft" data-close>Entendi</button></div>',function(d){
+    var b=d.querySelector("[data-cud-inst]");if(b) b.addEventListener("click",function(){d._allowClose=true;d.close();appInstallFlow();});});}
+function cultoEnter(r,existia){var c=r.culto||{};session.rq=r.token;session.rqCulto={t:r.token,exp:Number(r.exp)||cultoEnd(c.d),by:r.by||"",d:c.d,h:c.h,l:c.l};saveSession();
+  ui.page="recepcao";ui.visDate=c.d;ui.visForm=null;try{render();}catch(e){}
+  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2.2rem">'+(existia?"ℹ️":"✅")+'</div><div style="font-weight:900;font-size:1.1rem">'+(existia?"Este culto já estava aberto":"Culto aberto")+'</div><p style="margin:0;line-height:1.45"><b>'+esc(cultoLabel(c))+"</b>"+(existia&&r.by?"<br>Aberto por "+esc(r.by)+". Não é possível abrir outro igual: você entrou nele.":"")+'</p><button class="btn-main" data-cu-qr>📲 Mostrar o QR deste culto</button><button class="btn-soft" data-close>🤝 Cadastrar visitantes</button></div>',function(d){
+    d.querySelector("[data-cu-qr]").addEventListener("click",function(){d._allowClose=true;d.close();cultoShowQr(session.rqCulto);});});}
+function cultoShowQr(c){if(!c||!c.t) return;rqShow(c.t,c.exp||cultoEnd(c.d),cultoUrl(c.t,c),"⛪ "+cultoLabel(c));}
+function cultoDialog(geralTok){if(!session||!session.identified) return;if(!rqCanGen()){cultoDenied();return;}if(!HAS_SERVER()){toast("O servidor da igreja não está ligado.","error");return;}
+  var hoje=todayISO(),locs=cultoLocais(),ab=(RQL.items||[]).filter(function(x){return x&&x.culto&&x.valido!==false&&Number(x.exp)>Date.now();});
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.1rem;padding-right:2.2rem">⛪ Abrir culto na Recepção</div><p class="help" style="margin:0">Digite a data, o horário e o local. Se este culto já foi aberto, você entra nele (não é possível abrir dois iguais).</p>'+
+    '<label class="lbl" for="cu_d">Data do culto</label><input class="fld" type="date" id="cu_d" min="'+esc(hoje)+'" value="'+esc(hoje)+'">'+
+    '<label class="lbl" for="cu_h">Horário</label><input class="fld" type="time" id="cu_h" step="300"><div data-cu-hs style="display:flex;gap:.35rem;flex-wrap:wrap"></div>'+
+    '<label class="lbl" for="cu_l">Local</label><input class="fld" id="cu_l" list="cu_ll" maxlength="80" value="'+esc(locs[0]||"")+'" placeholder="Ex.: Templo sede, Congregação…"><datalist id="cu_ll">'+locs.map(function(l){return '<option value="'+esc(l)+'">';}).join("")+"</datalist>"+
+    '<button class="btn-main" data-cu-go>✅ Abrir culto</button>'+
+    (ab.length?'<b style="font-size:.9rem;margin-top:.3rem">Cultos já abertos</b>'+ab.map(function(x){return '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;padding:.45rem .55rem;border:1px solid #d6d3d1;border-radius:10px"><span style="flex:1;min-width:11rem;font-size:.86rem">⛪ <b>'+esc(cultoLabel(x.culto))+"</b><br>👤 "+esc(x.by||"—")+'</span><button class="btn-soft btn-sm" data-cu-in="'+esc(x.token)+'" style="width:auto">Entrar</button></div>';}).join(""):"")+"</div>",function(d){
+    var di=d.querySelector("#cu_d"),hi=d.querySelector("#cu_h"),hs=d.querySelector("[data-cu-hs]");
+    function chips(){var H=cultoHoras(di.value||hoje);hs.innerHTML=H.map(function(o){return '<button type="button" class="vp-chip'+(hi.value===o.t?" on":"")+'" data-cu-t="'+o.t+'" style="width:auto">'+o.t+(o.n?" · "+esc(o.n.slice(0,28)):"")+"</button>";}).join("");if(!hi.value&&H.length===1) hi.value=H[0].t;}
+    chips();di.addEventListener("change",chips);hi.addEventListener("input",chips);
+    hs.addEventListener("click",function(e){var b=e.target.closest("[data-cu-t]");if(b){hi.value=b.getAttribute("data-cu-t");chips();}});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-cu-in]");if(!b) return;var x=ab.filter(function(y){return y.token===b.getAttribute("data-cu-in");})[0];if(x){d._allowClose=true;d.close();cultoEnter(x,true);}});
+    d.querySelector("[data-cu-go]").addEventListener("click",function(){var dv=di.value,hv=hi.value,lv=String(d.querySelector("#cu_l").value||"").replace(/\s+/g," ").trim(),b=this;
+      if(!dv){toast("Informe a data do culto.","error");return;}if(dv<hoje){toast("Essa data já passou.","error");return;}if(!/^\d{2}:\d{2}$/.test(hv)){toast("Informe o horário do culto.","error");return;}if(!lv){toast("Informe o local do culto.","error");return;}
+      var ja=ab.filter(function(x){return x.culto.d===dv&&x.culto.h===hv&&plain(x.culto.l)===plain(lv);})[0];if(ja){d._allowClose=true;d.close();cultoEnter(ja,true);return;}
+      busy(b,true,"Abrindo…");
+      function send(cred){if(!cred){busy(b,false,"✅ Abrir culto");return;}
+        gasRun("cultoAbrir",[cred,geralTok||"",dv,hv,lv],function(r){busy(b,false,"✅ Abrir culto");
+          if(r&&r.ok){cultoLocalAdd(lv);RQL.at=0;d._allowClose=true;d.close();cultoEnter(r,!!r.existia);return;}
+          if(r&&r.pin){PIN_MEM="";try{session.pinOk=false;saveSession();}catch(e){}toast(r.msg||"Senha incorreta.","error");return;}
+          if(r&&r.semPermissao){d._allowClose=true;d.close();cultoDenied(r.msg);return;}
+          if(r&&r.venceu){d._allowClose=true;d.close();cultoDenied(r.msg,true);return;}
+          if(r&&r.senha){try{setSyncCred("");}catch(e){}}
+          toast((r&&r.msg)||"Não foi possível abrir o culto.","error");},
+          function(e){busy(b,false,"✅ Abrir culto");var m=String((e&&e.message)||e||"");toast(/n[ãa]o permitida|desconhecid|unknown|cultoAbrir/i.test(m)?"O servidor ainda está com o Codigo.gs antigo: cole o novo no Apps Script e atualize a implantação.":"Sem conexão com o servidor.","error");});}
+      rqCred(send);});});}
+/* ---- folha A4 do QR geral ---- */
+function rqGeralSheet(url){var W=1654,H=2339,ff="Inter,Segoe UI,Roboto,Arial,sans-serif",acc="#14532d";
+  var cLs="";try{cLs=imgSrc(state.church.logoUrl||getPageLogo("home")||"");}catch(e){}
+  return loadImg(cLs).then(function(cL){var cv=document.createElement("canvas");cv.width=W;cv.height=H;var g=cv.getContext("2d"),deep=hexMix(acc,"#000000",.35),light=hexMix(acc,"#ffffff",.88);g.fillStyle="#fff";g.fillRect(0,0,W,H);
+    var hg=g.createLinearGradient(0,0,W,420);hg.addColorStop(0,deep);hg.addColorStop(1,"#16a34a");g.fillStyle=hg;g.fillRect(0,0,W,420);g.fillStyle="#fde68a";g.fillRect(0,420,W,12);
+    if(cL){var es=200,sc=es/Math.max(cL.width,cL.height),ew=cL.width*sc,eh=cL.height*sc;g.fillStyle="#fff";g.beginPath();g.arc(W/2,150,122,0,Math.PI*2);g.fill();g.drawImage(cL,W/2-ew/2,150-eh/2,ew,eh);}
+    g.textAlign="center";g.fillStyle="#fff";g.font="900 70px "+ff;g.fillText("RECEPÇÃO",W/2,cL?345:200);
+    g.fillStyle=hexMix("#16a34a","#ffffff",.75);g.font="700 30px "+ff;g.fillText(String(state.church.name||"").slice(0,80),W/2,cL?395:260);
+    g.fillStyle="#1c1917";g.font="900 64px "+ff;g.fillText("Cadastro de visitantes",W/2,540);
+    var y=610;g.fillStyle="#44403c";g.font="500 32px "+ff;
+    ["1. Escaneie com a câmera do celular.","2. Entre com a biometria ou com CPF e senha.","3. Digite a data, o horário e o local do culto.","4. Cadastre os visitantes. Se o culto já foi aberto, você entra nele."].forEach(function(t){wrapLines(g,t,W-240).forEach(function(l){g.fillText(l.t,W/2,y);y+=46;});});
+    var qs=860,qy=Math.max(y+40,850),qx=(W-qs)/2;g.save();g.shadowColor="rgba(0,0,0,.18)";g.shadowBlur=40;g.shadowOffsetY=12;g.fillStyle="#fff";rrect(g,qx-36,qy-36,qs+72,qs+72,40);g.fill();g.restore();
+    g.lineWidth=10;g.strokeStyle="#16a34a";rrect(g,qx-36,qy-36,qs+72,qs+72,40);g.stroke();drawQr(g,url,qx,qy,qs);
+    var vy=qy+qs+90;g.fillStyle="#57534e";g.font="600 28px "+ff;g.fillText("QR permanente • só quem tem acesso à Recepção abre o culto",W/2,vy);
+    var ss=200,sy=vy+40,bx=W/2-430,bw=860,bh=ss+40;if(sy+bh<H-30){g.fillStyle=light;rrect(g,bx,sy,bw,bh,28);g.fill();drawQr(g,appInstallUrl(),bx+20,sy+20,ss);
+      g.textAlign="left";g.fillStyle=deep;g.font="900 34px "+ff;g.fillText("📲 Baixe o app ADALEX DIGITAL",bx+ss+46,sy+80);g.fillStyle="#44403c";g.font="500 26px "+ff;var ly=sy+125;wrapLines(g,"Escaneie este QR menor para instalar o app na tela do seu celular.",bw-ss-80).slice(0,3).forEach(function(l){g.fillText(l.t,bx+ss+46,ly);ly+=36;});}
+    return {url:cv.toDataURL("image/jpeg",.92),w:W,h:H};});}
+function rqGeralShow(r){var url=rqGeralUrl(r.token);
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.6rem;justify-items:center;text-align:center"><div style="font-weight:900;font-size:1.15rem;padding-right:2.2rem">🏛️ QR geral da Recepção</div><p class="help" style="margin:0">Imprima e deixe na recepção. Quem tem acesso escaneia, digita data, horário e local e abre o culto. Não vence.</p><canvas data-rg-cv width="600" height="600" style="width:min(80vw,320px);height:auto;border-radius:12px;background:#fff"></canvas>'+
+    '<div class="help" style="margin:0">Criado por <b>'+esc(r.by||"—")+"</b>"+(r.at?" em "+esc(rqFmt(r.at)):"")+'</div><div style="display:flex;gap:.4rem;flex-wrap:wrap;justify-content:center"><button class="btn-main btn-sm" data-rg-pr style="width:auto">🖨️ Imprimir folha A4</button><button class="btn-soft btn-sm" data-rg-pdf style="width:auto">📄 Baixar PDF</button><button class="btn-soft btn-sm" data-rg-cp style="width:auto">📋 Copiar link</button><button class="btn-soft btn-sm" data-rg-open style="width:auto">⛪ Abrir culto agora</button></div>'+
+    (r.gestor?'<button class="btn-soft btn-sm" data-rg-new style="width:auto;color:#b91c1c">🔁 Trocar o QR geral (o impresso para de funcionar)</button>':"")+"</div>",function(d){
+    try{drawQr(d.querySelector("[data-rg-cv]").getContext("2d"),url,0,0,600);}catch(e){}
+    d.querySelector("[data-rg-pr]").addEventListener("click",function(){rqGeralSheet(url).then(function(pg){envPrintPages([pg],210,297);});});
+    d.querySelector("[data-rg-pdf]").addEventListener("click",function(){rqGeralSheet(url).then(function(pg){var blob=pdfFromPages([pg]),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="qr-geral-recepcao.pdf";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1500);toast("✅ PDF baixado.","success");});});
+    d.querySelector("[data-rg-cp]").addEventListener("click",function(){try{navigator.clipboard.writeText(url).then(function(){toast("Link copiado.","success");});}catch(e){toast(url);}});
+    d.querySelector("[data-rg-open]").addEventListener("click",function(){d._allowClose=true;d.close();cultoDialog(r.token);});
+    var nb=d.querySelector("[data-rg-new]");if(nb) nb.addEventListener("click",function(){if(!nb._ok){nb._ok=true;nb.textContent="Toque de novo para confirmar a troca";return;}
+      busy(nb,true,"Trocando…");rqCred(function(cred){if(!cred){busy(nb,false,"🔁 Trocar o QR geral");return;}gasRun("recQrGeral",[cred,true],function(x){busy(nb,false,"🔁 Trocar o QR geral");if(x&&x.ok){d._allowClose=true;d.close();RQL.at=0;toast("✅ QR geral trocado. Imprima o novo.","success");rqGeralShow(x);}else toast((x&&x.msg)||"Não foi possível trocar.","error");},function(){busy(nb,false,"🔁 Trocar o QR geral");toast("Sem conexão com o servidor.","error");});});});});}
+A.rqGeral=function(el){if(!rqCanGen()){toast("Você não tem permissão para o QR geral da Recepção.","error");return;}if(!HAS_SERVER()){toast("O servidor da igreja não está ligado.","error");return;}
+  if(el&&el.nodeType===1) busy(el,true,"Abrindo…");
+  rqCred(function(cred){if(!cred){if(el&&el.nodeType===1) busy(el,false,"🏛️ QR geral");return;}gasRun("recQrGeral",[cred,false],function(r){if(el&&el.nodeType===1) busy(el,false,"🏛️ QR geral");
+    if(r&&r.ok){rqGeralShow(r);return;}if(r&&r.senha){try{if(cred&&cred.pin){PIN_MEM="";session.pinOk=false;saveSession();}else setSyncCred("");}catch(e){}}toast((r&&r.msg)||"Não foi possível abrir o QR geral.","error");},
+    function(e){if(el&&el.nodeType===1) busy(el,false,"🏛️ QR geral");var m=String((e&&e.message)||e||"");toast(/n[ãa]o permitida|desconhecid|unknown|recQrGeral/i.test(m)?"O servidor ainda está com o Codigo.gs antigo: cole o novo no Apps Script e atualize a implantação.":"Sem conexão com o servidor.","error");});});};
+A.cultoOpen=function(){cultoDialog("");};
+A.cultoQr=function(){cultoShowQr(cultoCur());};
+A.cultoSair=function(){if(session){session.rqCulto=null;saveSession();}ui.visForm=null;render();toast("Você saiu do culto.","success");};
+(function(){
+  var _vef=visEmptyForm;visEmptyForm=function(){var f=_vef.apply(this,arguments);var c=cultoCur();if(c){f.data=c.d;f.culto=c.h+" — "+c.l;}return f;};
+  var _rdG=render;render=function(){
+    try{if(session&&session.identified&&!ui.welcomePreview&&!session.sim){
+        var g=rqGeralPending();if(g){try{sessionStorage.removeItem(RQ_K);sessionStorage.removeItem(RQM_K);}catch(e){}setTimeout(function(){cultoDialog(g.tok);},350);}
+        var c=rqCultoPending();if(c){try{sessionStorage.removeItem(RQM_K);}catch(e){}if(c.d){session.rqCulto={t:c.tok,exp:cultoEnd(c.d),by:"",d:c.d,h:c.h||"",l:c.l||""};ui.visDate=c.d;ui.visForm=null;saveSession();}}}}catch(e){}
+    var r=_rdG.apply(this,arguments);
+    try{var b=document.querySelector("[data-rq-banner]");
+      if(b&&rqGeralPending()&&!b.hasAttribute("data-geral")){b.setAttribute("data-geral","");b.innerHTML="🏛️ Recepção — abrir culto<br><span style='font-weight:500'>Entre com a <b>biometria</b> ou digite seu <b>CPF e senha</b>. Depois digite a data, o horário e o local do culto.</span><br><span style='font-weight:500;font-size:.85em'>Só quem tem acesso à Recepção abre o culto.</span>";}
+      else if(b&&rqCultoPending()&&!b.hasAttribute("data-culto")){var m=rqCultoPending();b.setAttribute("data-culto","");b.innerHTML="⛪ Recepção — "+esc(cultoLabel(m))+"<br><span style='font-weight:500'>Para cadastrar visitantes, entre com a <b>biometria</b> ou digite seu <b>CPF e senha</b>.</span>";}
+      if(session&&session.identified&&!ui.welcomePreview&&String(ui.page||"")==="recepcao"){var root=document.getElementById("appRoot");
+        var rc=root&&root.querySelector("[data-rq-card]");if(rc&&!rc.querySelector("[data-rg-btns]")){var sp=document.createElement("span");sp.setAttribute("data-rg-btns","");sp.style.cssText="display:flex;gap:.4rem;flex-wrap:wrap";
+          sp.innerHTML='<button class="btn-soft btn-sm" data-act="cultoOpen" style="width:auto">⛪ Abrir culto</button><button class="btn-soft btn-sm" data-act="rqGeral" style="width:auto">🏛️ QR geral</button>';var lst=rc.querySelector("[data-rq-list]");if(lst) rc.insertBefore(sp,lst);else rc.appendChild(sp);}
+        var cu=cultoCur();if(root&&cu&&!root.querySelector("[data-culto-bar]")){var sec=root.querySelector("section");if(sec){var t=document.createElement("div");
+          t.innerHTML='<div class="card" data-culto-bar style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.7rem .8rem;border-left:5px solid #f59e0b;background:#fffbeb"><span style="flex:1;min-width:12rem;line-height:1.35">⛪ <b>'+esc(cultoLabel(cu))+"</b>"+(cu.by?'<br><span class="help" style="margin:0">Aberto por '+esc(cu.by)+"</span>":"")+'</span><button class="btn-soft btn-sm" data-act="cultoQr" style="width:auto">📲 QR deste culto</button>'+(rqCanGen()?'<button class="btn-soft btn-sm" data-act="cultoOpen" style="width:auto">🔁 Outro culto</button><button class="btn-soft btn-sm" data-act="cultoSair" style="width:auto">✖ Sair do culto</button>':"")+"</div>";
+          var ref=root.querySelector("[data-rq-card]")||root.querySelector("[data-pm-card]")||root.querySelector("[data-nt-page]");if(ref) ref.insertAdjacentElement("afterend",t.firstChild);else sec.insertBefore(t.firstChild,sec.children[1]||null);}}}
+    }catch(e){}return r;};})();
 
 /* ---- folha A4 do QR da classe ---- */
 function ebdDirTeam(){var dep=(state.departments||[]).filter(function(d){return d&&d.active!==false&&/escola\s+b[ií]blica|\bebd\b/i.test(String(d.name||""));})[0],L=[];
@@ -17911,7 +18018,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="10.78",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="10.92",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
