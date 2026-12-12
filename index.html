@@ -3395,9 +3395,9 @@ function docSituacao(t,u){
   return {ebd:e?te:"",diz:z?tz:"",both:e&&z?tb:(e?te:(z?tz:""))};
 }
 /* ---------- validade do documento ---------- */
-var VALIDITY_OPTS=[["none","Sem validade"],["15","15 dias a partir da emissão"],["30","30 dias a partir da emissão"],["coop","Somente para a data da cooperação"]];
+var VALIDITY_OPTS=[["none","Sem validade"],["15","15 dias a partir da emissão"],["30","30 dias a partir da emissão"],["coop","Somente para a data da cooperação"],["coopper","Somente para o período da cooperação (de/até)"],["coopdias","Somente para alguns dias da cooperação"]];
 function fmtBR(d){return d.toLocaleDateString("pt-BR");}
-function docValidityText(t,mode,coopISO){
+function docValidityText(t,mode,coopISO,ex){
   var hoje=new Date(),out={text:"",coop:""};
   if(mode==="15"||mode==="30"){
     var dias=+mode,ate=new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate()+dias);
@@ -3406,6 +3406,12 @@ function docValidityText(t,mode,coopISO){
     var dt=coopISO?new Date(coopISO+"T12:00:00"):null;
     out.coop=dt&&!isNaN(dt)?fmtBR(dt):"";
     out.text=out.coop?String(t.validityCoopText||"Documento válido somente para o dia {cooperacao}.").replace(/\{cooperacao\}/g,out.coop).replace(/\{emissao\}/g,fmtBR(hoje)):"";
+  }else if(mode==="coopper"){
+    ex=ex||{};out.coop=ltPeriodBR(ex.de,ex.ate);
+    out.text=out.coop?"Documento válido somente para o período da cooperação, de "+out.coop+".":"";
+  }else if(mode==="coopdias"){
+    ex=ex||{};var ds=(ex.dias||[]).filter(ltISOok);out.coop=ltDatesBR(ds);
+    out.text=out.coop?(ds.length>1?"Documento válido somente para os dias "+out.coop+".":String(t.validityCoopText||"Documento válido somente para o dia {cooperacao}.").replace(/\{cooperacao\}/g,out.coop).replace(/\{emissao\}/g,fmtBR(hoje))):"";
   }
   return out;
 }
@@ -3418,6 +3424,8 @@ function docValidityBox(t,rec){
   return '<div class="card" style="display:grid;gap:.45rem;padding:.75rem;background:#f8fafc"><b style="font-size:.88rem">⏳ Validade do documento</b>'+
     '<select class="fld" id="dg_valid">'+VALIDITY_OPTS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===mode?" selected":"")+">"+o[1]+"</option>";}).join("")+"</select>"+
     '<div data-dg-coop hidden><label class="lbl" for="dg_coop">Data da cooperação</label><input class="fld" type="date" id="dg_coop" value="'+esc(coop)+'"></div>'+
+    '<div data-dg-per hidden style="display:grid;gap:.35rem"><label class="lbl" for="dg_p1">Primeiro dia da cooperação</label><input class="fld" type="date" id="dg_p1" value="'+esc(coop)+'"><label class="lbl" for="dg_p2">Último dia da cooperação</label><input class="fld" type="date" id="dg_p2"></div>'+
+    '<div data-dg-dias hidden style="display:grid;gap:.35rem"><span class="lbl">Dias da cooperação</span><div data-lt-mdl style="display:grid;gap:.35rem">'+ltDiaRow(coop)+ltDiaRow("")+'</div><button type="button" class="btn-soft btn-sm" data-lt-mdadd style="width:auto;justify-self:start">+ Outro dia</button></div>'+
     '<p class="help" style="margin:0">A frase de validade sai no campo “Validade do documento” do modelo (ou onde houver {validade} no texto).</p></div>';
 }
 function docGenerateDialog(t,rec){
@@ -3458,13 +3466,16 @@ function docGenerateDialog(t,rec){
     }
     var cin=d.querySelector('[data-key="destino.nome"]');if(cin){cin.addEventListener("change",function(){refreshChurch(true);});cin.addEventListener("input",function(){refreshChurch(true);});}
     refreshChurch(false);
-    var vsel=d.querySelector("#dg_valid");function vShow(){var w=d.querySelector("[data-dg-coop]");if(w) w.hidden=!(vsel&&vsel.value==="coop");}
+    var vsel=d.querySelector("#dg_valid");function vShow(){var w=d.querySelector("[data-dg-coop]"),v=vsel&&vsel.value;if(w) w.hidden=v!=="coop";var wp=d.querySelector("[data-dg-per]"),wd=d.querySelector("[data-dg-dias]");if(wp){wp.hidden=v!=="coopper";wp.style.display=wp.hidden?"none":"grid";}if(wd){wd.hidden=v!=="coopdias";wd.style.display=wd.hidden?"none":"grid";}}
+    d.addEventListener("click",function(e){var ad=e.target.closest("[data-lt-mdadd]"),rm=e.target.closest("[data-lt-mdx]");if(!ad&&!rm) return;e.preventDefault();e.stopPropagation();var box=d.querySelector("[data-lt-mdl]");if(!box) return;
+      if(ad){var last=ltDiasVals(d).sort().pop();box.insertAdjacentHTML("beforeend",ltDiaRow(last?ltAddDays(last,1):""));}else{var row=rm.parentNode;if(box.children.length>1) row.parentNode.removeChild(row);else row.querySelector("input").value="";}},true);
+    var p1=d.querySelector("#dg_p1"),p2=d.querySelector("#dg_p2");if(p1&&p2) p1.addEventListener("change",function(){if(p1.value&&(!p2.value||p2.value<p1.value)) p2.value=p1.value;});
     if(vsel){vsel.addEventListener("change",vShow);vShow();}
     refreshMember();
     function vals(){
       var o={};d.querySelectorAll("[data-key]").forEach(function(e){o[e.getAttribute("data-key")]=e.value.trim();});
       var vs=d.querySelector("#dg_valid"),cd=d.querySelector("#dg_coop");
-      var r=docValidityText(t,vs?vs.value:(t.validity||"none"),cd?cd.value:"");
+      var r=docValidityText(t,vs?vs.value:(t.validity||"none"),cd?cd.value:"",{de:(d.querySelector("#dg_p1")||{}).value,ate:(d.querySelector("#dg_p2")||{}).value,dias:ltDiasVals(d)});
       o["doc.validade"]=r.text;o["doc.cooperacao"]=r.coop;return o;
     }
     d.addEventListener("click",function(e){
@@ -8994,7 +9005,7 @@ function ltRender(L){
       x.save();ltRound(x,px,py,pw,phh,pw*.08);x.strokeStyle="#9ca3af";x.lineWidth=Math.max(1,W/800);x.stroke();x.restore();}
     e=ltE("code");if(e.show&&L.num){p=P(e);x.save();x.translate(X1+0.004*W+p.DX,p.Y(.2));x.rotate(-Math.PI/2);x.font=F(1.05*p.k,B(e,true));x.fillStyle=e.color||"#c1121f";x.fillText(String(L.num),0,0);x.restore();}
     var lx=X0+0.01*CW,lw=CW-0.02*CW;
-    function field(key,val,yf,k,vb,labCol){var E=ltE(key);if(!E.show) return;var Q=P(E),kk=k*Q.k,xx=lx+Q.DX;x.font=F(kk,true);x.fillStyle=E.color||labCol||"#3f3f46";x.fillText(E.t.lab,xx,Q.Y(yf));var w=x.measureText(E.t.lab+" ").width;x.font=F(kk,B(E,!!vb));x.fillStyle=vb?"#27272a":"#3f3f46";x.fillText(val||"",xx+w,Q.Y(yf));}
+    function field(key,val,yf,k,vb,labCol){var E=ltE(key);if(!E.show) return;var Q=P(E),kk=k*Q.k,xx=lx+Q.DX;x.font=F(kk,true);x.fillStyle=E.color||labCol||"#3f3f46";x.fillText(E.t.lab,xx,Q.Y(yf));var w=x.measureText(E.t.lab+" ").width;x.font=F(kk,B(E,!!vb));var vw=x.measureText(val||"").width,room=lx+lw-(xx+w);if(vw>room&&room>0){var k2=Math.max(kk*.6,kk*room/vw);x.font=F(k2,B(E,!!vb));}x.fillStyle=vb?"#27272a":"#3f3f46";x.fillText(val||"",xx+w,Q.Y(yf));}
     field("origem",L.origem,.205,1.05,true,"#7f1d1d");
     if(L.kind!=="mudanca"&&L.apresentacao) field("apresentacao",L.apresentacao,.232,.95,false);
     if(L.kind!=="mudanca"&&L.validade) field("validade",/^\s*\d+\s*$/.test(String(L.validade))?String(L.validade).trim()+" dias":L.validade,.255,.95,false);
@@ -9056,7 +9067,7 @@ A.letters=function(pre){
       var ob=g("#lt_ob"),cp=g("#lt_cp");ob=[ob,cp].filter(Boolean).map(function(s){return ptFormal(s,ltNameWords(findUser(st.uid)));}).join(" ");
       return {kind:st.kind,body:g("#lt_bd")||LT_BODY_DEF,u:u,photo:ltPhotoOf(u),treat:g("#lt_tr").toUpperCase(),code:g("#lt_cd"),origem:g("#lt_or"),validade:ltValText(d),apresentacao:ltApText(d),destino:g("#lt_de"),prezado:g("#lt_pz").toUpperCase(),bullets:B,obs:ob,date:g("#lt_dt")||todayISO(),city:g("#lt_ci"),contact:g("#lt_co"),dir:sigFrom("dir"),sec:sigFrom("sec"),num:withNum?ltNextNum(st.kind,g("#lt_dt")||todayISO()):"PRÉVIA"};}
     draw();
-    d.addEventListener("change",function(e){if(e.target.closest("[data-lt-dsel]")){ltDestApply(d,st.kind,c,true);return;}if(e.target.closest("[data-lt-ap]")){var vt=d.querySelector("#lt_vt");if(e.target.value==="esp"){vt.value="data";ltValSync(d);var vd=d.querySelector("#lt_vd");if(vd) try{vd.focus();}catch(_){}}else{if(vt.value==="data") vt.value="15";ltValSync(d);}return;}if(e.target.closest("[data-lt-vt]")||e.target.id==="lt_dt"){ltValSync(d);if(e.target.value==="data"){var v2=d.querySelector("#lt_vd");if(v2) try{v2.focus();}catch(_){}}}});
+    d.addEventListener("change",function(e){if(e.target.closest("[data-lt-dsel]")){ltDestApply(d,st.kind,c,true);return;}if(e.target.closest("[data-lt-ap]")){var vt=d.querySelector("#lt_vt");if(e.target.value==="esp"){vt.value="data";ltValSync(d);var vd=d.querySelector("#lt_vd");if(vd) try{vd.focus();}catch(_){}}else{if(ltSpecVal(vt.value)) vt.value="15";ltValSync(d);}return;}if(e.target.closest("[data-lt-vt]")||e.target.id==="lt_dt"){ltValSync(d);if(e.target.matches&&e.target.matches("[data-lt-vt]")&&ltSpecVal(e.target.value)){var ap2=d.querySelector("#lt_ap");if(ap2&&ap2.value!=="esp") ap2.value="esp";}if(e.target.value==="data"){var v2=d.querySelector("#lt_vd");if(v2) try{v2.focus();}catch(_){}}}});
     d.addEventListener("change",function(e){var s=e.target.closest("[data-lt-sig]");if(!s) return;var k=s.getAttribute("data-lt-sig");var D=s.value&&s.value!=="__manual"?sgData(s.value):{name:"",func:"",phone:""};
       d.querySelector("#lt_"+k+"n").value=D.name;d.querySelector("#lt_"+k+"f").value=D.func;d.querySelector("#lt_"+k+"p").value=D.phone;if(s.value&&s.value!=="__manual"){c["sig_"+k]=s.value;privTouch();}if(s.value==="__manual") d.querySelector("#lt_"+k+"n").focus();});
     d.addEventListener("click",function(e){var t=e.target.closest("[data-lk]");if(t){st.kind=t.getAttribute("data-lk");draw();return;}
@@ -9292,28 +9303,50 @@ function ltDestEditor(onDone){
 IMG_PROFILES.letter={max:1400,square:false,target:320000};
 function ltFmtBR(iso){var m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]:"";}
 function ltAddDays(iso,n){var m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m) return "";var dt=new Date(+m[1],+m[2]-1,+m[3]+n);return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");}
-var LT_VAL_OPTS=[["15","15 dias"],["30","30 dias"],["data","Só para a data da cooperação:"]];
+var LT_VAL_OPTS=[["15","15 dias"],["30","30 dias"],["data","Só para a data da cooperação:"],["periodo","Só para o período da cooperação:"],["dias","Só para os dias da cooperação:"]];
+/* v10.75 — período (de/até) ou vários dias de cooperação */
+function ltISOok(v){return /^\d{4}-\d{2}-\d{2}$/.test(String(v||""));}
+function ltDatesBR(list){var L=(list||[]).filter(ltISOok).filter(function(v,i,a){return a.indexOf(v)===i;}).sort();if(!L.length) return "";
+  var G=[];L.forEach(function(v){var k=v.slice(0,7),g=G[G.length-1];if(!g||g.k!==k){g={k:k,d:[]};G.push(g);}g.d.push(v.slice(8,10));});
+  var J=function(A){return A.length<2?A.join(""):A.slice(0,-1).join(", ")+" e "+A[A.length-1];};
+  if(G.length===1){var ym=G[0].k.split("-");return J(G[0].d)+"/"+ym[1]+"/"+ym[0];}
+  return J(L.map(ltFmtBR));}
+function ltPeriodBR(a,b){if(!ltISOok(a)||!ltISOok(b)) return "";if(b<a){var t=a;a=b;b=t;}if(a===b) return ltFmtBR(a);
+  if(a.slice(0,7)===b.slice(0,7)) return a.slice(8,10)+" a "+ltFmtBR(b);if(a.slice(0,4)===b.slice(0,4)) return a.slice(8,10)+"/"+a.slice(5,7)+" a "+ltFmtBR(b);return ltFmtBR(a)+" a "+ltFmtBR(b);}
+function ltDiasVals(d){return [].map.call(d.querySelectorAll("[data-lt-md]"),function(i){return i.value;}).filter(ltISOok);}
+function ltDiaRow(v){return '<div style="display:flex;gap:.35rem;align-items:center"><input class="fld" type="date" data-lt-md value="'+esc(v||"")+'" style="flex:1;min-width:0"><button type="button" class="btn-soft btn-sm" data-lt-mdx style="width:auto" title="Tirar este dia">✕</button></div>';}
+function ltSpecVal(v){return v==="data"||v==="periodo"||v==="dias";}
 var LT_AP_OPTS=[["esp","Para data específica"],["indet","Data indeterminada"]];
 function ltValHtml(c){
-  var ap=c.apType||"indet",vt=c.valType||(ap==="esp"?"data":"15");if(["15","30","data"].indexOf(vt)<0) vt=ap==="esp"?"data":"15";
+  var ap=c.apType||"indet",vt=c.valType||(ap==="esp"?"data":"15");if(["15","30","data","periodo","dias"].indexOf(vt)<0) vt=ap==="esp"?"data":"15";
   var o=function(L,v){return L.map(function(p){return '<option value="'+p[0]+'"'+(p[0]===v?" selected":"")+">"+esc(p[1])+"</option>";}).join("");};
   return '<div style="grid-column:1/-1;display:grid;gap:.35rem;border:1px solid #e7e5e4;border-radius:12px;padding:.55rem">'+
     '<label class="lbl" for="lt_ap">Tipo de apresentação</label><select class="fld" id="lt_ap" data-lt-ap>'+o(LT_AP_OPTS,ap)+"</select>"+
     '<label class="lbl" for="lt_vt" style="margin-top:.15rem">Validade da carta</label><select class="fld" id="lt_vt" data-lt-vt>'+o(LT_VAL_OPTS,vt)+"</select>"+
     '<div data-lt-vdw style="display:none;align-items:center;gap:.4rem"><span style="font-size:.85rem;white-space:nowrap">Data da cooperação:</span><input class="fld" type="date" id="lt_vd" style="flex:1;min-width:0"></div>'+
+    '<div data-lt-vpw style="display:none;gap:.35rem"><div style="display:flex;align-items:center;gap:.4rem"><span style="font-size:.85rem;white-space:nowrap;min-width:2.2rem">De:</span><input class="fld" type="date" id="lt_vp1" style="flex:1;min-width:0"></div><div style="display:flex;align-items:center;gap:.4rem"><span style="font-size:.85rem;white-space:nowrap;min-width:2.2rem">Até:</span><input class="fld" type="date" id="lt_vp2" style="flex:1;min-width:0"></div></div>'+
+    '<div data-lt-vmw style="display:none;gap:.35rem"><span style="font-size:.85rem">Dias da cooperação:</span><div data-lt-mdl style="display:grid;gap:.35rem">'+ltDiaRow("")+ltDiaRow("")+'</div><button type="button" class="btn-soft btn-sm" data-lt-mdadd style="width:auto;justify-self:start">+ Outro dia</button></div>'+
     '<div data-lt-vow style="display:none"><input class="fld" id="lt_va" value="'+esc(c.validade||"")+'" placeholder="Texto livre da validade"></div>'+
     '<div class="help" id="lt_vh" style="margin:0"></div></div>';
 }
 function ltValSync(d){var s=d.querySelector("#lt_vt");if(!s) return;var v=s.value,dt=(d.querySelector("#lt_dt")||{}).value||todayISO(),h=d.querySelector("#lt_vh");
-  d.querySelector("[data-lt-vdw]").style.display=v==="data"?"flex":"none";d.querySelector("[data-lt-vow]").style.display=v==="outro"?"":"none";
+  d.querySelector("[data-lt-vdw]").style.display=v==="data"?"flex":"none";var vpw=d.querySelector("[data-lt-vpw]"),vmw=d.querySelector("[data-lt-vmw]");if(vpw) vpw.style.display=v==="periodo"?"grid":"none";if(vmw) vmw.style.display=v==="dias"?"grid":"none";
+  if(!d.__ltMd){d.__ltMd=1;d.addEventListener("click",function(e){var ad=e.target.closest("[data-lt-mdadd]"),rm=e.target.closest("[data-lt-mdx]");if(!ad&&!rm) return;e.preventDefault();e.stopPropagation();var box=d.querySelector("[data-lt-mdl]");if(!box) return;
+    if(ad){var last=ltDiasVals(d).sort().pop();box.insertAdjacentHTML("beforeend",ltDiaRow(last?ltAddDays(last,1):""));var ins=box.querySelectorAll("[data-lt-md]");try{ins[ins.length-1].focus();}catch(_){}}
+    else{var row=rm.parentNode;if(box.children.length>1) row.parentNode.removeChild(row);else row.querySelector("input").value="";}ltValSync(d);},true);
+    d.addEventListener("change",function(e){if(e.target.matches&&(e.target.matches("[data-lt-md]")||e.target.id==="lt_vp1"||e.target.id==="lt_vp2")){var a=d.querySelector("#lt_vp1"),b=d.querySelector("#lt_vp2");if(e.target===a&&a.value&&(!b.value||b.value<a.value)) b.value=a.value;ltValSync(d);}});}d.querySelector("[data-lt-vow]").style.display=v==="outro"?"":"none";
   if(v==="15"||v==="30") h.textContent="Vale até "+ltFmtBR(ltAddDays(dt,+v))+" (contando da data de emissão).";
-  else if(v==="data") h.textContent="Escolha livremente a data que sai ao lado do texto.";else h.textContent="";}
+  else if(v==="data") h.textContent="Escolha livremente a data que sai ao lado do texto.";
+  else if(v==="periodo"){var pt=ltPeriodBR((d.querySelector("#lt_vp1")||{}).value,(d.querySelector("#lt_vp2")||{}).value);h.textContent=pt?"Sai na carta: de "+pt:"Escolha o primeiro e o último dia da cooperação.";}
+  else if(v==="dias"){var mt=ltDatesBR(ltDiasVals(d));h.textContent=mt?"Sai na carta: "+mt:"Escolha os dias da cooperação (toque em “+ Outro dia” para mais).";}else h.textContent="";}
 function ltValText(d){var s=d.querySelector("#lt_vt");if(!s) return "";var v=s.value;
   if(v==="data"){var dv=(d.querySelector("#lt_vd")||{}).value;return "Só para a data da cooperação: "+ltFmtBR(dv);}
+  if(v==="periodo") return "Só para o período da cooperação: de "+ltPeriodBR((d.querySelector("#lt_vp1")||{}).value,(d.querySelector("#lt_vp2")||{}).value);
+  if(v==="dias"){var ds=ltDiasVals(d);return (ds.length>1?"Só para os dias da cooperação: ":"Só para a data da cooperação: ")+ltDatesBR(ds);}
   if(v==="outro") return ((d.querySelector("#lt_va")||{}).value||"").trim();
   return (LT_VAL_OPTS.filter(function(p){return p[0]===v;})[0]||["",""])[1];}
 function ltApText(d){var s=d.querySelector("#lt_ap");if(!s) return "";return (LT_AP_OPTS.filter(function(p){return p[0]===s.value;})[0]||["",""])[1];}
-function ltValCheck(d){var s=d.querySelector("#lt_vt");if(!s) return "";if(s.value==="data"&&!(d.querySelector("#lt_vd")||{}).value) return "Escolha a data da cooperação.";if(s.value==="outro"&&!ltValText(d)) return "Digite o texto da validade.";return "";}
+function ltValCheck(d){var s=d.querySelector("#lt_vt");if(!s) return "";if(s.value==="data"&&!(d.querySelector("#lt_vd")||{}).value) return "Escolha a data da cooperação.";if(s.value==="periodo"&&!ltPeriodBR((d.querySelector("#lt_vp1")||{}).value,(d.querySelector("#lt_vp2")||{}).value)) return "Escolha o primeiro e o último dia do período da cooperação.";if(s.value==="dias"&&!ltDiasVals(d).length) return "Escolha os dias da cooperação.";if(s.value==="outro"&&!ltValText(d)) return "Digite o texto da validade.";return "";}
 function ltValRemember(d,c){var a=d.querySelector("#lt_ap"),v=d.querySelector("#lt_vt");if(a) c.apType=a.value;if(v) c.valType=v.value;}
 /* foto em alta qualidade só para as cartas (dados privados) */
 function ltPhotoOf(u){var P=priv();return (P.letterPhotos&&u&&P.letterPhotos[u.id])||(u&&u.photo)||"";}
@@ -15822,7 +15855,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.74";var APP_BUILD=1796963460000;
+var APP_VERSION="10.75";var APP_BUILD=1797044400000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
