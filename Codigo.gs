@@ -1027,7 +1027,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.78';
+const CODIGO_VERSAO = '10.91';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1140,7 +1140,8 @@ function rqGravar_(T) {
   Object.keys(P).forEach(function (k) { if (k.indexOf('rqt_') === 0 && !T[k.slice(4)]) sp.deleteProperty(k); });
   if (P.rq_tokens !== undefined) sp.deleteProperty('rq_tokens');
 }
-function rqValido_(tok, pg) { const t = rqLer_()[tok]; return !!(t && Number(t.exp) > Date.now() && (t.pg || 'recepcao') === (pg || 'recepcao')); }
+/* v10.91: o QR geral (permanente) sozinho não dá acesso: quem escaneia abre um culto e recebe o QR daquele culto */
+function rqValido_(tok, pg) { const t = rqLer_()[tok]; return !!(t && !t.geral && Number(t.exp) > Date.now() && (t.pg || 'recepcao') === (pg || 'recepcao')); }
 function rqNome_(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 function rqPodeGerar_(st, cred) {
   const c = (st && st.church) || {};
@@ -1149,6 +1150,7 @@ function rqPodeGerar_(st, cred) {
     if (!u) return null;
     if (u.master || podePublicar_(st, u)) return u;
     if ((((c.pageMembers || {}).recepcao) || []).indexOf(u.id) >= 0) return u;
+    if (pgGrupoTem_(st, 'recepcao', u)) return u;
     if ((c.recQrGen || []).indexOf(u.id) >= 0) return u;
     if (c.recQrLeaders !== false && (st.departments || []).some(function (d) { return d && d.active !== false && d.leader && rqNome_(d.leader) === rqNome_(u.name); })) return u;
     return null;
@@ -1193,8 +1195,78 @@ function recQrListar(senha, pagina) {
   const L = [];
   H.forEach(function (x) { if (x && x.token && !vistos[x.token] && (x.pg || 'recepcao') === pg) { vistos[x.token] = 1; L.push({ token: x.token, exp: x.exp, by: x.by || '', at: x.at || 0, cls: x.cls || '', cn: x.cn || '', valido: !!(T[x.token] && Number(T[x.token].exp) > agora) }); } });
   Object.keys(T).forEach(function (k) { if (!vistos[k] && (T[k].pg || 'recepcao') === pg) L.push({ token: k, exp: T[k].exp, by: T[k].by || '', at: T[k].at || 0, cls: T[k].cls || '', cn: T[k].cn || '', valido: Number(T[k].exp) > agora }); });
+  /* v10.91: QR geral e dados do culto */
+  L.forEach(function (it) { const t = T[it.token] || {}, h = H.filter(function (x) { return x && x.token === it.token; })[0] || {}; it.geral = !!(t.geral || h.geral); const cu = t.culto || h.culto; if (cu) it.culto = cu; });
   L.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
   return { ok: true, items: L };
+}
+/* ===================== v10.91 — QR GERAL DA RECEPÇÃO E CULTOS =====================
+   Um QR permanente (impresso na recepção). Quem escaneia e pode gerar o QR da Recepção (mesmos níveis de acesso)
+   abre um culto digitando data, horário e local. Não existe dois cultos com a mesma data, horário e local:
+   se já foi aberto, a pessoa entra no mesmo culto e recebe o mesmo QR. Quem não pode gerar recebe aviso. */
+function rqHist_() { let H = []; try { H = lerJson_(ARQ_RQ_HIST) || []; if (!Array.isArray(H)) H = []; } catch (err) { H = []; } return H; }
+function rqHistAdd_(o) { try { let H = rqHist_(); H.unshift(o); if (H.length > 500) H = H.slice(0, 500); gravarTxt_(ARQ_RQ_HIST, JSON.stringify(H)); } catch (err) {} }
+function recQrGeral(senha, novo) {
+  const st = lerJson_(ARQ_DADOS);
+  const u = rqPodeGerar_(st, senha);
+  if (!u) return { ok: false, senha: true, msg: '\u274c Sem permiss\u00e3o para o QR geral da Recep\u00e7\u00e3o.' };
+  const gestor = (senha && typeof senha === 'object') ? !!(u.master || (u.id && podePublicar_(st, u))) : !!autorizado_(st, senha);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const T = rqLer_();
+    let tok = Object.keys(T).filter(function (k) { return T[k] && T[k].geral; }).sort(function (a, b) { return (T[b].at || 0) - (T[a].at || 0); })[0];
+    if (tok && novo) {
+      if (!gestor) return { ok: false, msg: 'S\u00f3 o gestor pode trocar o QR geral.' };
+      Object.keys(T).forEach(function (k) { if (T[k] && T[k].geral) delete T[k]; });
+      tok = '';
+    }
+    if (tok) return { ok: true, token: tok, by: T[tok].by || '', at: T[tok].at || 0, gestor: gestor };
+    tok = 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 19);
+    T[tok] = { exp: new Date('2099-12-31T23:59:59-03:00').getTime(), by: String(u.name || '').slice(0, 80), at: Date.now(), geral: true };
+    rqGravar_(T);
+    rqHistAdd_({ token: tok, exp: T[tok].exp, by: T[tok].by, at: T[tok].at, geral: true });
+    return { ok: true, token: tok, by: T[tok].by, at: T[tok].at, gestor: gestor, novo: true };
+  } finally { lock.releaseLock(); }
+}
+function cultoAbrir(senha, geralTok, data, hora, local) {
+  const st = lerJson_(ARQ_DADOS);
+  const T0 = rqLer_();
+  if (geralTok && !(T0[geralTok] && T0[geralTok].geral)) return { ok: false, venceu: true, msg: 'Este QR geral foi trocado pelo gestor. Use o QR geral novo da recep\u00e7\u00e3o.' };
+  if (senha && typeof senha === 'object' && senha.uid && !pinConfere_(String(senha.uid), String(senha.pin || ''))) return { ok: false, senha: true, pin: true, msg: 'Senha de 4 n\u00fameros incorreta.' };
+  const u = rqPodeGerar_(st, senha);
+  if (!u) return { ok: false, semPermissao: true, msg: 'Voc\u00ea n\u00e3o tem permiss\u00e3o para abrir culto na Recep\u00e7\u00e3o.' };
+  const d = String(data || '').trim(), h = String(hora || '').trim(), l = String(local || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { ok: false, msg: 'Informe a data do culto.' };
+  if (!/^\d{2}:\d{2}$/.test(h)) return { ok: false, msg: 'Informe o hor\u00e1rio do culto.' };
+  if (!l) return { ok: false, msg: 'Informe o local do culto.' };
+  const hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
+  if (d < hoje) return { ok: false, msg: 'Essa data j\u00e1 passou. Escolha hoje ou uma data futura.' };
+  const exp = new Date(d + 'T23:59:59-03:00').getTime();
+  if (!(exp > 0) || exp - Date.now() > 120 * 86400000) return { ok: false, msg: 'Data inv\u00e1lida.' };
+  const ck = d + '|' + h + '|' + rqNome_(l);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const T = rqLer_(), agora = Date.now();
+    Object.keys(T).forEach(function (k) { if (!(Number(T[k].exp) > agora)) delete T[k]; });
+    let tok = Object.keys(T).filter(function (k) { return T[k] && T[k].ck === ck; })[0];
+    if (tok) return { ok: true, existia: true, token: tok, exp: T[tok].exp, by: T[tok].by || '', at: T[tok].at || 0, culto: T[tok].culto };
+    const H = rqHist_(), velho = H.filter(function (x) { return x && x.ck === ck && x.token; })[0];
+    const culto = { d: d, h: h, l: l };
+    if (velho) {
+      T[velho.token] = { exp: exp, by: velho.by || '', at: velho.at || agora, ck: ck, culto: velho.culto || culto };
+      rqGravar_(T);
+      return { ok: true, existia: true, token: velho.token, exp: exp, by: velho.by || '', at: velho.at || 0, culto: T[velho.token].culto };
+    }
+    tok = Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+    T[tok] = { exp: exp, by: String(u.name || '').slice(0, 80), at: agora, ck: ck, culto: culto };
+    const ks = Object.keys(T);
+    if (ks.length > 300) ks.filter(function (k) { return !T[k].geral; }).sort(function (a, b) { return T[a].exp - T[b].exp; }).slice(0, ks.length - 300).forEach(function (k) { delete T[k]; });
+    rqGravar_(T);
+    rqHistAdd_({ token: tok, exp: exp, by: T[tok].by, at: agora, ck: ck, culto: culto });
+    return { ok: true, token: tok, exp: exp, by: T[tok].by, at: agora, culto: culto };
+  } finally { lock.releaseLock(); }
 }
 /* ===================== v10.43 — HISTÓRICO DE AVISOS LIDOS, PEDIDOS DE ORAÇÃO LIDOS E VISITANTES APRESENTADOS =====================
    Quem lê/apresenta na página "Avisos e Visitantes" marca o item: ele sai da lista de todos e fica no histórico, com data e culto. */
@@ -1701,7 +1773,7 @@ function livroCaixaStatus(cred, ym) {
   return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
 }
 
-function apiFns_() { return { livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
