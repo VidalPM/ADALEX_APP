@@ -16157,7 +16157,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.95";var APP_BUILD=1797107652709;
+var APP_VERSION="10.96";var APP_BUILD=1797107787599;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -19438,6 +19438,13 @@ document.addEventListener("input",function(e){var t=e.target;if(!t||t.id!=="us_c
    Um botão só: o app reconhece o PDF (lista nome/CPF/nascimento OU ficha completa). Para cada membro já
    cadastrado: o que está VAZIO no cadastro entra (pode desmarcar); o que está DIFERENTE mostra os dois e
    pergunta qual manter. Nada é apagado. Fichas sem cadastro: pergunta no final se quer cadastrar. ===== */
+var SM_ALLOW=null;
+var SM_GROUPS=[["birth","📅 Data de nascimento"],["cpf","🪪 CPF"],["end","🏠 Endereço (rua, número, bairro, CEP, cidade)"],["contato","📞 E-mail, WhatsApp e telefone"],["pessoal","👤 Dados pessoais (sexo, estado civil, naturalidade, profissão, escolaridade)"],["familia","💍 Cônjuge e casamento"],["minist","⛪ Dados ministeriais (cargo, batismo, conversão, membro desde…)"],["func","🎵 Funções"],["code","🔢 Código de membro (matrícula)"],["hist","📜 Histórico e movimentações"]];
+function smGroup(k){k=String(k);if(k==="birth"||k==="cpf"||k==="code") return k;if(k==="email"||k==="phone"||k==="fi:telefone") return "contato";if(k.indexOf("fn:")===0) return "func";
+  var f=k.replace(/^fi:/,"");if(["rua","numero","complemento","bairro","cep","cidade"].indexOf(f)>=0) return "end";if(["sexo","estadoCivil","naturalidade","profissao","escolaridade","curso"].indexOf(f)>=0) return "pessoal";
+  if(["conjuge","dataCasamento"].indexOf(f)>=0) return "familia";if(["historico","movimentacoes"].indexOf(f)>=0) return "hist";return "minist";}
+function smGroupsIn(ds){var G={};ds.forEach(function(d){if(d.birth) G.birth=1;if(d.cpf) G.cpf=1;if(d.email||d.phone) G.contato=1;if((d.functions||[]).length) G.func=1;
+  if(d.ficha){if(d.ficha.matricula) G.code=1;FICHA_FIELDS.forEach(function(x){if(d.ficha[x[0]]) G[smGroup("fi:"+x[0])]=1;});if((d.ficha.historico||[]).length||(d.ficha.movimentacoes||[]).length) G.hist=1;}});return G;}
 function smShow(v){v=v==null?"":String(v);return v.trim()?v:"(vazio)";}
 function smFields(u,d){var F=[],P=priv(),f=fichas()[u.id]||{};
   function add(k,label,cur,nv,show,apply){cur=cur==null?"":String(cur).trim();nv=nv==null?"":String(nv).trim();if(!nv) return;
@@ -19458,23 +19465,33 @@ function smFields(u,d){var F=[],P=priv(),f=fichas()[u.id]||{};
   if(d.ficha){FICHA_FIELDS.forEach(function(x){var k=x[0],nv=d.ficha[k];if(!nv) return;
       add("fi:"+k,x[1],f[k]||"",nv,x[2]==="date"?function(z){return z?fmtISO(z):"";}:null,function(v){var cur=fichas()[u.id]||{};cur[k]=v;cur.importedAt=new Date().toISOString();fichas()[u.id]=cur;});});
     [["historico","Histórico"],["movimentacoes","Movimentações"]].forEach(function(h){var nl=(d.ficha[h[0]]||[]).length,ol=(f[h[0]]||[]).length;if(nl>ol) F.push({k:"fi:"+h[0],label:h[1],cur:"",nv:"x",curS:"",nvS:"+"+(nl-ol)+" registro(s) do SIGLOC",fill:true,apply:function(){var cur=fichas()[u.id]||{};cur[h[0]]=d.ficha[h[0]];fichas()[u.id]=cur;}});});}
-  return F;}
+  return SM_ALLOW?F.filter(function(f){return SM_ALLOW[smGroup(f.k)];}):F;}
 function smSilent(u,d){ /* CPF que já bate com o cadastro: só guarda a cópia legível (contratos/documentos) */
   if(d.cpf&&cpfOk(d.cpf)&&u.cpf&&cpfMatches(u.cpf,d.cpf)&&cpfVaultGet(u)!==d.cpf){var P=priv();P.cpfVault=P.cpfVault||{};P.cpfVault[u.id]=fmtCpf(d.cpf);return true;}return false;}
 function smPlan(ds){return ds.map(function(d,i){var u=slMatch({name:d.name,cpf:d.cpf,cpfOk:!!(d.cpf&&cpfOk(d.cpf))});
   if(!u&&d.ficha&&d.ficha.matricula){u=state.users.filter(function(x){return String(x.memberCode||"")===d.ficha.matricula;})[0]||null;if(u&&nameTokens(u.name)[0]!==nameTokens(d.name)[0]) u=null;}
   return {i:i,d:d,u:u,F:u?smFields(u,d):[]};});}
 function smApply(it,choice){var n=0;it.F.forEach(function(f,j){var c=choice[j];if(c==="pdf"&&f.apply){f.apply(f.nv);n++;}});return n;}
+function smNewUser(d,k){var u;
+  if(d.ficha){var pl=[{i:k,d:d,u:null,isNew:true,changes:[],on:true}];applyImport(pl,{code:false,diz:false});u=pl[0]._uid&&findUser(pl[0]._uid);
+    if(u&&d.ficha.matricula&&!state.users.some(function(o){return o.id!==u.id&&String(o.memberCode||"")===d.ficha.matricula;})) u.memberCode=d.ficha.matricula;}
+  else{u={id:"u"+Date.now()+"_"+k,name:typeof personName==="function"?personName(d.name):d.name,role:"membro",functions:[],cpf:"",memberCode:"",accessPassword:"",whatsapp:"",email:"",department:"",photo:"",perms:{},pages:{}};state.users.push(u);
+    if(d.birth){var P=priv();P.memberBirth=P.memberBirth||{};P.memberBirth[u.id]=d.birth;try{syncMinorFlag(u);}catch(e){}}}
+  if(u&&d.cpf&&cpfOk(d.cpf)&&!state.users.some(function(o){return o.id!==u.id&&o.cpf&&cpfMatches(o.cpf,d.cpf);})){u.cpf=d.cpf;priv().cpfVault=priv().cpfVault||{};priv().cpfVault[u.id]=fmtCpf(d.cpf);}
+  return u;}
 function smFinish(plan,st){try{save();privTouch();render();}catch(e){}
-  var nf=plan.filter(function(it){return !it.u;}),canNew=nf.filter(function(it){return it.d.ficha;});
-  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✅ Importação concluída</div>'+
+  var nf=plan.filter(function(it){return !it.u;}),sel={};
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✅ Atualização concluída</div>'+
     '<div class="help" style="margin:0;font-size:.9rem">✔ <b>'+st.mem+'</b> membro(s) atualizado(s), '+st.campos+' dado(s) gravado(s)<br>⏭️ '+st.skip+' pulado(s)<br>➖ '+st.same+' já estavam iguais'+(st.cofre?'<br>🪪 '+st.cofre+' CPF(s) guardados para contratos e documentos':'')+'</div>'+
-    (nf.length?'<div class="help" style="margin:0;background:#fff7ed;border-radius:10px;padding:.5rem .6rem;max-height:30vh;overflow:auto"><b>'+nf.length+' nome(s) do PDF sem cadastro no app:</b><br>'+nf.slice(0,60).map(function(it){return "• "+esc(it.d.name)+(it.d.cpf?" — "+esc(fmtCpf(it.d.cpf)):"");}).join("<br>")+(nf.length>60?"<br>…":"")+'</div>':'')+
-    (canNew.length?'<button class="btn-soft" data-sm-new>➕ Cadastrar esses '+canNew.length+' como novos membros</button>':'')+
-    '<button class="btn-main" data-close>OK</button></div>',function(dg){var b=dg.querySelector("[data-sm-new]");if(b) b.addEventListener("click",function(){
-      openConfirm("Cadastrar "+canNew.length+" novo(s) membro(s) com os dados da ficha do SIGLOC?",function(){var pl=canNew.map(function(it,k){return {i:k,d:it.d,u:null,isNew:true,changes:[],on:true};});var r=applyImport(pl,{code:false,diz:false});
-        pl.forEach(function(x){var u=x._uid&&findUser(x._uid);if(u&&x.d.ficha.matricula&&!state.users.some(function(o){return o.id!==u.id&&String(o.memberCode||"")===x.d.ficha.matricula;})) u.memberCode=x.d.ficha.matricula;if(u&&x.d.cpf&&cpfOk(x.d.cpf)&&!state.users.some(function(o){return o.id!==u.id&&o.cpf&&cpfMatches(o.cpf,x.d.cpf);})){u.cpf=x.d.cpf;priv().cpfVault=priv().cpfVault||{};priv().cpfVault[u.id]=fmtCpf(x.d.cpf);}});
-        save();privTouch();render();dg._allowClose=true;dg.close();toast(r.novos+" membro(s) cadastrado(s).","success");});});});}
+    (nf.length?'<div style="background:#fff7ed;border-radius:10px;padding:.55rem .6rem;display:grid;gap:.35rem"><b style="font-size:.9rem">'+nf.length+' nome(s) do PDF não estão cadastrados no app. Quer cadastrar?</b><div class="help" style="margin:0">Marque quem deve ser cadastrado como novo membro'+(nf.some(function(it){return !it.d.ficha;})?' (com nome, CPF e data de nascimento da lista)':'')+'. Se a pessoa já existe com outro nome, deixe desmarcado.</div>'+
+      '<button type="button" class="btn-soft btn-sm" data-smn-all style="width:auto">Marcar todos</button><div style="display:grid;gap:.3rem;max-height:34vh;overflow:auto">'+
+      nf.map(function(it,k){return '<label class="card" style="display:flex;gap:.5rem;align-items:flex-start;padding:.4rem .55rem;cursor:pointer"><input type="checkbox" data-smn="'+k+'" style="margin-top:.2rem"><span style="font-size:.86rem"><b>'+esc(it.d.name)+'</b><span class="help" style="display:block;margin:0">'+esc([it.d.cpf?"CPF "+fmtCpf(it.d.cpf):"",it.d.birth?"Nasc. "+fmtISO(it.d.birth):""].filter(Boolean).join(" • "))+'</span></span></label>';}).join("")+
+      '</div><button class="btn-soft" data-sm-new>➕ Cadastrar os marcados</button></div>':'')+
+    '<button class="btn-main" data-close>OK</button></div>',function(dg){
+    dg.addEventListener("change",function(e){var t=e.target;if(t.matches("[data-smn]")) sel[t.getAttribute("data-smn")]=t.checked;});
+    var all=dg.querySelector("[data-smn-all]");if(all) all.addEventListener("click",function(){dg.querySelectorAll("[data-smn]").forEach(function(c){c.checked=true;sel[c.getAttribute("data-smn")]=true;});});
+    var b=dg.querySelector("[data-sm-new]");if(b) b.addEventListener("click",function(){var L=nf.filter(function(it,k){return sel[k];});if(!L.length){toast("Nenhum nome marcado.","error");return;}
+      openConfirm("Cadastrar "+L.length+" novo(s) membro(s)?",function(){var n=0;L.forEach(function(it,k){if(smNewUser(it.d,k)) n++;});try{fixEnrollNums();}catch(e){}save();privTouch();render();dg._allowClose=true;dg.close();toast(n+" membro(s) cadastrado(s).","success");});});});}
 function smWalk(plan,st){
   var Q=plan.filter(function(it){return it.u&&it.F.length;}),k=0;
   function next(d){if(d){d._allowClose=true;d.close();}try{save();}catch(e){}if(k>=Q.length){smFinish(plan,st);return;}show(Q[k]);}
@@ -19510,8 +19527,17 @@ function smWalk(plan,st){
       });});}
   next(null);}
 function smStart(ds,kind){
+  var G=smGroupsIn(ds),keys=SM_GROUPS.filter(function(g){return G[g[0]];});
+  if(!keys.length){SM_ALLOW={};smStart2(ds,kind);return;}
+  var sel={};keys.forEach(function(g){sel[g[0]]=1;});
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📥 O que você quer atualizar?</div><div class="help" style="margin:0">Encontrei '+ds.length+' pessoa(s) no PDF. Marque os dados que o app pode completar ou atualizar. Os nomes servem só para achar o membro.</div>'+
+    keys.map(function(g){return '<label class="vp-chip" style="justify-content:flex-start;padding:.55rem .6rem"><input type="checkbox" data-sg="'+g[0]+'" checked> '+esc(g[1])+'</label>';}).join("")+
+    '<button class="btn-main" data-sg-go>Continuar</button></div>',function(dg){
+    dg.addEventListener("change",function(e){var t=e.target;if(t.matches("[data-sg]")) sel[t.getAttribute("data-sg")]=t.checked?1:0;});
+    dg.querySelector("[data-sg-go]").addEventListener("click",function(){SM_ALLOW={};Object.keys(sel).forEach(function(k){if(sel[k]) SM_ALLOW[k]=1;});dg._allowClose=true;dg.close();smStart2(ds,kind);});});}
+function smStart2(ds,kind){
   var plan=smPlan(ds),found=plan.filter(function(it){return it.u;}),todo=found.filter(function(it){return it.F.length;}),nf=plan.length-found.length;
-  var cofre=0;found.forEach(function(it){if(smSilent(it.u,it.d)) cofre++;});if(cofre){try{privTouch();}catch(e){}}
+  var cofre=0;if(!SM_ALLOW||SM_ALLOW.cpf) found.forEach(function(it){if(smSilent(it.u,it.d)) cofre++;});if(cofre){try{privTouch();}catch(e){}}
   var nFill=0,nConf=0;todo.forEach(function(it){it.F.forEach(function(f){if(f.fill) nFill++;else nConf++;});});
   var st={mem:0,campos:0,skip:0,same:found.length-todo.length,cofre:cofre};
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📥 PDF do SIGLOC lido</div>'+
