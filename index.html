@@ -12545,6 +12545,27 @@ function accChooser(usr,O,onMember,title,sub){
     accChooser(usr,st.O,st.isMem?null:function(thenDg){accEnterMember(usr,thenDg);},"🔁 Trocar de acesso",st.isMem?"Escolha o acesso. Será pedida só a senha dele.":"Volte para o acesso de membro ou escolha outro.");};
   function accChooserDirect(usr,o){accChooser(usr,[o],null,o.ic+" Entrar como "+o.t,"Digite a "+o.pw.toLowerCase()+".");setTimeout(function(){var ds=document.querySelectorAll("dialog[open]"),d=ds[ds.length-1];var bt=d&&d.querySelector('[data-acc="0"]');if(bt) bt.click();},30);}
 })();
+/* ===== v10.100 — senha única do administrador: o gestor (admin) entra em QUALQUER conta de gestão
+   (Diretoria, Secretaria, Tesouraria, EBD, departamentos, demais contas) com a mesma senha master
+   (ou a senha pessoal dele). Entrar como membro continua com a senha pessoal de 4 dígitos. ===== */
+(function(){
+  /* o administrador conta como parte de todas as equipes */
+  var _ato=acctTeamOk;acctTeamOk=function(p,u){try{if(isAdminUser(u)) return true;}catch(e){}return _ato.apply(this,arguments);};
+  /* departamentos sem conta própria: conta "virtual" só para o administrador (não é salva nos dados) */
+  var VD="vdep:";
+  function vdepOf(d){return {id:VD+d.id,name:deptShortName(d),icon:DEP_ICONS[d.icon]||"🏛️",role:"lideranca",pages:["home","dep:"+d.id],identify:true,active:true,teamOnly:true,virtual:true,pass:""};}
+  var _abi=acctById;acctById=function(id){if(typeof id==="string"&&id.indexOf(VD)===0){var d=(state.departments||[]).filter(function(x){return x.id===id.slice(VD.length);})[0];return d&&deptHasPage(d)?vdepOf(d):null;}return _abi.apply(this,arguments);};
+  function admAccts(){var L2=[],cov={};
+    acctList().forEach(function(a){if(a.active===false||!a.pass) return;L2.push(a);var dp=(a.pages||[]).filter(function(q){return q.indexOf("dep:")===0;});if(dp.length===1) cov[dp[0]]=1;});
+    (state.departments||[]).forEach(function(d){if(deptHasPage(d)&&!cov["dep:"+d.id]) L2.push(vdepOf(d));});
+    return L2;}
+  var _ao=accessOptions;accessOptions=function(usr){var O=_ao.apply(this,arguments);
+    try{if(isAdminUser(usr)&&!isInactive(usr)) admAccts().forEach(function(a){O.push({k:"acct:"+a.id,ic:a.icon||"🔑",t:a.name,s:"sua senha master",pw:"Sua senha master",acct:a,adm:true});});}catch(e){}
+    return O;};
+  var _apo=accPwOk;accPwOk=function(o,usr,pw){
+    if(o&&o.acct&&isAdminUser(usr)) return passMatches(state.church.masterAdminPin,pw)||!!(usr.accessPassword&&passMatches(usr.accessPassword,pw))||!!(o.acct.pass&&passMatches(o.acct.pass,pw));
+    return _apo.apply(this,arguments);};
+})();
 /* ===== v10.31 — Janela do Dirigente vira página própria (aba 👔 Dirigente) ===== */
 setTimeout(function(){var _lk=A.lockApp;A.lockApp=function(){ui.dgOk=null;return _lk.apply(this,arguments);};},0);
 function dgPageOk(){try{return isDirigente();}catch(e){return false;}}
@@ -16242,7 +16263,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.99";var APP_BUILD=1797215000000;
+var APP_VERSION="10.100";var APP_BUILD=1797216000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
