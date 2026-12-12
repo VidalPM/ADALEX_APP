@@ -15906,7 +15906,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.82";var APP_BUILD=1797097313174;
+var APP_VERSION="10.83";var APP_BUILD=1797097599550;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17748,7 +17748,7 @@ A.lkBgPreview=function(){var v=lkBg();if(v==="theme"){toast("Usando a cor do tem
 
 
 /* ===================== v10.60 — SECRETARIA: 📸 ATUALIZAR FOTO DO MEMBRO (tira a foto, compacta e já salva) ===================== */
-IMG_PROFILES.mphoto={max:720,square:false,target:90000};
+IMG_PROFILES.mphoto={max:480,square:false,target:24000}; /* v10.83: menor, para caber no aparelho (HD vai para o dossiê) */
 TOOL_CATALOG.push({k:"m_photo",g:"membros",ic:"📸",t:"Atualizar foto do membro",s:"Tirar a foto e já salvar no cadastro",act:"memberPhotoTool",ok:canEditMembers});
 try{if(TOOL_DEFAULTS.secretaria.indexOf("m_photo")<0) TOOL_DEFAULTS.secretaria.splice(2,0,"m_photo");}catch(e){}
 (function(){var _st=secToolsTiles;secToolsTiles=function(){var T=_st.apply(this,arguments);try{if(canEditMembers()&&!T.some(function(t){return t.k==="m_photo";})){var i=T.findIndex(function(t){return t.k==="m_edit";});T.splice(i>=0?i+1:0,0,{k:"m_photo",ic:"📸",t:"Atualizar foto do membro",s:"Tirar a foto e já salvar no cadastro",act:"memberPhotoTool"});}}catch(e){}return T;};
@@ -17847,21 +17847,34 @@ function mpfAsk(P,i,sel,used,skipped){
       setTimeout(function(){mpfAsk(P,i+1,sel,used,skipped);},120);});});
 }
 function mpfLoad(file,profile){return new Promise(function(res){var r=new FileReader();r.onload=function(){var img=new Image();img.onload=function(){var out=null;try{out=compressImageEl(img,profile);}catch(e){}res(out?{data:out,before:dataBytes(r.result),after:dataBytes(out)}:null);};img.onerror=function(){res(null);};img.src=r.result;};r.onerror=function(){res(null);};r.readAsDataURL(file);});}
+/* v10.83: fotos em lote ficam pequenas no cadastro (o aparelho guarda tudo num espaço de ~5 MB);
+   a foto em alta qualidade vai para o dossiê no Drive. Antes de dizer "atualizada", confere se gravou de verdade. */
+IMG_PROFILES.mbulk={max:360,square:false,target:14000};
+IMG_PROFILES.mbulk2={max:260,square:false,target:8000};
+function mpfPersisted(){try{var t=JSON.stringify(state);localStorage.setItem(KEY,t);return localStorage.getItem(KEY)===t;}catch(e){return false;}}
 /* passo 3: confirma e grava (uma por vez, só a foto de cada membro; o resto do cadastro não muda) */
 function mpfApply(P,sel,skipped){
   if(!sel.length){openDialog('<div style="padding:1.3rem 1.1rem;text-align:center;display:grid;gap:.5rem"><div style="font-size:1.6rem">ℹ️</div><b>Nenhuma foto foi atualizada.</b><p class="help" style="margin:0">Nada foi alterado no cadastro.</p></div>');mpfFree(P);return;}
   var d=openDialog('<div style="padding:1.3rem 1.1rem;text-align:center;display:grid;gap:.5rem"><div style="font-weight:900">⏳ Atualizando as fotos...</div><div data-mpf-prog class="help" style="margin:0">0 de '+sel.length+'</div><div style="height:10px;background:#e7e5e4;border-radius:6px;overflow:hidden"><div data-mpf-bar style="height:100%;width:0;background:var(--primary,#1f6feb);transition:width .2s"></div></div><p class="help" style="margin:0">Não feche o app até terminar.</p></div>');
-  d._guard=true;var ok=[],fail=[];
-  sel.reduce(function(p,a,k){return p.then(function(){return mpfLoad(a.it.file,"mphoto").then(function(r){var x=findUser(a.u.id);if(r&&x){x.photo=r.data;ok.push({u:x,it:a.it});}else fail.push(a);
-      var pg=d.querySelector("[data-mpf-prog]"),br=d.querySelector("[data-mpf-bar]");if(pg) pg.textContent=(k+1)+" de "+sel.length;if(br) br.style.width=Math.round((k+1)*100/sel.length)+"%";});});},Promise.resolve()).then(function(){
-    if(ok.length){try{var Pv=priv();Pv.updatedAt=Date.now();}catch(e){}save();render();}
+  d._guard=true;var fail=[],olds={};
+  function prog(t,k,n){var pg=d.querySelector("[data-mpf-prog]"),br=d.querySelector("[data-mpf-bar]");if(pg) pg.textContent=t+(k)+" de "+n;if(br) br.style.width=Math.round(k*100/n)+"%";}
+  function run(list,profile,label){var ok=[];return list.reduce(function(p,a,k){return p.then(function(){return mpfLoad(a.it.file,profile).then(function(r){var x=findUser(a.u.id);
+      if(r&&x){if(!(x.id in olds)) olds[x.id]={photo:x.photo,photoAt:x.photoAt};x.photo=r.data;ok.push({u:x,it:a.it});}else if(fail.indexOf(a)<0) fail.push(a);prog(label,k+1,list.length);});});},Promise.resolve()).then(function(){return ok;});}
+  function undo(){Object.keys(olds).forEach(function(id){var x=findUser(id);if(!x) return;x.photo=olds[id].photo;if(olds[id].photoAt===undefined) delete x.photoAt;else x.photoAt=olds[id].photoAt;});}
+  run(sel,"mbulk","").then(function(ok){
+    if(!ok.length||mpfPersisted()) return ok;
+    /* não coube: compacta mais e tenta de novo */
+    return run(ok.map(function(o){return {u:o.u,it:o.it};}),"mbulk2","Compactando mais: ").then(function(ok2){if(mpfPersisted()) return ok2;undo();mpfPersisted();return null;});
+  }).then(function(ok){
     d._guard=false;d._allowClose=true;d.close();
+    if(ok===null){mpfFree(P);openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.55rem;text-align:center"><div style="font-size:1.8rem">⚠️</div><div style="font-weight:900;font-size:1.05rem">As fotos não couberam no aparelho</div><p class="help" style="margin:0;text-align:left">O espaço de dados deste navegador está cheio, então nenhuma foto foi trocada (o cadastro continua como estava). Tente importar menos fotos por vez, ou use outro aparelho/navegador.</p><button class="btn-soft btn-sm" data-close>Fechar</button></div>');return;}
+    if(ok.length){try{var Pv=priv();Pv.updatedAt=Date.now();}catch(e){}save();render();}
     /* guarda a foto em alta qualidade no dossiê do Drive (em segundo plano, uma de cada vez) */
     ok.reduce(function(p,o){return p.then(function(){return mpfLoad(o.it.file,"hd").then(function(r){if(r) return dzSendHd(o.u,r.data,dzFp(o.u.photo),true);}).catch(function(){});});},Promise.resolve()).then(function(){mpfFree(P);});
     openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.55rem;text-align:center"><div style="font-size:1.8rem">✅</div><div style="font-weight:900;font-size:1.05rem">'+ok.length+' foto(s) atualizada(s)</div>'+
       '<div style="display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;max-height:30vh;overflow:auto">'+ok.slice(0,60).map(function(o){return '<span title="'+esc(o.u.name)+'">'+mpfThumb(imgSrc(o.u.photo),44,esc(String(o.u.name||"").split(" ")[0]))+'</span>';}).join("")+'</div>'+
       '<p class="help" style="margin:0;text-align:left">'+(skipped?'🚫 '+skipped+' membro(s) você escolheu não atualizar.<br>':'')+(fail.length?'⚠️ '+fail.length+' foto(s) não puderam ser lidas: '+esc(fail.map(function(a){return a.it.name;}).slice(0,8).join(", "))+'.<br>':'')+(P.noMember.length?'📎 '+P.noMember.length+' foto(s) da pasta não têm membro com esse primeiro nome.<br>':'')+
-      'Já vale na carteira, nas listas e em todo o app'+(isMasterSession()?' (use “Publicar para todos” para os outros celulares)':'')+'.</p><button class="btn-soft btn-sm" data-close>Fechar</button></div>');
+      'Gravado neste aparelho. Já vale na carteira, nas listas e em todo o app'+(isMasterSession()?' (use “Publicar para todos” para os outros celulares)':'')+'.</p><button class="btn-soft btn-sm" data-close>Fechar</button></div>');
   });
 }
 function mpfFree(P){try{(P.items||[]).forEach(function(it){if(it.url){URL.revokeObjectURL(it.url);it.url=null;}});}catch(e){}}
