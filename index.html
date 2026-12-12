@@ -15981,7 +15981,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.86";var APP_BUILD=1797194400000;
+var APP_VERSION="10.87";var APP_BUILD=1797196000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17017,7 +17017,7 @@ function bioOffer(){if(!BIO_OK||!session||!session.identified||session.sim||!ses
   (function wait(){if(!session||!session.identified||bioKey(session)!==k) return;if(document.querySelector("dialog[open]")||ui.welcomePreview){if(++tries<40) setTimeout(wait,1500);return;}
     openDialog('<div style="padding:1.4rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.6rem">👆</div><div style="font-weight:900;font-size:1.1rem">Entrar com biometria da próxima vez?</div><p class="help" style="margin:0">Use a digital, o rosto ou o Windows Hello <b>deste aparelho</b> para entrar sem digitar CPF ou senha. A biometria fica só no aparelho; o app não vê a sua digital.</p><button class="btn-main" data-bo="yes">Sim, ativar biometria</button><button class="btn-soft" data-bo="later">Agora não</button><button class="btn-soft btn-sm" data-bo="never">Não perguntar de novo neste aparelho</button></div>',function(d){
       d.addEventListener("click",function(e){var b=e.target.closest("[data-bo]");if(!b) return;var a=b.getAttribute("data-bo");d._allowClose=true;d.close();
-        if(a==="never"){var N=bioNo();N.push(k);try{localStorage.setItem(BIO_NO,JSON.stringify(N));}catch(x){}toast("Tudo bem. Você pode ativar depois pelo botão da tela de entrada.");return;}
+        if(a==="never"){var N=bioNo();N.push(k);try{localStorage.setItem(BIO_NO,JSON.stringify(N));}catch(x){}toast("Tudo bem. Se mudar de ideia, toque em “Quer entrar com a biometria?” na tela de entrada.");return;}
         if(a==="yes") bioRegister();});});})();}
 function bioRegister(){if(!BIO_OK||!session||!session.identified) return;var s=JSON.parse(JSON.stringify(session)),k=bioKey(s),u=s.userId?findUser(s.userId):null,nm=(u&&u.name)||"Usuário";delete s.sim;
   var p;try{p=navigator.credentials.create({publicKey:{challenge:bioRand(32),rp:{name:"ADALEX DIGITAL"},user:{id:bioRand(16),name:nm,displayName:nm},
@@ -17052,11 +17052,11 @@ function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
     var rqSeen="";
     var handle=function(t){if(done||!t) return;var s=String(t).trim(),pre=s.split("|")[0];
       /* v10.40: QR da Recepção lido aqui na tela de entrada: guarda o acesso e pede o login de quem escaneou */
-      if(/[?&](dz|cq)=/.test(s)){try{sessionStorage.setItem(/[?&]cq=/.test(s)?"adalex_cq":"adalex_dz",s);}catch(e){}done=true;stop();d._allowClose=true;try{d.close();}catch(e){}try{render();}catch(e){}setTimeout(function(){toast("✅ QR do envelope reconhecido. Agora entre: leia o QR da sua carteira ou digite seu CPF e senha.","success");},150);return;}
+      if(/[?&](dz|cq)=/.test(s)){try{sessionStorage.setItem(/[?&]cq=/.test(s)?"adalex_cq":"adalex_dz",s);}catch(e){}done=true;stop();d._allowClose=true;try{d.close();}catch(e){}try{render();}catch(e){}setTimeout(function(){toast("✅ QR do envelope reconhecido. Agora entre com a biometria ou com seu CPF e senha.","success");},150);return;}
       var mq=s.match(/[?&]rq=([A-Za-z0-9]{8,40})/);if(mq){if(rqSeen===mq[1]) return;rqSeen=mq[1];try{sessionStorage.setItem("adalex_rq",mq[1]);}catch(e){}try{rqMetaSave(s);}catch(e){}try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}
         /* v10.42: fecha a câmera e volta para a tela de entrada, que pede o login de quem escaneou */
         done=true;stop();d._allowClose=true;try{d.close();}catch(e){}try{render();}catch(e){}
-        setTimeout(function(){toast(rqMetaGet().pg==="ebd"?"✅ QR da chamada da EBD reconhecido"+(rqMetaGet().cn?" ("+rqMetaGet().cn+")":"")+". Agora entre: leia o QR da sua carteira ou digite seu CPF e senha.":"✅ QR da Recepção reconhecido. Agora entre: leia o QR da sua carteira ou digite seu CPF e senha.","success");var li=document.getElementById("lk_login");if(li) try{li.focus();}catch(e){}var bn=document.querySelector("[data-rq-banner]");if(bn) try{bn.scrollIntoView({block:"center"});}catch(e){}},150);return;}
+        setTimeout(function(){toast(rqMetaGet().pg==="ebd"?"✅ QR da chamada da EBD reconhecido"+(rqMetaGet().cn?" ("+rqMetaGet().cn+")":"")+". Agora entre com a biometria ou com seu CPF e senha.":"✅ QR da Recepção reconhecido. Agora entre com a biometria ou com seu CPF e senha.","success");var li=document.getElementById("lk_login");if(li) try{li.focus();}catch(e){}var bn=document.querySelector("[data-rq-banner]");if(bn) try{bn.scrollIntoView({block:"center"});}catch(e){}},150);return;}
       if(pre!=="ADXMEM"&&pre!=="ADXEBD"&&pre!=="ADXFUN"){say("Este código não é de uma carteira de membro do ADALEX.",true);return;}
       var u=memberFromCode(s);if(!u){say("Carteira não encontrada no cadastro. Procure a secretaria.",true);return;}
       if(isInactive(u)){say("Este cadastro está inativo. Procure a secretaria.",true);return;}
@@ -17089,10 +17089,13 @@ function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
 function lkExtras(force){var go=document.querySelector("[data-lock-go]");if(!go) return;var old=document.querySelector("[data-bio-box]");if(old&&!force) return;if(old) old.remove();
   var L=BIO_OK?bioList():[],h='<div data-bio-box style="display:grid;gap:.45rem;margin-top:.45rem">';
   L.forEach(function(r){h+='<div style="display:flex;gap:.35rem"><button type="button" class="btn-main" data-bio-go="'+esc(r.k)+'" style="flex:1;background:linear-gradient(90deg,#059669,#047857)!important;color:#fff!important;border:0!important">👆 Entrar com biometria: '+esc(bioLabel(r.sess||{}))+'</button><button type="button" class="btn-soft btn-sm" data-bio-del="'+esc(r.k)+'" style="background:rgba(255,255,255,.14)!important;color:#fff!important;border:1px solid rgba(255,255,255,.35)!important" title="Remover a biometria deste aparelho" aria-label="Remover biometria">✕</button></div>';});
-  h+='<button type="button" class="btn-soft" data-qr-login style="width:100%;background:rgba(255,255,255,.14)!important;color:#fff!important;border:1px solid rgba(255,255,255,.4)!important;font-weight:700">📷 Entrar com o QR da carteira de membro</button></div>';
+  /* v10.87: entrada pelo QR da carteira removida (Edson: com a biometria ela é dispensável). Sem biometria salva, mostra como ativar. */
+  if(BIO_OK&&!L.length) h+='<button type="button" data-bio-hint style="background:none;border:0;padding:.2rem;margin:.1rem 0 0;font-size:.8rem;line-height:1.4;color:rgba(255,255,255,.88);text-align:center;cursor:pointer">👆 Quer entrar com a <b>biometria</b> (digital ou rosto)? Entre uma vez com CPF e senha: logo depois o app pede para ativar.</button>';
+  h+='</div>';
   go.insertAdjacentHTML("afterend",h);}
 (function(){var _r=render;render=function(){var out=_r.apply(this,arguments);try{lkExtras(false);}catch(e){}return out;};})();
-document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("[data-bio-go],[data-bio-del],[data-qr-login]");if(!t) return;e.preventDefault();
+document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("[data-bio-go],[data-bio-del],[data-qr-login],[data-bio-hint]");if(!t) return;e.preventDefault();
+  if(t.hasAttribute("data-bio-hint")){try{localStorage.removeItem(BIO_NO);}catch(x){}toast("👆 Entre com seu CPF e senha. Logo depois o app pergunta se quer ativar a biometria deste aparelho.","success");var li=document.getElementById("lk_login");if(li) try{li.focus();}catch(x){}return;}
   if(t.hasAttribute("data-qr-login")){qrLoginOpen();return;}
   if(t.hasAttribute("data-bio-go")){showLoginError("");bioLogin(t.getAttribute("data-bio-go"));return;}
   var k=t.getAttribute("data-bio-del"),r=bioList().filter(function(x){return x.k===k;})[0];if(!r) return;
@@ -17158,7 +17161,7 @@ A.rqCfg=function(){if(!pmGestor()) return;var c=state.church,sel={};(c.recQrGen|
     try{/* aviso na tela de entrada */
       var go=document.querySelector("[data-lock-go]");if(go&&rqPending()&&!document.querySelector("[data-rq-banner]")){var f=go.closest("form")||go.parentNode,b=document.createElement("div");b.setAttribute("data-rq-banner","");
         b.style.cssText="background:#fef3c7;color:#78350f;border-radius:12px;padding:.65rem .75rem;font-weight:700;text-align:center;line-height:1.35";
-        b.innerHTML="🤝 Recepção<br><span style='font-weight:500'>Para cadastrar visitantes, leia o <b>QR da sua carteira de membro</b> (botão abaixo) ou digite seu <b>CPF e senha</b>.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}
+        b.innerHTML="🤝 Recepção<br><span style='font-weight:500'>Para cadastrar visitantes, entre com a <b>biometria</b> ou digite seu <b>CPF e senha</b>.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}
       /* botão de gerar o QR: Recepção (e Avisos e Visitantes) e páginas de departamento de quem é líder */
       if(session&&session.identified&&!ui.welcomePreview&&rqCanGen()){var root=document.getElementById("appRoot");if(root&&!root.querySelector("[data-rq-card]")){var pg=String(ui.page||""),show=pg==="recepcao";
         if(pg.indexOf("dep:")===0){var dp=(state.departments||[]).filter(function(x){return "dep:"+x.id===pg;})[0];var u=sessionUser();show=pmGestor()||(dp&&dp.leader&&u&&tmSamePerson(dp.leader,"",u));}
@@ -17269,7 +17272,7 @@ function ebdRqStart(){var r=session&&session.rqEbd;if(!r||RQE.busy) return;var u
         if((r0.exp&&r0.exp<Date.now())||(Date.now()-(r0.at||0)>12*3600000)){session.rqEbd=null;saveSession();}else setTimeout(ebdRqStart,900);}}catch(e){}
     var r=_rdE.apply(this,arguments);
     try{var b=document.querySelector("[data-rq-banner]"),m2=rqEbdPending();if(b&&m2&&!b.hasAttribute("data-ebd")){b.setAttribute("data-ebd","");b.style.background="#dbeafe";b.style.color="#1e3a8a";
-      b.innerHTML="📋 Chamada da EBD"+(m2.cn?" — "+esc(m2.cn):"")+"<br><span style='font-weight:500'>Para fazer a chamada, leia o <b>QR da sua carteira de membro</b> (botão abaixo) ou digite seu <b>CPF e senha</b>.</span><br><span style='font-weight:500;font-size:.85em'>Não tem cadastro ou acesso? Baixe o app ADALEX DIGITAL e solicite o acesso ao gestor "+esc(rqGestorNome())+".</span>";}}catch(e){}
+      b.innerHTML="📋 Chamada da EBD"+(m2.cn?" — "+esc(m2.cn):"")+"<br><span style='font-weight:500'>Para fazer a chamada, entre com a <b>biometria</b> ou digite seu <b>CPF e senha</b>.</span><br><span style='font-weight:500;font-size:.85em'>Não tem cadastro ou acesso? Baixe o app ADALEX DIGITAL e solicite o acesso ao gestor "+esc(rqGestorNome())+".</span>";}}catch(e){}
     return r;};})();
 
 /* ---- folha A4 do QR da classe ---- */
@@ -17295,7 +17298,7 @@ function ebdRqSheet(it){var W=1654,H=2339,ff="Inter,Segoe UI,Roboto,Arial,sans-s
     /* classe */
     g.fillStyle=acc;g.font="800 38px "+ff;g.fillText("CHAMADA DA CLASSE",W/2,535);
     var nm=String(it.cn||"Classe"),fs=112;g.fillStyle="#1c1917";g.font="900 "+fs+"px "+ff;while(fs>56&&g.measureText(nm).width>W-160){fs-=4;g.font="900 "+fs+"px "+ff;}g.fillText(nm,W/2,535+fs+10);
-    var y=535+fs+70;g.fillStyle="#57534e";g.font="500 31px "+ff;wrapLines(g,"Professor(a) ou secretário(a): escaneie com a câmera do celular, entre com o QR da sua carteira de membro ou CPF e senha, e faça a chamada desta classe.",W-260).slice(0,3).forEach(function(l){g.fillText(l.t,W/2,y);y+=42;});
+    var y=535+fs+70;g.fillStyle="#57534e";g.font="500 31px "+ff;wrapLines(g,"Professor(a) ou secretário(a): escaneie com a câmera do celular, entre com a biometria ou CPF e senha, e faça a chamada desta classe.",W-260).slice(0,3).forEach(function(l){g.fillText(l.t,W/2,y);y+=42;});
     /* QR principal */
     var qs=780,qy=Math.max(y+10,840),qx=(W-qs)/2;g.save();g.shadowColor="rgba(0,0,0,.18)";g.shadowBlur=40;g.shadowOffsetY=12;g.fillStyle="#fff";rrect(g,qx-36,qy-36,qs+72,qs+72,40);g.fill();g.restore();
     g.lineWidth=10;g.strokeStyle=acc;rrect(g,qx-36,qy-36,qs+72,qs+72,40);g.stroke();drawQr(g,rqEbdUrl(it),qx,qy,qs);
@@ -17444,7 +17447,7 @@ function dzOpen(url){var q=parseTitherQr(url);if(!q){toast("QR do envelope invá
   var r=_rdZ.apply(this,arguments);
   try{var go=document.querySelector("[data-lock-go]");if(go&&dzPending()&&!document.querySelector("[data-dz-banner]")){var f=go.closest("form")||go.parentNode,b=document.createElement("div");b.setAttribute("data-dz-banner","");
     b.style.cssText="background:#dcfce7;color:#14532d;border-radius:12px;padding:.65rem .75rem;font-weight:700;text-align:center;line-height:1.35";
-    b.innerHTML="💰 Envelope de contribuição<br><span style='font-weight:500'>Para lançar, leia o <b>QR da sua carteira de membro</b> ou digite seu <b>CPF e senha</b>. Só quem lança entradas da tesouraria tem acesso.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}}catch(e){}
+    b.innerHTML="💰 Envelope de contribuição<br><span style='font-weight:500'>Para lançar, entre com a <b>biometria</b> ou digite seu <b>CPF e senha</b>. Só quem lança entradas da tesouraria tem acesso.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}}catch(e){}
   return r;};})();
 /* escolher de quem gerar as etiquetas */
 A.tiQrPick=function(){if(!canCollect()) return;var L=(priv().tithers||[]).filter(function(t){return t.status!=="Inativo";}).sort(tiAlpha);
@@ -17515,7 +17518,7 @@ function cqDialog(x){var c=x.c,p=x.p,k=x.k,val=campParc(+p.total||0,+c.parcelas,
   var r=_rdC.apply(this,arguments);
   try{var go=document.querySelector("[data-lock-go]");if(go&&cqPending()&&!document.querySelector("[data-cq-banner]")){var f=go.closest("form")||go.parentNode,b=document.createElement("div");b.setAttribute("data-cq-banner","");
     b.style.cssText="background:#dcfce7;color:#14532d;border-radius:12px;padding:.65rem .75rem;font-weight:700;text-align:center;line-height:1.35";
-    b.innerHTML="🎯 Parcela de campanha<br><span style='font-weight:500'>Para dar baixa, leia o <b>QR da sua carteira de membro</b> ou digite seu <b>CPF e senha</b>. Só quem lança entradas da tesouraria tem acesso.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}}catch(e){}
+    b.innerHTML="🎯 Parcela de campanha<br><span style='font-weight:500'>Para dar baixa, entre com a <b>biometria</b> ou digite seu <b>CPF e senha</b>. Só quem lança entradas da tesouraria tem acesso.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}}catch(e){}
   return r;};})();
 
 
@@ -17677,7 +17680,7 @@ function tqCred(cb){
   var pw=syncCred();if(pw){cb({senha:pw});return;}
   cb(null);}
 A.ebdTq=function(){
-  if(!session||!session.identified){try{sessionStorage.setItem(TQ_PP,"1");}catch(e){}toast("Entre com o QR da sua carteira ou com seu CPF e senha.");try{openLogin();}catch(e){}return;}
+  if(!session||!session.identified){try{sessionStorage.setItem(TQ_PP,"1");}catch(e){}toast("Entre com a biometria ou com seu CPF e senha.");try{openLogin();}catch(e){}return;}
   if(!HAS_SERVER()){toast("Esta ferramenta precisa do servidor de dados.","error");return;}
   tqCred(function(cred){if(!cred){toast("Entre com a sua conta de membro (CPF ou QR da carteira) para enviar as perguntas.","error");return;}
     openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">✍️ Perguntas para a classe — EBD</div><div data-tq><p class="help">Buscando a sua escala…</p></div></div>',function(d){
@@ -17704,7 +17707,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
     L.map(function(x,i){var u=userByName(x.teacher);return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.55rem .65rem"><div style="flex:1;min-width:0"><b>'+esc(x.teacher)+'</b><div class="help" style="margin:0">🏫 '+esc(x.className||"")+"</div></div>"+(u?'<button type="button" class="btn-main btn-sm" data-tl="'+i+'" style="width:auto">📲 Enviar</button><button type="button" class="btn-soft btn-sm" data-tc="'+i+'" style="width:auto" title="Copiar o link">📋</button>':'<small class="help" style="margin:0;color:#b91c1c">sem cadastro de membro</small>')+"</div>";}).join("")+"</div>",function(d){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-tl],[data-tc]");if(!b) return;var x=L[+(b.getAttribute("data-tl")||b.getAttribute("data-tc"))],u=userByName(x.teacher);if(!u) return;var url=tqLink(u.id);
       if(b.hasAttribute("data-tc")){try{navigator.clipboard.writeText(url).then(function(){toast("Link copiado.","success");},function(){prompt("Copie o link:",url);});}catch(err){prompt("Copie o link:",url);}return;}
-      var txt="Olá, "+String(u.name||"").split(" ")[0]+"! A paz do Senhor.\n\nVocê está escalado(a) na *Escola Bíblica Dominical* em *"+fmtISO(iso)+"*, classe *"+(x.className||"")+"*"+(x.aula?" — lição "+x.aula:"")+(x.theme?" ("+x.theme+")":"")+".\n\n✍️ Pelo link abaixo envie a(s) pergunta(s) para a classe. A secretária lê no fim da aula.\n"+url+"\n\nEntre com o QR da sua carteira de membro ou com seu CPF e senha.\n— "+((state.church||{}).name||"");
+      var txt="Olá, "+String(u.name||"").split(" ")[0]+"! A paz do Senhor.\n\nVocê está escalado(a) na *Escola Bíblica Dominical* em *"+fmtISO(iso)+"*, classe *"+(x.className||"")+"*"+(x.aula?" — lição "+x.aula:"")+(x.theme?" ("+x.theme+")":"")+".\n\n✍️ Pelo link abaixo envie a(s) pergunta(s) para a classe. A secretária lê no fim da aula.\n"+url+"\n\nEntre com a biometria ou com seu CPF e senha.\n— "+((state.church||{}).name||"");
       waSendTo({uid:u.id,name:u.name,text:txt,what:"link das perguntas"});});});}
 /* pergunta enviada pelo professor entra no relatório geral do dia */
 (function(){var _q=ebdQuestionsHtml;ebdQuestionsHtml=function(calls){try{var C=(calls||[]).map(function(c){if(c&&!String(c.question||"").trim()&&ebdTqText(c.date,c.classId)){var o=Object.assign({},c);o.question=ebdTqText(c.date,c.classId);return o;}return c;});
@@ -17718,7 +17721,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
   try{if(tqCanSee()) ebdTqPull();}catch(e){}
   try{var go=document.querySelector("[data-lock-go]");if(go&&tqPending()&&!document.querySelector("[data-tq-banner]")){var f=go.closest("form")||go.parentNode,b=document.createElement("div");b.setAttribute("data-tq-banner","");
     b.style.cssText="background:#dbeafe;color:#1e3a8a;border-radius:12px;padding:.65rem .75rem;font-weight:700;text-align:center;line-height:1.35";
-    b.innerHTML="✍️ Perguntas para a classe da EBD<br><span style='font-weight:500'>Professor(a) escalado(a): leia o <b>QR da sua carteira de membro</b> ou digite seu <b>CPF e senha</b>. Depois, confirme a sua senha de 4 números.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}}catch(e){}
+    b.innerHTML="✍️ Perguntas para a classe da EBD<br><span style='font-weight:500'>Professor(a) escalado(a): entre com a <b>biometria</b> ou digite seu <b>CPF e senha</b>. Depois, confirme a sua senha de 4 números.</span>";var fl=f.querySelector(".lk-fields")||f;fl.insertBefore(b,fl.firstChild);}}catch(e){}
   try{if(session&&session.identified&&!ui.welcomePreview&&!session.sim){var pg=String(ui.page||"home"),mine=tqMyEsc();
     if((pg==="home"&&mine.length)||pg==="ebd"){var root=document.getElementById("appRoot"),sec=root&&root.querySelector("section");
       if(sec&&!sec.querySelector("[data-tq-card]")&&(mine.length||(pg==="ebd"&&(canEbdTools()||pmGestor())))){var n=mine[0],w=document.createElement("div");w.setAttribute("data-tq-card","1");
