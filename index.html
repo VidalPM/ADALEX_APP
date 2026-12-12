@@ -15906,7 +15906,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.80";var APP_BUILD=1797089674237;
+var APP_VERSION="10.81";var APP_BUILD=1797093590781;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17760,12 +17760,111 @@ function mphPick(u,capture){var inp=document.createElement("input");inp.type="fi
       var x=findUser(u.id);if(!x) return;x.photo=data;try{var P=priv();P.updatedAt=Date.now();}catch(e){}save();render();try{dzSendHdFile(x,f,dzFp(data),false);}catch(e){}
       openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;justify-items:center;text-align:center"><div style="font-size:1.8rem">✅</div><div style="font-weight:900;font-size:1.05rem">Foto de '+esc(x.name||"")+' atualizada</div>'+mphAvatar(x,150)+'<div class="help" style="margin:0">Otimizada: '+esc(fmtKB(before))+' → '+esc(fmtKB(after))+'. Já vale na carteira, nas listas e em todo o app'+(isMasterSession()?' (use “Publicar para todos” para os outros celulares)':'')+'.</div>'+
         '<div style="display:grid;gap:.45rem;width:100%"><button class="btn-main" data-mph="next">📸 Atualizar foto de outro membro</button><button class="btn-soft" data-mph="redo">🔁 Tirar de novo</button><button class="btn-soft btn-sm" data-mph="exit">Sair</button></div></div>',function(d){
-        d.addEventListener("click",function(e){var b=e.target.closest("[data-mph]");if(!b) return;var a=b.getAttribute("data-mph");d._allowClose=true;d.close();if(a==="next") setTimeout(A.memberPhotoTool,120);if(a==="redo") setTimeout(function(){mphOpen(x);},120);});});});};
+        d.addEventListener("click",function(e){var b=e.target.closest("[data-mph]");if(!b) return;var a=b.getAttribute("data-mph");d._allowClose=true;d.close();if(a==="next") setTimeout(A.memberPhotoOne||A.memberPhotoTool,120);if(a==="redo") setTimeout(function(){mphOpen(x);},120);});});});};
   inp.click();}
 function mphOpen(u){openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;justify-items:center;text-align:center"><div style="font-weight:900;font-size:1.05rem">📸 Foto de '+esc(u.name||"")+'</div>'+mphAvatar(u,130)+'<p class="help" style="margin:0">Fundo claro, rosto de frente e bem iluminado. A foto é compactada sem perder a qualidade e já fica salva no cadastro.</p>'+
   '<div style="display:grid;gap:.45rem;width:100%"><button class="btn-main" data-mp2="cam">📷 Tirar foto agora</button><button class="btn-soft" data-mp2="gal">🖼️ Escolher da galeria</button></div></div>',function(d){
   d.addEventListener("click",function(e){var b=e.target.closest("[data-mp2]");if(!b) return;var a=b.getAttribute("data-mp2");d._allowClose=true;d.close();mphPick(u,a==="cam"?"environment":"");});});}
 A.memberPhotoTool=function(){if(!canEditMembers()){toast("Sem permissão para editar membros.","error");return;}memberPick("📸 Atualizar foto de qual membro?",function(id){var u=findUser(id);if(u) setTimeout(function(){mphOpen(u);},120);});};
+
+/* ===================== v10.81 — SECRETARIA: 📁 IMPORTAR FOTOS DE UMA PASTA (busca pelo primeiro nome; em duplicidade pergunta qual foto) ===================== */
+A.memberPhotoOne=A.memberPhotoTool;
+A.memberPhotoTool=function(){if(!canEditMembers()){toast("Sem permissão para editar membros.","error");return;}
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-weight:900;font-size:1.05rem">📸 Atualizar fotos</div>'+
+    '<div style="display:grid;gap:.45rem"><button class="btn-main" data-mpt="one">👤 Atualizar a foto de um membro<br><small style="font-weight:600;opacity:.85">tirar agora ou escolher da galeria</small></button>'+
+    '<button class="btn-soft" data-mpt="dir">📁 Importar fotos de uma pasta<br><small style="font-weight:600;opacity:.85">o app procura cada membro pelo primeiro nome</small></button></div></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-mpt]");if(!b) return;var a=b.getAttribute("data-mpt");d._allowClose=true;d.close();setTimeout(a==="one"?A.memberPhotoOne:A.memberPhotoFolder,120);});});};
+var MPF_SKIP={de:1,da:1,do:1,dos:1,das:1,e:1,img:1,image:1,imagem:1,foto:1,fotos:1,photo:1,dsc:1,dscn:1,pxl:1,whatsapp:1,wa:1,jpg:1,jpeg:1,png:1,webp:1,copia:1,copy:1,ir:1,irma:1,irmao:1,pr:1,pra:1,pb:1,ev:1,dc:1,dca:1,cp:1,mis:1,miss:1,sr:1,sra:1};
+function mpfNorm(s){s=String(s||"");try{s=s.normalize("NFD").replace(/[̀-ͯ]/g,"");}catch(e){}return s.toLowerCase().replace(/[^a-z]+/g," ").trim();}
+function mpfTokens(s){return mpfNorm(s).split(" ").filter(function(t){return t.length>=2&&!MPF_SKIP[t];});}
+function mpfIsImg(f){return /^image\//.test(f.type||"")?!/heic|heif/i.test(f.type):/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name||"");}
+function mpfUrl(it){if(!it.url) it.url=URL.createObjectURL(it.file);return it.url;}
+function mpfScore(it,u){var mt=mpfTokens(u.name),n=0;mt.forEach(function(t){if(it.tok.indexOf(t)>=0) n++;});return n;}
+/* monta o plano: automáticos (1 membro x 1 foto com o mesmo primeiro nome, ou nome completo que bate) e duplicidades (perguntar) */
+function mpfPlan(files){
+  var items=files.filter(mpfIsImg).map(function(f){var base=String(f.name||"").replace(/\.[^.]+$/,"");return {file:f,name:f.webkitRelativePath||f.name,tok:mpfTokens(base)};}).filter(function(it){return it.tok.length;});
+  var skipped=files.length-items.length;
+  var byFirst={};items.forEach(function(it){(byFirst[it.tok[0]]=byFirst[it.tok[0]]||{f:[],u:[]}).f.push(it);});
+  state.users.forEach(function(u){var t=mpfTokens(u.name);if(t.length&&byFirst[t[0]]) byFirst[t[0]].u.push(u);});
+  var auto=[],ask=[],noMember=[];
+  Object.keys(byFirst).forEach(function(k){var g=byFirst[k];
+    if(!g.u.length){noMember=noMember.concat(g.f);return;}
+    if(g.u.length===1&&g.f.length===1){auto.push({u:g.u[0],it:g.f[0],why:"primeiro nome"});return;}
+    /* nome completo: a foto bate só com um membro e esse membro só com essa foto (2+ nomes iguais) */
+    var usedF=[],usedU=[];
+    g.f.forEach(function(it){var best=0,who=[];g.u.forEach(function(u){var s=mpfScore(it,u);if(s>best){best=s;who=[u];}else if(s===best) who.push(u);});
+      if(best>=2&&who.length===1){var u=who[0],sc=g.f.map(function(x){return mpfScore(x,u);}),top=Math.max.apply(null,sc);
+        if(mpfScore(it,u)===top&&sc.filter(function(s){return s===top;}).length===1&&usedU.indexOf(u)<0){auto.push({u:u,it:it,why:"nome completo"});usedF.push(it);usedU.push(u);}}});
+    var fr=g.f.filter(function(it){return usedF.indexOf(it)<0;}),ur=g.u.filter(function(u){return usedU.indexOf(u)<0;});
+    if(!fr.length||!ur.length) return;
+    ur.sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}).forEach(function(u){ask.push({u:u,pool:fr});});});
+  auto.sort(function(a,b){return String(a.u.name).localeCompare(String(b.u.name),"pt-BR");});
+  return {items:items,auto:auto,ask:ask,noMember:noMember,skipped:skipped};
+}
+function mpfThumb(src,sz,lbl){return '<span style="flex:none;display:grid;gap:.15rem;justify-items:center"><img src="'+esc(src)+'" alt="" style="width:'+sz+'px;height:'+sz+'px;object-fit:cover;border-radius:12px;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15)">'+(lbl?'<small class="help" style="margin:0;font-size:.68rem">'+lbl+'</small>':'')+'</span>';}
+function mpfNoPh(sz,lbl){return '<span style="flex:none;display:grid;gap:.15rem;justify-items:center"><span style="width:'+sz+'px;height:'+sz+'px;border-radius:12px;background:#e7e5e4;display:grid;place-items:center;font-size:'+Math.round(sz/2.4)+'px">👤</span>'+(lbl?'<small class="help" style="margin:0;font-size:.68rem">'+lbl+'</small>':'')+'</span>';}
+A.memberPhotoFolder=function(){if(!canEditMembers()){toast("Sem permissão para editar membros.","error");return;}
+  var dirOk=("webkitdirectory" in document.createElement("input"));
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-weight:900;font-size:1.05rem">📁 Importar fotos de uma pasta</div>'+
+    '<p class="help" style="margin:0;text-align:left">Escolha a pasta onde estão as fotos dos membros. O app lê o <b>nome de cada arquivo</b> e procura o membro pelo <b>primeiro nome</b> (ex.: <i>Maria.jpg</i> ou <i>Maria Aparecida Souza.jpg</i>). Quando houver mais de uma pessoa ou mais de uma foto com o mesmo primeiro nome, o app pergunta qual foto é de quem, com a opção de não atualizar.</p>'+
+    '<p class="help" style="margin:0;text-align:left">🔒 Por segurança, o navegador não deixa digitar o caminho da pasta: toque no botão e navegue até ela. Nada é alterado antes de você conferir e confirmar.</p>'+
+    '<div style="display:grid;gap:.45rem">'+(dirOk?'<button class="btn-main" data-mpf="dir">📁 Escolher a pasta</button>':'')+'<button class="'+(dirOk?'btn-soft':'btn-main')+'" data-mpf="many">🖼️ Selecionar várias fotos'+(dirOk?' (se a pasta não abrir)':'')+'</button></div></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-mpf]");if(!b) return;var inp=document.createElement("input");inp.type="file";inp.multiple=true;
+      if(b.getAttribute("data-mpf")==="dir"){inp.setAttribute("webkitdirectory","");inp.setAttribute("directory","");}else inp.accept="image/*";
+      inp.onchange=function(){var F=Array.prototype.slice.call(inp.files||[]);if(!F.length) return;d._allowClose=true;d.close();setTimeout(function(){mpfReview(mpfPlan(F));},120);};
+      inp.click();});});};
+/* passo 1: conferir as fotos encontradas automaticamente */
+function mpfReview(P){
+  if(!P.items.length){openDialog('<div style="padding:1.3rem 1.1rem;text-align:center;display:grid;gap:.5rem"><div style="font-size:1.6rem">📭</div><b>Nenhuma foto encontrada nessa pasta.</b><p class="help" style="margin:0">Use fotos JPG, PNG ou WebP com o nome da pessoa no nome do arquivo.'+(P.skipped?' ('+P.skipped+' arquivo(s) ignorado(s): não são fotos ou são HEIC do iPhone.)':'')+'</p></div>');return;}
+  if(!P.auto.length&&!P.ask.length){mpfSummaryEmpty(P);return;}
+  var rows=P.auto.map(function(a,i){var u=a.u;return '<label class="card" style="display:flex;gap:.55rem;align-items:center;padding:.45rem .55rem;cursor:pointer"><input type="checkbox" data-mpf-ck="'+i+'" checked style="width:20px;height:20px;flex:none">'+
+    (u.photo?mpfThumb(imgSrc(u.photo),46,"atual"):mpfNoPh(46,"sem foto"))+'<span style="font-size:1.1rem">→</span>'+mpfThumb(mpfUrl(a.it),46,"nova")+
+    '<span style="flex:1;min-width:0;text-align:left"><b style="font-size:.86rem">'+esc(u.name)+'</b><small class="help" style="display:block;margin:0;word-break:break-all">'+esc(a.it.name)+'</small></span></label>';}).join("");
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📁 Fotos encontradas</div>'+
+    '<p class="help" style="margin:0">'+P.items.length+' foto(s) na pasta • <b>'+P.auto.length+'</b> com membro certo • <b>'+P.ask.length+'</b> membro(s) com nome repetido para você escolher'+(P.noMember.length?' • '+P.noMember.length+' foto(s) sem membro com esse primeiro nome':'')+'.</p>'+
+    (P.auto.length?'<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem"><b style="font-size:.9rem">Conferir (desmarque o que não quer atualizar)</b><button type="button" class="btn-soft btn-sm" data-mpf-all>Desmarcar todos</button></div><div style="display:grid;gap:.35rem;max-height:48vh;overflow:auto">'+rows+'</div>':'')+
+    '<button class="btn-main" data-mpf-go>'+(P.ask.length?'Continuar → escolher as fotos com nome repetido':'✅ Atualizar as fotos marcadas')+'</button></div>',function(d){
+    d.classList.add("dz-dialog");var all=d.querySelector("[data-mpf-all]");
+    if(all) all.addEventListener("click",function(){var C=d.querySelectorAll("[data-mpf-ck]"),on=Array.prototype.some.call(C,function(c){return !c.checked;});C.forEach(function(c){c.checked=on;});all.textContent=on?"Desmarcar todos":"Marcar todos";});
+    d.querySelector("[data-mpf-go]").addEventListener("click",function(){var sel=[];d.querySelectorAll("[data-mpf-ck]").forEach(function(c){if(c.checked) sel.push(P.auto[+c.getAttribute("data-mpf-ck")]);});
+      d._allowClose=true;d.close();var used=sel.map(function(a){return a.it;});setTimeout(function(){mpfAsk(P,0,sel,used,0);},120);});});
+}
+function mpfSummaryEmpty(P){openDialog('<div style="padding:1.3rem 1.1rem;text-align:center;display:grid;gap:.5rem"><div style="font-size:1.6rem">🔎</div><b>Nenhuma foto bateu com o primeiro nome de algum membro.</b><p class="help" style="margin:0">'+P.items.length+' foto(s) lidas. Renomeie os arquivos com o nome da pessoa (ex.: <i>João Pereira.jpg</i>) e tente de novo.</p></div>');}
+/* passo 2: duplicidades, um membro por vez */
+function mpfAsk(P,i,sel,used,skipped){
+  while(i<P.ask.length&&!P.ask[i].pool.some(function(it){return used.indexOf(it)<0;})) i++;
+  if(i>=P.ask.length){mpfApply(P,sel,skipped);return;}
+  var q=P.ask[i],u=q.u,pool=q.pool.filter(function(it){return used.indexOf(it)<0;}).sort(function(a,b){return mpfScore(b,u)-mpfScore(a,u)||String(a.name).localeCompare(String(b.name));});
+  var others=P.ask.filter(function(x){return x.pool===q.pool;}).map(function(x){return x.u;}),pos=others.indexOf(u)+1;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.02rem;padding-right:2.2rem">🤔 Qual é a foto de '+esc(u.name)+'?</div>'+
+    '<div style="display:flex;gap:.6rem;align-items:center">'+(u.photo?mpfThumb(imgSrc(u.photo),64,"foto atual"):mpfNoPh(64,"sem foto"))+'<p class="help" style="margin:0;text-align:left">Há '+others.length+' pessoa(s) e '+q.pool.length+' foto(s) com o primeiro nome “'+esc(String(u.name||"").split(" ")[0])+'”. Pessoa '+pos+' de '+others.length+' • pergunta '+(i+1)+' de '+P.ask.length+'.</p></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:.45rem;max-height:46vh;overflow:auto">'+pool.map(function(it,k){return '<button type="button" class="card" data-mpf-pick="'+k+'" style="display:grid;gap:.25rem;justify-items:center;padding:.45rem;cursor:pointer"><img src="'+esc(mpfUrl(it))+'" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px"><small style="font-size:.7rem;word-break:break-all;line-height:1.15">'+esc(it.name)+'</small></button>';}).join("")+'</div>'+
+    '<button class="btn-soft" data-mpf-no>🚫 Não atualizar a foto deste membro</button><button class="btn-soft btn-sm" data-mpf-stop>Parar aqui e atualizar só o que já escolhi</button></div>',function(d){
+    d.classList.add("dz-dialog");
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-mpf-pick],[data-mpf-no],[data-mpf-stop]");if(!b) return;d._allowClose=true;d.close();
+      if(b.hasAttribute("data-mpf-stop")){setTimeout(function(){mpfApply(P,sel,skipped);},120);return;}
+      if(b.hasAttribute("data-mpf-pick")){var it=pool[+b.getAttribute("data-mpf-pick")];sel.push({u:u,it:it,why:"escolhida"});used.push(it);}else skipped++;
+      setTimeout(function(){mpfAsk(P,i+1,sel,used,skipped);},120);});});
+}
+function mpfLoad(file,profile){return new Promise(function(res){var r=new FileReader();r.onload=function(){var img=new Image();img.onload=function(){var out=null;try{out=compressImageEl(img,profile);}catch(e){}res(out?{data:out,before:dataBytes(r.result),after:dataBytes(out)}:null);};img.onerror=function(){res(null);};img.src=r.result;};r.onerror=function(){res(null);};r.readAsDataURL(file);});}
+/* passo 3: confirma e grava (uma por vez, só a foto de cada membro; o resto do cadastro não muda) */
+function mpfApply(P,sel,skipped){
+  if(!sel.length){openDialog('<div style="padding:1.3rem 1.1rem;text-align:center;display:grid;gap:.5rem"><div style="font-size:1.6rem">ℹ️</div><b>Nenhuma foto foi atualizada.</b><p class="help" style="margin:0">Nada foi alterado no cadastro.</p></div>');mpfFree(P);return;}
+  var d=openDialog('<div style="padding:1.3rem 1.1rem;text-align:center;display:grid;gap:.5rem"><div style="font-weight:900">⏳ Atualizando as fotos...</div><div data-mpf-prog class="help" style="margin:0">0 de '+sel.length+'</div><div style="height:10px;background:#e7e5e4;border-radius:6px;overflow:hidden"><div data-mpf-bar style="height:100%;width:0;background:var(--primary,#1f6feb);transition:width .2s"></div></div><p class="help" style="margin:0">Não feche o app até terminar.</p></div>');
+  d._guard=true;var ok=[],fail=[];
+  sel.reduce(function(p,a,k){return p.then(function(){return mpfLoad(a.it.file,"mphoto").then(function(r){var x=findUser(a.u.id);if(r&&x){x.photo=r.data;ok.push({u:x,it:a.it});}else fail.push(a);
+      var pg=d.querySelector("[data-mpf-prog]"),br=d.querySelector("[data-mpf-bar]");if(pg) pg.textContent=(k+1)+" de "+sel.length;if(br) br.style.width=Math.round((k+1)*100/sel.length)+"%";});});},Promise.resolve()).then(function(){
+    if(ok.length){try{var Pv=priv();Pv.updatedAt=Date.now();}catch(e){}save();render();}
+    d._guard=false;d._allowClose=true;d.close();
+    /* guarda a foto em alta qualidade no dossiê do Drive (em segundo plano, uma de cada vez) */
+    ok.reduce(function(p,o){return p.then(function(){return mpfLoad(o.it.file,"hd").then(function(r){if(r) return dzSendHd(o.u,r.data,dzFp(o.u.photo),true);}).catch(function(){});});},Promise.resolve()).then(function(){mpfFree(P);});
+    openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.55rem;text-align:center"><div style="font-size:1.8rem">✅</div><div style="font-weight:900;font-size:1.05rem">'+ok.length+' foto(s) atualizada(s)</div>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;max-height:30vh;overflow:auto">'+ok.slice(0,60).map(function(o){return '<span title="'+esc(o.u.name)+'">'+mpfThumb(imgSrc(o.u.photo),44,esc(String(o.u.name||"").split(" ")[0]))+'</span>';}).join("")+'</div>'+
+      '<p class="help" style="margin:0;text-align:left">'+(skipped?'🚫 '+skipped+' membro(s) você escolheu não atualizar.<br>':'')+(fail.length?'⚠️ '+fail.length+' foto(s) não puderam ser lidas: '+esc(fail.map(function(a){return a.it.name;}).slice(0,8).join(", "))+'.<br>':'')+(P.noMember.length?'📎 '+P.noMember.length+' foto(s) da pasta não têm membro com esse primeiro nome.<br>':'')+
+      'Já vale na carteira, nas listas e em todo o app'+(isMasterSession()?' (use “Publicar para todos” para os outros celulares)':'')+'.</p><button class="btn-soft btn-sm" data-close>Fechar</button></div>');
+  });
+}
+function mpfFree(P){try{(P.items||[]).forEach(function(it){if(it.url){URL.revokeObjectURL(it.url);it.url=null;}});}catch(e){}}
 
 
 /* ===================== v10.61 — LINK COMPARTILHADO INSTALA O APP (autorização, Android/iPhone, atalho e agradecimento) ===================== */
