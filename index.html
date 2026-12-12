@@ -15906,7 +15906,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.78";var APP_BUILD=1797055200000;
+var APP_VERSION="10.79";var APP_BUILD=1797086866319;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18675,6 +18675,58 @@ TOOL_CATALOG.push({k:"livrocx",g:"tesouraria",ic:"📒",t:"Livro caixa",s:"Entra
 (function(){try{var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("livrocx")<0&&toolByK("livrocx")){r=r.slice();var i=r.indexOf("expense");r.splice(i>=0?i+1:r.length,0,"livrocx");}return r;};}catch(e){}
   var _tt=tesToolsTiles;tesToolsTiles=function(){var T=_tt.apply(this,arguments);try{if(canCollect()&&!T.some(function(t){return t.k==="livrocx";})){var i=T.findIndex(function(t){return t.k==="expense";});T.splice(i>=0?i+1:T.length,0,{k:"livrocx",ic:"📒",t:"Livro caixa",s:"Recibos e comprovantes no Drive",act:"lcTool"});}}catch(e){}return T;};})();
 
+
+/* ===================== v10.79 — FOTO DO MEMBRO SINCRONIZA ENTRE APARELHOS =====================
+   Antes: se o mesmo membro tinha qualquer diferença local em outro aparelho, a sincronização mantinha
+   o membro inteiro deste aparelho (inclusive a foto antiga). Agora a mescla é campo a campo e a foto
+   mais recente vence (u.photoAt = quando a foto foi trocada). Nada é apagado. */
+var PH_K="adalex_photo_h_v1";
+function phRead(){try{return JSON.parse(localStorage.getItem(PH_K)||"null");}catch(e){return null;}}
+function phWrite(m){try{localStorage.setItem(PH_K,JSON.stringify(m));}catch(e){}}
+function phH(u){return hstr(String((u&&u.photo)||""));}
+/* registra a foto atual de cada membro; com stamp=true, marca photoAt de quem teve a foto trocada neste aparelho */
+function phSync(st,stamp){try{var m=stamp?(phRead()||{}):{},old=phRead()||{},now=Date.now();
+  ((st&&st.users)||[]).forEach(function(u){if(!u||u.id==null) return;var h=phH(u),k=String(u.id);
+    if(stamp&&old[k]!==undefined&&old[k]!==h&&u.photo) u.photoAt=now;m[k]=h;});
+  phWrite(m);}catch(e){}}
+(function(){
+  var _ld=load;load=function(){var st=_ld.apply(this,arguments);phSync(st,false);return st;};
+  var _sv=save;save=function(){try{if(!isReadOnly()) phSync(state,true);}catch(e){}return _sv.apply(this,arguments);};
+  var _ap=applyRemotePub;applyRemotePub=function(){var r=_ap.apply(this,arguments);phSync(state,false);return r;};
+  if(!phRead()) phSync(state,false);
+})();
+/* assinatura: guarda também o "hash" de cada campo dos membros (para mesclar campo a campo) */
+var _sigOf79=sigOf;
+sigOf=function(obj){var s=_sigOf79.apply(this,arguments);
+  try{if(s&&s.k&&s.k.users&&isIdArr(obj.users)){var f={};obj.users.forEach(function(x){var o={};Object.keys(x).forEach(function(kk){o[kk]=hval(x[kk]);});f[String(x.id)]=o;});s.k.users.f=f;}}catch(e){}
+  return s;};
+/* um membro mudou nos dois aparelhos: mescla campo a campo; a foto mais recente (photoAt) vence */
+function itemMerge79(bf,l,r){
+  if(!isPlainObj(l)||!isPlainObj(r)) return l;
+  var out={},kk={};Object.keys(l).concat(Object.keys(r)).forEach(function(x){kk[x]=1;});
+  Object.keys(kk).forEach(function(x){if(x==="photo"||x==="photoAt") return;
+    var m=bf?merge3Val(bf[x],l[x],r[x]):(hval(l[x])===hval(r[x])?{v:l[x]}:null);
+    var v=m?m.v:(l[x]!==undefined?l[x]:r[x]);if(v!==undefined) out[x]=v;});
+  var src=l;
+  if(hval(l.photo)!==hval(r.photo)){
+    var la=Number(l.photoAt)||0,ra=Number(r.photoAt)||0;
+    if(la!==ra) src=ra>la?r:l;
+    else{var pm=bf?merge3Val(bf.photo,l.photo,r.photo):null;src=pm?(pm.v===r.photo?r:l):(r.photo?r:l);}
+  }
+  if(src.photo!==undefined) out.photo=src.photo;if(src.photoAt!==undefined) out.photoAt=src.photoAt;
+  return out;}
+var _syncMerge79=syncMerge;
+syncMerge=function(base,local,remote){
+  var out=_syncMerge79.apply(this,arguments);
+  try{if(!isPlainObj(out)||!isIdArr(local&&local.users)||!isIdArr(remote&&remote.users)) return out;
+    var b=(base&&base.k&&base.k.users)||null,bi=(b&&b.i)||{},bfAll=(b&&b.f)||{};
+    if(b&&b.h&&(hval(local.users)===b.h||hval(remote.users)===b.h)) return out; /* só um lado mudou: já está certo */
+    var L={},R={};local.users.forEach(function(x){L[String(x.id)]=x;});remote.users.forEach(function(x){R[String(x.id)]=x;});
+    out.users=(out.users||[]).map(function(x){var id=String(x&&x.id),li=L[id],ri=R[id];if(!li||!ri) return x;
+      if(hval(li)===hval(ri)) return x;var bh=bi[id];if(bh&&(hval(li)===bh||hval(ri)===bh)) return x;
+      return itemMerge79(bfAll[id]||null,li,ri);});
+  }catch(e){}
+  return out;};
 
 
 setupPwa();
