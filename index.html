@@ -5866,6 +5866,73 @@ function decodeQrFromCanvas(cv){
 function decodeWithJsQR(cv){
   return loadJsQR().then(function(J){var ctx=cv.getContext("2d"),d=ctx.getImageData(0,0,cv.width,cv.height),r=J(d.data,cv.width,cv.height,{inversionAttempts:"attemptBoth"});return r?r.data:"";});
 }
+/* v10.85: câmera do leitor de QR com foco automático contínuo, resolução alta e lente principal.
+   Antes pedia só "câmera traseira": o navegador abria em 640x480 e às vezes na lente sem foco
+   automático (grande-angular), por isso o QR ficava borrado e só lia tirando foto. */
+var QR_CAM_HI={facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:"continuous"}]};
+function qrCamOpen(){
+  var gum=function(v){return navigator.mediaDevices.getUserMedia({video:v,audio:false});};
+  return gum(QR_CAM_HI).catch(function(){return gum({facingMode:"environment"});}).then(function(s){
+    /* celulares com várias lentes atrás (Samsung): prefere a principal ("camera2 0"), que tem foco automático */
+    if(!navigator.mediaDevices.enumerateDevices) return s;
+    return navigator.mediaDevices.enumerateDevices().then(function(L){
+      var tr=s.getVideoTracks()[0],cur=tr&&tr.getSettings?tr.getSettings().deviceId:"";
+      var back=L.filter(function(x){return x.kind==="videoinput"&&/back|traseira|rear|environment/i.test(x.label||"");});
+      var main=back.filter(function(x){return /camera2 0\b/.test(x.label||"");})[0];
+      if(!main||back.length<2||main.deviceId===cur) return s;
+      var hi={};for(var k in QR_CAM_HI) if(k!=="facingMode") hi[k]=QR_CAM_HI[k];hi.deviceId={exact:main.deviceId};
+      s.getTracks().forEach(function(t){t.stop();});
+      return gum(hi).catch(function(){return gum(QR_CAM_HI);});
+    }).catch(function(){return s;});
+  }).then(function(s){qrCamTune(s);return s;});
+}
+function qrCamTrack(s){return s&&s.getVideoTracks?s.getVideoTracks()[0]:null;}
+function qrCamTune(s){
+  var tr=qrCamTrack(s);if(!tr||!tr.getCapabilities) return;
+  try{var c=tr.getCapabilities()||{},adv={};
+    if(c.focusMode&&c.focusMode.indexOf("continuous")>=0) adv.focusMode="continuous";
+    if(c.exposureMode&&c.exposureMode.indexOf("continuous")>=0) adv.exposureMode="continuous";
+    if(c.whiteBalanceMode&&c.whiteBalanceMode.indexOf("continuous")>=0) adv.whiteBalanceMode="continuous";
+    if(Object.keys(adv).length) tr.applyConstraints({advanced:[adv]}).catch(function(){});
+  }catch(e){}
+}
+/* toque na imagem: força o foco de novo naquele ponto e volta para o contínuo */
+function qrCamRefocus(s,ev,el){
+  var tr=qrCamTrack(s);if(!tr||!tr.getCapabilities) return;
+  try{var c=tr.getCapabilities()||{},modes=c.focusMode||[],adv={};
+    if(ev&&el&&c.pointsOfInterest!==undefined){var r=el.getBoundingClientRect();adv.pointsOfInterest=[{x:Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height))}];}
+    if(modes.indexOf("single-shot")>=0) adv.focusMode="single-shot";else if(modes.indexOf("continuous")>=0) adv.focusMode="continuous";
+    if(!Object.keys(adv).length) return;
+    tr.applyConstraints({advanced:[adv]}).then(function(){if(adv.focusMode==="single-shot"&&modes.indexOf("continuous")>=0) setTimeout(function(){tr.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(function(){});},1800);}).catch(function(){});
+  }catch(e){}
+}
+/* zoom: com 2x dá para segurar a carteira mais longe, onde a lente consegue focar */
+function qrCamZoomInfo(s){var tr=qrCamTrack(s);try{var c=tr.getCapabilities().zoom;if(c&&c.max>1) return {min:c.min||1,max:c.max,cur:(tr.getSettings().zoom||c.min||1)};}catch(e){}return null;}
+function qrCamZoomNext(s){
+  var z=qrCamZoomInfo(s);if(!z) return 0;var steps=[1,2,3].filter(function(v){return v>=z.min&&v<=z.max;});if(!steps.length) return 0;
+  var nx=steps[0];for(var i=0;i<steps.length;i++) if(steps[i]>z.cur+0.05){nx=steps[i];break;}
+  try{qrCamTrack(s).applyConstraints({advanced:[{zoom:nx}]}).catch(function(){});}catch(e){}return nx;
+}
+/* quadro para decodificar: alterna a imagem inteira e o centro (onde fica a moldura) em resolução maior */
+function qrFrameCanvas(vid,n){
+  var vw=vid.videoWidth,vh=vid.videoHeight,cv=document.createElement("canvas"),sx=0,sy=0,sw=vw,sh=vh;
+  if(n%2){var m=Math.min(vw,vh)*0.72;sw=sh=m;sx=(vw-m)/2;sy=(vh-m)/2;}
+  var w=Math.min(n%2?900:960,Math.round(sw)),h=Math.round(w*sh/sw);cv.width=w;cv.height=h;
+  cv.getContext("2d").drawImage(vid,sx,sy,sw,sh,0,0,w,h);return cv;
+}
+/* liga toque-para-focar e o botão de zoom numa caixa de vídeo */
+function qrCamControls(box,vid,getStream){
+  if(!box) return;
+  box.addEventListener("click",function(ev){qrCamRefocus(getStream(),ev,vid);});
+  var s=getStream();if(!qrCamZoomInfo(s)) return;
+  var b=document.createElement("button");b.type="button";b.textContent="🔍 1x";
+  b.setAttribute("style","position:absolute;right:8px;bottom:8px;z-index:2;padding:.45rem .7rem;border:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font:800 .9rem system-ui");
+  b.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();var z=qrCamZoomNext(getStream());if(z) b.textContent="🔍 "+z+"x";});
+  box.appendChild(b);
+  var h=document.createElement("div");h.textContent="Toque na imagem para focar";
+  h.setAttribute("style","position:absolute;left:8px;bottom:12px;z-index:2;color:#fff;font:600 .75rem system-ui;text-shadow:0 1px 2px #000;pointer-events:none");
+  box.appendChild(h);
+}
 var qrHandler=null;
 window.addEventListener("message",function(e){var d=e.data;if(d&&d.adxQR&&qrHandler) qrHandler(String(d.adxQR),true);});
 function qrPopupHtml(cont){
@@ -5876,8 +5943,9 @@ function qrPopupHtml(cont){
   'function send(t){var n=Date.now();if(t===last&&n-lastAt<2500)return;last=t;lastAt=n;try{window.opener.postMessage({adxQR:t},"*");}catch(e){}try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}m.style.color="#fff";m.textContent="Lido! Conferindo…";}'+
   'window.addEventListener("message",function(e){var r=e.data&&e.data.adxRes;if(!r)return;clearTimeout(window._ct);var f=document.getElementById("f"),cc=r.ok?"#86efac":(r.dup?"#fde047":"#fca5a5"),es=function(x){return String(x||"").replace(/[<>&]/g,"");};f.innerHTML=(r.photo?"\x3Cimg src=\'"+r.photo.replace(/\'/g,"%27")+"\' style=\'width:160px;height:210px;object-fit:contain;background:#fff;border-radius:12px\'>":"")+"\x3Cdiv style=\'font-size:20px;font-weight:bold;margin-top:8px\'>"+es(r.name)+"\x3C/div>\x3Cdiv style=\'margin-top:6px;font-weight:bold;color:"+cc+"\'>"+es(r.text)+"\x3C/div>\x3Cbutton id=\'ok\' style=\'margin-top:16px;width:220px;padding:14px;font-size:20px;font-weight:bold;border:0;border-radius:12px;background:"+cc+";color:#111\'>OK\x3C/button>";f.style.display="flex";document.getElementById("ok").onclick=function(){f.style.display="none";last="";try{window.opener.postMessage({adxFlashOk:1},"*");}catch(x){}if(r.ok&&!cont)window.close();else m.textContent=cont?"Pode ler o próximo.":"Aponte para o QR da carteira";};m.textContent="";});'+
   'function dec(cv){if(det)return det.detect(cv).then(function(r){return r&&r[0]?r[0].rawValue:"";});if(window.jsQR){var c=cv.getContext("2d"),d=c.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,cv.width,cv.height);return Promise.resolve(r?r.data:"");}return Promise.resolve("");}'+
-  'function tick(){if(busy||!v.videoWidth||document.getElementById("f").style.display==="flex")return;busy=true;var cv=document.createElement("canvas"),w=Math.min(720,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(v,0,0,w,h);dec(cv).then(function(t){busy=false;if(t)send(t);}).catch(function(){busy=false;});}'+
-  'function start(){navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){v.srcObject=s;v.play();m.textContent="Aponte para o QR da carteira";setInterval(tick,300);}).catch(function(e){m.textContent="Não foi possível abrir a câmera: "+(e&&e.message||e)+". Permita o uso da câmera e tente de novo.";});}'+
+  'function tick(){if(busy||!v.videoWidth||document.getElementById("f").style.display==="flex")return;busy=true;var cv=document.createElement("canvas"),w=Math.min(960,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(v,0,0,w,h);dec(cv).then(function(t){busy=false;if(t)send(t);}).catch(function(){busy=false;});}'+
+  'function tune(s){try{var t=s.getVideoTracks()[0],c=t.getCapabilities?t.getCapabilities():{};if(c.focusMode&&c.focusMode.indexOf("continuous")>=0)t.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(function(){});v.onclick=function(){if(c.focusMode&&c.focusMode.indexOf("single-shot")>=0)t.applyConstraints({advanced:[{focusMode:"single-shot"}]}).then(function(){setTimeout(function(){t.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(function(){});},1800);}).catch(function(){});};}catch(e){}}'+
+  'function start(){navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:"continuous"}]},audio:false}).catch(function(){return navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});}).then(function(s){v.srcObject=s;v.play();tune(s);m.textContent="Aponte para o QR da carteira";setInterval(tick,300);}).catch(function(e){m.textContent="Não foi possível abrir a câmera: "+(e&&e.message||e)+". Permita o uso da câmera e tente de novo.";});}'+
   'try{if("BarcodeDetector" in window){try{det=new BarcodeDetector({formats:["qr_code","code_128","code_39","ean_13","ean_8","itf","upc_a","codabar","data_matrix"]});}catch(x){det=new BarcodeDetector({formats:["qr_code"]});}}}catch(e){}'+
   'if(det)start();else{var sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";sc.onload=start;sc.onerror=function(){m.textContent="Sem internet para carregar o leitor de QR.";};document.head.appendChild(sc);}'+
   '})();\x3C/script></body></html>';
@@ -5934,14 +6002,15 @@ function openQrScanner(onCode){
     }
   }
   qrHandler=handle;
+  var nTick=0;
   function tick(){
     if(busy||!vid||!vid.videoWidth) return;busy=true;
-    var cv=document.createElement("canvas"),w=Math.min(720,vid.videoWidth),h=Math.round(w*vid.videoHeight/vid.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(vid,0,0,w,h);
+    var cv=qrFrameCanvas(vid,nTick++);
     decodeQrFromCanvas(cv).then(function(t){busy=false;handle(t);}).catch(function(){busy=false;});
   }
   if(!pop&&vid){
     if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
-      navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){stream=s;vid.srcObject=s;vid.play();timer=setInterval(tick,300);})
+      qrCamOpen().then(function(s){if(!d.open){s.getTracks().forEach(function(t){t.stop();});return;}stream=s;vid.srcObject=s;vid.play();timer=setInterval(tick,250);qrCamControls(d.querySelector("[data-qbox]"),vid,function(){return stream;});})
         .catch(function(){var bx=d.querySelector("[data-qbox]");if(bx) bx.style.display="none";say("A câmera ao vivo não abriu aqui. Use “Tirar foto do QR” (aproxime bem a carteira).",false);});
     }else{var bx=d.querySelector("[data-qbox]");if(bx) bx.style.display="none";say("Câmera ao vivo indisponível. Use “Tirar foto do QR”.",false);}
   }
@@ -15910,7 +15979,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.84";var APP_BUILD=1797185100000;
+var APP_VERSION="10.85";var APP_BUILD=1797188700000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -16991,9 +17060,9 @@ function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
       if(isUnder12(u)){say(MINOR_MSG,true);return;}
       done=true;stop();try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}d._allowClose=true;d.close();
       showLoginError("");previewLogin(u,accMemberTarget(u),false,"cpf");};
-    var tick=function(){if(busyQ||!vid.videoWidth) return;busyQ=true;var cv=document.createElement("canvas"),w=Math.min(720,vid.videoWidth),h=Math.round(w*vid.videoHeight/vid.videoWidth);cv.width=w;cv.height=h;cv.getContext("2d").drawImage(vid,0,0,w,h);
+    var nT=0,tick=function(){if(busyQ||!vid.videoWidth) return;busyQ=true;var cv=qrFrameCanvas(vid,nT++);
       decodeQrFromCanvas(cv).then(function(t){busyQ=false;handle(t);}).catch(function(){busyQ=false;});};
-    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(s){if(done||!d.open){s.getTracks().forEach(function(t){t.stop();});return;}stream=s;vid.srcObject=s;vid.play();timer=setInterval(tick,300);})
+    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){qrCamOpen().then(function(s){if(done||!d.open){s.getTracks().forEach(function(t){t.stop();});return;}stream=s;vid.srcObject=s;vid.play();timer=setInterval(tick,250);qrCamControls(d.querySelector("[data-qlbox]"),vid,function(){return stream;});})
       .catch(function(){d.querySelector("[data-qlbox]").style.display="none";say("A câmera não abriu aqui. Use “Tirar foto do QR” (aproxime bem a carteira).",true);});}
     else{d.querySelector("[data-qlbox]").style.display="none";say("Câmera ao vivo indisponível. Use “Tirar foto do QR”.",true);}
     d.querySelector("[data-qlfile]").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0];if(!f) return;var im=new Image();
