@@ -7982,7 +7982,7 @@ secToolsTiles=function(){
   var T=[];
   if(canEditMembers()){T.push({k:"m_add",ic:"➕",t:"Adicionar membro",s:"Cadastro com ficha completa",act:"userNew"});T.push({k:"m_edit",ic:"✏️",t:"Editar membro",s:"Buscar e editar o cadastro",act:"userPickEdit"});}
   if(canSecretaria()){T.push({k:"docs",ic:"📄",t:"Emitir documento",s:"Cartas, declarações, certificados",act:"secDocs"});T.push({k:"m_rep",ic:"📊",t:"Relatórios de membro",s:"Ficha, EBD, dízimos, presenças",act:"secMemberReports"});}
-  if(canEditMembers()){T.push({k:"m_list",ic:"👥",t:"Lista de membros",s:"Todos os cadastros",act:"secMemberList"});T.push({k:"m_imp",ic:"📥",t:"Importar PDF Sigloc",s:"Atualizar membros pelo PDF",act:"importMembersPdf"});}
+  if(canEditMembers()){T.push({k:"m_list",ic:"👥",t:"Lista de membros",s:"Todos os cadastros",act:"secMemberList"});T.push({k:"m_imp",ic:"📥",t:"Importar do SIGLOC",s:"Ficha completa ou lista com CPF e nascimento",act:"importMembersPdf"});}
   return T.concat(_secToolsTilesBase());
 };
 
@@ -7997,7 +7997,7 @@ var TOOL_CATALOG=[
   {k:"m_add",g:"membros",ic:"➕",t:"Adicionar membro",s:"Cadastro com ficha completa",act:"userNew",ok:canEditMembers},
   {k:"m_edit",g:"membros",ic:"✏️",t:"Editar membro",s:"Buscar e editar o cadastro",act:"userPickEdit",ok:canEditMembers},
   {k:"m_rep",g:"membros",ic:"📊",t:"Relatórios de membro",s:"Ficha, EBD, dízimos, presenças",act:"secMemberReports",ok:canSecretaria},
-  {k:"m_imp",g:"membros",ic:"📥",t:"Importar PDF Sigloc",s:"Atualizar membros pelo PDF",act:"importMembersPdf",ok:canEditMembers},
+  {k:"m_imp",g:"membros",ic:"📥",t:"Importar do SIGLOC",s:"Ficha completa ou lista com CPF e nascimento",act:"importMembersPdf",ok:canEditMembers},
   {k:"cards",g:"membros",ic:"🪪",t:"Carteiras de membro",s:"Individual ou em lote",act:"memberCardsBatch",ok:canSecretaria},
   {k:"docs",g:"secretaria",ic:"📄",t:"Emitir documento",s:"Cartas, declarações, certificados",act:"secDocs",ok:canSecretaria},
   {k:"reuniao",g:"secretaria",ic:"🙋",t:function(){return MEET_KINDS.reuniao.label();},s:"Lista de presença",act:"meetNew",attrs:' data-kind="reuniao"',ok:canSecretaria},
@@ -13429,7 +13429,7 @@ function tabUsers(){
         :'<button type="button" class="btn-soft btn-sm" data-act="toggleFuncPicker">+ Adicionar função</button>')+
     '</div>'+
     '<div class="safe-grid-sm">'+
-      field("CPF (somente números)","us_cpf",isHashed(v.cpf)?(f&&cpfVaultGet(f)||""):(v.cpf||""),isHashed(v.cpf)?"CPF já cadastrado (protegido). Deixe em branco para manter ou digite um novo.":"O membro entra no app digitando este CPF.","tel")+
+      field("CPF","us_cpf",fmtCpf(isHashed(v.cpf)?(f&&cpfVaultGet(f)||""):(v.cpf||"")),isHashed(v.cpf)?"CPF já cadastrado (protegido). Deixe em branco para manter ou digite um novo.":"O membro entra no app digitando este CPF.","tel")+
       field("Código de membro (matrícula do Sigloc)","us_code",v.memberCode,"É o mesmo número do Sigloc e é usado para entrar no app.","tel")+
       field("Senha pessoal de acesso","us_pass",isHashed(v.accessPassword)?"":v.accessPassword,isHashed(v.accessPassword)?"Senha já cadastrada (protegida). Deixe em branco para manter ou digite uma nova.":"Obrigatória para entrar como Secretaria, Tesouraria, EBD, Liderança/Diretoria ou Administrador. Cada pessoa deve ter uma senha diferente.")+
     '</div>'+
@@ -16156,7 +16156,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.92";var APP_BUILD=1797104970614;
+var APP_VERSION="10.93";var APP_BUILD=1797105918733;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -19316,6 +19316,122 @@ syncMerge=function(base,local,remote){
       return itemMerge79(bfAll[id]||null,li,ri);});
   }catch(e){}
   return out;};
+
+/* ===== v10.93 — 📋 Importar do SIGLOC: LISTA com nome completo, CPF e data de nascimento (PDF).
+   Atualiza só membros JÁ cadastrados, um por um, perguntando se confirma. CPF no padrão 000.000.000-00
+   (o PDF pode trazer só números, até sem os zeros da frente). O CPF legível vai para o cofre privado
+   (priv().cpfVault) que os contratos e documentos já usam; nada é apagado. ===== */
+function slPadCpf(v){var d=onlyDig(v);if(d.length>=9&&d.length<11) d=("00"+d).slice(-11);return d;}
+function slDateISO(v){var m=String(v||"").match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);if(!m) return "";var y=+m[3];if(m[3].length===2){var cy=new Date().getFullYear()%100;y=y>cy?1900+y:2000+y;}
+  var mo=+m[2],da=+m[1];if(mo<1||mo>12||da<1||da>31||y<1900) return "";return y+"-"+String(mo).padStart(2,"0")+"-"+String(da).padStart(2,"0");}
+var SL_HEAD=/\b(nome|cpf|nascimento|data|p[aá]gina|relat[oó]rio|total|emiss[aã]o|impresso|membros?|congrega[cç][aã]o|sigloc|igreja|assembleia|lista)\b/i;
+function slParseLines(lines){
+  var out=[],pend="";
+  lines.forEach(function(l){var t=String(l.text||"").replace(/\s+/g," ").trim();if(!t) return;
+    var dm=t.match(/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/),rest=dm?t.replace(dm[0]," "):t;
+    var cm=rest.match(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/)||rest.match(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/)||rest.match(/\b\d{9,11}\b/);
+    if(cm) rest=rest.replace(cm[0]," ");
+    var nm=rest.replace(/[^A-Za-zÀ-ÿ'\s]/g," ").replace(/\s+/g," ").trim();
+    if(!cm&&!dm){ /* só texto: pode ser o nome que quebrou de linha */
+      if(nm&&!SL_HEAD.test(nm)&&nameTokens(nm).length>=2&&!/\d/.test(t)) pend=nm;
+      return;}
+    if(nm&&SL_HEAD.test(nm)&&nameTokens(nm).length<2) nm="";
+    if(!nm&&pend) nm=pend;pend="";
+    if(!nm||nameTokens(nm).length<2) return;
+    var cpf=cm?slPadCpf(cm[0]):"";
+    out.push({name:nm,cpf:cpf,cpfOk:cpf?cpfOk(cpf):false,cpfRaw:cm?cm[0]:"",birth:dm?slDateISO(dm[0]):"" });
+  });
+  out.forEach(function(r){r.name=typeof personName==="function"?personName(properCase(r.name)):properCase(r.name);});
+  return out;
+}
+function slMatch(r){
+  if(r.cpfOk){var bc=state.users.filter(function(u){return u.cpf&&cpfMatches(u.cpf,r.cpf);});if(bc.length===1) return bc[0];}
+  return matchUser({name:r.name,ficha:{}});
+}
+function slPlan(recs){
+  return recs.map(function(r,i){var u=slMatch(r),it={i:i,r:r,u:u};slDiff(it);return it;});
+}
+function slDiff(it){var r=it.r,u=it.u;it.ch=[];it.cpfMode="";it.birthCh=false;if(!u) return it;
+  if(r.cpfOk){
+    if(!u.cpf){it.cpfMode="novo";it.ch.push("CPF: (vazio) → "+fmtCpf(r.cpf));}
+    else if(cpfMatches(u.cpf,r.cpf)){it.cpfMode=cpfVaultGet(u)===r.cpf?"igual":"cofre";}
+    else{it.cpfMode="dif";var cur=isHashed(u.cpf)?(cpfVaultGet(u)?fmtCpf(cpfVaultGet(u)):"outro CPF (protegido)"):fmtCpf(slPadCpf(u.cpf));it.ch.push("CPF: "+cur+" → "+fmtCpf(r.cpf)+" ⚠️ diferente do cadastro (é o CPF de entrada no app)");}
+  }
+  var ob=memberBirth(u);if(r.birth&&r.birth!==ob){it.birthCh=true;it.ch.push("Nascimento: "+(ob?fmtISO(ob):"(vazio)")+" → "+fmtISO(r.birth));}
+  return it;}
+function slApply(it){var u=it.u,r=it.r,P=priv();it._vault=false;if(!u) return false;var did=false;
+  if(r.cpfOk&&(it.cpfMode==="novo"||it.cpfMode==="dif")){
+    var clash=state.users.filter(function(x){return x.id!==u.id&&x.cpf&&cpfMatches(x.cpf,r.cpf);})[0];
+    if(clash){toast("O CPF "+fmtCpf(r.cpf)+" já é de "+clash.name+" — não foi trocado.","error");}
+    else{u.cpf=r.cpf;did=true;}}
+  if(r.cpfOk&&u.cpf&&cpfMatches(u.cpf,r.cpf)){P.cpfVault=P.cpfVault||{};if(onlyDig(P.cpfVault[u.id])!==r.cpf||P.cpfVault[u.id]!==fmtCpf(r.cpf)){P.cpfVault[u.id]=fmtCpf(r.cpf);it._vault=true;did=true;}}
+  if(it.birthCh&&r.birth){P.memberBirth=P.memberBirth||{};P.memberBirth[u.id]=r.birth;try{syncMinorFlag(u);}catch(e){}did=true;}
+  return did;}
+function slFinish(st){try{save();privTouch();render();}catch(e){}
+  var nf=st.nf||[];
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✅ Importação da lista concluída</div>'+
+    '<div class="help" style="margin:0;font-size:.9rem">✔ <b>'+st.ok+'</b> membro(s) atualizado(s)<br>⏭️ '+st.skip+' pulado(s)<br>➖ '+st.same+' já estavam certos'+(st.cofre?'<br>🪪 '+st.cofre+' CPF(s) guardados para contratos e documentos':'')+'</div>'+
+    (nf.length?'<div class="help" style="margin:0;background:#fff7ed;border-radius:10px;padding:.5rem .6rem"><b>'+nf.length+' nome(s) da lista sem cadastro no app</b> (não foram criados):<br>'+nf.slice(0,40).map(function(r){return "• "+esc(r.name)+(r.cpf?" — "+esc(fmtCpf(r.cpf)):"");}).join("<br>")+(nf.length>40?"<br>…":"")+'</div>':'')+
+    '<button class="btn-main" data-close>OK</button></div>');}
+function slWalk(plan,st){
+  var Q=plan.filter(function(it){return it.u&&it.ch.length;}),k=0;
+  function next(d){if(d){d._allowClose=true;d.close();}if(k>=Q.length){slFinish(st);return;}show(Q[k]);}
+  function show(it){var u=it.u,r=it.r;
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="display:flex;justify-content:space-between;gap:.5rem;padding-right:2.2rem"><div style="font-weight:900;font-size:1.05rem">📋 Confirmar atualização</div><small class="help" style="margin:0">'+(k+1)+" de "+Q.length+'</small></div>'+
+      '<div style="display:flex;gap:.7rem;align-items:center">'+mphAvatar(u,58)+'<div style="min-width:0"><b style="font-size:1rem">'+esc(u.name)+'</b><div class="help" style="margin:0">'+esc([u.memberCode?"Cód. "+u.memberCode:"",roleObj(u.role).label].filter(Boolean).join(" • "))+'</div>'+(plainName(u.name)!==plainName(r.name)?'<div class="help" style="margin:0;color:#b45309">Na lista: '+esc(r.name)+"</div>":"")+'</div></div>'+
+      '<div class="card" style="padding:.55rem .7rem;display:grid;gap:.25rem">'+it.ch.map(function(c){return '<div style="font-size:.88rem">• '+esc(c)+"</div>";}).join("")+'</div>'+
+      (it.cpfMode==="dif"?'<div class="help" style="margin:0;background:#fef2f2;border-radius:10px;padding:.45rem .6rem">Se confirmar, este membro passa a entrar no app com o CPF '+esc(fmtCpf(r.cpf))+'.</div>':'')+
+      '<button class="btn-main" data-sl="ok">✅ Confirmar atualização</button>'+
+      '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-sl="skip" style="flex:1">⏭️ Pular</button><button class="btn-soft btn-sm" data-sl="other" style="flex:1">🔁 É outro membro</button></div>'+
+      (Q.length-k>1?'<button class="btn-soft btn-sm" data-sl="all">✅ Confirmar este e todos os '+(Q.length-k-1)+' seguintes</button>':'')+
+      '<button class="btn-soft btn-sm" data-sl="stop" style="color:#b91c1c">Parar aqui (o que já confirmou fica salvo)</button></div>',function(d){
+      d._guard="Parar a conferência? O que já foi confirmado fica salvo.";d.classList.add("dz-dialog");
+      d.addEventListener("click",function(e){var b=e.target.closest("[data-sl]");if(!b) return;var a=b.getAttribute("data-sl");
+        if(a==="ok"){if(slApply(it)) st.ok++;else st.same++;if(it._vault) st.cofre++;k++;next(d);}
+        else if(a==="skip"){st.skip++;k++;next(d);}
+        else if(a==="stop"){st.skip+=Q.length-k;k=Q.length;next(d);}
+        else if(a==="all"){openConfirm("Atualizar este e os próximos "+(Q.length-k-1)+" membro(s) sem perguntar um por um?",function(){for(;k<Q.length;k++){if(slApply(Q[k])) st.ok++;else st.same++;if(Q[k]._vault) st.cofre++;}next(d);});}
+        else if(a==="other"){d._allowClose=true;d.close();memberPick("Quem é "+esc(r.name)+"?",function(nu){if(nu){it.u=nu;slDiff(it);if(!it.ch.length){toast("Nada a mudar em "+nu.name+".","success");slApply(it);if(it._vault) st.cofre++;st.same++;k++;next(null);return;}}show(it);});}
+      });});}
+  next(null);
+}
+function slPreview(plan){
+  var found=plan.filter(function(it){return it.u;}),todo=found.filter(function(it){return it.ch.length;}),same=found.length-todo.length,nf=plan.filter(function(it){return !it.u;}).map(function(it){return it.r;});
+  var semCpf=plan.filter(function(it){return it.r.cpfRaw&&!it.r.cpfOk;}).length;
+  /* quem já está igual: só guarda o CPF no cofre (não muda nada no cadastro) */
+  var cofre=0;found.forEach(function(it){if(!it.ch.length&&it.cpfMode==="cofre"&&slApply(it)) cofre++;});if(cofre){try{privTouch();}catch(e){}}
+  var st={ok:0,skip:0,same:same,cofre:cofre,nf:nf};
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📋 Lista do SIGLOC lida</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem"><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+todo.length+'</b><div class="help" style="margin:0">a atualizar</div></div><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+same+'</b><div class="help" style="margin:0">já certos</div></div><div class="card" style="padding:.5rem;text-align:center"><b style="font-size:1.2rem">'+nf.length+'</b><div class="help" style="margin:0">sem cadastro</div></div></div>'+
+    '<div class="help" style="margin:0">'+plan.length+' nome(s) na lista. Vou mostrar cada membro já cadastrado que tem CPF ou data de nascimento diferente e perguntar se você confirma. O CPF fica no padrão <b>000.000.000-00</b>. Ninguém é criado nem apagado.'+(semCpf?'<br>⚠️ '+semCpf+' número(s) de CPF inválido(s) na lista foram ignorados (só a data é usada).':'')+(cofre?'<br>🪪 '+cofre+' CPF(s) que já batiam com o cadastro foram guardados para contratos e documentos.':'')+'</div>'+
+    (todo.length?'<button class="btn-main" data-sl-go>Começar a conferir ('+todo.length+')</button>':'<button class="btn-main" data-sl-go>Ver resumo</button>')+'</div>',function(d){
+    d.querySelector("[data-sl-go]").addEventListener("click",function(){d._allowClose=true;d.close();slWalk(plan,st);});});
+}
+A.importSiglocList=function(){
+  if(!canEditMembers()){toast("Sem permissão.","error");return;}
+  if(isReadOnly&&isReadOnly()){toast("Modo somente leitura.","error");return;}
+  var inp=document.createElement("input");inp.type="file";inp.accept="application/pdf,.pdf";
+  inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;
+    openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">📋</div><div style="font-weight:900">Lendo a lista…</div><div class="help" style="margin:0" data-sl-prog>Carregando o leitor de PDF</div></div>',function(dl){
+      readPdfLines(f,function(p,n){var el=dl.querySelector("[data-sl-prog]");if(el) el.textContent="Página "+p+" de "+n;}).then(function(lines){
+        var recs=slParseLines(lines);dl._allowClose=true;dl.close();
+        if(!recs.length){toast("Não encontrei nomes com CPF ou data de nascimento neste PDF.","error");return;}
+        slPreview(slPlan(recs));
+      }).catch(function(e){dl._allowClose=true;dl.close();toast((e&&e.message)||"Não foi possível ler o PDF.","error");});
+    });
+  };inp.click();
+};
+(function(){var _imp=A.importMembersPdf;
+  A.importMembersPdf=function(){
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📥 Importar do SIGLOC</div><div class="help" style="margin:0">Qual PDF você vai colocar?</div>'+
+      '<button class="btn-main" data-si="lista" style="text-align:left">📋 Lista de membros — nome completo, CPF e data de nascimento<br><small style="font-weight:400">Atualiza os membros já cadastrados, perguntando um por um</small></button>'+
+      '<button class="btn-soft" data-si="ficha" style="text-align:left">📄 Ficha Cadastro Membro (completa)<br><small style="font-weight:400">Importação antiga: ficha, histórico, matrícula e novos cadastros</small></button></div>',function(d){
+      d.addEventListener("click",function(e){var b=e.target.closest("[data-si]");if(!b) return;var k=b.getAttribute("data-si");d._allowClose=true;d.close();if(k==="lista") A.importSiglocList();else _imp();});});
+  };})();
+/* cadastro do membro: CPF aparece e é digitado no padrão 000.000.000-00 (salva só os números, como antes) */
+document.addEventListener("input",function(e){var t=e.target;if(!t||t.id!=="us_cpf") return;var d=onlyDig(t.value).slice(0,11),o=d;
+  if(d.length>9) o=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6,9)+"-"+d.slice(9);else if(d.length>6) o=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6);else if(d.length>3) o=d.slice(0,3)+"."+d.slice(3);
+  if(o!==t.value) t.value=o;},true);
 
 
 setupPwa();
