@@ -3493,6 +3493,7 @@ function docGenerateDialog(t,rec){
         var blob=jpegPdfBlob(jpg,cv.width,cv.height);var url=URL.createObjectURL(blob);
         var fname=((t.docName||t.name)+" - "+(v["pessoa.nome"]||"documento")).replace(/[\\/:*?"<>|]+/g,"")+".pdf";
         if(rec){rec.docDoneAt=new Date().toLocaleString("pt-BR");save();}
+        try{var dzU=findMemberByName(v["pessoa.nome"]);if(dzU) dzArchive(dzU,"Documentos",fname,blob);}catch(_){}
         if(a==="view"&&win){win.location.href=url;}
         else{var aEl=document.createElement("a");aEl.href=url;aEl.download=fname;document.body.appendChild(aEl);aEl.click();setTimeout(function(){aEl.remove();},1500);}
         var pv=d.querySelector("[data-dg-prev]");if(pv) pv.innerHTML='<img src="'+jpg+'" alt="Prévia" style="width:100%;border:1px solid #e7e5e4;border-radius:8px;margin-top:.3rem"><a class="btn-soft btn-sm" style="margin-top:.4rem;display:inline-flex" href="'+url+'" download="'+esc(fname)+'">Baixar de novo</a>';
@@ -5734,7 +5735,8 @@ function buildCardPages(list){
   var gw=L.cols*CARD_MM.w+(L.cols-1)*CARD_GAP,gh=L.rows*CARD_MM.h+(L.rows-1)*CARD_GAP;
   var mx=(A4MM.w-gw)/2,my=(A4MM.h-gh)/2;
   var photoSrcs=list.map(function(e){var u=e.userId?findUser(e.userId):null;return u&&u.photo?imgSrc(u.photo):"";});
-  return Promise.all([loadImg(cardLogo()),loadImg(cardWmSrc())].concat(photoSrcs.map(loadImg))).then(function(r){
+  return (typeof dzPhotos==="function"?dzPhotos(list.map(function(e){return e.userId?findUser(e.userId):null;})).catch(function(){return [];}):Promise.resolve([])).then(function(hs){photoSrcs=photoSrcs.map(function(s0,i){return (hs&&hs[i])||s0;});
+  return Promise.all([loadImg(cardLogo()),loadImg(cardWmSrc())].concat(photoSrcs.map(loadImg)));}).then(function(r){
     var logo=r[0],wmI=r[1],photos=r.slice(2),pages=[];
     for(var p=0;p<list.length;p+=L.n){
       var cv=document.createElement("canvas");cv.width=pw;cv.height=ph;var ctx=cv.getContext("2d");
@@ -6965,6 +6967,7 @@ A.userReports=function(el){
     '<button class="btn-soft" data-ur="tes"'+(hasT?"":" disabled")+'>💰 Dízimos e ofertas'+(hasT?"":" (sem lançamentos)")+'</button>'+
     '<button class="btn-soft" data-ur="pres">📋 Presença em reuniões e Ceia</button>'+
     '<button class="btn-soft" data-ur="card">🪪 Carteira de membro'+(memberCategory(u).k==="kids"?" (Kids)":"")+'</button>'+
+    '<button class="btn-soft" data-ur="dz">📁 Dossiê do membro (Drive)</button>'+
     '<button class="btn-soft" data-ur="qr">🔳 QR do membro (para as listas de presença)</button><div data-ur-qr style="display:grid;justify-items:center;gap:.3rem"></div></div>',function(d){
     d.addEventListener("click",function(ev){var b=ev.target.closest("[data-ur]");if(!b||b.disabled) return;var a=b.getAttribute("data-ur"),yr=d.querySelector("#ur_y").value;
       if(a==="ficha") openReport("Ficha cadastral — "+u.name,memberFichaHtml(u)+fichaReportHtml(u),"secretaria");
@@ -6973,6 +6976,7 @@ A.userReports=function(el){
       if(a==="pres") openReport("Presença em reuniões e Ceia — "+u.name,memberFichaHtml(u).split("</table>")[0]+"</table>"+memberPresenceHtml(u,yr),"secretaria");
       if(a==="all") openReport("Relatório completo do membro — "+u.name,memberFichaHtml(u)+fichaReportHtml(u)+memberPresenceHtml(u,yr)+(e?'<h2>🎓 Escola Bíblica Dominical</h2>'+boletimHtml(e).replace(/^[\s\S]*?<h2>📊/,"<h2>📊"):"")+(hasT?'<h2>💰 Dízimos e ofertas'+(yr?" — "+yr:"")+'</h2>'+indivReportHtml(infoOfUser(u.id),contribsOfUser(u.id),yr).replace(/^<table>[\s\S]*?<\/table>/,""):""),"secretaria");
       if(a==="card"){d.close();setTimeout(function(){memberCardAction([u]);},150);return;}
+      if(a==="dz"){d.close();setTimeout(function(){dzDialog(u);},150);return;}
       if(a==="qr"){var cv=memberQrLabel(u),box=d.querySelector("[data-ur-qr]");cv.style.cssText="width:170px;height:170px;box-shadow:0 4px 14px rgba(0,0,0,.18)";box.innerHTML="";box.appendChild(cv);
         var bt=document.createElement("button");bt.className="btn-soft btn-sm";bt.textContent="⬇️ Baixar etiqueta (3 x 3 cm)";bt.onclick=function(){var k=TQ.dpi/25.4,pw=Math.round(210*k),ph=Math.round(297*k),pc=document.createElement("canvas");pc.width=pw;pc.height=ph;var x=pc.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,pw,ph);x.drawImage(memberQrLabel(u),10*k,10*k,30*k,30*k);var blob=pdfFromPages([{url:pc.toDataURL("image/jpeg",.92),w:pw,h:ph}]),a2=document.createElement("a");a2.href=URL.createObjectURL(blob);a2.download="qr-membro-"+String(u.name).replace(/[^\w]+/g,"-")+".pdf";document.body.appendChild(a2);a2.click();setTimeout(function(){a2.remove();},1500);};box.appendChild(bt);}
     });
@@ -7513,7 +7517,7 @@ function memberCardAction(list,fname){
       if(a==="view"){var box=d.querySelector("[data-mc-view]");box.innerHTML='<div class="help">Gerando…</div>';
         if(one){mcImages(list).then(function(im){var k=12,cv=document.createElement("canvas");cv.width=55*k;cv.height=80*k;drawMemberCard(cv.getContext("2d"),0,0,k,list[0],mcCfg(),{church:im.church,ebd:im.ebd,tes:im.tes,photo:im.photos[0],dept:(im.depts||[])[0]});cv.style.cssText="width:220px;height:auto;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2)";box.innerHTML="";box.appendChild(cv);});}
         else (pages?Promise.resolve(pages):memberCardPages(list)).then(function(pg){pages=pg;box.innerHTML=pg.map(function(p,i){return '<div class="help" style="margin:0">Folha '+(i+1)+" de "+pg.length+'</div><img src="'+p.url+'" style="width:100%;max-width:520px;border:1px solid #e7e5e4">';}).join("");});return;}
-      if(a==="pdf"){toast("Gerando PDF…");(pages?Promise.resolve(pages):memberCardPages(list)).then(function(pg){pages=pg;var blob=pdfFromPages(pg),x=document.createElement("a");x.href=URL.createObjectURL(blob);x.download=fname||(one?"carteira-"+String(list[0].name).replace(/[^\w]+/g,"-")+".pdf":"carteiras-membros.pdf");document.body.appendChild(x);x.click();setTimeout(function(){x.remove();},1500);toast(list.length+" carteira(s) em "+pg.length+" folha(s).","success");});}
+      if(a==="pdf"){toast("Gerando PDF…");(pages?Promise.resolve(pages):memberCardPages(list)).then(function(pg){pages=pg;try{dzArchiveCards(list);}catch(_){}var blob=pdfFromPages(pg),x=document.createElement("a");x.href=URL.createObjectURL(blob);x.download=fname||(one?"carteira-"+String(list[0].name).replace(/[^\w]+/g,"-")+".pdf":"carteiras-membros.pdf");document.body.appendChild(x);x.click();setTimeout(function(){x.remove();},1500);toast(list.length+" carteira(s) em "+pg.length+" folha(s).","success");});}
     });
   });
 }
@@ -9084,7 +9088,7 @@ A.letters=function(pre){
         ltRender(D).then(function(cv){var jpg=cv.toDataURL("image/jpeg",0.95),pv=d.querySelector("[data-lt-prev]");
           if(a==="pdf"){ltDestSaveTyped(d);ltValRemember(d,c);if(D0.contact&&D0.contact!==ltContactDef()) c.contact=D0.contact;var blob=jpegPdfBlob(jpg,cv.width,cv.height),url=URL.createObjectURL(blob),fname=(st.kind==="mudanca"?"Carta de mudança":"Carta de recomendação")+" - "+D.u.name.replace(/[\\/:*?"<>|]+/g,"")+".pdf";
             var aEl=document.createElement("a");aEl.href=url;aEl.download=fname;document.body.appendChild(aEl);aEl.click();setTimeout(function(){aEl.remove();},1500);
-            var P=priv();if(D.body&&D.body!==LT_BODY_DEF) c.bodyText=D.body;else delete c.bodyText;P.letters=P.letters||[];P.letters.push({id:"lt"+Date.now(),num:D.num,kind:st.kind,uid:D.u.id,name:D.u.name,destino:D.destino,date:D.date,dir:D.dir.name,sec:D.sec.name,by:(findUser(session.userId)||{}).name||session.role,at:new Date().toISOString()});privTouch();
+            var P=priv();if(D.body&&D.body!==LT_BODY_DEF) c.bodyText=D.body;else delete c.bodyText;P.letters=P.letters||[];P.letters.push({id:"lt"+Date.now(),num:D.num,kind:st.kind,uid:D.u.id,name:D.u.name,destino:D.destino,date:D.date,dir:D.dir.name,sec:D.sec.name,by:(findUser(session.userId)||{}).name||session.role,at:new Date().toISOString()});privTouch();try{dzArchive(D.u,"Cartas",fname.replace(/\.pdf$/i,"")+" - nº "+D.num,blob);}catch(_){}
             if(pv) pv.innerHTML='<img src="'+jpg+'" alt="Carta" style="width:100%;border:1px solid #e7e5e4;border-radius:8px"><a class="btn-soft btn-sm" style="margin-top:.4rem;display:inline-flex" href="'+url+'" download="'+esc(fname)+'">⬇️ Baixar de novo</a>';toast("Carta nº "+D.num+" gerada.","success");}
           else if(pv) pv.innerHTML='<img src="'+jpg+'" alt="Prévia" style="width:100%;border:1px solid #e7e5e4;border-radius:8px">';
         });}
@@ -15855,7 +15859,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.75";var APP_BUILD=1797044400000;
+var APP_VERSION="10.76";var APP_BUILD=1797048000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17590,7 +17594,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="10.74",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="10.76",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -17706,7 +17710,7 @@ function mphAvatar(u,sz){return u&&u.photo?'<img src="'+esc(imgSrc(u.photo))+'" 
 function mphPick(u,capture){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";if(capture) inp.setAttribute("capture",capture);
   inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;toast("Otimizando a foto...");
     compressFile(f,"mphoto",function(data,before,after){if(!data){toast("Não foi possível ler a foto. Tente de novo.","error");return;}
-      var x=findUser(u.id);if(!x) return;x.photo=data;try{var P=priv();P.updatedAt=Date.now();}catch(e){}save();render();
+      var x=findUser(u.id);if(!x) return;x.photo=data;try{var P=priv();P.updatedAt=Date.now();}catch(e){}save();render();try{dzSendHdFile(x,f,dzFp(data),false);}catch(e){}
       openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;justify-items:center;text-align:center"><div style="font-size:1.8rem">✅</div><div style="font-weight:900;font-size:1.05rem">Foto de '+esc(x.name||"")+' atualizada</div>'+mphAvatar(x,150)+'<div class="help" style="margin:0">Otimizada: '+esc(fmtKB(before))+' → '+esc(fmtKB(after))+'. Já vale na carteira, nas listas e em todo o app'+(isMasterSession()?' (use “Publicar para todos” para os outros celulares)':'')+'.</div>'+
         '<div style="display:grid;gap:.45rem;width:100%"><button class="btn-main" data-mph="next">📸 Atualizar foto de outro membro</button><button class="btn-soft" data-mph="redo">🔁 Tirar de novo</button><button class="btn-soft btn-sm" data-mph="exit">Sair</button></div></div>',function(d){
         d.addEventListener("click",function(e){var b=e.target.closest("[data-mph]");if(!b) return;var a=b.getAttribute("data-mph");d._allowClose=true;d.close();if(a==="next") setTimeout(A.memberPhotoTool,120);if(a==="redo") setTimeout(function(){mphOpen(x);},120);});});});};
@@ -18201,6 +18205,125 @@ TOOL_CATALOG.push({k:"m_tidy",g:"membros",ic:"🔤",t:"Organizar listas",s:"Nome
 (function(){var _st=secToolsTiles;secToolsTiles=function(){var T=_st.apply(this,arguments);try{if(lsCanUse()&&!T.some(function(t){return t.k==="m_tidy";})) T.push({k:"m_tidy",ic:"🔤",t:"Organizar listas",s:"Nomes formais, ordem alfabética e duplicados",act:"listsReview"});}catch(e){}return T;};
   var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="secretaria"&&lsCanUse()&&r.indexOf("m_tidy")<0&&toolByK("m_tidy")){r=r.slice();r.push("m_tidy");}return r;};})();
 listsAutoTidy();
+
+/* ===================== v10.76 — DOSSIÊ DO MEMBRO NO DRIVE =====================
+   Cada membro tem uma pasta no Drive (ADALEX_DIGITAL_DADOS / DOSSIES_MEMBROS / Nome - cód.).
+   A foto em alta qualidade fica lá; cartas, documentos e carteiras buscam a foto do Drive.
+   Tudo o que é emitido (cartas, documentos, carteiras, fichas) é guardado na pasta do membro.
+   A foto do cadastro (u.photo, pequena) continua igual: listas e telas não mudam.
+   Segurança: a foto do Drive só é usada se ainda corresponde à foto do cadastro (fp);
+   se alguém trocar a foto por outro caminho, o app volta a usar a do cadastro. */
+IMG_PROFILES.hd={max:1600,square:false,target:520000};
+var DZ={ph:{},off:false,warned:false,q:[],busy:false,done:{}};
+function dzFp(s){s=String(s||"");if(!s) return "";var h=5381,st=Math.max(1,Math.floor(s.length/6000));for(var i=0;i<s.length;i+=st) h=((h<<5)+h+s.charCodeAt(i))|0;return s.length.toString(36)+"."+(h>>>0).toString(36);}
+function dzCred(){try{return syncCred()||"";}catch(e){return "";}}
+function dzOn(){return !DZ.off&&typeof HAS_SERVER==="function"&&HAS_SERVER()&&!!dzCred();}
+function dzMeta(u){return {nome:(u&&u.name)||"",cod:(u&&u.memberCode)||""};}
+function dzOld(m){if(/n[ãa]o permitida|Codigo\.gs antigo/i.test(String(m||""))){DZ.off=true;if(!DZ.warned&&isMasterSession()){DZ.warned=true;toast("📁 Dossiê no Drive: cole o Codigo.gs 10.76 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).","error");}return true;}return false;}
+function dzCall(fn,args){return new Promise(function(res,rej){gasRun(fn,args,function(r){if(r&&r.ok) res(r);else{dzOld(r&&r.msg);rej(new Error((r&&r.msg)||"Falha no servidor."));}},function(e){var m=(e&&e.message)||String(e);dzOld(m);rej(new Error(m));});});}
+function dzBlobB64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){var s=String(r.result||"");res(s.slice(s.indexOf(",")+1));};r.onerror=rej;r.readAsDataURL(blob);});}
+/* fotos HD do Drive para uma lista de pessoas → [dataURL|""] (vazio = usa a do cadastro) */
+function dzPhotos(users){
+  users=(users||[]).map(function(u){return u&&u.id?(findUser(u.id)||u):null;});
+  if(!dzOn()) return Promise.resolve(users.map(function(){return "";}));
+  var need=[];users.forEach(function(u){if(u&&DZ.ph[u.id]===undefined&&need.indexOf(u.id)<0) need.push(u.id);});
+  var chunks=[];for(var i=0;i<need.length;i+=6) chunks.push(need.slice(i,i+6));
+  var cred=dzCred();
+  return chunks.reduce(function(p,ch){return p.then(function(){if(DZ.off) return;return dzCall("dossieFotos",[cred,ch]).then(function(r){ch.forEach(function(id){var f=r.fotos&&r.fotos[id];DZ.ph[id]=f&&f.b64?{url:"data:"+(f.mime||"image/jpeg")+";base64,"+f.b64,fp:f.fp||"",hd:f.hd!==false}:null;});}).catch(function(){ch.forEach(function(id){if(DZ.ph[id]===undefined) DZ.ph[id]=null;});});});},Promise.resolve()).then(function(){
+    return users.map(function(u){if(!u) return "";var e=DZ.ph[u.id];if(!e) return "";if(u.photo&&e.fp&&e.fp!==dzFp(u.photo)) return "";return e.url;});
+  });
+}
+function dzPhotoOne(u){return dzPhotos([u]).then(function(r){return r[0]||"";},function(){return "";});}
+/* envia a foto HD para o Drive (fp = foto do cadastro que corresponde a ela) */
+function dzSendHd(u,hdUrl,fp,quiet,hd){
+  if(!u||!u.id||!hdUrl) return Promise.resolve(false);
+  if(!dzOn()){if(!quiet&&!DZ.off) toast("Foto salva no cadastro. Para guardar em alta qualidade no Drive, entre com a senha da Secretaria/master.","error");return Promise.resolve(false);}
+  return dzCall("dossieFotoSalvar",[dzCred(),u.id,hdUrl,fp,dzMeta(u),hd!==false]).then(function(){DZ.ph[u.id]={url:hdUrl,fp:fp||"",hd:hd!==false};if(!quiet) toast("📁 Foto em alta qualidade guardada no dossiê de "+String(u.name||"").split(" ")[0]+".","success");return true;},function(e){if(!quiet&&!DZ.off) toast("Não foi possível guardar a foto no Drive: "+e.message,"error");return false;});
+}
+function dzSendHdFile(u,file,fp,quiet){compressFile(file,"hd",function(hd){if(hd) dzSendHd(u,hd,fp,quiet);});}
+/* guarda um documento emitido na pasta do membro (fila em segundo plano) */
+function dzArchive(u,pasta,fname,blob,html){
+  if(!u||!u.id) return;
+  if(!dzOn()){if(!DZ.off&&!DZ.noCredWarned){DZ.noCredWarned=true;toast("Documento gerado. Para arquivar no dossiê do membro no Drive, entre com a senha da Secretaria/master.","error");}return;}
+  var key=u.id+"|"+pasta+"|"+fname+"|"+(blob?blob.size:String(html||"").length);if(DZ.done[key]) return;DZ.done[key]=1;
+  DZ.q.push({u:u,pasta:pasta,fname:fname,blob:blob,html:html});dzPump();
+}
+function dzPump(){if(DZ.busy||!DZ.q.length) return;DZ.busy=true;var j=DZ.q.shift();
+  (j.blob?dzBlobB64(j.blob):Promise.resolve("")).then(function(b64){return dzCall("dossieDocSalvar",[dzCred(),j.u.id,j.pasta,j.fname,b64,dzMeta(j.u),j.html||""]);})
+    .then(function(){if(!DZ.q.length) toast("📁 Arquivado no dossiê de "+String(j.u.name||"").split(" ")[0]+" (Drive).","success");},function(e){if(!DZ.off) toast("Não foi possível arquivar no dossiê de "+String(j.u.name||"")+": "+e.message,"error");})
+    .then(function(){DZ.busy=false;setTimeout(dzPump,50);});}
+
+/* --- cartas: foto do Drive --- */
+(function(){var _lr=ltRender;ltRender=function(L){var u=L&&L.u;if(!u||!u.id||L._dz) return _lr.apply(this,arguments);var self=this,args=arguments;
+  return dzPhotoOne(u).then(function(h){L._dz=1;if(h) L.photo=h;return _lr.apply(self,args);});};})();
+/* --- documentos (modelos): foto do Drive quando é a foto do cadastro --- */
+(function(){var _dr=docRender;docRender=function(t,vals,photoSrc){var u=null;try{u=findMemberByName(vals&&vals["pessoa.nome"]);}catch(e){}
+  if(!u||!(t&&t.photo&&t.photo.show)||(photoSrc&&photoSrc!==(u.photo?imgSrc(u.photo):""))) return _dr(t,vals,photoSrc);
+  return dzPhotoOne(u).then(function(h){return _dr(t,vals,h||photoSrc);});};})();
+/* --- carteiras de membro / funcionais: foto do Drive --- */
+(function(){var _mi=mcImages;mcImages=function(list){return Promise.all([_mi(list),dzPhotos(list||[]).catch(function(){return [];})]).then(function(r){var im=r[0],hs=r[1]||[];
+  return Promise.all(hs.map(function(h,i){return h?loadImg(h).then(function(img){if(img) im.photos[i]=img;}):null;})).then(function(){return im;});});};})();
+/* carteira individual (55 x 80 mm) em PDF para o dossiê */
+function dzCardPdf(u){var k=300/25.4;return mcImages([u]).then(function(im){var cv=document.createElement("canvas");cv.width=Math.round(55*k);cv.height=Math.round(80*k);var ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
+  drawMemberCard(ctx,0,0,k,u,mcCfg(),{church:im.church,ebd:im.ebd,tes:im.tes,photo:im.photos[0],dept:(im.depts||[])[0]});return jpegPdfBlob(cv.toDataURL("image/jpeg",.95),cv.width,cv.height);});}
+function dzArchiveCards(list){if(!dzOn()){dzArchive((list||[])[0],"Carteiras","x",null,"");return;}
+  (list||[]).filter(function(u){return u&&u.id;}).reduce(function(p,u){return p.then(function(){return dzCardPdf(u).then(function(b){dzArchive(u,"Carteiras",(u._func?"Carteira funcional - "+u._func.label:"Carteira de membro")+" - "+u.name,b);}).catch(function(){});});},Promise.resolve());}
+/* --- foto pelo cadastro (Editar pessoa): guarda também a versão HD --- */
+A.userPhotoForm=function(){
+  syncUserFormFromDom();
+  var inp=document.createElement("input");inp.type="file";inp.accept="image/*";
+  inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;
+    compressFile(f,"avatar",function(data,before,after){ui.userForm.photo=data;render();toast("Foto carregada. Clique em Salvar pessoa.","success");
+      compressFile(f,"hd",function(hd){if(!hd) return;var fp=dzFp(data),ed=ui.userEditId?findUser(ui.userEditId):null;if(ed) dzSendHd(ed,hd,fp,true);else DZ.pend={hd:hd,fp:fp};});});};
+  inp.click();
+};
+(function(){var _su=A.saveUser;A.saveUser=function(){var pend=DZ.pend;var r=_su.apply(this,arguments);if(pend){var nu=(state.users||[]).filter(function(u){return u.photo&&dzFp(u.photo)===pend.fp;})[0];if(nu){DZ.pend=null;dzSendHd(nu,pend.hd,pend.fp,true);}}return r;};})();
+/* --- "Foto em alta qualidade para a carta": vai também para o Drive --- */
+(function(){var _lp=ltPhotoPick;ltPhotoPick=function(u,done){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";
+  inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;compressFile(f,"letter",function(url){if(!url) return;var P=priv();P.letterPhotos=P.letterPhotos||{};P.letterPhotos[u.id]=url;privTouch();toast("Foto em alta qualidade salva para as cartas.","success");if(done) done();
+    compressFile(f,"hd",function(hd){if(hd) dzSendHd(u,hd,dzFp(u.photo),false);});});};inp.click();};})();
+
+/* --- ferramenta da Secretaria: 📁 Dossiê do membro --- */
+function dzFmtDate(iso){var d=new Date(iso);return isNaN(d)?"":d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});}
+function dzOpenFile(it){var w=null;try{w=window.open("","_blank");}catch(e){}toast("Abrindo "+it.name+"…");
+  dzCall("dossieBaixar",[dzCred(),it.id]).then(function(r){var bin=atob(r.b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i);var url=URL.createObjectURL(new Blob([a],{type:r.mime||"application/octet-stream"}));
+    if(w){w.location.href=url;}else{var x=document.createElement("a");x.href=url;x.download=r.name||it.name;document.body.appendChild(x);x.click();setTimeout(function(){x.remove();},1500);}},function(e){if(w) try{w.close();}catch(_){}toast("Não foi possível abrir: "+e.message,"error");});}
+function dzFichaHtml(u){var yr=new Date().getFullYear();try{return reportShell("Ficha do membro — "+u.name,memberFichaHtml(u)+fichaReportHtml(u)+memberPresenceHtml(u,yr),"secretaria");}catch(e){return "";}}
+function dzDialog(u){
+  if(!HAS_SERVER()){toast("O dossiê precisa do servidor de dados configurado.","error");return;}
+  function go(){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="display:flex;gap:.6rem;align-items:center;padding-right:2.2rem">'+avatar(u.photo,u.name,48)+'<div><div style="font-weight:900;font-size:1.02rem">📁 Dossiê do membro</div><div class="help" style="margin:0">'+esc(u.name)+'</div></div></div><div data-dz-body class="help">Abrindo a pasta no Drive…</div></div>',function(d){
+    var body=d.querySelector("[data-dz-body]");
+    function load(){body.innerHTML='<div class="help">Abrindo a pasta no Drive…</div>';
+      dzCall("dossieListar",[dzCred(),u.id,dzMeta(u)]).then(function(r){var G={};(r.itens||[]).forEach(function(it){var g=it.pasta||"Pasta principal";(G[g]=G[g]||[]).push(it);});
+        var ph=DZ.ph[u.id];
+        body.innerHTML='<div class="card" style="display:grid;gap:.4rem;padding:.6rem .7rem"><div style="display:flex;gap:.6rem;align-items:center"><div data-dz-ph style="width:66px;height:88px;flex:0 0 auto;border-radius:8px;background:#f5f5f4;display:flex;align-items:center;justify-content:center;overflow:hidden">📷</div><div style="display:grid;gap:.25rem"><b>'+(r.foto?(r.hd?"✅ Foto em alta qualidade no Drive":"Foto no Drive (cópia da do cadastro)"):"Ainda sem foto no Drive")+'</b>'+(r.fotoAt?'<span class="help" style="margin:0">Enviada em '+esc(dzFmtDate(r.fotoAt))+"</span>":"")+'<span class="help" style="margin:0">Cartas, documentos e carteiras usam esta foto.</span></div></div>'+
+          '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-main btn-sm" data-dz="cam" style="width:auto">📷 Tirar foto</button><button type="button" class="btn-soft btn-sm" data-dz="gal" style="width:auto">🖼️ Escolher foto (alta qualidade)</button></div></div>'+
+          '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-dz="ficha" style="width:auto">🗂️ Guardar ficha atual no dossiê</button><button type="button" class="btn-soft btn-sm" data-dz="card" style="width:auto">🪪 Guardar carteira atual</button>'+(isMasterSession()?'<a class="btn-soft btn-sm" style="width:auto;display:inline-flex" href="'+esc(r.url)+'" target="_blank" rel="noopener">↗️ Abrir pasta no Google Drive</a>':"")+'</div>'+
+          '<div style="font-weight:900;margin-top:.2rem">Arquivos ('+(r.itens||[]).length+')</div>'+
+          (Object.keys(G).length?Object.keys(G).sort().map(function(g){return '<div style="display:grid;gap:.25rem"><div class="help" style="margin:0;font-weight:800">📂 '+esc(g)+'</div>'+G[g].map(function(it){var i=(r.itens||[]).indexOf(it);return '<button type="button" class="btn-soft btn-sm" data-dz-open="'+i+'" style="text-align:left;justify-content:flex-start;width:100%">'+(/pdf/.test(it.mime)?"📄":(/image/.test(it.mime)?"🖼️":"📎"))+" "+esc(it.name)+' <small class="help" style="margin:0 0 0 auto">'+esc(dzFmtDate(it.data))+"</small></button>";}).join("")+"</div>";}).join(""):'<p class="help" style="margin:0">Nenhum arquivo ainda. Cartas, documentos e carteiras emitidos daqui em diante entram aqui automaticamente.</p>');
+        d._dzItens=r.itens||[];
+        dzPhotoOne(u).then(function(h){var b=d.querySelector("[data-dz-ph]");if(b&&(h||u.photo)) b.innerHTML='<img src="'+esc(h||imgSrc(u.photo))+'" alt="" style="max-width:100%;max-height:100%;object-fit:contain">';});
+      },function(e){body.innerHTML='<p class="help" style="color:#b91c1c">Não foi possível abrir o dossiê: '+esc(e.message)+"</p>";});}
+    load();
+    d.addEventListener("click",function(e){var o=e.target.closest("[data-dz-open]");if(o){var it=(d._dzItens||[])[+o.getAttribute("data-dz-open")];if(it) dzOpenFile(it);return;}
+      var b=e.target.closest("[data-dz]");if(!b) return;var a=b.getAttribute("data-dz");
+      if(a==="cam"||a==="gal"){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";if(a==="cam") inp.setAttribute("capture","environment");
+        inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;toast("Preparando a foto…");
+          compressFile(f,"mphoto",function(small){if(!small) return;compressFile(f,"hd",function(hd){if(!hd) return;var x=findUser(u.id)||u;x.photo=small;try{var P=priv();P.updatedAt=Date.now();}catch(_){}save();
+            dzSendHd(x,hd,dzFp(small),false).then(function(ok){if(ok) load();});});});};inp.click();return;}
+      if(a==="ficha"){var h=dzFichaHtml(u);if(!h){toast("Não foi possível montar a ficha.","error");return;}DZ.done={};dzArchive(u,"Fichas","Ficha do membro - "+u.name,null,h);toast("Guardando a ficha no dossiê…");setTimeout(load,6000);return;}
+      if(a==="card"){DZ.done={};toast("Gerando a carteira…");dzArchiveCards([u]);setTimeout(load,8000);return;}
+    });
+  });}
+  if(dzCred()) go();
+  else askPassword("📁 Dossiê do membro","Digite a senha da Secretaria, sua senha pessoal ou a senha master para abrir o dossiê no Drive.",function(p,dd){setSyncCred(p);dd._allowClose=true;dd.close();setTimeout(go,150);});
+}
+function dzCanUse(){try{return canSecretaria()||canEditMembers();}catch(e){return false;}}
+A.dossieTool=function(){if(!dzCanUse()){toast("Sem permissão.","error");return;}memberPick("📁 Dossiê de qual membro?",function(id){var u=findUser(id);if(u) setTimeout(function(){dzDialog(u);},120);});};
+A.dossieOpen=function(el){var u=findUser(el.getAttribute("data-id"));if(u) dzDialog(u);};
+TOOL_CATALOG.push({k:"m_dossie",g:"membros",ic:"📁",t:"Dossiê do membro",s:"Pasta no Drive: foto HD, cartas, documentos",act:"dossieTool",ok:dzCanUse});
+(function(){var _st=secToolsTiles;secToolsTiles=function(){var T=_st.apply(this,arguments);try{if(dzCanUse()&&!T.some(function(t){return t.k==="m_dossie";})){var i=T.findIndex(function(t){return t.k==="m_photo";});T.splice(i>=0?i+1:T.length,0,{k:"m_dossie",ic:"📁",t:"Dossiê do membro",s:"Pasta no Drive: foto HD, cartas, documentos",act:"dossieTool"});}}catch(e){}return T;};
+  var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="secretaria"&&dzCanUse()&&r.indexOf("m_dossie")<0&&toolByK("m_dossie")){r=r.slice();var i=r.indexOf("m_photo");r.splice(i>=0?i+1:r.length,0,"m_dossie");}return r;};})();
 
 
 

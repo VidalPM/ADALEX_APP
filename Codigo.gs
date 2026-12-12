@@ -1027,7 +1027,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.74';
+const CODIGO_VERSAO = '10.76';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1460,7 +1460,155 @@ function avisoExcluir(cred, id) {
     return { ok: true };
   });
 }
-function apiFns_() { return { avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+/* ===================== v10.76 — DOSSIÊ DO MEMBRO NO DRIVE =====================
+   ADALEX_DIGITAL_DADOS / DOSSIES_MEMBROS / <Nome do membro - código> /
+       Foto do membro.jpg   (alta qualidade — o app busca daqui para cartas, documentos e carteiras)
+       Cartas / Documentos / Carteiras / Fichas / Fotos anteriores
+   Nada é apagado: foto trocada vai para "Fotos anteriores". Índice: adalex_dossies.json (só o servidor lê).
+   Os arquivos ficam PRIVADOS no Drive; o app lê pelo servidor com a senha de quem emite. */
+const ARQ_DOSSIES = 'adalex_dossies.json';
+const DZ_SUBS_ = { Cartas: 1, Documentos: 1, Carteiras: 1, Fichas: 1, 'Fotos anteriores': 1, Outros: 1 };
+function dzQuem_(st, cred) {
+  const obj = (cred && typeof cred === 'object') ? cred : { senha: cred };
+  const senha = obj.senha;
+  let u = null;
+  try { u = quemEdita_(st, obj); } catch (err) {}
+  if (u && (u.master || podePublicar_(st, u) || ['secretaria', 'diretoria', 'admin_geral'].indexOf(u.role) >= 0 || podeEditarSecao_(st, u, 'secretaria'))) return u;
+  if (senha && String(senha).indexOf('rq:') !== 0) {
+    try { const a = areaDe_(st, senha); if (a && ((a.paginas || []).indexOf('secretaria') >= 0 || a.role === 'secretaria' || a.role === 'diretoria')) return { name: a.nome, role: a.role }; } catch (err) {}
+    try { const m = autorizado_(st, senha); if (m) return m; } catch (err) {}
+  }
+  return null;
+}
+function dzLer_() { try { const o = lerJson_(ARQ_DOSSIES); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (err) { return {}; } }
+function dzGravar_(o) { gravarTxt_(ARQ_DOSSIES, JSON.stringify(o)); }
+function dzRaiz_() { return pastaUnica_(pasta_(), 'DOSSIES_MEMBROS'); }
+function dzLimpa_(s) { return String(s || '').replace(/[\\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90); }
+function dzNomePasta_(st, uid, m) {
+  const u = ((st.users) || []).filter(function (x) { return x && x.id === uid; })[0] || {};
+  const nome = dzLimpa_(u.name || (m && m.nome) || 'Membro'), cod = dzLimpa_(u.memberCode || (m && m.cod) || '');
+  return nome + ' - ' + (cod ? 'cód. ' + cod : uid);
+}
+function dzPasta_(st, idx, uid, m) {
+  uid = String(uid || '').replace(/[^\w-]/g, '').slice(0, 40);
+  if (!uid) throw new Error('Membro inválido.');
+  const e = idx[uid] = idx[uid] || {};
+  const nome = dzNomePasta_(st, uid, m);
+  let f = null;
+  if (e.pasta) { try { f = DriveApp.getFolderById(e.pasta); if (f.isTrashed()) f = null; } catch (err) { f = null; } }
+  if (!f) { f = dzRaiz_().createFolder(nome); e.pasta = f.getId(); }
+  else if (f.getName() !== nome) { try { f.setName(nome); } catch (err) {} }
+  e.nome = nome;
+  return f;
+}
+function dzSub_(pai, nome) {
+  nome = DZ_SUBS_[nome] ? nome : 'Outros';
+  const it = pai.getFoldersByName(nome);
+  while (it.hasNext()) { const s = it.next(); if (!s.isTrashed()) return s; }
+  return pai.createFolder(nome);
+}
+function dzAgora_() { return Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd HH.mm'); }
+function dzMime_(b64) { return /^\/9j\//.test(b64) ? 'image/jpeg' : (/^iVBOR/.test(b64) ? 'image/png' : 'image/jpeg'); }
+function dzBase64_(b64) { b64 = String(b64 || ''); const i = b64.indexOf('base64,'); return i >= 0 ? b64.slice(i + 7) : b64; }
+
+/* foto em alta qualidade: a anterior vai para "Fotos anteriores" (nunca é apagada) */
+function dossieFotoSalvar(cred, uid, b64, fp, m, hd) {
+  const st = estadoAtual_();
+  if (!dzQuem_(st, cred)) return { ok: false, msg: 'Sem permissão para salvar no dossiê do membro (use a senha da Secretaria ou a senha master).' };
+  b64 = dzBase64_(b64);
+  if (!b64 || b64.length > 14000000) return { ok: false, msg: 'Foto inválida ou grande demais.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const idx = dzLer_(), f = dzPasta_(st, uid, m), e = idx[String(uid)];
+    const mime = dzMime_(b64), ext = mime === 'image/png' ? '.png' : '.jpg';
+    if (e.foto) {
+      try {
+        const old = DriveApp.getFileById(e.foto);
+        if (!old.isTrashed()) { old.setName('Foto até ' + dzAgora_() + ext); old.moveTo(dzSub_(f, 'Fotos anteriores')); }
+      } catch (err) {}
+    }
+    const nf = f.createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, 'Foto do membro' + ext));
+    e.foto = nf.getId(); e.fp = String(fp || ''); e.hd = hd !== false; e.fotoAt = new Date().toISOString();
+    dzGravar_(idx);
+    return { ok: true, id: nf.getId(), pasta: e.pasta };
+  } finally { lock.releaseLock(); }
+}
+/* fotos para o app montar cartas/documentos/carteiras (lote pequeno por chamada) */
+function dossieFotos(cred, uids) {
+  const st = estadoAtual_();
+  if (!dzQuem_(st, cred)) return { ok: false, msg: 'Sem permissão.' };
+  const idx = dzLer_(), out = {};
+  let total = 0;
+  (uids || []).slice(0, 12).forEach(function (uid) {
+    const e = idx[String(uid)];
+    if (!e || !e.foto) { out[uid] = null; return; }
+    if (total > 20000000) return;
+    try {
+      const f = DriveApp.getFileById(e.foto);
+      if (f.isTrashed()) { out[uid] = null; return; }
+      const b = f.getBlob(), s = Utilities.base64Encode(b.getBytes());
+      total += s.length;
+      out[uid] = { b64: s, mime: b.getContentType() || 'image/jpeg', fp: e.fp || '', hd: e.hd !== false, at: e.fotoAt || '' };
+    } catch (err) { out[uid] = null; }
+  });
+  return { ok: true, fotos: out };
+}
+/* guarda um documento emitido (PDF) — ou uma ficha em HTML, convertida para PDF */
+function dossieDocSalvar(cred, uid, pasta, nome, b64, m, html) {
+  const st = estadoAtual_();
+  if (!dzQuem_(st, cred)) return { ok: false, msg: 'Sem permissão para salvar no dossiê do membro.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  let f, idx;
+  try { idx = dzLer_(); f = dzPasta_(st, uid, m); dzGravar_(idx); } finally { lock.releaseLock(); }
+  nome = dzLimpa_(String(nome || 'Documento').replace(/\.pdf$/i, '')) || 'Documento';
+  nome = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd') + ' - ' + nome + '.pdf';
+  let blob;
+  if (html) blob = Utilities.newBlob(String(html), 'text/html', 'f.html').getAs('application/pdf').setName(nome);
+  else {
+    b64 = dzBase64_(b64);
+    if (!b64 || b64.length > 30000000) return { ok: false, msg: 'Arquivo inválido ou grande demais.' };
+    blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', nome);
+  }
+  const nf = dzSub_(f, pasta).createFile(blob);
+  return { ok: true, id: nf.getId(), name: nome };
+}
+function dzItem_(x, sub) { return { id: x.getId(), name: x.getName(), pasta: sub || '', data: x.getDateCreated().toISOString(), size: x.getSize(), mime: x.getMimeType() }; }
+function dossieListar(cred, uid, m) {
+  const st = estadoAtual_();
+  if (!dzQuem_(st, cred)) return { ok: false, msg: 'Sem permissão.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  let f, idx;
+  try { idx = dzLer_(); f = dzPasta_(st, uid, m); dzGravar_(idx); } finally { lock.releaseLock(); }
+  const e = idx[String(uid)] || {}, itens = [];
+  const a = f.getFiles(); while (a.hasNext()) { const x = a.next(); if (!x.isTrashed()) itens.push(dzItem_(x, '')); }
+  const s = f.getFolders(); while (s.hasNext()) { const p = s.next(); if (p.isTrashed()) continue; const b = p.getFiles(); while (b.hasNext()) { const x = b.next(); if (!x.isTrashed()) itens.push(dzItem_(x, p.getName())); } }
+  itens.sort(function (x, y) { return x.data < y.data ? 1 : -1; });
+  return { ok: true, nome: e.nome || f.getName(), url: f.getUrl(), foto: !!e.foto, hd: e.hd !== false, fotoAt: e.fotoAt || '', itens: itens };
+}
+function dzDentro_(file) {
+  const raiz = dzRaiz_().getId();
+  let ps = file.getParents(), n = 0;
+  while (ps.hasNext() && n < 6) { const p = ps.next(); if (p.getId() === raiz) return true; ps = p.getParents(); n++; }
+  return false;
+}
+function dossieBaixar(cred, fileId) {
+  const st = estadoAtual_();
+  if (!dzQuem_(st, cred)) return { ok: false, msg: 'Sem permissão.' };
+  const f = DriveApp.getFileById(String(fileId || ''));
+  if (f.isTrashed() || !dzDentro_(f)) return { ok: false, msg: 'Arquivo fora dos dossiês.' };
+  const b = f.getBlob();
+  return { ok: true, name: f.getName(), mime: b.getContentType(), b64: Utilities.base64Encode(b.getBytes()) };
+}
+/* resumo: quem já tem pasta e foto (para a ferramenta da Secretaria) */
+function dossieResumo(cred) {
+  const st = estadoAtual_();
+  if (!dzQuem_(st, cred)) return { ok: false, msg: 'Sem permissão.' };
+  const idx = dzLer_(), out = {};
+  Object.keys(idx).forEach(function (k) { const e = idx[k] || {}; out[k] = { pasta: !!e.pasta, foto: !!e.foto, hd: e.hd !== false, fp: e.fp || '' }; });
+  return { ok: true, dz: out };
+}
+
+function apiFns_() { return { dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
