@@ -16157,7 +16157,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.96";var APP_BUILD=1797107787599;
+var APP_VERSION="10.97";var APP_BUILD=1797108303006;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -19468,9 +19468,9 @@ function smFields(u,d){var F=[],P=priv(),f=fichas()[u.id]||{};
   return SM_ALLOW?F.filter(function(f){return SM_ALLOW[smGroup(f.k)];}):F;}
 function smSilent(u,d){ /* CPF que já bate com o cadastro: só guarda a cópia legível (contratos/documentos) */
   if(d.cpf&&cpfOk(d.cpf)&&u.cpf&&cpfMatches(u.cpf,d.cpf)&&cpfVaultGet(u)!==d.cpf){var P=priv();P.cpfVault=P.cpfVault||{};P.cpfVault[u.id]=fmtCpf(d.cpf);return true;}return false;}
-function smPlan(ds){return ds.map(function(d,i){var u=slMatch({name:d.name,cpf:d.cpf,cpfOk:!!(d.cpf&&cpfOk(d.cpf))});
+function smPlan(ds){return ds.map(function(d,i){var u=slMatch({name:d.name,cpf:d.cpf,cpfOk:!!(d.cpf&&cpfOk(d.cpf))}),how=u?(d.cpf&&cpfOk(d.cpf)&&u.cpf&&cpfMatches(u.cpf,d.cpf)?"cpf":"nome"):"";
   if(!u&&d.ficha&&d.ficha.matricula){u=state.users.filter(function(x){return String(x.memberCode||"")===d.ficha.matricula;})[0]||null;if(u&&nameTokens(u.name)[0]!==nameTokens(d.name)[0]) u=null;}
-  return {i:i,d:d,u:u,F:u?smFields(u,d):[]};});}
+  if(u&&!how) how="matricula";return {i:i,d:d,u:u,how:how,F:u?smFields(u,d):[]};});}
 function smApply(it,choice){var n=0;it.F.forEach(function(f,j){var c=choice[j];if(c==="pdf"&&f.apply){f.apply(f.nv);n++;}});return n;}
 function smNewUser(d,k){var u;
   if(d.ficha){var pl=[{i:k,d:d,u:null,isNew:true,changes:[],on:true}];applyImport(pl,{code:false,diz:false});u=pl[0]._uid&&findUser(pl[0]._uid);
@@ -19492,13 +19492,20 @@ function smFinish(plan,st){try{save();privTouch();render();}catch(e){}
     var all=dg.querySelector("[data-smn-all]");if(all) all.addEventListener("click",function(){dg.querySelectorAll("[data-smn]").forEach(function(c){c.checked=true;sel[c.getAttribute("data-smn")]=true;});});
     var b=dg.querySelector("[data-sm-new]");if(b) b.addEventListener("click",function(){var L=nf.filter(function(it,k){return sel[k];});if(!L.length){toast("Nenhum nome marcado.","error");return;}
       openConfirm("Cadastrar "+L.length+" novo(s) membro(s)?",function(){var n=0;L.forEach(function(it,k){if(smNewUser(it.d,k)) n++;});try{fixEnrollNums();}catch(e){}save();privTouch();render();dg._allowClose=true;dg.close();toast(n+" membro(s) cadastrado(s).","success");});});});}
+function smNameCmp(it){var same=plainName(it.d.name)===plainName(it.u.name);
+  var how=it.how==="cpf"?"achado pelo CPF":it.how==="matricula"?"achado pela matrícula":it.how==="manual"?"escolhido por você":"achado pelo nome";
+  return '<div style="border-radius:12px;padding:.5rem .65rem;background:'+(same?"#f0fdf4":"#fffbeb")+';border:2px solid '+(same?"#86efac":"#f59e0b")+';display:grid;gap:.2rem">'+
+    '<div style="font-size:.8rem;font-weight:800;color:'+(same?"#15803d":"#b45309")+'">'+(same?"✅ Mesmo nome":"⚠️ Nomes diferentes — confira se é a mesma pessoa")+' <span style="font-weight:500;color:#57534e">('+how+')</span></div>'+
+    '<div style="font-size:.88rem"><span class="help" style="margin:0;display:inline">📄 Na lista:</span> <b>'+esc(it.d.name)+'</b></div>'+
+    '<div style="font-size:.88rem"><span class="help" style="margin:0;display:inline">👤 No cadastro:</span> <b>'+esc(it.u.name)+'</b></div>'+
+    (same?'':'<div class="help" style="margin:0">Se não for a mesma pessoa, toque em <b>🔁 É outro membro</b> ou <b>⏭️ Pular</b>.</div>')+'</div>';}
 function smWalk(plan,st){
   var Q=plan.filter(function(it){return it.u&&it.F.length;}),k=0;
   function next(d){if(d){d._allowClose=true;d.close();}try{save();}catch(e){}if(k>=Q.length){smFinish(plan,st);return;}show(Q[k]);}
   function done(it,choice){var n=smApply(it,choice);if(n){st.mem++;st.campos+=n;}else st.same++;k++;}
   function show(it){var u=it.u,d=it.d,ch={};it.F.forEach(function(f,j){if(f.fill) ch[j]="pdf";});
     openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="display:flex;justify-content:space-between;gap:.5rem;padding-right:2.2rem"><div style="font-weight:900;font-size:1.05rem">📥 Atualizar cadastro</div><small class="help" style="margin:0">'+(k+1)+" de "+Q.length+'</small></div>'+
-      '<div style="display:flex;gap:.7rem;align-items:center">'+mphAvatar(u,54)+'<div style="min-width:0"><b style="font-size:1rem">'+esc(u.name)+'</b><div class="help" style="margin:0">'+esc([u.memberCode?"Cód. "+u.memberCode:"",roleObj(u.role).label].filter(Boolean).join(" • "))+'</div></div></div>'+
+      '<div style="display:flex;gap:.7rem;align-items:center">'+mphAvatar(u,54)+'<div style="min-width:0"><b style="font-size:1rem">'+esc(u.name)+'</b><div class="help" style="margin:0">'+esc([u.memberCode?"Cód. "+u.memberCode:"",roleObj(u.role).label].filter(Boolean).join(" • "))+'</div></div></div>'+smNameCmp(it)+
       '<div data-sm-rows style="display:grid;gap:.4rem;max-height:52vh;overflow:auto"></div>'+
       '<div style="display:flex;gap:.4rem;flex-wrap:wrap" data-sm-bulkrow></div>'+
       '<button class="btn-main" data-sm="ok">💾 Salvar e ir para o próximo</button>'+
@@ -19522,8 +19529,8 @@ function smWalk(plan,st){
         if(a==="ok"){done(it,ch);next(dg);}
         else if(a==="skip"){st.skip++;k++;next(dg);}
         else if(a==="stop"){st.skip+=Q.length-k;k=Q.length;next(dg);}
-        else if(a==="fillall"){openConfirm("Salvar este membro como está e, nos próximos "+(Q.length-k-1)+", preencher só os dados vazios, mantendo todos os dados atuais que forem diferentes?",function(){done(it,ch);for(;k<Q.length;k++){var c2={};Q[k].F.forEach(function(f,j){if(f.fill) c2[j]="pdf";});var n=smApply(Q[k],c2);if(n){st.mem++;st.campos+=n;}else st.same++;}next(dg);});}
-        else if(a==="other"){dg._allowClose=true;dg.close();memberPick("Quem é "+esc(d.name)+"?",function(nu){if(nu){it.u=nu;it.F=smFields(nu,d);if(smSilent(nu,d)) st.cofre++;if(!it.F.length){toast("Nada a mudar em "+nu.name+".","success");st.same++;k++;next(null);return;}}show(it);});}
+        else if(a==="fillall"){openConfirm("Salvar este membro como está e, nos próximos "+(Q.length-k-1)+", preencher só os dados vazios, mantendo todos os dados atuais que forem diferentes? (Quem tiver nome diferente do cadastro ainda aparece para você conferir.)",function(){done(it,ch);for(;k<Q.length;k++){if(plainName(Q[k].d.name)!==plainName(Q[k].u.name)) break;var c2={};Q[k].F.forEach(function(f,j){if(f.fill) c2[j]="pdf";});var n=smApply(Q[k],c2);if(n){st.mem++;st.campos+=n;}else st.same++;}next(dg);});}
+        else if(a==="other"){dg._allowClose=true;dg.close();memberPick("Quem é "+esc(d.name)+"?",function(nu){if(nu){it.u=nu;it.how="manual";it.F=smFields(nu,d);if(smSilent(nu,d)) st.cofre++;if(!it.F.length){toast("Nada a mudar em "+nu.name+".","success");st.same++;k++;next(null);return;}}show(it);});}
       });});}
   next(null);}
 function smStart(ds,kind){
