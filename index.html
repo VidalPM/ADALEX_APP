@@ -9039,6 +9039,7 @@ A.letters=function(pre){
   if(!canSecretaria()){toast("Sem permissão.","error");return;}
   if(!ltTpl()){openConfirm("Nenhum papel timbrado (modelo com fundo) foi encontrado. Cadastre o papel timbrado em Gestor → Modelos de documentos. Abrir agora?",function(){openInline("doctpl");});return;}
   var c=ltCfg(),st={kind:"recomendacao",uid:pre&&pre.getAttribute&&pre.getAttribute("data-id")||""};
+  if(pre&&pre._lt){st.kind=pre.kind==="mudanca"?"mudanca":"recomendacao";st.uid=pre.uid||"";st.upd=pre.rec||null;}
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✉️ Carta de recomendação / mudança</div><div class="pq-tabs"><button type="button" data-lk="recomendacao">📨 Recomendação</button><button type="button" data-lk="mudanca">🚚 Mudança</button></div><div data-lt-body style="display:grid;gap:.55rem"></div></div>',function(d){
     d._guard=EDIT_GUARD_MSG;d.classList.add("dz-dialog");var body=d.querySelector("[data-lt-body]");
     function draw(){d.querySelectorAll("[data-lk]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-lk")===st.kind);});var u=findUser(st.uid);
@@ -9071,6 +9072,7 @@ A.letters=function(pre){
       var ob=g("#lt_ob"),cp=g("#lt_cp");ob=[ob,cp].filter(Boolean).map(function(s){return ptFormal(s,ltNameWords(findUser(st.uid)));}).join(" ");
       return {kind:st.kind,body:g("#lt_bd")||LT_BODY_DEF,u:u,photo:ltPhotoOf(u),treat:g("#lt_tr").toUpperCase(),code:g("#lt_cd"),origem:g("#lt_or"),validade:ltValText(d),apresentacao:ltApText(d),destino:g("#lt_de"),prezado:g("#lt_pz").toUpperCase(),bullets:B,obs:ob,date:g("#lt_dt")||todayISO(),city:g("#lt_ci"),contact:g("#lt_co"),dir:sigFrom("dir"),sec:sigFrom("sec"),num:withNum?ltNextNum(st.kind,g("#lt_dt")||todayISO()):"PRÉVIA"};}
     draw();
+    if(st.upd){body.insertAdjacentHTML("beforebegin",'<div class="card" data-lt-updbar style="padding:.55rem .7rem;border:2px solid #f59e0b;background:#fffbeb;font-size:.86rem">✏️ <b>Atualizando a carta nº '+esc(st.upd.num||"")+'</b> ('+fmtISO(st.upd.date)+'). Tudo pode ser editado, mas ao gerar sai uma <b>NOVA carta</b>, com novo número e data de emissão de hoje. A carta original não muda.</div>');ltApplySnap(d,st.upd,c);}
     d.addEventListener("change",function(e){if(e.target.closest("[data-lt-dsel]")){ltDestApply(d,st.kind,c,true);return;}if(e.target.closest("[data-lt-ap]")){var vt=d.querySelector("#lt_vt");if(e.target.value==="esp"){vt.value="data";ltValSync(d);var vd=d.querySelector("#lt_vd");if(vd) try{vd.focus();}catch(_){}}else{if(ltSpecVal(vt.value)) vt.value="15";ltValSync(d);}return;}if(e.target.closest("[data-lt-vt]")||e.target.id==="lt_dt"){ltValSync(d);if(e.target.matches&&e.target.matches("[data-lt-vt]")&&ltSpecVal(e.target.value)){var ap2=d.querySelector("#lt_ap");if(ap2&&ap2.value!=="esp") ap2.value="esp";}if(e.target.value==="data"){var v2=d.querySelector("#lt_vd");if(v2) try{v2.focus();}catch(_){}}}});
     d.addEventListener("change",function(e){var s=e.target.closest("[data-lt-sig]");if(!s) return;var k=s.getAttribute("data-lt-sig");var D=s.value&&s.value!=="__manual"?sgData(s.value):{name:"",func:"",phone:""};
       d.querySelector("#lt_"+k+"n").value=D.name;d.querySelector("#lt_"+k+"f").value=D.func;d.querySelector("#lt_"+k+"p").value=D.phone;if(s.value&&s.value!=="__manual"){c["sig_"+k]=s.value;privTouch();}if(s.value==="__manual") d.querySelector("#lt_"+k+"n").focus();});
@@ -9088,14 +9090,51 @@ A.letters=function(pre){
         ltRender(D).then(function(cv){var jpg=cv.toDataURL("image/jpeg",0.95),pv=d.querySelector("[data-lt-prev]");
           if(a==="pdf"){ltDestSaveTyped(d);ltValRemember(d,c);if(D0.contact&&D0.contact!==ltContactDef()) c.contact=D0.contact;var blob=jpegPdfBlob(jpg,cv.width,cv.height),url=URL.createObjectURL(blob),fname=(st.kind==="mudanca"?"Carta de mudança":"Carta de recomendação")+" - "+D.u.name.replace(/[\\/:*?"<>|]+/g,"")+".pdf";
             var aEl=document.createElement("a");aEl.href=url;aEl.download=fname;document.body.appendChild(aEl);aEl.click();setTimeout(function(){aEl.remove();},1500);
-            var P=priv();if(D.body&&D.body!==LT_BODY_DEF) c.bodyText=D.body;else delete c.bodyText;P.letters=P.letters||[];P.letters.push({id:"lt"+Date.now(),num:D.num,kind:st.kind,uid:D.u.id,name:D.u.name,destino:D.destino,date:D.date,dir:D.dir.name,sec:D.sec.name,by:(findUser(session.userId)||{}).name||session.role,at:new Date().toISOString()});privTouch();try{dzArchive(D.u,"Cartas",fname.replace(/\.pdf$/i,"")+" - nº "+D.num,blob);}catch(_){}
+            var P=priv();if(D.body&&D.body!==LT_BODY_DEF) c.bodyText=D.body;else delete c.bodyText;P.letters=P.letters||[];var ltRec={id:"lt"+Date.now(),num:D.num,kind:st.kind,uid:D.u.id,name:D.u.name,destino:D.destino,date:D.date,dir:D.dir.name,sec:D.sec.name,by:(findUser(session.userId)||{}).name||session.role,at:new Date().toISOString()};try{ltRec.form=ltSnap(d);ltRec.data=ltDataSave(D);}catch(_){}if(st.upd&&st.upd.id){ltRec.from=st.upd.id;ltRec.fromNum=st.upd.num||"";}P.letters.push(ltRec);privTouch();try{dzArchive(D.u,"Cartas",fname.replace(/\.pdf$/i,"")+" - nº "+D.num+(ltRec.fromNum?" (atualiza a nº "+ltRec.fromNum+")":""),blob);}catch(_){}
             if(pv) pv.innerHTML='<img src="'+jpg+'" alt="Carta" style="width:100%;border:1px solid #e7e5e4;border-radius:8px"><a class="btn-soft btn-sm" style="margin-top:.4rem;display:inline-flex" href="'+url+'" download="'+esc(fname)+'">⬇️ Baixar de novo</a>';toast("Carta nº "+D.num+" gerada.","success");}
           else if(pv) pv.innerHTML='<img src="'+jpg+'" alt="Prévia" style="width:100%;border:1px solid #e7e5e4;border-radius:8px">';
         });}
     });
   });
 };
-function ltLog(){var L=(priv().letters||[]).slice().reverse();openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📜 Cartas emitidas ('+L.length+")</div>"+(L.length?'<div class="dc" style="overflow:auto"><table class="pq-tb"><tr><th>Nº</th><th>Data</th><th>Tipo</th><th>Membro</th><th>Destino</th><th>Por</th></tr>'+L.map(function(x){return "<tr><td>"+esc(x.num)+"</td><td>"+fmtISO(x.date)+"</td><td>"+(x.kind==="mudanca"?"Mudança":"Recomendação")+"</td><td>"+esc(x.name)+"</td><td>"+esc(x.destino||"")+"</td><td>"+esc(x.by||"")+"</td></tr>";}).join("")+"</table></div>":'<p class="help">Nenhuma carta emitida ainda.</p>')+"</div>",function(d){d.classList.add("dz-dialog");});}
+/* v10.77: histórico de cartas — ver, atualizar (sempre como NOVA carta) e dossiê */
+function ltSnap(d){var o={};d.querySelectorAll("[data-lt-body] input[id],[data-lt-body] select[id],[data-lt-body] textarea[id]").forEach(function(e){o[e.id]=e.type==="checkbox"?!!e.checked:e.value;});o.__md=ltDiasVals(d);return o;}
+function ltDataSave(D){var o={};Object.keys(D||{}).forEach(function(k){if(k==="u"||k==="photo"||k==="_dz") return;o[k]=D[k];});return JSON.parse(JSON.stringify(o));}
+function ltApplySnap(d,r,c){var f=r.form;
+  function set(id,v){var e=d.querySelector("#"+id);if(!e||v==null) return;if(e.type==="checkbox") e.checked=!!v;else e.value=v;}
+  var s=d.querySelector("#lt_dsel");
+  if(f){
+    if(s&&f.lt_dsel!=null){s.value=f.lt_dsel;if(s.value!==f.lt_dsel) s.value="__type";ltDestApply(d,r.kind,c,false);}
+    var first=["lt_vt","lt_ap","lt_dir","lt_sec"];first.forEach(function(k){if(k in f) set(k,f[k]);});
+    Object.keys(f).forEach(function(k){if(k==="__md"||k==="lt_dsel"||k==="lt_dt"||first.indexOf(k)>=0) return;set(k,f[k]);});
+    if(s&&s.value==="__type"&&!f.lt_de&&r.destino) set("lt_de",r.destino);
+    var box=d.querySelector("[data-lt-mdl]");if(box&&f.__md&&f.__md.length) box.innerHTML=f.__md.map(ltDiaRow).join("");
+  }else{
+    if(s&&r.destino){var ch=churchList().filter(function(x){return plainName(x.name)===plainName(r.destino);})[0];
+      if(ch){s.value=ch.id;ltDestApply(d,r.kind,c,true);}
+      else if(r.kind==="mudanca"||plainName(r.destino)!==plainName(c.destRec||"POR ONDE PASSAR")){s.value="__type";ltDestApply(d,r.kind,c,false);set("lt_de",r.destino);}}
+    if(r.dir) set("lt_dirn",r.dir);if(r.sec) set("lt_secn",r.sec);
+  }
+  set("lt_dt",todayISO());try{ltValSync(d);}catch(_){}
+}
+function ltView(r){if(!r.data){toast("Esta carta foi emitida antes da versão 10.77: o app não guardou o conteúdo. Veja o PDF no dossiê do membro.","error");return;}
+  var u=findUser(r.uid)||{id:r.uid,name:r.name},D=Object.assign({},r.data,{u:u,photo:ltPhotoOf(u)}),w=null;try{w=window.open("","_blank");}catch(e){}toast("Abrindo a carta nº "+(r.num||"")+"…");
+  ltRender(D).then(function(cv){var url=URL.createObjectURL(jpegPdfBlob(cv.toDataURL("image/jpeg",0.95),cv.width,cv.height));if(w) w.location.href=url;else{var a=document.createElement("a");a.href=url;a.download="Carta nº "+(r.num||"")+".pdf";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1500);}});}
+function ltUpdate(r){var u=findUser(r.uid);if(!u){toast("Este membro não está mais no cadastro.","error");return;}
+  document.querySelectorAll("dialog[open]").forEach(function(x){x._allowClose=true;try{x.close();}catch(_){}});
+  setTimeout(function(){A.letters({_lt:1,kind:r.kind,uid:r.uid,rec:r});},180);}
+function ltLog(){var all=(priv().letters||[]).slice().reverse(),byId={};all.forEach(function(x){byId[x.id]=x;});
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📜 Cartas emitidas ('+all.length+')</div><input class="fld" data-ltl-q placeholder="Buscar por nome, número ou destino…"><div class="help" style="margin:0">✏️ <b>Atualizar carta</b> abre o editor com os dados da carta; ao gerar, sai uma carta nova e a original fica como está.</div><div data-ltl-list style="display:grid;gap:.4rem"></div></div>',function(d){d.classList.add("dz-dialog");
+    var list=d.querySelector("[data-ltl-list]");
+    function row(x){var upd=(x.fromNum||(x.from&&byId[x.from]&&byId[x.from].num))?'<div class="help" style="margin:0;color:#b45309">↻ Atualização da carta nº '+esc(x.fromNum||byId[x.from].num)+"</div>":"",kids=all.filter(function(y){return y.from===x.id;}).map(function(y){return y.num;});
+      return '<div class="card" style="display:grid;gap:.3rem;padding:.55rem .65rem"><div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:baseline"><b>Nº '+esc(x.num||"")+'</b><span class="help" style="margin:0">'+fmtISO(x.date)+" • "+(x.kind==="mudanca"?"🚚 Mudança":"📨 Recomendação")+'</span></div><div style="font-weight:800">'+esc(x.name||"")+'</div><div class="help" style="margin:0">'+esc([x.destino?"Destino: "+x.destino:"",x.by?"Emitida por "+x.by:""].filter(Boolean).join(" • "))+"</div>"+upd+(kids.length?'<div class="help" style="margin:0;color:#15803d">Atualizada depois em: nº '+esc(kids.join(", "))+"</div>":"")+
+        '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-ltl="view" data-i="'+esc(x.id)+'" style="width:auto"'+(x.data?"":" disabled title=\"Emitida antes da versão 10.77\"")+'>👁 Ver</button><button type="button" class="btn-main btn-sm" data-ltl="upd" data-i="'+esc(x.id)+'" style="width:auto">✏️ Atualizar carta</button>'+(typeof dzDialog==="function"&&findUser(x.uid)?'<button type="button" class="btn-soft btn-sm" data-ltl="dz" data-i="'+esc(x.id)+'" style="width:auto">📁 Dossiê</button>':"")+"</div></div>";}
+    function draw(){var q=plainName(d.querySelector("[data-ltl-q]").value),L=all.filter(function(x){return !q||plainName([x.name,x.num,x.destino].join(" ")).indexOf(q)>=0;});
+      list.innerHTML=L.length?L.map(row).join(""):'<p class="help">'+(all.length?"Nenhuma carta encontrada.":"Nenhuma carta emitida ainda.")+"</p>";}
+    draw();d.querySelector("[data-ltl-q]").addEventListener("input",draw);
+    list.addEventListener("click",function(e){var b=e.target.closest("[data-ltl]");if(!b||b.disabled) return;var r=byId[b.getAttribute("data-i")];if(!r) return;var a=b.getAttribute("data-ltl");
+      if(a==="view") ltView(r);if(a==="upd") ltUpdate(r);if(a==="dz"){var u=findUser(r.uid);d._allowClose=true;d.close();setTimeout(function(){dzDialog(u);},150);}});
+  });}
 /* ---------- ajuste no papel timbrado ---------- */
 function ltConfig(){
   var c=ltCfg(),T=(state.docTemplates||[]).filter(function(t){return t.bg;});
@@ -15859,7 +15898,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.76";var APP_BUILD=1797048000000;
+var APP_VERSION="10.77";var APP_BUILD=1797051600000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
