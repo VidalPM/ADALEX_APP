@@ -5859,7 +5859,9 @@ function loadJsQR(){
 }
 function decodeQrFromCanvas(cv){
   if("BarcodeDetector" in window){
-    try{var bd;try{bd=new BarcodeDetector({formats:["qr_code","code_128","code_39","ean_13","ean_8","itf","upc_a","codabar","data_matrix"]});}catch(x){bd=new BarcodeDetector({formats:["qr_code"]});}return bd.detect(cv).then(function(r){return r&&r[0]?r[0].rawValue:"";}).catch(function(){return decodeWithJsQR(cv);});}catch(e){}
+    try{var bd;try{bd=new BarcodeDetector({formats:["qr_code","code_128","code_39","ean_13","ean_8","itf","upc_a","codabar","data_matrix"]});}catch(x){bd=new BarcodeDetector({formats:["qr_code"]});}return bd.detect(cv).then(function(r){var q=(r||[]).filter(function(x){return x&&x.format==="qr_code"&&x.rawValue;})[0]||(r||[]).filter(function(x){return x&&x.rawValue;})[0];if(q) return q.rawValue;
+      /* v10.86: em alguns Android o leitor nativo existe mas não acha nada (módulo do Google não baixado); tenta também o jsQR */
+      return decodeWithJsQR(cv).catch(function(){return "";});}).catch(function(){return decodeWithJsQR(cv);});}catch(e){}
   }
   return decodeWithJsQR(cv);
 }
@@ -15979,7 +15981,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.85";var APP_BUILD=1797188700000;
+var APP_VERSION="10.86";var APP_BUILD=1797194400000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -17042,7 +17044,8 @@ function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
   openDialog('<div style="padding:1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📷 Entrar com o QR da carteira</div>'+
     '<div data-qlbox style="position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:1/1;max-width:340px;width:100%;margin:0 auto"><video data-qlv playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:18%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)"></div></div>'+
     '<p class="help" data-qlmsg style="margin:0">Aponte a câmera para o QR da sua carteira de membro.</p>'+
-    '<label class="btn-soft" style="cursor:pointer">📸 Tirar foto do QR<input type="file" accept="image/*" capture="environment" data-qlfile hidden></label></div>',function(d){
+    '<button type="button" class="btn-main" data-qlsnap>📸 Fotografar o QR (sem sair do app)</button>'+
+    '<label class="btn-soft" style="cursor:pointer">🖼️ Escolher foto da galeria<input type="file" accept="image/*" data-qlfile hidden></label></div>',function(d){
     var vid=d.querySelector("[data-qlv]"),msg=d.querySelector("[data-qlmsg]");
     var say=function(t,bad){msg.textContent=t;msg.style.color=bad?"#b91c1c":"";};
     var stop=function(){if(timer){clearInterval(timer);timer=null;}if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}};
@@ -17063,8 +17066,21 @@ function qrLoginOpen(){var stream=null,timer=null,busyQ=false,done=false;
     var nT=0,tick=function(){if(busyQ||!vid.videoWidth) return;busyQ=true;var cv=qrFrameCanvas(vid,nT++);
       decodeQrFromCanvas(cv).then(function(t){busyQ=false;handle(t);}).catch(function(){busyQ=false;});};
     if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){qrCamOpen().then(function(s){if(done||!d.open){s.getTracks().forEach(function(t){t.stop();});return;}stream=s;vid.srcObject=s;vid.play();timer=setInterval(tick,250);qrCamControls(d.querySelector("[data-qlbox]"),vid,function(){return stream;});})
-      .catch(function(){d.querySelector("[data-qlbox]").style.display="none";say("A câmera não abriu aqui. Use “Tirar foto do QR” (aproxime bem a carteira).",true);});}
-    else{d.querySelector("[data-qlbox]").style.display="none";say("Câmera ao vivo indisponível. Use “Tirar foto do QR”.",true);}
+      .catch(function(){d.querySelector("[data-qlbox]").style.display="none";snapBtn.style.display="none";say("A câmera não abriu aqui. Use “Escolher foto da galeria” (foto bem perto da carteira).",true);});}
+    else{d.querySelector("[data-qlbox]").style.display="none";snapBtn.style.display="none";say("Câmera ao vivo indisponível. Use “Escolher foto da galeria”.",true);}
+    /* v10.86: a foto é tirada aqui dentro, pela própria câmera ao vivo (foto em resolução máxima). Antes abria o app de câmera do celular,
+       e o Android fechava o ADALEX no meio: a pessoa voltava para a tela de entrada sem entrar. */
+    var snapBtn=d.querySelector("[data-qlsnap]");
+    snapBtn.addEventListener("click",function(){if(done) return;
+      if(!stream){say("A câmera ao vivo não abriu. Use “Escolher foto da galeria”.",true);return;}
+      var tr=qrCamTrack(stream);snapBtn.disabled=true;say("Fotografando… segure a carteira parada.");
+      var fromVideo=function(){if(!vid.videoWidth) return Promise.reject(new Error("sem imagem"));var cv=document.createElement("canvas");cv.width=vid.videoWidth;cv.height=vid.videoHeight;cv.getContext("2d").drawImage(vid,0,0);
+        return new Promise(function(res){cv.toBlob(function(b){res(b);},"image/jpeg",.95);});};
+      var shot;try{shot=(window.ImageCapture&&tr&&tr.readyState==="live")?new ImageCapture(tr).takePhoto().catch(fromVideo):fromVideo();}catch(x){shot=fromVideo();}
+      shot.then(function(blob){if(!blob) throw new Error("sem imagem");return new Promise(function(res,rej){var im=new Image();im.onload=function(){res(im);};im.onerror=rej;im.src=URL.createObjectURL(blob);});})
+        .then(function(im){say("Lendo a foto…");return decodeQrFromImage(im);})
+        .then(function(t){snapBtn.disabled=false;if(done) return;if(t) handle(t);else say("Não encontrei o QR. Aproxime a carteira até o QR ocupar o quadrado, espere focar e toque de novo.",true);})
+        .catch(function(err){snapBtn.disabled=false;say("Não foi possível fotografar: "+((err&&err.message)||err)+". Use “Escolher foto da galeria”.",true);});});
     d.querySelector("[data-qlfile]").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0];if(!f) return;var im=new Image();
       im.onload=function(){say("Lendo a foto…");decodeQrFromImage(im).then(function(t){if(t) handle(t);else say("Não encontrei o QR nesta foto. Tire mais perto, com a carteira reta e bem iluminada.",true);}).catch(function(err){say((err&&err.message)||"Erro ao ler.",true);});};
       im.src=URL.createObjectURL(f);e.target.value="";});
@@ -17090,7 +17106,7 @@ setTimeout(function(){var _ce=A.confirmEnterApp;A.confirmEnterApp=function(){var
   applyUpdateNow=function(){if(!busyNow()) return _apn.apply(this,arguments);if(waiting) return;waiting=true;
     (function again(){if(busyNow()){setTimeout(again,3000);return;}waiting=false;_apn();})();};})();
 (function(){var k="adalex_qr_foto";try{var t=Number(sessionStorage.getItem(k)||0);sessionStorage.removeItem(k);
-  if(t&&Date.now()-t<5*60*1000) setTimeout(function(){if(session&&session.identified) return;qrLoginOpen();setTimeout(function(){var m=document.querySelector("[data-qlmsg]");if(m){m.textContent="O celular fechou o app ao tirar a foto. Use a câmera ao vivo acima (aponte para o QR) — não precisa tirar foto.";m.style.color="#b45309";}},300);},1200);}catch(e){}
+  if(t&&Date.now()-t<5*60*1000) setTimeout(function(){if(session&&session.identified) return;qrLoginOpen();setTimeout(function(){var m=document.querySelector("[data-qlmsg]");if(m){m.textContent="O celular fechou o app ao tirar a foto. Use a câmera ao vivo acima (aponte para o QR) ou o botão “📸 Fotografar o QR”, que não sai do app.";m.style.color="#b45309";}},300);},1200);}catch(e){}
   document.addEventListener("click",function(e){var l=e.target.closest&&e.target.closest("label");if(l&&l.querySelector("[data-qlfile]")){window.__qrFoto=true;try{sessionStorage.setItem(k,String(Date.now()));}catch(x){}}},true);
   document.addEventListener("change",function(e){if(e.target&&e.target.matches&&e.target.matches("[data-qlfile]")){window.__qrFoto=false;try{sessionStorage.removeItem(k);}catch(x){}}},true);})();
 
