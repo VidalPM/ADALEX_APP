@@ -8758,12 +8758,29 @@ function ctSigForm(c,k,done){
 }
 /* ---------- contratos: busca de CNPJ, membros (representante/fiscal) e conferência gov.br do PDF ---------- */
 function ctPickBtn(k,label){return '<div style="grid-column:1/-1"><button type="button" class="btn-soft btn-sm" data-ct-pick="'+k+'" style="width:auto">'+label+"</button></div>";}
-function ctMemberCargo(u){var f={};try{f=(fichas()||{})[u.id]||{};}catch(e){}
-  if(f.cargoMinisterial) return String(f.cargoMinisterial).trim();
+function ctMemberCargo(u,forRep){var f={};try{f=(fichas()||{})[u.id]||{};}catch(e){}
+  var pn=plain(u.name),dr=(state.directorate||[]).filter(function(x){return x&&x.role&&plain(x.name||"")===pn;})[0],dir=dr?String(dr.role).trim():"";
   var m=(u.functions||[]).filter(function(x){return /^(pastor|evangelista|presb[ií]tero|di[aá]cono|diaconisa|cooperador|mission[aá]ri)/i.test(String(x));})[0];
-  return m?String(m).trim():"";}
+  var min=f.cargoMinisterial?String(f.cargoMinisterial).trim():(m?String(m).trim():"");
+  return forRep?(dir||min):(min||dir);}
+function cpfVaultGet(u){if(!u) return "";var V=(priv()||{}).cpfVault||{},x=onlyDig(V[u.id]);return cpfOk(x)&&(!u.cpf||cpfMatches(u.cpf,x))?x:"";}
+function cpfVaultPut(uid,cpf){var x=onlyDig(cpf),u=findUser(uid);if(!u||!cpfOk(x)||(u.cpf&&!cpfMatches(u.cpf,x))) return false;var P=priv();P.cpfVault=P.cpfVault||{};P.cpfVault[uid]=x;return true;}
+function cpfVaultImport(onDone){
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🪪 Trazer CPFs para os documentos</div><p class="help" style="margin:0">O CPF dos membros fica protegido no cadastro (nem o app consegue ler de volta). Cole aqui uma lista com os CPFs — de uma planilha, das fichas, em qualquer formato, com ou sem nomes. O app reconhece cada CPF pelo cadastro protegido e passa a puxá-lo sozinho em contratos e documentos. Fica só no arquivo privado da igreja.</p><textarea class="fld" data-cv-t rows="8" placeholder="Ex.:\nJoão da Silva;529.982.247-25\n11144477735"></textarea><label class="btn-soft" style="text-align:center;cursor:pointer">📄 Ou escolher um arquivo (.csv, .txt)<input type="file" accept=".csv,.txt,text/plain,text/csv" data-cv-f style="display:none"></label><div data-cv-r></div><button class="btn-main" data-cv-go>Reconhecer CPFs</button></div>',function(d){
+    d.classList.add("dz-dialog");var t=d.querySelector("[data-cv-t]"),r=d.querySelector("[data-cv-r]");
+    d.querySelector("[data-cv-f]").addEventListener("change",function(){var f=this.files&&this.files[0];if(!f) return;f.text().then(function(x){t.value=x;});});
+    d.querySelector("[data-cv-go]").addEventListener("click",function(){
+      var found=String(t.value||"").match(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/g)||[],ok=0,already=0,nf=[],inv=0,seen={};
+      found.forEach(function(c){var x=onlyDig(c);if(seen[x]) return;seen[x]=1;if(!cpfOk(x)){inv++;return;}
+        var u=state.users.filter(function(u){return u.cpf&&cpfMatches(u.cpf,x);})[0];if(!u){nf.push(fmtCpf(x));return;}
+        if(cpfVaultGet(u)===x){already++;return;}if(cpfVaultPut(u.id,x)) ok++;});
+      if(ok) privTouch();
+      r.innerHTML='<div class="ct-box '+(ok||already?"ok":"warn")+'" style="margin:0">'+(found.length?"✔ <b>"+ok+"</b> CPF(s) reconhecido(s) e guardado(s)"+(already?" • "+already+" já estavam":"")+(nf.length?"<br>"+nf.length+" sem membro com esse CPF no cadastro: "+esc(nf.slice(0,12).join(", "))+(nf.length>12?"…":""):"")+(inv?"<br>"+inv+" número(s) que não são CPF válido.":""):"Nenhum CPF encontrado no texto.")+"</div>";
+      if(ok&&onDone) onDone();});
+  });}
 function ctCpfOf(u){if(!u) return "";var dg=onlyDig(u.cpf);if(u.cpf&&!isHashed(u.cpf)&&cpfOk(dg)) return dg;
   var ok=function(v){var x=onlyDig(v);return cpfOk(x)&&(!u.cpf||cpfMatches(u.cpf,x));};
+  var vv=cpfVaultGet(u);if(vv) return vv;
   var D=ctDefaults(),mem=(D.cpfs||{})[u.id];if(mem&&ok(mem)) return onlyDig(mem);
   var f={};try{f=(fichas()||{})[u.id]||{};}catch(e){}if(f.cpf&&ok(f.cpf)) return onlyDig(f.cpf);
   var pn=plain(u.name),hit="";
@@ -8772,7 +8789,7 @@ function ctCpfOf(u){if(!u) return "";var dg=onlyDig(u.cpf);if(u.cpf&&!isHashed(u
   if(hit) return hit;
   (contracts()||[]).some(function(c){[[c.repId,c.repCpf],[c.fiscalId,c.fiscalCpf]].forEach(function(p){if(!hit&&p[0]===u.id&&ok(p[1])) hit=onlyDig(p[1]);});return !!hit;});
   return hit;}
-function ctRememberCpf(uid,cpf){if(!uid||!cpfOk(cpf)) return;var u=findUser(uid);if(u&&u.cpf&&!cpfMatches(u.cpf,cpf)) return;var D=ctDefaults();D.cpfs=D.cpfs||{};D.cpfs[uid]=onlyDig(cpf);}
+function ctRememberCpf(uid,cpf){if(!uid||!cpfOk(cpf)) return;var u=findUser(uid);if(u&&u.cpf&&!cpfMatches(u.cpf,cpf)) return;var D=ctDefaults();D.cpfs=D.cpfs||{};D.cpfs[uid]=onlyDig(cpf);cpfVaultPut(uid,cpf);}
 function ctTitle(s){s=String(s||"").trim();if(!s) return "";return personName(s.toLowerCase()).replace(/\b(?=[ivxlc]+\b)(X{0,3})(IX|IV|V?I{0,3})\b/gi,function(m){return m?m.toUpperCase():m;});}
 function ctFmtPhone(v){var d=onlyDig(v);if(d.length===11) return "("+d.slice(0,2)+") "+d.slice(2,3)+" "+d.slice(3,7)+"-"+d.slice(7);if(d.length===10) return "("+d.slice(0,2)+") "+d.slice(2,6)+"-"+d.slice(6);return String(v||"").trim();}
 function ctAddr(tp,lg,nu,co,ba,ci,uf,cep){tp=String(tp||"").trim();lg=String(lg||"").trim();if(tp&&lg.toUpperCase().indexOf(tp.toUpperCase())!==0) lg=tp+" "+lg;
@@ -8809,16 +8826,17 @@ function ctFormExtras(d,pick){
   var $=function(s){return d.querySelector(s);},F={rep:{n:"#ct_rn",c:"#ct_rc"},fis:{n:"#ct_fi",c:"#ct_fc"}};
   function hint(k,html,kind){var h=d.querySelector('[data-ct-hint="'+k+'"]');if(!h) return;h.style.display=html?"":"none";h.innerHTML=html?'<div class="ct-box '+(kind||"")+'" style="margin:0">'+html+"</div>":"";}
   function cpfCheck(k){var u=pick[k]&&findUser(pick[k]);if(!u){hint(k,"");return;}var dg=onlyDig($(F[k].c).value),nm="<b>"+esc(personName(u.name))+"</b>";
-    if(!dg){hint(k,"👤 "+nm+" (lista de membros). O CPF fica protegido no cadastro: digite-o aqui uma vez — o app confere com o cadastro e lembra nos próximos contratos.","warn");return;}
+    if(!dg){hint(k,"👤 "+nm+" (lista de membros). Nome e cargo puxados. O CPF desta pessoa foi gravado de forma protegida e ainda não há cópia legível: digite-o aqui uma vez (o app confere com o cadastro e passa a puxar sozinho) ou traga os CPFs de uma lista. <button type=\"button\" class=\"btn-soft btn-sm\" data-ct-cv=\""+k+"\" style=\"width:auto;margin-top:.3rem\">🪪 Trazer CPFs de uma lista</button>","warn");return;}
     if(dg.length<11){hint(k,"👤 "+nm+" — digite os 11 números do CPF.","warn");return;}
     if(!cpfOk(dg)){hint(k,"✖ CPF inválido (confira os números).","bad");return;}
     if(u.cpf&&!cpfMatches(u.cpf,dg)){hint(k,"✖ Este CPF não confere com o cadastro de "+nm+".","bad");return;}
     hint(k,"✔ "+nm+" — dados puxados da lista de membros"+(u.cpf?"; CPF confere com o cadastro.":"."),"ok");}
   d.querySelectorAll("[data-ct-pick]").forEach(function(b){b.addEventListener("click",function(){var k=b.getAttribute("data-ct-pick");
-    memberPick(k==="rep"?"👥 Representante legal da igreja":"👥 Responsável por acompanhar (fiscal)",function(id){var u=findUser(id);if(!u) return;pick[k]=id;var nm=personName(u.name),cg=ctMemberCargo(u);
-      if(k==="rep"){$("#ct_rn").value=nm;if(cg&&!$("#ct_rr").value.trim()) $("#ct_rr").value=cg;}else $("#ct_fi").value=(cg?cg+" ":"")+nm;
+    memberPick(k==="rep"?"👥 Representante legal da igreja":"👥 Responsável por acompanhar (fiscal)",function(id){var u=findUser(id);if(!u) return;pick[k]=id;var nm=personName(u.name),cg=ctMemberCargo(u,k==="rep");
+      if(k==="rep"){$("#ct_rn").value=nm;if(cg) $("#ct_rr").value=cg;}else $("#ct_fi").value=(cg?cg+" ":"")+nm;
       $(F[k].c).value=fmtCpf(ctCpfOf(u)||"");cpfCheck(k);if(!$(F[k].c).value){try{$(F[k].c).focus();}catch(e){}}
       d.dispatchEvent(new Event("input"));});});});
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-ct-cv]");if(!b) return;cpfVaultImport(function(){["rep","fis"].forEach(function(k){var u=pick[k]&&findUser(pick[k]);if(u&&!onlyDig($(F[k].c).value)){var x=ctCpfOf(u);if(x){$(F[k].c).value=fmtCpf(x);cpfCheck(k);d.dispatchEvent(new Event("input"));}}});});});
   ["rep","fis"].forEach(function(k){$(F[k].n).addEventListener("input",function(){if(pick[k]){pick[k]="";hint(k,"");}});$(F[k].c).addEventListener("input",function(){cpfCheck(k);});cpfCheck(k);});
   var cn=$("#ct_mc"),box=$("[data-ct-cnpj]"),last="";
   function look(force){var dg=onlyDig(cn.value);if(dg.length!==14) return;
@@ -13411,7 +13429,7 @@ function tabUsers(){
         :'<button type="button" class="btn-soft btn-sm" data-act="toggleFuncPicker">+ Adicionar função</button>')+
     '</div>'+
     '<div class="safe-grid-sm">'+
-      field("CPF (somente números)","us_cpf",isHashed(v.cpf)?"":(v.cpf||""),isHashed(v.cpf)?"CPF já cadastrado (protegido). Deixe em branco para manter ou digite um novo.":"O membro entra no app digitando este CPF.","tel")+
+      field("CPF (somente números)","us_cpf",isHashed(v.cpf)?(f&&cpfVaultGet(f)||""):(v.cpf||""),isHashed(v.cpf)?"CPF já cadastrado (protegido). Deixe em branco para manter ou digite um novo.":"O membro entra no app digitando este CPF.","tel")+
       field("Código de membro (matrícula do Sigloc)","us_code",v.memberCode,"É o mesmo número do Sigloc e é usado para entrar no app.","tel")+
       field("Senha pessoal de acesso","us_pass",isHashed(v.accessPassword)?"":v.accessPassword,isHashed(v.accessPassword)?"Senha já cadastrada (protegida). Deixe em branco para manter ou digite uma nova.":"Obrigatória para entrar como Secretaria, Tesouraria, EBD, Liderança/Diretoria ou Administrador. Cada pessoa deve ter uma senha diferente.")+
     '</div>'+
@@ -14590,6 +14608,7 @@ A.saveUser=function(){
   var target=editing||Object.assign({id:"u"+Date.now()},{});
   var P0=priv();P0.memberBirth=P0.memberBirth||{};var prevB=P0.memberBirth[target.id]||"";
   if(bIso) P0.memberBirth[target.id]=bIso;else delete P0.memberBirth[target.id];
+  if(cpfD&&cpfOk(cpfD)){P0.cpfVault=P0.cpfVault||{};P0.cpfVault[target.id]=cpfD;}
   if(bIso){var ag=ageOf(bIso);if(ag!==""&&ag<12){data.accessPassword="";data.perms={};data.pages={};}}
   if(editing){Object.assign(editing,data);applyMemberFlags(editing);fixEnrollNums();}
   else{Object.assign(target,data);state.users.push(target);}
@@ -16137,7 +16156,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.90";var APP_BUILD=1797103216999;
+var APP_VERSION="10.91";var APP_BUILD=1797205000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
