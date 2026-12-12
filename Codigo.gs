@@ -1027,7 +1027,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.91';
+const CODIGO_VERSAO = '10.92';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1140,7 +1140,7 @@ function rqGravar_(T) {
   Object.keys(P).forEach(function (k) { if (k.indexOf('rqt_') === 0 && !T[k.slice(4)]) sp.deleteProperty(k); });
   if (P.rq_tokens !== undefined) sp.deleteProperty('rq_tokens');
 }
-/* v10.91: o QR geral (permanente) sozinho não dá acesso: quem escaneia abre um culto e recebe o QR daquele culto */
+/* v10.92: o QR geral (permanente) sozinho não dá acesso: quem escaneia abre um culto e recebe o QR daquele culto */
 function rqValido_(tok, pg) { const t = rqLer_()[tok]; return !!(t && !t.geral && Number(t.exp) > Date.now() && (t.pg || 'recepcao') === (pg || 'recepcao')); }
 function rqNome_(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 function rqPodeGerar_(st, cred) {
@@ -1195,12 +1195,12 @@ function recQrListar(senha, pagina) {
   const L = [];
   H.forEach(function (x) { if (x && x.token && !vistos[x.token] && (x.pg || 'recepcao') === pg) { vistos[x.token] = 1; L.push({ token: x.token, exp: x.exp, by: x.by || '', at: x.at || 0, cls: x.cls || '', cn: x.cn || '', valido: !!(T[x.token] && Number(T[x.token].exp) > agora) }); } });
   Object.keys(T).forEach(function (k) { if (!vistos[k] && (T[k].pg || 'recepcao') === pg) L.push({ token: k, exp: T[k].exp, by: T[k].by || '', at: T[k].at || 0, cls: T[k].cls || '', cn: T[k].cn || '', valido: Number(T[k].exp) > agora }); });
-  /* v10.91: QR geral e dados do culto */
+  /* v10.92: QR geral e dados do culto */
   L.forEach(function (it) { const t = T[it.token] || {}, h = H.filter(function (x) { return x && x.token === it.token; })[0] || {}; it.geral = !!(t.geral || h.geral); const cu = t.culto || h.culto; if (cu) it.culto = cu; });
   L.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
   return { ok: true, items: L };
 }
-/* ===================== v10.91 — QR GERAL DA RECEPÇÃO E CULTOS =====================
+/* ===================== v10.92 — QR GERAL DA RECEPÇÃO E CULTOS =====================
    Um QR permanente (impresso na recepção). Quem escaneia e pode gerar o QR da Recepção (mesmos níveis de acesso)
    abre um culto digitando data, horário e local. Não existe dois cultos com a mesma data, horário e local:
    se já foi aberto, a pessoa entra no mesmo culto e recebe o mesmo QR. Quem não pode gerar recebe aviso. */
