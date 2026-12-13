@@ -12954,6 +12954,22 @@ function accChooser(usr,O,onMember,title,sub){
     try{if(o&&o.acct&&isAdminUser(usr)&&session&&session.acct===o.acct.id){session.admAcct=usr.id;session.pinOk=true;try{if(!syncCred()) setSyncCred(pw);}catch(e){}saveSession();}}catch(e){}return r;};
   var _ips=isPinSession;isPinSession=function(){var r=_ips.apply(this,arguments);
     try{if(r&&session.authBy==="acct"&&session.admAcct&&session.admAcct===session.userId&&isAdminUser(findUser(session.userId))) return false;}catch(e){}return r;};
+  /* v10.109 — senha digitada UMA vez: com a sessão já aberta pela senha master (como Administrador ou numa conta),
+     trocar para outra conta de gestão/departamento não pede a senha de novo */
+  function admQuickPw(usr){try{if(!usr||!isAdminUser(usr)||!session||!session.identified||session.userId!==usr.id) return "";
+    if(!(isMasterSession()||session.admAcct===usr.id)) return "";var pw=syncCred();return pw&&passMatches(state.church.masterAdminPin,normalizePass(pw))?pw:"";}catch(e){return "";}}
+  window.admQuickPw=admQuickPw;
+  var _ach=accChooser;accChooser=function(usr,O,onMember,title,sub){var r=_ach.apply(this,arguments);
+    var qp=admQuickPw(usr);if(!qp) return r;
+    setTimeout(function(){var ds=document.querySelectorAll("dialog[open]"),d=ds[ds.length-1];if(!d||!d.querySelector("[data-acc]")) return;
+      d.addEventListener("click",function(e){var bt=e.target.closest("[data-acc]");if(!bt) return;var k=bt.getAttribute("data-acc");if(k==="member") return;var o=O[+k];
+        if(!o||!(o.k==="admin"||o.acct)||!accPwOk(o,usr,normalizePass(qp))) return;
+        e.stopPropagation();e.preventDefault();d._allowClose=true;try{d.close();}catch(x){}if(d.parentNode) d.parentNode.removeChild(d);accEnter(o,usr,normalizePass(qp));},true);
+      var hp=d.querySelector("p.help");if(hp) hp.innerHTML+='<br><b>Você já entrou com a senha master: escolha a conta e ela abre direto.</b>';},0);
+    return r;};
+  /* botão do topo: para o gestor, mostra "acessos" (e não só "membro") */
+  var _rnA=renderNav;renderNav=function(){_rnA.apply(this,arguments);try{var b=document.querySelector('[data-act="accSwitch"]');var u=session&&session.userId?findUser(session.userId):null;
+    if(b&&u&&isAdminUser(u)&&admQuickPw(u)) b.innerHTML="🔁<span>acessos</span>";}catch(e){}};
 })();
 /* ===== v10.31 — Janela do Dirigente vira página própria (aba 👔 Dirigente) ===== */
 setTimeout(function(){var _lk=A.lockApp;A.lockApp=function(){ui.dgOk=null;return _lk.apply(this,arguments);};},0);
@@ -16652,7 +16668,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.108";var APP_BUILD=1797192749219;
+var APP_VERSION="10.109";var APP_BUILD=1797200000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
