@@ -16681,7 +16681,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="11.2";var APP_BUILD=1797205000000;
+var APP_VERSION="12.0";var APP_BUILD=1797195167166;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18543,7 +18543,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="11.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="12.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -20118,7 +20118,7 @@ function waCred(cb){
   if(isPinSession()){var u=findUser(session.userId);if(!u){cb(null);return;}pinGate("💬 WhatsAdalex",function(p){cb(p?{uid:u.id,pin:p}:null);},true);return;}
   var pw=syncCred(),me=waMyUid();if(pw){cb({senha:pw,uid:me||undefined});return;}
   askPassword("💬 WhatsAdalex","Digite a sua senha pessoal (ou a senha master) para entrar no chat.",function(p,dd){dd._allowClose=true;dd.close();cb({senha:p,uid:me||undefined});});}
-function waGsErr(e){var m=String((e&&e.message)||e||"");return /permitida/i.test(m)?"O servidor ainda não tem o WhatsAdalex. O gestor precisa colar o Codigo.gs 11.0 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).":"Sem conexão com o servidor. Tente de novo.";}
+function waGsErr(e){var m=String((e&&e.message)||e||"");return /permitida/i.test(m)?"O servidor ainda não tem o WhatsAdalex. O gestor precisa colar o Codigo.gs 12.0 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).":"Sem conexão com o servidor. Tente de novo.";}
 function waEnsure(cb,fail){
   if(waLoad()) return cb();
   waCred(function(cred){if(!cred){if(fail) fail("Entre no app com o seu CPF para usar o WhatsAdalex.");return;}
@@ -20190,9 +20190,11 @@ function waDrawList(){
 }
 function waGroup(id){return WA.grupos.filter(function(g){return g.id===id;})[0]||null;}
 function waDeptMatch(re){return (state.departments||[]).filter(function(d){return d&&d.active!==false&&re.test(String(d.name||""));}).map(function(d){return d.id;});}
-function waSuggested(btn){busy(btn,true,"Criando…");var i=0;
+function waSuggested(btn){if(WA._sugBusy) return;WA._sugBusy=true;setTimeout(function(){WA._sugBusy=false;},30000);busy(btn,true,"Criando…");var i=0;
   (function next(){if(i>=WA_SUG.length){waLoadGroups(waDrawList);return;}var s=WA_SUG[i++];var v=s[2]?waDeptMatch(s[2]):["todos"];
     var g={nome:s[0],icone:s[1],vinculos:v,membros:[],admins:[],soAdmins:false};
+    var nk=function(x){return String(x||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");};
+    if(WA.grupos.some(function(x){return !x.dm&&nk(x.nome)===nk(g.nome);})){next();return;}
     waCall("chatGrupoSalvar",[JSON.stringify(g)],function(){next();},function(m){toast(m,"error");waLoadGroups(waDrawList);});})();}
 
 /* ---------- conversa ---------- */
@@ -20278,6 +20280,7 @@ function waEditGroup(g){
     '<button type="button" class="wa-btn" data-f-save>💾 '+(novo?"Criar grupo":"Salvar")+'</button>'+
     (!novo&&gest&&!G.arquivado?'<button type="button" class="wa-btn red" data-f-arq>🗄️ Arquivar grupo</button><small class="help">Arquivar não apaga nada: as mensagens ficam guardadas no Drive e o grupo pode ser reativado.</small>':"")+
     (!novo&&gest&&G.arquivado?'<button type="button" class="wa-btn sec" data-f-reat>♻️ Reativar grupo</button>':"")+
+    (!novo&&gest&&!G.dm?'<button type="button" class="wa-btn red" data-f-del style="background:#b91c1c;color:#fff;border:0">🗑️ Excluir grupo</button><small class="help">Excluir tira o grupo de todos. Uma cópia das mensagens fica guardada no Drive (pasta CHAT_GRUPOS_EXCLUIDOS).</small>':"")+
     '</div></div>';
   openDialog(h,function(d){
     var cnt=function(){var n=d.querySelectorAll("[data-mb]:checked").length;d.querySelector("[data-cnt]").textContent=n?"("+n+" marcado"+(n>1?"s":"")+")":"";};cnt();
@@ -20299,6 +20302,7 @@ function waEditGroup(g){
         waLoadGroups(function(){if(r.item&&r.item.id&&!r.item.arquivado&&waGroup(r.item.id)) waOpenGroup(r.item.id);else waDrawList();});},function(m){busy(b,false,lbl);toast(m,"error");});}
     var sv=d.querySelector("[data-f-save]");sv.onclick=function(){save(collect(),sv,sv.textContent);};
     var ar=d.querySelector("[data-f-arq]");if(ar) ar.onclick=function(){openConfirm("Arquivar o grupo “"+G.nome+"”? Ninguém poderá mandar mensagens, mas nada será apagado.",function(){busy(ar,true,"Arquivando…");waCall("chatGrupoArquivar",[G.id],function(r){if(!r.ok){busy(ar,false,"🗄️ Arquivar grupo");toast(r.msg||"Erro.","error");return;}toast("Grupo arquivado.","success");d.close();waLoadGroups(waDrawList);},function(m){busy(ar,false,"🗄️ Arquivar grupo");toast(m,"error");});});};
+    var dl=d.querySelector("[data-f-del]");if(dl) dl.onclick=function(){waExcluir(G,d);};
     var re=d.querySelector("[data-f-reat]");if(re) re.onclick=function(){var o=collect();o.arquivado=false;save(o,re,re.textContent);};
   });}
 
@@ -20692,6 +20696,16 @@ A.lgpdSave=function(){if(!pmGestor()) return;var i=document.getElementById("lgpd
   if(isMasterSession()&&typeof HAS_SERVER==="function"&&HAS_SERVER()&&typeof svPublish==="function") svPublish(function(){toast("🔏 Contato publicado para todos.","success");},function(m){toast("Salvo neste aparelho. Use “Publicar para todos” ("+(m||"sem conexão")+").","error");});else toast("🔏 Contato salvo.","success");};
 (function(){var _tc=tabChurch;tabChurch=function(){var h=_tc.apply(this,arguments);try{return nvCardHtml()+lgpdCardHtml()+h;}catch(e){return h;}};})();
 
+
+
+/* v12.0 — excluir grupo (gestor): confirmação dupla digitando o nome; as mensagens vão para o Drive */
+function waExcluir(G,ed){
+  openDialog('<div style="padding:1.2rem 1rem;display:grid;gap:.65rem"><div style="font-weight:900;font-size:1.08rem;padding-right:3rem">🗑️ Excluir o grupo “'+esc(G.nome)+'”?</div><p style="margin:0;line-height:1.5;font-size:.92rem">O grupo some do WhatsAdalex de <b>todos os participantes</b> e não poderá ser reativado pelo app. Uma cópia de todas as mensagens fica guardada no Drive, na pasta <b>CHAT_GRUPOS_EXCLUIDOS</b>.</p><p style="margin:0;font-size:.9rem">Se quiser só parar o grupo por um tempo, use <b>Arquivar</b>.</p><label class="wa-form" style="display:grid;gap:.3rem"><span style="font-weight:700;font-size:.9rem">Para confirmar, digite o nome do grupo:</span><input type="text" data-x-nm autocomplete="off" placeholder="'+esc(G.nome)+'"></label><button type="button" class="wa-btn" data-x-go disabled style="background:#b91c1c">🗑️ Excluir definitivamente</button><button type="button" class="wa-btn sec" data-close>Cancelar</button></div>',function(d){
+    var nm=d.querySelector("[data-x-nm]"),go=d.querySelector("[data-x-go]");var norm=function(x){return String(x||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");};
+    nm.oninput=function(){go.disabled=norm(nm.value)!==norm(G.nome);};
+    go.onclick=function(){busy(go,true,"Excluindo…");waCall("chatGrupoExcluir",[G.id],function(r){if(!r.ok){busy(go,false,"🗑️ Excluir definitivamente");toast(r.msg||"Não foi possível excluir.","error");return;}
+      delete WA.msgs[G.id];delete WA.resumo[G.id];toast("Grupo excluído. A cópia das mensagens ficou no Drive.","success");d._allowClose=true;d.close();try{ed._allowClose=true;ed.close();}catch(e){}waLoadGroups(waDrawList);},
+      function(m){busy(go,false,"🗑️ Excluir definitivamente");toast(m,"error");});};});}
 
 
 setupPwa();
