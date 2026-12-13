@@ -15,6 +15,12 @@ const PW='Teste#9876';let fails=0;const ok=(c,m)=>{if(c) console.log('  ok  '+m)
   await p.goto('file://'+path.join(dir,'index.html'));await p.waitForTimeout(2500);
   const E=(c)=>p.evaluate(c=>window.__E(c),c);
   const CLOSE='document.querySelectorAll("dialog").forEach(function(d){d._allowClose=true;try{d.close()}catch(e){}if(d.parentNode) d.parentNode.removeChild(d)});';
+  /* v13.0: o index.html não traz mais a lista de membros (vem do servidor depois do login). O teste usa cadastros fictícios. */
+  await E('if(!state.users.length){state.users=['+
+    '{id:"u1",name:"Gestor Teste",role:"admin_geral",cpf:cpfHash("11144477735"),memberCode:"1",accessPassword:"",functions:[]},'+
+    '{id:"u_t2",name:"Membro Teste Um",role:"membro",cpf:cpfHash("52998224725"),memberCode:"1002",accessPassword:"",functions:[]},'+
+    '{id:"u_t3",name:"Membro Teste Dois",role:"membro",cpf:"",memberCode:"1003",accessPassword:"",functions:[]},'+
+    '{id:"u_t4",name:"Diretor Teste",role:"diretoria",cpf:"",memberCode:"1004",accessPassword:"",functions:[]}];delete state._publico;}0');
   await E('state.church.masterAdminPin=passHash('+JSON.stringify(PW)+');HAS_SERVER=function(){return true};window.__sc="";setSyncCred=function(v){window.__sc=v};syncCred=function(){return window.__sc};0');
   const admin=await E('(state.users.filter(function(u){return isAdminUser(u)})[0]||{}).id');
   ok(!!admin,'existe usuário administrador ('+admin+')');

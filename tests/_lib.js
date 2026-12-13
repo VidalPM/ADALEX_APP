@@ -4,6 +4,11 @@ const fs=require('fs'),os=require('os'),path=require('path');
 const {chromium}=require('playwright');
 const SRC=process.env.ADX_SRC||path.join(__dirname,'..','index.html');
 const HOOK='var A=window.appActions;';
+const FIXTURE_USERS='if(!state.users.length){state.users=['+
+  '{id:"u1",name:"Gestor Teste",role:"admin_geral",cpf:cpfHash("11144477735"),memberCode:"1",accessPassword:"",functions:[]},'+
+  '{id:"u_t2",name:"Ana Teste da Silva",role:"membro",cpf:cpfHash("52998224725"),memberCode:"1002",accessPassword:"",functions:[]},'+
+  '{id:"u_t3",name:"Bruno Teste Souza",role:"membro",cpf:"",memberCode:"1003",accessPassword:"",functions:[]},'+
+  '{id:"u_t4",name:"Carla Teste Lima",role:"diretoria",cpf:"",memberCode:"1004",accessPassword:"",functions:[]}];delete state._publico;}0';
 const CLOSE='document.querySelectorAll("dialog").forEach(function(d){d._allowClose=true;try{d.close()}catch(e){}if(d.parentNode) d.parentNode.removeChild(d)});';
 async function openApp(opts){
   opts=opts||{};
@@ -24,6 +29,9 @@ async function openApp(opts){
   const loadMs=Date.now()-t0;
   await p.waitForTimeout(opts.settle||2000);
   const E=(c)=>p.evaluate(c=>window.__E(c),c);
+  /* v13.0: o index.html não traz mais a lista de membros (chega do servidor depois do login).
+     Os testes usam cadastros de mentira, colocados só nesta cópia temporária. */
+  if(!opts.semCadastros) await E(FIXTURE_USERS);
   let fails=0;const results=[];
   const ok=(c,m)=>{results.push([!!c,m]);if(c) console.log('  ok  '+m);else{fails++;console.log('  FALHA  '+m);}};
   return {b,p,E,ok,errs,loadMs,CLOSE,fails:()=>fails,dir};
@@ -34,4 +42,4 @@ function finish(T,label){
   console.log(f?('\n'+f+' FALHA(S) em '+label+' — NÃO fazer merge.'):('\n'+label+': tudo OK.'));
   return T.b.close().then(()=>process.exit(f?1:0));
 }
-module.exports={openApp,finish,CLOSE};
+module.exports={openApp,finish,CLOSE,FIXTURE_USERS};
