@@ -705,7 +705,7 @@ body.skin-p4 table.adx td.nm{background:var(--card)}
 body.skin-p4 footer.adx-foot{background:transparent;color:var(--mut);border-top:1px solid var(--line);text-align:center}
 body.skin-p4 footer.adx-foot > div{align-items:center}
 body.skin-p4 #footName{color:var(--ink) !important}
-body.skin-p4 #footNavHome,body.skin-p4 #footNavPrayer,body.skin-p4 #footNavShare,body.skin-p4 #footNavOffer,body.skin-p4 #footNavSub,body.skin-p4 #footNavSug{color:var(--gold) !important}
+body.skin-p4 #footNavHome,body.skin-p4 #footNavPrayer,body.skin-p4 #footNavShare,body.skin-p4 #footNavOffer,body.skin-p4 #footNavSub,body.skin-p4 #footNavSug,body.skin-p4 #footNavManual,body.skin-p4 #footNavTerms{color:var(--gold) !important}
 /* ---- cores escritas direto nos elementos: convertidas ao tema escuro ---- */
 body.skin-p4:not(.p4-light) #appRoot [style*="background:#fff;"],body.skin-p4:not(.p4-light) #appRoot [style*="background:#fff\""],body.skin-p4:not(.p4-light) dialog [style*="background:#fff;"],
 body.skin-p4:not(.p4-light) [style*="background:#fafaf9"],body.skin-p4:not(.p4-light) [style*="background:#f5f5f4"],body.skin-p4:not(.p4-light) [style*="background:#f8fafc"],
@@ -1108,6 +1108,8 @@ html.fs-1 .m-lb,html.fs-2 .m-lb{font-size:13px}
       <button type="button" data-act="appOffer" id="footNavOffer" style="background:none;border:0;color:#fcd34d;font:inherit;font-weight:700;padding:.2rem 0;cursor:pointer;text-decoration:underline">💝 Ofertar</button>
       <button type="button" data-act="appSubscribe" id="footNavSub" style="background:none;border:0;color:#fcd34d;font:inherit;font-weight:700;padding:.2rem 0;cursor:pointer;text-decoration:underline">⭐ Assinar</button>
       <button type="button" data-act="appSuggest" id="footNavSug" style="background:none;border:0;color:#fcd34d;font:inherit;font-weight:700;padding:.2rem 0;cursor:pointer;text-decoration:underline">💡 Sugestões</button>
+      <button type="button" data-act="appManual" id="footNavManual" style="background:none;border:0;color:#fcd34d;font:inherit;font-weight:700;padding:.2rem 0;cursor:pointer;text-decoration:underline">📖 Manual</button>
+      <button type="button" data-act="appTerms" id="footNavTerms" style="background:none;border:0;color:#fcd34d;font:inherit;font-weight:700;padding:.2rem 0;cursor:pointer;text-decoration:underline">🔏 Privacidade</button>
     </div>
     <div style="opacity:.75" id="footNote">v2.0 • Dados salvos localmente neste navegador</div>
   </div>
@@ -16679,7 +16681,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="11.1";var APP_BUILD=1797203000000;
+var APP_VERSION="11.2";var APP_BUILD=1797205000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -20498,6 +20500,198 @@ function waResumoFalha(g,blob,mime,msg){var url=URL.createObjectURL(blob),ext=/m
 /* o botão fica na janela de vídeo de cada grupo */
 (function(){var _v=waVideo;waVideo=function(g){_v.apply(this,arguments);try{var ds=document.querySelectorAll("dialog.adalex[open]"),d=ds[ds.length-1];var go=d&&d.querySelector("[data-wa-go]");if(!go) return;
   var b=document.createElement("button");b.type="button";b.className="wa-btn sec";b.textContent="🤖 Resumir a reunião com IA";go.parentNode.insertBefore(b,go.nextSibling);b.onclick=function(){d._allowClose=true;d.close();waResumoDlg(g);};}catch(e){}};})();
+/* ===================== v11.1 — MENU POR PERFIL + MANUAL DO APP + TERMO DE USO E PRIVACIDADE (LGPD) ===================== */
+/* Menu: cada perfil vê primeiro (e só) o que usa. NÃO muda permissões: o que sai do menu fica em "Mais → Outras páginas".
+   Dados novos (compatíveis): state.church.navProfiles {perfil:{hide:[páginas]}} (gestor), localStorage adalex_nav_me_<uid> {hide,show} (pessoa),
+   adalex_nav_use_<uid> {página:visitas}. Sem navProfiles salvo vale o padrão NV_DEF (Liderança: departamentos dos outros vão para "Mais"). */
+var NV_DEF={lideranca:{hide:["@deps"]}};
+var NV_ROLE_PAGE={secretaria:"secretaria",tesouraria:"tesouraria",ebd:"ebd",diretoria:"diretoria"};
+function nvUid(){try{return (session&&session.userId)||(session&&session.acct?"acct_"+session.acct:"")||"anon";}catch(e){return "anon";}}
+function nvLs(k,v){try{if(arguments.length>1){localStorage.setItem(k,JSON.stringify(v));return v;}return JSON.parse(localStorage.getItem(k)||"null");}catch(e){return null;}}
+function nvMe(){var o=nvLs("adalex_nav_me_"+nvUid())||{};return {hide:Array.isArray(o.hide)?o.hide:[],show:Array.isArray(o.show)?o.show:[]};}
+function nvUse(){return nvLs("adalex_nav_use_"+nvUid())||{};}
+function nvProfiles(){var c=state.church||{};return (c.navProfiles&&typeof c.navProfiles==="object")?c.navProfiles:NV_DEF;}
+function nvProfileHide(role){var p=nvProfiles()[role||((session&&session.role)||"visitante")];var H=(p&&Array.isArray(p.hide))?p.hide:[];
+  if(H.indexOf("@deps")>=0){H=H.filter(function(x){return x!=="@deps";});(state.departments||[]).forEach(function(d){H.push("dep:"+d.id);});}return H;}
+function nvMine(pg){pg=String(pg||"home");if(pg==="home"||pg==="admin-panel") return true;
+  try{if(session&&session.acct&&typeof acctAllowed==="function"){var A2=acctAllowed();if(A2&&A2.indexOf(pg)>=0) return true;}}catch(e){}
+  try{if(NV_ROLE_PAGE[session.role]===pg) return true;}catch(e){}
+  try{if(PM_PAGES[pg]&&typeof pmIn==="function"&&pmIn(pg)) return true;}catch(e){}
+  try{if(pg.indexOf("dep:")===0&&session&&session.userId&&typeof tmDeptMatch==="function"){var u=findUser(session.userId),d=(state.departments||[]).filter(function(x){return "dep:"+x.id===pg;})[0];if(u&&d&&tmDeptMatch(d,u)) return true;}}catch(e){}
+  return (+nvUse()[pg]||0)>=3;}
+function nvHidden(pg,raw){pg=String(pg||"home");if(pg==="home"||pg==="admin-panel"||(!raw&&pg===String(ui.page||"home"))) return false;
+  var me=nvMe();if(me.show.indexOf(pg)>=0) return false;if(me.hide.indexOf(pg)>=0) return true;
+  return nvProfileHide().indexOf(pg)>=0&&!nvMine(pg);}
+/* ordem: Início, depois as páginas da pessoa (cargo, departamento, listas, as que ela mais abre), depois as outras */
+function nvArrange(items){if(!items||items.length<2) return items;var home=[],mine=[],rest=[];
+  items.forEach(function(x){if(x.page==="home") home.push(x);else if(nvMine(x.page)) mine.push(x);else rest.push(x);});
+  var out=home.concat(mine,rest),vis=out.filter(function(x){return !nvHidden(x.page);});
+  if(vis.length<2) vis=out.slice(0,2);return vis;}
+function nvOff(items){return (items||[]).filter(function(x){return nvHidden(x.page);});}
+var _nvAll=mobileNavItems;
+mobileNavItems=function(){var it=_nvAll.apply(this,arguments);try{if(!session||!session.identified) return it;return nvArrange(it);}catch(e){return it;}};
+/* conta as visitas de cada página (só neste aparelho) */
+var _nvLast="";
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{var pg=String(ui.page||"home");if(pg!==_nvLast){_nvLast=pg;if(pg!=="home"&&session&&session.identified&&!session.sim&&!ui.welcomePreview){var U=nvUse();U[pg]=(+U[pg]||0)+1;nvLs("adalex_nav_use_"+nvUid(),U);}}}catch(e){}return r;};})();
+/* computador: mesma ordem e mesmos itens na barra de cima + botão ☰ Mais */
+(function(){var _rn=renderNav;renderNav=function(){var r=_rn.apply(this,arguments);try{var nl=document.getElementById("navLeft");if(!nl||!session||!session.identified) return r;
+  var bs=[].slice.call(nl.querySelectorAll('[data-act="go"][data-page]')),items=bs.map(function(b){return {page:b.getAttribute("data-page"),el:b};});
+  var keep=nvArrange(items);
+  items.forEach(function(x){if(keep.indexOf(x)<0&&x.el.parentNode) x.el.parentNode.removeChild(x.el);});
+  /* páginas na ordem do perfil; depois os botões que não são páginas (ex.: Instalar App) */
+  var other=[].slice.call(nl.children).filter(function(c){return keep.every(function(x){return x.el!==c;});});keep.forEach(function(x){nl.appendChild(x.el);});other.forEach(function(c){nl.appendChild(c);});
+  if(!nl.querySelector('[data-act="nvMenu"]')){var m=document.createElement("button");m.className="nav-btn";m.setAttribute("data-act","nvMenu");m.type="button";m.title="Mais: outras páginas, personalizar o menu, manual e privacidade";m.innerHTML='<span aria-hidden="true">☰</span><span>Mais</span>';nl.appendChild(m);}
+}catch(e){}return r;};})();
+function nvLabel(x){var t=document.createElement("div");t.innerHTML=String(x.label||x.page);return t.textContent||x.page;}
+function nvExtraRows(){var off=[];try{off=nvOff(nvArrangeAll());}catch(e){}
+  var h="";if(off.length){h+='<div style="font-size:.75rem;font-weight:800;letter-spacing:.05em;opacity:.6;margin:.5rem .2rem .1rem">OUTRAS PÁGINAS</div>';
+    h+=off.map(function(x){return '<button type="button" class="m-more-row" data-act="go" data-page="'+esc(x.page)+'"><span class="m-ic">'+(x.icon||"📄")+'</span><span>'+esc(nvLabel(x))+'</span><span style="margin-left:auto;opacity:.35">›</span></button>';}).join("");}
+  h+='<div style="font-size:.75rem;font-weight:800;letter-spacing:.05em;opacity:.6;margin:.5rem .2rem .1rem">AJUDA</div>';
+  if(session&&session.identified) h+='<button type="button" class="m-more-row" data-act="nvMine"><span class="m-ic">🧭</span><span>Personalizar o meu menu</span></button>';
+  h+='<button type="button" class="m-more-row" data-act="appManual"><span class="m-ic">📖</span><span>Manual do app</span></button>';
+  h+='<button type="button" class="m-more-row" data-act="appTerms"><span class="m-ic">🔏</span><span>Termo de uso e privacidade</span></button>';
+  return h;}
+/* lista completa (sem esconder nada), já na ordem do perfil */
+function nvArrangeAll(){var it=_nvAll();var home=[],mine=[],rest=[];it.forEach(function(x){if(x.page==="home") home.push(x);else if(nvMine(x.page)) mine.push(x);else rest.push(x);});return home.concat(mine,rest);}
+var _nvMore=A.mobileMore;
+A.mobileMore=function(){_nvMore.apply(this,arguments);try{var ds=document.querySelectorAll("dialog[open]"),d=ds[ds.length-1];if(!d) return;var rows=d.querySelectorAll(".m-more-row"),last=rows[rows.length-1];if(!last) return;
+  var w=document.createElement("div");w.style.cssText="display:grid;gap:.45rem";w.innerHTML=nvExtraRows();last.parentNode.insertBefore(w,last.nextSibling);}catch(e){}};
+A.nvMenu=function(){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.45rem"><div style="font-weight:800;font-size:1.05rem;margin:0 .2rem .3rem">Mais</div>'+nvExtraRows()+"</div>",function(d){
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-act]");if(b){d._allowClose=true;try{d.close();}catch(x){}}});});};
+/* a pessoa escolhe o que aparece no menu dela (só neste aparelho) */
+A.nvMine=function(){if(!session||!session.identified){toast("Entre no app para personalizar o menu.");return;}var all=nvArrangeAll();
+  var rows=all.map(function(x){var fixed=x.page==="home"||x.page==="admin-panel",on=fixed||!nvHidden(x.page,true);
+    return '<label style="display:flex;align-items:center;gap:.6rem;padding:.55rem .6rem;border:1px solid #e7e5e4;border-radius:12px;background:#fff"><input type="checkbox" data-nvp="'+esc(x.page)+'"'+(on?" checked":"")+(fixed?" disabled":"")+' style="width:20px;height:20px"><span class="m-ic" style="display:inline-flex">'+(x.icon||"📄")+'</span><span style="font-weight:700">'+esc(nvLabel(x))+'</span>'+(nvMine(x.page)&&!fixed?'<span class="pill b-emerald" style="margin-left:auto;font-size:.68rem">seu</span>':"")+"</label>";}).join("");
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.08rem">🧭 Personalizar o meu menu</div>'+
+    '<p class="help" style="margin:0">Marque o que você quer ver no menu. O que ficar desmarcado continua em <b>Mais → Outras páginas</b>. Vale só para você, neste aparelho. Não muda nenhuma permissão.</p>'+rows+
+    '<button type="button" class="btn-main" data-nvs="save">Salvar o meu menu</button><button type="button" class="btn-soft btn-sm" data-nvs="reset">Voltar ao padrão do meu perfil</button></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-nvs]");if(!b) return;var k="adalex_nav_me_"+nvUid();
+      if(b.getAttribute("data-nvs")==="reset"){try{localStorage.removeItem(k);}catch(x){}}
+      else{var me={hide:[],show:[]},ph=nvProfileHide();d.querySelectorAll("[data-nvp]").forEach(function(c){var p=c.getAttribute("data-nvp");if(c.disabled) return;var byProf=ph.indexOf(p)>=0&&!nvMine(p);if(!c.checked){if(!byProf) me.hide.push(p);}else if(byProf) me.show.push(p);});nvLs(k,me);}
+      d._allowClose=true;d.close();render();toast("🧭 Menu atualizado.","success");});});};
+/* gestor: o que cada perfil vê no menu */
+function nvCatalog(){var L=[["prayer","🙏 Oração"],["secretaria","📄 Secretaria"],["tesouraria","💰 Tesouraria"],["ebd","📖 EBD"],["diretoria","👥 Diretoria"],["recepcao","🤝 Recepção"],["apresentacao","🎤 Avisos e Visitantes"],["dirigente","👔 Janela do Dirigente"]];
+  try{(state.departments||[]).forEach(function(d){if(typeof deptHasPage!=="function"||deptHasPage(d)) L.push(["dep:"+d.id,"🏷️ "+deptShortName(d)]);});}catch(e){}return L;}
+function nvCardHtml(){return '<div class="card" data-nv-card style="display:grid;gap:.5rem"><div style="font-weight:800">🧭 Menu por perfil</div><p class="help" style="margin:0">Escolha o que cada perfil vê no menu (barra de baixo no celular). Isso <b>não muda permissões</b>: o que sair do menu continua em <b>Mais → Outras páginas</b>. A página do cargo, o departamento da pessoa e as páginas que ela mais usa sempre aparecem.</p><button type="button" class="btn-soft btn-sm" data-act="nvCfg" style="width:auto;justify-self:start">Configurar o menu por perfil</button></div>';}
+A.nvCfg=function(){if(!pmGestor()) return;var roles=allRoles().filter(function(r){return r.id!=="admin_geral";}),cur=(session&&session.role&&session.role!=="admin_geral")?session.role:"membro";
+  var P=JSON.parse(JSON.stringify(nvProfiles()));
+  function body(role){var H=nvProfileHide(role);(P[role]&&P[role].hide||[]).forEach(function(x){if(H.indexOf(x)<0) H.push(x);});
+    return nvCatalog().map(function(c){return '<label style="display:flex;align-items:center;gap:.55rem;padding:.45rem .55rem;border:1px solid #e7e5e4;border-radius:10px;background:#fff"><input type="checkbox" data-nvc="'+esc(c[0])+'"'+(H.indexOf(c[0])<0?" checked":"")+' style="width:19px;height:19px"><span style="font-weight:700">'+esc(c[1])+"</span></label>";}).join("");}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.08rem">🧭 Menu por perfil</div>'+
+    '<label class="lbl" for="nv_role" style="margin:0">Perfil</label><select class="fld" id="nv_role">'+roles.map(function(r){return '<option value="'+esc(r.id)+'"'+(r.id===cur?" selected":"")+">"+esc(r.label)+"</option>";}).join("")+"</select>"+
+    '<p class="help" style="margin:0">Marcado = aparece no menu desse perfil (se a pessoa tiver permissão). Início e Gestor sempre aparecem.</p><div data-nv-list style="display:grid;gap:.35rem">'+body(cur)+"</div>"+
+    '<button type="button" class="btn-main" data-nvg="save">Salvar e publicar</button><button type="button" class="btn-soft btn-sm" data-nvg="def">Usar o padrão sugerido</button></div>',function(d){
+    var sel=d.querySelector("#nv_role"),list=d.querySelector("[data-nv-list]"),role=cur;
+    function keep(){var h=[];list.querySelectorAll("[data-nvc]").forEach(function(c){if(!c.checked) h.push(c.getAttribute("data-nvc"));});
+      /* todos os departamentos fora → guarda "@deps" (vale também para departamentos criados depois) */
+      var D=nvCatalog().map(function(c){return c[0];}).filter(function(k){return k.indexOf("dep:")===0;});if(D.length&&D.every(function(k){return h.indexOf(k)>=0;})){h=h.filter(function(k){return k.indexOf("dep:")!==0;});h.push("@deps");}P[role]={hide:h};}
+    sel.addEventListener("change",function(){keep();role=sel.value;list.innerHTML=body(role);});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-nvg]");if(!b) return;
+      if(b.getAttribute("data-nvg")==="def"){P=JSON.parse(JSON.stringify(NV_DEF));list.innerHTML=body(role);toast("Padrão sugerido carregado. Toque em Salvar.");return;}
+      keep();Object.keys(P).forEach(function(k){if(!P[k]||!P[k].hide||!P[k].hide.length) P[k]={hide:[]};});
+      state.church.navProfiles=P;save();d._allowClose=true;d.close();render();
+      if(isMasterSession()&&typeof HAS_SERVER==="function"&&HAS_SERVER()&&typeof svPublish==="function") svPublish(function(){toast("🧭 Menu por perfil publicado para todos.","success");},function(m){toast("Salvo neste aparelho. Use “Publicar para todos” para enviar ("+(m||"sem conexão")+").","error");});
+      else toast("🧭 Salvo. Use “Publicar para todos” para valer em todos os celulares.","success");});});};
+
+/* ---------- 📖 MANUAL DO APP (curto, por perfil) ---------- */
+var MANUAL=[
+ {id:"todos",t:"🚀 Primeiros passos (todos)",r:[],b:[
+  "<b>Entrar:</b> use a <b>biometria</b> (digital) ou digite seu <b>CPF e senha</b>. Membros confirmam com a senha de 4 números.",
+  "<b>Instalar no celular:</b> toque em <b>Instalar App</b> (Android) ou, no iPhone, Safari → Compartilhar → <i>Adicionar à Tela de Início</i>.",
+  "<b>Menu:</b> a barra de baixo mostra primeiro o que você usa. O resto fica em <b>☰ Mais</b>. Em <b>Mais → Personalizar o meu menu</b> você escolhe o que aparece.",
+  "<b>Atualizar:</b> o app se atualiza sozinho. Se quiser forçar, toque em <b>🔄 Procurar atualização</b>.",
+  "<b>Sair:</b> toque em <b>⏻ Sair</b>. O app salva tudo antes de fechar. Sem uso por alguns minutos, ele trava e pede a senha de novo.",
+  "<b>Compartilhar:</b> em <b>📲 Compartilhar o app</b> você envia o link de instalação para outra pessoa."]},
+ {id:"membro",t:"🙋 Membro",r:["membro","visitante"],b:[
+  "<b>Início:</b> avisos da igreja, agenda dos cultos, Pix para dízimos e ofertas.",
+  "<b>Oração:</b> envie um pedido de oração para a igreja ou para um departamento.",
+  "<b>Bíblia:</b> o cartão <i>Quero ler a Bíblia agora</i> abre o aplicativo da Bíblia.",
+  "<b>WhatsAdalex:</b> chat dos grupos da igreja e reuniões por vídeo.",
+  "<b>EBD:</b> veja sua classe, as lições e, se for professor escalado, envie as perguntas da aula."]},
+ {id:"secretaria",t:"📄 Secretaria",r:["secretaria"],b:[
+  "<b>Membros:</b> cadastrar, editar, atualizar foto, importar do SIGLOC e organizar listas (nomes sempre em ordem alfabética).",
+  "<b>Documentos:</b> cartas, atas, carteirinhas e fichas saem dos modelos padrão (papel timbrado). Cada documento emitido vai para o dossiê do membro no Drive.",
+  "<b>Recepção:</b> cadastre visitantes; eles aparecem em <i>Avisos e Visitantes</i> para serem apresentados no culto.",
+  "<b>Legislação:</b> estatuto e regimento guardados no Drive da igreja."]},
+ {id:"tesouraria",t:"💰 Tesouraria",r:["tesouraria"],b:[
+  "<b>Lançamentos:</b> registre entradas (dízimos, ofertas) e saídas. Depois de cada lançamento o app oferece o comprovante, o recibo e o envio pelo WhatsApp.",
+  "<b>Envelopes:</b> leia o QR do envelope para abrir o lançamento já preenchido. Crie e imprima envelopes no <i>Editor de envelope</i> e controle a entrega.",
+  "<b>Campanhas e carnês:</b> crie campanhas, imprima carnês com QR e dê baixa nas parcelas lendo o QR.",
+  "<b>Livro-caixa:</b> os meses vão para a pasta LIVRO_CAIXA no Drive da igreja."]},
+ {id:"ebd",t:"📖 EBD",r:["ebd"],b:[
+  "<b>Matrículas:</b> fichas dos alunos, classes e carteirinhas.",
+  "<b>Chamada, ofertas e relatórios:</b> faça a chamada de cada classe, lance as ofertas (Pix e dinheiro) e emita o relatório do dia ou por classe.",
+  "<b>Lições do trimestre:</b> fotografe o índice da revista para preencher as lições automaticamente.",
+  "<b>Escala de professores:</b> monte a escala e envie aos professores o link das perguntas da aula."]},
+ {id:"lideranca",t:"🏷️ Líderes de departamento",r:["lideranca"],b:[
+  "<b>Sua página:</b> o seu departamento aparece logo no começo do menu. Os outros departamentos ficam em <b>Mais → Outras páginas</b>.",
+  "<b>Avisos do departamento:</b> use o cartão <i>Avisos</i> na página do departamento.",
+  "<b>Pedidos de oração</b> enviados para o departamento chegam na página dele."]},
+ {id:"diretoria",t:"👥 Diretoria e dirigentes",r:["diretoria"],b:[
+  "<b>Reuniões e atas:</b> convoque, registre a pauta e gere a ata no padrão da igreja.",
+  "<b>Contratos:</b> crie, use outro contrato como modelo e ative só depois de enviar o PDF assinado no gov.br.",
+  "<b>Janela do Dirigente:</b> roteiro do culto, avisos e visitantes do dia."]},
+ {id:"gestor",t:"🛡️ Gestor (administração)",r:["admin_geral"],b:[
+  "<b>Senha única:</b> a senha master abre qualquer conta de gestão e qualquer departamento.",
+  "<b>🔐 Acessos desta página:</b> em cada página, escolha quem vê, usa e edita cada botão.",
+  "<b>⚙️ Configurar esta página:</b> escolha as pessoas de Recepção, Avisos e Visitantes e Janela do Dirigente.",
+  "<b>🧭 Menu por perfil:</b> no painel do Gestor, aba da igreja, escolha o que cada perfil vê no menu.",
+  "<b>Publicar para todos:</b> depois de mudar configurações, publique para valer em todos os celulares.",
+  "<b>Simulador:</b> a barra amarela mostra o app como cada perfil vê.",
+  "<b>Codigo.gs:</b> quando o aviso de atualização pedir, cole o Codigo.gs novo no Apps Script e use <i>Implantar → Gerenciar implantações → Nova versão</i> (nunca <i>Nova implantação</i>)."]},
+ {id:"priv",t:"🔏 Seus dados e segurança",r:[],b:[
+  "Não compartilhe sua senha. Ative a biometria só no seu próprio celular.",
+  "Os dados ficam neste aparelho e no Google Drive da igreja. Veja o <b>Termo de uso e privacidade</b> para saber o que é guardado e como pedir correção ou exclusão.",
+  "Perdeu o celular? Avise a secretaria para trocar sua senha."]}
+];
+A.appManual=function(){var role=(session&&session.identified&&session.role)||"membro";
+  var secs=MANUAL.slice().sort(function(a,b){var x=a.r.indexOf(role)>=0?0:(a.id==="todos"?1:2),y=b.r.indexOf(role)>=0?0:(b.id==="todos"?1:2);return x-y;});
+  var h=secs.map(function(s,i){var open=i===0||s.r.indexOf(role)>=0;return '<details'+(open?" open":"")+' style="border:1px solid #e7e5e4;border-radius:12px;background:#fff;padding:.55rem .7rem"><summary style="font-weight:800;cursor:pointer">'+esc(s.t)+'</summary><ul style="margin:.45rem 0 .1rem;padding-left:1.1rem;display:grid;gap:.35rem;line-height:1.45;font-size:.9rem">'+s.b.map(function(x){return "<li>"+x+"</li>";}).join("")+"</ul></details>";}).join("");
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.12rem">📖 Manual do app</div><div class="help" style="margin:0">ADALEX DIGITAL - Igreja Conectada • versão '+esc(APP_VERSION)+'. O que é do seu perfil aparece primeiro.</div>'+h+
+    '<button type="button" class="btn-soft btn-sm" data-act="appTerms">🔏 Termo de uso e privacidade</button></div>',function(d){d.addEventListener("click",function(e){if(e.target.closest('[data-act="appTerms"]')){d._allowClose=true;d.close();}});});};
+
+/* ---------- 🔏 TERMO DE USO E POLÍTICA DE PRIVACIDADE (LGPD) com aceite ---------- */
+/* Versão do termo: mude TERMS_VER quando o texto mudar (todos aceitam de novo). Aceite guardado neste aparelho: localStorage adalex_terms_ok {pessoa:{v,at}}. */
+var TERMS_VER="2026-12-13";
+function termsVer(){var c=state.church||{};return String(c.termsVer||TERMS_VER);}
+function termsHtml(){var c=state.church||{},ig=esc(c.name||"Igreja"),ct=esc(c.lgpdContato||"a secretaria da igreja");
+  return '<div style="display:grid;gap:.5rem;line-height:1.5;font-size:.88rem;text-align:left">'+
+  '<p style="margin:0"><b>1. Quem cuida dos dados.</b> O <b>'+ig+'</b> é o responsável (controlador) pelos dados tratados no app <b>ADALEX DIGITAL - Igreja Conectada</b>. Contato para assuntos de privacidade: <b>'+ct+'</b>.</p>'+
+  '<p style="margin:0"><b>2. Quais dados.</b> Nome, foto, data de nascimento, contato (telefone/WhatsApp, e-mail, endereço), CPF, dados de membresia (batismo, cargos, departamentos, EBD), contribuições e ofertas, pedidos de oração, mensagens do chat e registros de visitantes.</p>'+
+  '<p style="margin:0"><b>3. Para quê.</b> Somente para a vida da igreja: cadastro e documentos de membros, comunicação e avisos, escala e EBD, controle financeiro e prestação de contas, recibos e cumprimento do estatuto e da lei. Os dados <b>não são vendidos</b> nem usados para propaganda.</p>'+
+  '<p style="margin:0"><b>4. Base legal (LGPD, Lei 13.709/2018).</b> Atividades legítimas da organização religiosa com seus membros (art. 11, II, "d"), cumprimento de obrigações legais e o seu consentimento, quando for o caso.</p>'+
+  '<p style="margin:0"><b>5. Onde ficam.</b> Neste aparelho e no Google Drive da igreja. Só pessoas autorizadas pela igreja (secretaria, tesouraria, diretoria e líderes, cada um na sua área) veem os dados necessários à sua função. O acesso é protegido por senha e pode usar biometria.</p>'+
+  '<p style="margin:0"><b>6. Por quanto tempo.</b> Enquanto durar o vínculo com a igreja e pelo prazo exigido por lei ou pelo estatuto (por exemplo, registros financeiros e atas).</p>'+
+  '<p style="margin:0"><b>7. Seus direitos.</b> Você pode pedir para ver, corrigir, atualizar ou excluir seus dados, saber com quem são compartilhados e retirar o consentimento, falando com '+ct+'.</p>'+
+  '<p style="margin:0"><b>8. Uso correto.</b> Ao usar o app você se compromete a não compartilhar sua senha, usar os dados de outras pessoas só para o serviço da igreja e não copiar ou divulgar dados fora do app.</p>'+
+  '<p style="margin:0"><b>9. Mudanças.</b> Se este termo mudar, o app pedirá o seu aceite de novo.</p>'+
+  '<p class="help" style="margin:0">Versão do termo: '+esc(termsVer())+'</p></div>';}
+function termsKey(){return nvUid();}
+function termsOk(){var o=nvLs("adalex_terms_ok")||{},r=o[termsKey()];return !!(r&&r.v===termsVer());}
+A.appTerms=function(){var acc=nvLs("adalex_terms_ok")||{},r=acc[termsKey()];
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem">🔏 Termo de uso e privacidade</div>'+termsHtml()+
+    (r&&r.v===termsVer()?'<div class="help" style="margin:0;color:#15803d;font-weight:700">✅ Você aceitou em '+esc(new Date(r.at).toLocaleString("pt-BR"))+'.</div>':"")+"</div>");};
+function termsAsk(){if(termsOk()||document.querySelector("[data-terms-gate]")) return;
+  var d=openDialog('<div data-terms-gate style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem">🔏 Termo de uso e privacidade</div><div class="help" style="margin:0">Leia e aceite para continuar usando o app.</div>'+termsHtml()+
+    '<button type="button" class="btn-main" data-tg="ok">✅ Li e aceito</button><button type="button" class="btn-soft btn-sm" data-tg="out">Não aceito (sair)</button></div>',function(d){
+    var x=d.querySelector(".dialog-close-btn");if(x) x.style.display="none";
+    d.addEventListener("cancel",function(e){if(!d._allowClose) e.preventDefault();});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-tg]");if(!b) return;d._allowClose=true;d.close();
+      if(b.getAttribute("data-tg")==="ok"){var o=nvLs("adalex_terms_ok")||{};o[termsKey()]={v:termsVer(),at:Date.now()};nvLs("adalex_terms_ok",o);toast("✅ Obrigado! Veja o 📖 Manual em ☰ Mais quando precisar.","success");}
+      else{try{A.lockApp();}catch(x){}}});});
+  /* clicar fora não fecha */
+  try{d.addEventListener("click",function(e){if(e.target===d&&!d._allowClose){e.stopImmediatePropagation();}},true);}catch(e){}}
+var _tgTm=null,_tgN=0;
+function termsSchedule(){if(_tgTm||termsOk()) return;_tgTm=setTimeout(function chk(){_tgTm=null;try{if(termsOk()||!session||!session.identified||session.sim||ui.welcomePreview) return;
+  if(document.querySelector("dialog[open]")){if(++_tgN<150) _tgTm=setTimeout(chk,2000);return;}_tgN=0;termsAsk();}catch(e){}},2500);}
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{if(session&&session.identified&&!session.sim&&!ui.welcomePreview&&!termsOk()) termsSchedule();}catch(e){}return r;};})();
+/* gestor: cartão no painel (aba da igreja) com Menu por perfil + contato de privacidade */
+function lgpdCardHtml(){var c=state.church||{};return '<div class="card" data-lgpd-card style="display:grid;gap:.5rem"><div style="font-weight:800">🔏 Termo de uso e privacidade (LGPD)</div><p class="help" style="margin:0">Todos aceitam o termo ao entrar no app. Informe quem atende os pedidos sobre dados pessoais (aparece no termo).</p>'+
+  '<input class="fld" id="lgpd_ct" placeholder="Ex.: Secretaria da igreja — (41) 9 9999-9999" value="'+esc(c.lgpdContato||"")+'"><div style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-act="lgpdSave" style="width:auto">Salvar contato</button><button type="button" class="btn-soft btn-sm" data-act="appTerms" style="width:auto">👁 Ver o termo</button><button type="button" class="btn-soft btn-sm" data-act="appManual" style="width:auto">📖 Ver o manual</button></div></div>';}
+A.lgpdSave=function(){if(!pmGestor()) return;var i=document.getElementById("lgpd_ct");state.church.lgpdContato=String(i&&i.value||"").trim().slice(0,160);save();render();
+  if(isMasterSession()&&typeof HAS_SERVER==="function"&&HAS_SERVER()&&typeof svPublish==="function") svPublish(function(){toast("🔏 Contato publicado para todos.","success");},function(m){toast("Salvo neste aparelho. Use “Publicar para todos” ("+(m||"sem conexão")+").","error");});else toast("🔏 Contato salvo.","success");};
+(function(){var _tc=tabChurch;tabChurch=function(){var h=_tc.apply(this,arguments);try{return nvCardHtml()+lgpdCardHtml()+h;}catch(e){return h;}};})();
+
 
 
 setupPwa();
