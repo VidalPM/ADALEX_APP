@@ -1027,7 +1027,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.92';
+const CODIGO_VERSAO = '10.103';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1773,7 +1773,7 @@ function livroCaixaStatus(cred, ym) {
   return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
 }
 
-function apiFns_() { return { livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -1835,4 +1835,61 @@ function redefinirSenhaMaster() {
     CacheService.getScriptCache().remove('meta');
   } finally { lock.releaseLock(); }
   Logger.log('Senha master redefinida. Agora apague a senha de NOVA_SENHA_MASTER e salve o projeto.');
+}
+
+/* ===================== v10.103 — LEGISLAÇÕES ECLESIÁSTICAS VIGENTES (Secretaria) =====================
+   ADALEX_DIGITAL_DADOS / LEGISLACAO_ECLESIASTICA / <tipo> / AAAA-MM-DD - <nome>
+   Revogadas vão para LEGISLACAO_ECLESIASTICA / Revogadas (nada é apagado).
+   Arquivos colocados direto na pasta pelo Drive também aparecem na lista. Mesma permissão do dossiê (secretaria/gestor). */
+function legRaiz_() { return pastaUnica_(pasta_(), 'LEGISLACAO_ECLESIASTICA'); }
+function legNome_(s) { return String(s || '').replace(/[\\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120); }
+function legItem_(x, tipo, revog) { return { id: x.getId(), name: x.getName(), tipo: tipo || '', revogada: !!revog, data: x.getDateCreated().toISOString(), size: x.getSize(), mime: x.getMimeType(), desc: x.getDescription() || '' }; }
+function legDentro_(file) {
+  const raiz = legRaiz_().getId();
+  let ps = file.getParents(), n = 0;
+  while (ps.hasNext() && n < 4) { const p = ps.next(); if (p.getId() === raiz) return true; ps = p.getParents(); n++; }
+  return false;
+}
+function legislacaoListar(cred) {
+  const st = estadoAtual_();
+  if (!dzQuem_(st, cred)) return { ok: false, msg: 'Sem permissão.' };
+  const raiz = legRaiz_(), itens = [];
+  const a = raiz.getFiles(); while (a.hasNext()) { const x = a.next(); if (!x.isTrashed()) itens.push(legItem_(x, '', false)); }
+  const s = raiz.getFolders();
+  while (s.hasNext()) {
+    const p = s.next(); if (p.isTrashed()) continue;
+    const rv = p.getName() === 'Revogadas', b = p.getFiles();
+    while (b.hasNext()) { const x = b.next(); if (!x.isTrashed()) itens.push(legItem_(x, rv ? '' : p.getName(), rv)); }
+  }
+  itens.sort(function (x, y) { return x.data < y.data ? 1 : -1; });
+  return { ok: true, url: raiz.getUrl(), itens: itens };
+}
+function legislacaoSalvar(cred, tipo, nome, mime, b64, desc) {
+  const st = estadoAtual_();
+  const u = dzQuem_(st, cred);
+  if (!u) return { ok: false, msg: 'Sem permissão para salvar legislação.' };
+  b64 = String(b64 || '').replace(/^data:[^,]*,/, '');
+  if (!b64 || b64.length > 34000000) return { ok: false, msg: 'Arquivo vazio ou grande demais (máximo 25 MB). Coloque arquivos maiores direto na pasta do Drive.' };
+  const pt = pastaUnica_(legRaiz_(), legNome_(tipo) || 'Outros');
+  nome = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd') + ' - ' + (legNome_(nome) || 'Documento');
+  const f = pt.createFile(Utilities.newBlob(Utilities.base64Decode(b64), String(mime || 'application/octet-stream'), nome));
+  try { f.setDescription(String(desc || '').slice(0, 900) + (u.name ? ' — enviado por ' + u.name : '')); } catch (err) {}
+  ebdRestrito_(f);
+  return { ok: true, item: legItem_(f, legNome_(tipo) || 'Outros', false) };
+}
+function legislacaoBaixar(cred, id) {
+  const st = estadoAtual_();
+  if (!dzQuem_(st, cred)) return { ok: false, msg: 'Sem permissão.' };
+  const f = DriveApp.getFileById(String(id || ''));
+  if (f.isTrashed() || !legDentro_(f)) return { ok: false, msg: 'Arquivo fora da pasta de legislação.' };
+  const b = f.getBlob();
+  return { ok: true, name: f.getName(), mime: b.getContentType(), b64: Utilities.base64Encode(b.getBytes()) };
+}
+function legislacaoRevogar(cred, id) {
+  const st = estadoAtual_();
+  if (!dzQuem_(st, cred)) return { ok: false, msg: 'Sem permissão.' };
+  const f = DriveApp.getFileById(String(id || ''));
+  if (f.isTrashed() || !legDentro_(f)) return { ok: false, msg: 'Arquivo fora da pasta de legislação.' };
+  f.moveTo(pastaUnica_(legRaiz_(), 'Revogadas'));
+  return { ok: true };
 }
