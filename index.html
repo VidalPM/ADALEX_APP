@@ -16681,7 +16681,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="12.0";var APP_BUILD=1797195167166;
+var APP_VERSION="12.1";var APP_BUILD=1797195374168;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -20408,10 +20408,16 @@ setTimeout(function(){try{waPushAsk();}catch(e){}},9000);
 setTimeout(function(){try{if(session&&session.identified&&HAS_SERVER()&&waLoad()){waIdbCfg();if(("Notification" in window)&&Notification.permission==="granted") waPushSync();}}catch(e){}},7000);
 
 /* tocar na notificação abre a conversa */
-function waOpenFromPush(g){if(!g) return;var go=function(){if(!session||!session.identified){try{sessionStorage.setItem("adalex_wa_open",g);}catch(e){}return;}A.chatOpen(g==="1"?"":g);};setTimeout(go,400);}
+function waOpenFromPush(g){if(!g) return;setTimeout(function(){if(!session||!session.identified){try{sessionStorage.setItem("adalex_wa_open",g);}catch(e){}return;}waUnlockThenOpen(g);},400);}
+/* v12.1: vindo da notificação, a conversa só abre depois de desbloquear (biometria, PIN ou senha); sem sessão, pede o login */
+function waUnlockThenOpen(g){var open=function(){A.chatOpen(g==="1"?"":g);};
+  try{if(typeof idleLockNow==="function"&&!_idleLock) idleLockNow();}catch(e){}
+  if(typeof _idleLock==="undefined"||!_idleLock){open();return;}
+  try{var t=_idleLock.querySelector("[data-idle-lock] .help, .help");var hd=_idleLock.querySelector("div[style*='font-weight:900']");if(hd) hd.textContent="💬 Mensagem no WhatsAdalex";if(t) t.textContent="Para ver a mensagem, desbloqueie o app.";}catch(e){}
+  var n=0,iv=setInterval(function(){n++;if(!session||!session.identified){clearInterval(iv);try{sessionStorage.setItem("adalex_wa_open",g);}catch(e){}return;}if(!_idleLock){clearInterval(iv);open();}else if(n>1200) clearInterval(iv);},500);}
 try{if(navigator.serviceWorker) navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.wa) waOpenFromPush(String(e.data.wa));});}catch(e){}
 (function(){try{var q=new URLSearchParams(location.search),g=q.get("wa");if(g){q.delete("wa");var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);try{sessionStorage.setItem("adalex_wa_open",g);}catch(e){}}}catch(e){}})();
-(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{var g=sessionStorage.getItem("adalex_wa_open");if(g&&session&&session.identified&&!ui.welcomePreview&&!document.querySelector("dialog[open] [data-lock-go]")){sessionStorage.removeItem("adalex_wa_open");setTimeout(function(){A.chatOpen(g==="1"?"":g);},300);}}catch(e){}return r;};})();
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{if(!session||!session.identified) WA._loginSeen=true;var g=sessionStorage.getItem("adalex_wa_open");if(g&&session&&session.identified&&!ui.welcomePreview&&!document.querySelector("dialog[open] [data-lock-go]")){sessionStorage.removeItem("adalex_wa_open");var fresh=!!WA._loginSeen;setTimeout(function(){if(fresh) A.chatOpen(g==="1"?"":g);else waUnlockThenOpen(g);},300);}}catch(e){}return r;};})();
 
 
 /* ===================== v11.0 — WHATSADALEX: BARRA DE AÇÕES, IA (Gemini) PARA RESUMIR REUNIÕES ===================== */
