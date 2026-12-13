@@ -1014,7 +1014,7 @@ function json_(o) {
 }
 function apiGet_(op) {
   try {
-    if (op === 'versao') return json_({ ok: true, out: { codigo: CODIGO_VERSAO, visitantes: true } });
+    if (op === 'versao') return json_({ ok: true, out: { codigo: CODIGO_VERSAO, visitantes: true, chat: true } });
     if (op === 'meta') { try { sincronizarIndex_(false); } catch (err) {} const m = getMeta(); return json_({ ok: true, out: { publishedAt: m.publishedAt, appVersion: m.appVersion } }); }
     if (op === 'dados') {
       let txt = lerTxt_(ARQ_DADOS);
@@ -1027,7 +1027,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.103';
+const CODIGO_VERSAO = '10.108';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1773,7 +1773,7 @@ function livroCaixaStatus(cred, ym) {
   return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
 }
 
-function apiFns_() { return { legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -1892,4 +1892,255 @@ function legislacaoRevogar(cred, id) {
   if (f.isTrashed() || !legDentro_(f)) return { ok: false, msg: 'Arquivo fora da pasta de legislação.' };
   f.moveTo(pastaUnica_(legRaiz_(), 'Revogadas'));
   return { ok: true };
+}
+
+/* ===================== v10.108 — WHATSADALEX: CHAT INTERNO COM GRUPOS E REUNIÃO POR VÍDEO =====================
+   Grupos: adalex_chat.json (nunca apagados: "Excluir" só arquiva).
+   Mensagens: um arquivo por grupo, adalex_chat_<id>.json (últimas CHAT_MAX_ARQ). As mais recentes ficam também no cache
+   para o app buscar a cada poucos segundos sem ler o Drive.
+   Quem entra: membro com CPF + senha de 4 dígitos, senha pessoal ou senha master. O servidor devolve um "passe" (token)
+   guardado no aparelho, para não pedir a senha de novo.
+   Quem participa de um grupo: "Igreja toda", ou vínculo com Diretoria / equipe de um departamento, ou escolhido pelo nome.
+   Gestor cria, edita e arquiva grupos; administradores do grupo escolhem os participantes.
+   Vídeo: cada grupo tem uma sala própria no Jitsi Meet (gratuito), aberta pelo app. */
+const ARQ_CHAT = 'adalex_chat.json';
+const CHAT_MAX_ARQ = 1500, CHAT_TOK_DIAS = 120;
+function chatArq_(gid) { return 'adalex_chat_' + String(gid || '').replace(/[^\w-]/g, '') + '.json'; }
+function chatRand_(n) { const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < n; i++) s += a.charAt(Math.floor(Math.random() * a.length)); return s; }
+function chatGruposLer_() {
+  const c = CacheService.getScriptCache(), v = c.get('chat_grupos');
+  if (v) { try { return JSON.parse(v); } catch (err) {} }
+  let o = null; try { o = lerJson_(ARQ_CHAT); } catch (err) {}
+  if (!o || typeof o !== 'object') o = { grupos: [] };
+  if (!Array.isArray(o.grupos)) o.grupos = [];
+  try { c.put('chat_grupos', JSON.stringify(o), 21600); } catch (err) {}
+  return o;
+}
+function chatGruposGravar_(o) {
+  gravarTxt_(ARQ_CHAT, JSON.stringify(o));
+  const c = CacheService.getScriptCache();
+  try { c.put('chat_grupos', JSON.stringify(o), 21600); } catch (err) { c.remove('chat_grupos'); }
+  c.put('chat_gv', String(Date.now()), 21600);
+}
+/* quem é a pessoa (precisa ser um cadastro de membro) */
+function chatQuem_(st, cred) {
+  cred = (cred && typeof cred === 'object') ? cred : { senha: cred };
+  const u = quemEdita_(st, cred);
+  if (!u) return { erro: '❌ Senha incorreta.' };
+  const us = st.users || [];
+  let p = null;
+  if (u.master) { p = us.filter(function (x) { return x && x.id === String(cred.uid || 'u1'); })[0] || us.filter(function (x) { return x && x.id === 'u1'; })[0] || { id: 'u1', name: 'Administrador' }; }
+  else if (u.id) p = u;
+  else if (cred.uid && podePublicar_(st, u)) p = us.filter(function (x) { return x && x.id === String(cred.uid); })[0] || null;
+  if (!p || !p.id) return { erro: 'Entre no app com o seu CPF (conta pessoal) para usar o WhatsAdalex.' };
+  const gestor = !!(u.master || podePublicar_(st, u) || p.role === 'admin_geral' || podePublicar_(st, p));
+  return { uid: p.id, nome: p.name || 'Membro', gestor: gestor };
+}
+function chatTokLer_(tok) {
+  tok = String(tok || '');
+  if (!/^[\w]{20,40}$/.test(tok)) return null;
+  const c = CacheService.getScriptCache(), k = 'cht_' + tok;
+  let v = c.get(k);
+  if (!v) { v = props_().getProperty(k); if (v) try { c.put(k, v, 21600); } catch (err) {} }
+  if (!v) return null;
+  try { const o = JSON.parse(v); if (!o || o.exp < Date.now()) return null; return o; } catch (err) { return null; }
+}
+function chatTokLimpar_() {
+  try {
+    const p = props_(), all = p.getProperties(), agora = Date.now();
+    Object.keys(all).forEach(function (k) { if (k.indexOf('cht_') === 0) { try { if (JSON.parse(all[k]).exp < agora) p.deleteProperty(k); } catch (err) { p.deleteProperty(k); } } });
+  } catch (err) {}
+}
+function chatMembro_(st, g, u) {
+  if (!g || !u) return false;
+  if ((g.membros || []).indexOf(u.id) >= 0 || (g.admins || []).indexOf(u.id) >= 0) return true;
+  if ((g.fora || []).indexOf(u.id) >= 0) return false;
+  return (g.vinculos || []).some(function (v) {
+    if (v === 'todos') return true;
+    try { return vpGrupo_(st, String(v), u); } catch (err) { return false; }
+  });
+}
+/* lista de grupos da pessoa (guardada 10 min no cache para a busca rápida de mensagens) */
+function chatMeus_(tk, st) {
+  const c = CacheService.getScriptCache(), k = 'chg_' + tk.uid, gv = c.get('chat_gv') || '0';
+  if (!st) { const v = c.get(k); if (v) { try { const o = JSON.parse(v); if (o.gv === gv) return o.ids; } catch (err) {} } }
+  st = st || lerJson_(ARQ_DADOS) || {};
+  const u = (st.users || []).filter(function (x) { return x && x.id === tk.uid; })[0] || { id: tk.uid, name: tk.nome };
+  const ids = chatGruposLer_().grupos.filter(function (g) { return g && !g.arquivado && (tk.gestor || chatMembro_(st, g, u)); }).map(function (g) { return g.id; });
+  try { c.put(k, JSON.stringify({ gv: gv, ids: ids }), 600); } catch (err) {}
+  return ids;
+}
+function chatMsgsLer_(gid) {
+  const c = CacheService.getScriptCache(), v = c.get('chm_' + gid);
+  if (v) { try { return JSON.parse(v); } catch (err) {} }
+  let L = []; try { L = JSON.parse(lerTxt_(chatArq_(gid)) || '[]'); } catch (err) { L = []; }
+  if (!Array.isArray(L)) L = [];
+  chatCachePor_(gid, L);
+  return chatCorte_(L);
+}
+function chatCorte_(L) {
+  let out = L.slice(-200), t = JSON.stringify(out);
+  while (out.length > 20 && t.length > 90000) { out = out.slice(Math.ceil(out.length / 4)); t = JSON.stringify(out); }
+  return out;
+}
+function chatCachePor_(gid, L) {
+  const c = CacheService.getScriptCache(), cut = chatCorte_(L);
+  try { c.put('chm_' + gid, JSON.stringify(cut), 21600); } catch (err) { c.remove('chm_' + gid); }
+  const u = L[L.length - 1];
+  try { c.put('chl_' + gid, JSON.stringify(u ? { id: u.id, at: u.at, nome: u.nome, uid: u.uid, txt: u.apagada ? '' : String(u.txt || '').slice(0, 80), tipo: u.tipo || '' } : {}), 21600); } catch (err) {}
+}
+function chatUltima_(gid) {
+  const v = CacheService.getScriptCache().get('chl_' + gid);
+  if (v) { try { return JSON.parse(v); } catch (err) {} }
+  const L = chatMsgsLer_(gid), u = L[L.length - 1];
+  return u ? { id: u.id, at: u.at, nome: u.nome, uid: u.uid, txt: u.apagada ? '' : String(u.txt || '').slice(0, 80), tipo: u.tipo || '' } : {};
+}
+function chatSessao_(tok) {
+  const tk = chatTokLer_(tok);
+  if (!tk) return { erro: { ok: false, token: true, msg: 'Entre de novo no WhatsAdalex.' } };
+  return { tk: tk };
+}
+function chatPodeGerir_(tk, g) { return !!(tk.gestor || (g && (g.admins || []).indexOf(tk.uid) >= 0)); }
+
+/* ---- funções chamadas pelo app ---- */
+function chatEntrar(cred) {
+  const st = lerJson_(ARQ_DADOS);
+  if (!st) return { ok: false, msg: 'Ainda não há dados publicados.' };
+  const q = chatQuem_(st, cred);
+  if (q.erro) return { ok: false, senha: true, msg: q.erro };
+  if (Math.random() < 0.05) chatTokLimpar_();
+  const tok = chatRand_(32), o = { uid: q.uid, nome: q.nome, gestor: q.gestor, exp: Date.now() + CHAT_TOK_DIAS * 86400000 };
+  props_().setProperty('cht_' + tok, JSON.stringify(o));
+  return { ok: true, token: tok, uid: q.uid, nome: q.nome, gestor: q.gestor };
+}
+function chatSair(tok) { try { props_().deleteProperty('cht_' + String(tok || '')); CacheService.getScriptCache().remove('cht_' + String(tok || '')); } catch (err) {} return { ok: true }; }
+function chatGrupos(tok) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  const st = lerJson_(ARQ_DADOS) || {};
+  /* o gestor e a função podem mudar: confere de novo */
+  const u = (st.users || []).filter(function (x) { return x && x.id === s.tk.uid; })[0];
+  if (u) { s.tk.nome = u.name || s.tk.nome; }
+  const ids = chatMeus_(s.tk, st), G = chatGruposLer_().grupos;
+  const out = G.filter(function (g) { return g && (ids.indexOf(g.id) >= 0 || (s.tk.gestor && g.arquivado)); }).map(function (g) {
+    return { id: g.id, nome: g.nome, icone: g.icone || '', cor: g.cor || '', desc: g.desc || '', vinculos: g.vinculos || [], membros: g.membros || [], admins: g.admins || [], fora: g.fora || [],
+      arquivado: !!g.arquivado, sala: g.sala, criadoEm: g.criadoEm || 0, pode: chatPodeGerir_(s.tk, g), soAdmins: !!g.soAdmins, ultima: chatUltima_(g.id) };
+  });
+  return { ok: true, uid: s.tk.uid, nome: s.tk.nome, gestor: s.tk.gestor, grupos: out };
+}
+/* resumo leve (só última mensagem de cada grupo) para o aviso de mensagens novas */
+function chatResumo(tok) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  const ids = chatMeus_(s.tk, null), out = {};
+  ids.forEach(function (id) { out[id] = chatUltima_(id); });
+  return { ok: true, ultimas: out, gv: CacheService.getScriptCache().get('chat_gv') || '0' };
+}
+function chatNovas(tok, gid, desdeAt) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  gid = String(gid || '');
+  if (chatMeus_(s.tk, null).indexOf(gid) < 0) return { ok: false, fora: true, msg: 'Você não participa deste grupo.' };
+  const d = Number(desdeAt) || 0, L = chatMsgsLer_(gid);
+  return { ok: true, itens: d ? L.filter(function (m) { return (m.at || 0) > d || (m.ed || 0) > d; }) : L };
+}
+function chatAntigas(tok, gid, antesAt) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  gid = String(gid || '');
+  if (chatMeus_(s.tk, null).indexOf(gid) < 0) return { ok: false, fora: true, msg: 'Você não participa deste grupo.' };
+  let L = []; try { L = JSON.parse(lerTxt_(chatArq_(gid)) || '[]'); } catch (err) {}
+  const a = Number(antesAt) || Date.now();
+  L = (L || []).filter(function (m) { return (m.at || 0) < a; });
+  return { ok: true, itens: L.slice(-150), mais: L.length > 150 };
+}
+function chatEnviar(tok, gid, txt, cid, tipo) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  gid = String(gid || '');
+  txt = String(txt || '').replace(/\r\n?/g, '\n').trim();
+  if (!txt) return { ok: false, msg: 'Mensagem vazia.' };
+  if (txt.length > 4000) txt = txt.slice(0, 4000);
+  if (chatMeus_(s.tk, null).indexOf(gid) < 0) return { ok: false, fora: true, msg: 'Você não participa deste grupo.' };
+  const g = chatGruposLer_().grupos.filter(function (x) { return x && x.id === gid; })[0];
+  if (!g || g.arquivado) return { ok: false, msg: 'Grupo arquivado.' };
+  if (g.soAdmins && !chatPodeGerir_(s.tk, g)) return { ok: false, msg: 'Neste grupo só os administradores enviam mensagens.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    let L = []; try { L = JSON.parse(lerTxt_(chatArq_(gid)) || '[]'); } catch (err) { L = []; }
+    if (!Array.isArray(L)) L = [];
+    cid = String(cid || '').slice(0, 40);
+    const ja = cid ? L.filter(function (m) { return m && m.cid === cid; })[0] : null;
+    if (ja) return { ok: true, item: ja };
+    const last = L[L.length - 1];
+    let at = Date.now(); if (last && last.at >= at) at = last.at + 1;
+    const m = { id: 'm' + at.toString(36) + chatRand_(4), cid: cid, uid: s.tk.uid, nome: s.tk.nome, txt: txt, at: at };
+    if (tipo === 'video') m.tipo = 'video';
+    L.push(m);
+    while (L.length > CHAT_MAX_ARQ) L.shift();
+    gravarTxt_(chatArq_(gid), JSON.stringify(L));
+    chatCachePor_(gid, L);
+    return { ok: true, item: m };
+  } finally { lock.releaseLock(); }
+}
+function chatApagar(tok, gid, mid) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  gid = String(gid || '');
+  const g = chatGruposLer_().grupos.filter(function (x) { return x && x.id === gid; })[0];
+  if (!g) return { ok: false, msg: 'Grupo não encontrado.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    let L = []; try { L = JSON.parse(lerTxt_(chatArq_(gid)) || '[]'); } catch (err) { L = []; }
+    const m = L.filter(function (x) { return x && x.id === mid; })[0];
+    if (!m) return { ok: true };
+    if (m.uid !== s.tk.uid && !chatPodeGerir_(s.tk, g)) return { ok: false, msg: 'Só quem enviou (ou o administrador do grupo) pode apagar.' };
+    /* a mensagem não some do arquivo: fica marcada como apagada (o texto vai para "orig", só no Drive) */
+    m.orig = m.orig || m.txt; m.txt = ''; m.apagada = true; m.apagadaPor = s.tk.nome; m.ed = Date.now();
+    gravarTxt_(chatArq_(gid), JSON.stringify(L));
+    chatCachePor_(gid, L);
+    const cp = {}; Object.keys(m).forEach(function (k) { if (k !== 'orig') cp[k] = m[k]; });
+    return { ok: true, item: cp };
+  } finally { lock.releaseLock(); }
+}
+function chatGrupoSalvar(tok, txt) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  let n; try { n = JSON.parse(txt); } catch (err) { return { ok: false, msg: 'Dados inválidos.' }; }
+  if (!n || !String(n.nome || '').trim() || String(txt).length > 60000) return { ok: false, msg: 'Informe o nome do grupo.' };
+  const lim = function (a) { return (Array.isArray(a) ? a : []).map(String).filter(function (x, i, A) { return x && A.indexOf(x) === i; }).slice(0, 2000); };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    CacheService.getScriptCache().remove('chat_grupos');
+    const o = chatGruposLer_();
+    const i = n.id ? o.grupos.findIndex(function (g) { return g && g.id === n.id; }) : -1;
+    if (i < 0) {
+      if (!s.tk.gestor) return { ok: false, permissao: true, msg: 'Só o gestor cria grupos.' };
+      const g = { id: 'g' + Date.now().toString(36) + chatRand_(3), nome: String(n.nome).trim().slice(0, 60), icone: String(n.icone || '💬').slice(0, 8), cor: String(n.cor || '').slice(0, 20), desc: String(n.desc || '').slice(0, 300),
+        vinculos: lim(n.vinculos), membros: lim(n.membros), admins: lim(n.admins), fora: lim(n.fora), soAdmins: !!n.soAdmins,
+        sala: 'AdalexDigital-' + chatRand_(18), criadoPor: s.tk.nome, criadoEm: Date.now() };
+      o.grupos.push(g);
+      chatGruposGravar_(o);
+      return { ok: true, item: g };
+    }
+    const g = o.grupos[i];
+    if (!chatPodeGerir_(s.tk, g)) return { ok: false, permissao: true, msg: 'Só o gestor ou o administrador do grupo pode alterar.' };
+    g.membros = lim(n.membros); g.fora = lim(n.fora);
+    if (s.tk.gestor) {
+      g.nome = String(n.nome).trim().slice(0, 60); g.icone = String(n.icone || g.icone || '💬').slice(0, 8); g.cor = String(n.cor || '').slice(0, 20); g.desc = String(n.desc || '').slice(0, 300);
+      g.vinculos = lim(n.vinculos); g.admins = lim(n.admins); g.soAdmins = !!n.soAdmins;
+      if (n.arquivado === false) g.arquivado = false;
+      if (n.novaSala) g.sala = 'AdalexDigital-' + chatRand_(18);
+    }
+    g.editadoPor = s.tk.nome; g.editadoEm = Date.now();
+    chatGruposGravar_(o);
+    return { ok: true, item: g };
+  } finally { lock.releaseLock(); }
+}
+/* "Excluir" só arquiva: o grupo e as mensagens continuam guardados no Drive e o gestor pode reativar */
+function chatGrupoArquivar(tok, gid) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  if (!s.tk.gestor) return { ok: false, permissao: true, msg: 'Só o gestor arquiva grupos.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    CacheService.getScriptCache().remove('chat_grupos');
+    const o = chatGruposLer_(), g = o.grupos.filter(function (x) { return x && x.id === gid; })[0];
+    if (!g) return { ok: false, msg: 'Grupo não encontrado.' };
+    g.arquivado = true; g.arquivadoPor = s.tk.nome; g.arquivadoEm = Date.now();
+    chatGruposGravar_(o);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
 }

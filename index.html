@@ -16652,7 +16652,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.107";var APP_BUILD=1797361000000;
+var APP_VERSION="10.108";var APP_BUILD=1797192749219;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18514,7 +18514,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="10.103",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="10.108",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -20064,6 +20064,236 @@ A.importMembersPdf=A.importSiglocList=function(){
       }).catch(function(e){dl._allowClose=true;dl.close();toast((e&&e.message)||"Não foi possível ler o PDF.","error");});
     });
   };inp.click();};
+
+
+/* ===================== v10.108 — WHATSADALEX: CHAT INTERNO COM GRUPOS E REUNIÃO POR VÍDEO =====================
+   Grupos (Secretaria, Tesouraria, Jovens, Adolescentes, Evangelismo...) criados pelo gestor. Mensagens guardadas no Drive
+   pelo servidor (Codigo.gs 10.108). O app busca as novas a cada poucos segundos com a conversa aberta, e a cada 45 s
+   com o app aberto (aviso de mensagem nova). Vídeo: sala própria de cada grupo no Jitsi Meet (gratuito). */
+var WA_K="adalex_chat_v1",WA_SEEN_K="adalex_chat_seen",WA_GREEN="#128c4a",WA_DARK="#0b6b38";
+var WA={tok:"",uid:"",nome:"",gestor:false,grupos:[],cur:null,msgs:{},last:{},busy:false,timer:null,bgTimer:null,dlg:null,view:"list",resumo:{},sending:0,notified:{}};
+var WA_ICONS=["💬","📋","💰","🔥","🧒","📣","🙏","🎵","📖","👩","👨","🤝","⛪","🎉","🛠️","❤️"];
+var WA_SUG=[["Secretaria","📋",/secret/i],["Tesouraria","💰",/tesour|financ/i],["Jovens","🔥",/jove|mocidade/i],["Adolescentes","🧒",/adolesc/i],["Evangelismo","📣",/evangel|miss/i],["Igreja toda","⛪",null]];
+function waLogo(sz){sz=sz||40;return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 64 64" aria-hidden="true" style="flex:none;display:block"><defs><linearGradient id="waG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#25b863"/><stop offset="1" stop-color="#0b6b38"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#waG)"/><path d="M21 10h22c6.6 0 12 5.4 12 12v10c0 6.6-5.4 12-12 12H26l-10 9 2-9.6C13 41.6 9 37.3 9 32V22c0-6.6 5.4-12 12-12z" fill="#fff"/><g transform="translate(13.5 16.5) scale(1.02)" fill="#128c4a"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.24 1.01l-2.21 2.2z"/></g><path d="M42.2 14.5h3.6v6.3h5.7v3.6h-5.7v13.1h-3.6V24.4h-5.7v-3.6h5.7z" fill="#0b6b38"/></svg>';}
+function waStore(){try{return JSON.parse(localStorage.getItem(WA_K)||"null");}catch(e){return null;}}
+function waStoreSet(o){try{if(o) localStorage.setItem(WA_K,JSON.stringify(o));else localStorage.removeItem(WA_K);}catch(e){}}
+function waSeen(){try{return JSON.parse(localStorage.getItem(WA_SEEN_K)||"{}")||{};}catch(e){return {};}}
+function waSeenSet(gid,at){var s=waSeen();if((s[gid]||0)<at){s[gid]=at;try{localStorage.setItem(WA_SEEN_K,JSON.stringify(s));}catch(e){}}}
+function waMyUid(){return (session&&session.identified&&session.userId&&!session.sim)?session.userId:"";}
+function waLoad(){var s=waStore(),me=waMyUid();if(s&&s.tok&&(!me||s.uid===me||isMasterSession())){WA.tok=s.tok;WA.uid=s.uid;WA.nome=s.nome||"";WA.gestor=!!s.gestor;return true;}WA.tok="";return false;}
+function waCred(cb){
+  if(isPinSession()){var u=findUser(session.userId);if(!u){cb(null);return;}pinGate("💬 WhatsAdalex",function(p){cb(p?{uid:u.id,pin:p}:null);},true);return;}
+  var pw=syncCred(),me=waMyUid();if(pw){cb({senha:pw,uid:me||undefined});return;}
+  askPassword("💬 WhatsAdalex","Digite a sua senha pessoal (ou a senha master) para entrar no chat.",function(p,dd){dd._allowClose=true;dd.close();cb({senha:p,uid:me||undefined});});}
+function waGsErr(e){var m=String((e&&e.message)||e||"");return /permitida/i.test(m)?"O servidor ainda não tem o WhatsAdalex. O gestor precisa colar o Codigo.gs 10.108 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).":"Sem conexão com o servidor. Tente de novo.";}
+function waEnsure(cb,fail){
+  if(waLoad()) return cb();
+  waCred(function(cred){if(!cred){if(fail) fail("Entre no app com o seu CPF para usar o WhatsAdalex.");return;}
+    gasRun("chatEntrar",[cred],function(r){if(!r||!r.ok){if(r&&r.senha&&cred.pin){try{PIN_MEM="";session.pinOk=false;saveSession();}catch(e){}}if(fail) fail((r&&r.msg)||"Não foi possível entrar.");return;}
+      WA.tok=r.token;WA.uid=r.uid;WA.nome=r.nome;WA.gestor=!!r.gestor;waStoreSet({tok:r.token,uid:r.uid,nome:r.nome,gestor:!!r.gestor});cb();},function(e){if(fail) fail(waGsErr(e));});});}
+function waCall(fn,args,ok,fail){gasRun(fn,[WA.tok].concat(args||[]),function(r){if(r&&r.token){waStoreSet(null);WA.tok="";if(fail) fail("Sua entrada no chat venceu. Abra o WhatsAdalex de novo.",true);return;}ok(r||{});},function(e){if(fail) fail(waGsErr(e));});}
+function waTime(at){var d=new Date(at);return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);}
+function waDay(at){var d=new Date(at),h=new Date(),y=new Date(Date.now()-864e5);var f=function(x){return x.toDateString();};if(f(d)===f(h)) return "Hoje";if(f(d)===f(y)) return "Ontem";return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();}
+function waText(t){return esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g,"<br>");}
+function waColor(s){var h=0;s=String(s||"");for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0;return ["#b45309","#7c3aed","#0e7490","#be123c","#4d7c0f","#1d4ed8","#a21caf","#c2410c"][h%8];}
+function waUnread(g){var l=(WA.resumo[g.id]||g.ultima||{});return !!(l.at&&l.uid!==WA.uid&&l.at>(waSeen()[g.id]||0));}
+function waUnreadCount(){var n=0;Object.keys(WA.resumo).forEach(function(id){var l=WA.resumo[id]||{};if(l.at&&l.uid!==WA.uid&&l.at>(waSeen()[id]||0)) n++;});return n;}
+function waCss(){if(document.getElementById("waCss")) return;var s=document.createElement("style");s.id="waCss";s.textContent=
+  ".wa-dialog .adalex-panel{max-width:760px;width:100%;padding:0!important;overflow:hidden;display:flex;flex-direction:column;height:min(92vh,900px)}"+
+  ".wa-head{display:flex;align-items:center;gap:.6rem;padding:.75rem 6.4rem .75rem .9rem;background:linear-gradient(135deg,#128c4a,#0b6b38);color:#fff;flex:none}"+
+  ".wa-head b{font-size:1.08rem}.wa-head small{opacity:.9;font-size:.78rem}.wa-head button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:12px;padding:.45rem .7rem;font-weight:800;cursor:pointer;font-size:.9rem}"+
+  ".wa-body{flex:1;overflow:auto;background:#eef5ee;padding:.6rem}.wa-list .wa-g{display:flex;gap:.7rem;align-items:center;width:100%;text-align:left;border:0;background:#fff;border-radius:14px;padding:.7rem .8rem;margin-bottom:.45rem;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}"+
+  ".wa-gi{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.5rem;background:#d8f0df;flex:none}.wa-g .wa-gt{flex:1;min-width:0;display:grid;gap:.1rem}.wa-g .wa-gt span{color:#555;font-size:.83rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+  ".wa-dot{background:#25b863;color:#fff;border-radius:99px;min-width:1.3rem;height:1.3rem;font-size:.72rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center;padding:0 .35rem}"+
+  ".wa-msgs{display:flex;flex-direction:column;gap:.3rem}.wa-m{max-width:82%;padding:.42rem .62rem .3rem;border-radius:12px;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.08);line-height:1.38;word-wrap:break-word;overflow-wrap:anywhere;font-size:.95rem}"+
+  ".wa-m.me{align-self:flex-end;background:#d4f5d9}.wa-m .wa-n{font-weight:800;font-size:.78rem;margin-bottom:.1rem}.wa-m .wa-t{font-size:.68rem;color:#667;text-align:right;margin-top:.1rem}.wa-m.del{font-style:italic;color:#777}"+
+  ".wa-m.pend{opacity:.6}.wa-day{align-self:center;background:#dde7f0;color:#334;border-radius:8px;padding:.15rem .6rem;font-size:.74rem;margin:.35rem 0}"+
+  ".wa-foot{display:flex;gap:.45rem;padding:.55rem;background:#f4f6f4;border-top:1px solid #dde;flex:none;align-items:flex-end}.wa-foot textarea{flex:1;resize:none;border:1px solid #cdd;border-radius:18px;padding:.6rem .85rem;font:inherit;max-height:8rem;min-height:2.6rem}"+
+  ".wa-foot button{width:2.8rem;height:2.8rem;border-radius:50%;border:0;background:#128c4a;color:#fff;font-size:1.2rem;cursor:pointer;flex:none}"+
+  ".wa-vid{display:inline-flex;margin-top:.35rem;background:#128c4a;color:#fff!important;border-radius:10px;padding:.4rem .7rem;font-weight:800;text-decoration:none;cursor:pointer;border:0}"+
+  ".wa-form{display:grid;gap:.6rem;padding:.2rem}.wa-form label{display:grid;gap:.25rem;font-weight:700;font-size:.9rem}.wa-form input[type=text],.wa-form input[type=search]{padding:.55rem .7rem;border:1px solid #cdd;border-radius:10px;font:inherit}"+
+  ".wa-chk{display:flex;flex-wrap:wrap;gap:.35rem}.wa-chk label{display:flex;gap:.35rem;align-items:center;font-weight:600;background:#fff;border:1px solid #d6e2d6;border-radius:99px;padding:.3rem .65rem;font-size:.85rem}"+
+  ".wa-ppl{max-height:16rem;overflow:auto;background:#fff;border:1px solid #d6e2d6;border-radius:12px;padding:.3rem .5rem}.wa-ppl label{display:flex;gap:.45rem;align-items:center;font-weight:500;padding:.25rem 0;border-bottom:1px solid #f0f0f0}"+
+  ".wa-ic button{font-size:1.4rem;background:#fff;border:2px solid transparent;border-radius:10px;padding:.15rem .3rem;cursor:pointer}.wa-ic button.on{border-color:#128c4a;background:#e3f6e8}"+
+  ".wa-btn{border:0;border-radius:12px;padding:.65rem .9rem;font-weight:800;cursor:pointer;background:#128c4a;color:#fff;font-size:.95rem}.wa-btn.sec{background:#fff;color:#0b6b38;border:1px solid #9ccfae}.wa-btn.red{background:#fff;color:#b91c1c;border:1px solid #f0b4b4}"+
+  ".wa-card-badge{background:#ef4444;color:#fff;border-radius:99px;padding:.1rem .5rem;font-size:.8rem;font-weight:900;margin-left:.3rem}";
+  document.head.appendChild(s);}
+
+/* ---------- tela principal ---------- */
+A.chatOpen=function(gid){
+  gid=(typeof gid==="string"&&/^g\w+$/.test(gid))?gid:"";
+  if(!session||!session.identified){toast("Entre com a biometria ou com seu CPF e senha.");try{openLogin();}catch(e){}return;}
+  if(!HAS_SERVER()){toast("O WhatsAdalex precisa do servidor de dados.","error");return;}
+  waCss();
+  if(WA.dlg&&document.body.contains(WA.dlg)){if(gid) waOpenGroup(gid);return;}
+  var d=openDialog('<div data-wa style="display:flex;flex-direction:column;height:100%;min-height:0"><div class="wa-head">'+waLogo(38)+'<div style="display:grid;flex:1;min-width:0"><b>WhatsAdalex</b><small>Chat interno da igreja</small></div></div><div class="wa-body"><p class="help" style="text-align:center;margin-top:2rem">Entrando…</p></div></div>',function(dd){dd.classList.add("wa-dialog");});
+  WA.dlg=d;WA.view="list";WA.cur=null;
+  d.addEventListener("close",function(){WA.dlg=null;WA.cur=null;waStop();});
+  waEnsure(function(){waLoadGroups(function(){if(gid) waOpenGroup(gid);else waDrawList();});},function(m){waRoot().innerHTML='<div class="wa-head">'+waLogo(38)+'<b>WhatsAdalex</b></div><div class="wa-body"><p style="color:#b91c1c;text-align:center;margin-top:2rem;padding:0 1rem">'+esc(m)+'</p></div>';});
+};
+function waRoot(){return WA.dlg?WA.dlg.querySelector("[data-wa]"):document.createElement("div");}
+function waStop(){if(WA.timer){clearTimeout(WA.timer);WA.timer=null;}}
+function waLoadGroups(cb){waCall("chatGrupos",[],function(r){if(!r.ok){waRoot().querySelector(".wa-body").innerHTML='<p style="color:#b91c1c;text-align:center">'+esc(r.msg||"Erro.")+"</p>";return;}
+  WA.grupos=r.grupos||[];WA.gestor=!!r.gestor;WA.nome=r.nome||WA.nome;WA.grupos.forEach(function(g){WA.resumo[g.id]=g.ultima||{};});
+  waStoreSet({tok:WA.tok,uid:WA.uid,nome:WA.nome,gestor:WA.gestor});waBadge();if(cb) cb();},function(m){waRoot().querySelector(".wa-body").innerHTML='<p style="color:#b91c1c;text-align:center;margin-top:2rem;padding:0 1rem">'+esc(m)+"</p>";});}
+function waDrawList(){
+  WA.view="list";WA.cur=null;waStop();
+  var ativos=WA.grupos.filter(function(g){return !g.arquivado;}),arq=WA.grupos.filter(function(g){return g.arquivado;});
+  ativos.sort(function(a,b){return (((WA.resumo[b.id]||{}).at||0)-((WA.resumo[a.id]||{}).at||0))||((a.criadoEm||0)-(b.criadoEm||0));});
+  var h='<div class="wa-head">'+waLogo(38)+'<div style="display:grid;flex:1;min-width:0"><b>WhatsAdalex</b><small>'+esc(WA.nome)+'</small></div>'+(WA.gestor?'<button type="button" data-wa-new>➕ Grupo</button>':"")+'</div><div class="wa-body wa-list">';
+  if(!ativos.length) h+='<div style="text-align:center;padding:2rem 1rem;display:grid;gap:.7rem;justify-items:center">'+waLogo(72)+'<p style="margin:0">'+(WA.gestor?"Ainda não há grupos. Crie o primeiro ou use os grupos sugeridos.":"Você ainda não está em nenhum grupo. Peça ao gestor para incluir você.")+'</p>'+(WA.gestor?'<button type="button" class="wa-btn" data-wa-sug>✨ Criar grupos sugeridos</button><small class="help">Secretaria, Tesouraria, Jovens, Adolescentes, Evangelismo e Igreja toda</small>':"")+'</div>';
+  ativos.forEach(function(g){var l=WA.resumo[g.id]||{},un=waUnread(g);
+    h+='<button type="button" class="wa-g" data-wa-g="'+esc(g.id)+'"><span class="wa-gi">'+esc(g.icone||"💬")+'</span><span class="wa-gt"><b>'+esc(g.nome)+'</b><span>'+(l.at?(l.tipo==="video"?"📹 ":"")+esc((l.uid===WA.uid?"Você":String(l.nome||"").split(" ")[0])+": "+(l.txt||"🚫 mensagem apagada")):esc(g.desc||"Nenhuma mensagem ainda"))+'</span></span><span style="display:grid;justify-items:end;gap:.2rem"><small style="color:'+(un?"#128c4a":"#888")+'">'+(l.at?(waDay(l.at)==="Hoje"?waTime(l.at):waDay(l.at)):"")+'</small>'+(un?'<span class="wa-dot">●</span>':"")+'</span></button>';});
+  if(WA.gestor&&arq.length) h+='<details style="margin-top:.6rem"><summary class="help">🗄️ Grupos arquivados ('+arq.length+')</summary>'+arq.map(function(g){return '<button type="button" class="wa-g" data-wa-ed="'+esc(g.id)+'" style="opacity:.7"><span class="wa-gi">'+esc(g.icone||"💬")+'</span><span class="wa-gt"><b>'+esc(g.nome)+'</b><span>Arquivado — toque para reativar</span></span></button>';}).join("")+'</details>';
+  if("Notification" in window&&Notification.permission==="default") h+='<p style="text-align:center;margin-top:.8rem"><button type="button" class="wa-btn sec" data-wa-notif>🔔 Avisar mensagens novas neste aparelho</button></p>';
+  h+='<p class="help" style="text-align:center;font-size:.75rem;margin-top:.8rem">As mensagens chegam em poucos segundos com o app aberto.</p></div>';
+  var root=waRoot();root.innerHTML=h;
+  root.querySelectorAll("[data-wa-g]").forEach(function(b){b.onclick=function(){waOpenGroup(b.getAttribute("data-wa-g"));};});
+  root.querySelectorAll("[data-wa-ed]").forEach(function(b){b.onclick=function(){waEditGroup(waGroup(b.getAttribute("data-wa-ed")));};});
+  var nb=root.querySelector("[data-wa-new]");if(nb) nb.onclick=function(){waEditGroup(null);};
+  var sb=root.querySelector("[data-wa-sug]");if(sb) sb.onclick=function(){waSuggested(sb);};
+  var nf=root.querySelector("[data-wa-notif]");if(nf) nf.onclick=function(){try{Notification.requestPermission().then(function(){waDrawList();});}catch(e){}};
+  WA.timer=setTimeout(function(){waResumo(function(){if(WA.view==="list"&&WA.dlg) waDrawList();});},15000);
+}
+function waGroup(id){return WA.grupos.filter(function(g){return g.id===id;})[0]||null;}
+function waDeptMatch(re){return (state.departments||[]).filter(function(d){return d&&d.active!==false&&re.test(String(d.name||""));}).map(function(d){return d.id;});}
+function waSuggested(btn){busy(btn,true,"Criando…");var i=0;
+  (function next(){if(i>=WA_SUG.length){waLoadGroups(waDrawList);return;}var s=WA_SUG[i++];var v=s[2]?waDeptMatch(s[2]):["todos"];
+    var g={nome:s[0],icone:s[1],vinculos:v,membros:[],admins:[],soAdmins:false};
+    waCall("chatGrupoSalvar",[JSON.stringify(g)],function(){next();},function(m){toast(m,"error");waLoadGroups(waDrawList);});})();}
+
+/* ---------- conversa ---------- */
+function waOpenGroup(gid){var g=waGroup(gid);if(!g){toast("Grupo não encontrado.","error");return;}
+  WA.view="chat";WA.cur=gid;waStop();
+  var root=waRoot();
+  root.innerHTML='<div class="wa-head"><button type="button" data-wa-back aria-label="Voltar" style="padding:.4rem .6rem">‹</button><span class="wa-gi" style="width:38px;height:38px;font-size:1.25rem;background:rgba(255,255,255,.9)">'+esc(g.icone||"💬")+'</span><div style="display:grid;flex:1;min-width:0"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(g.nome)+'</b><small>'+esc(g.desc||(g.soAdmins?"Só administradores enviam":"Toque em 📹 para reunião por vídeo"))+'</small></div><button type="button" data-wa-video title="Reunião por vídeo">📹</button>'+(g.pode?'<button type="button" data-wa-cfg title="Configurar grupo">⚙️</button>':"")+'</div>'+
+    '<div class="wa-body" data-wa-scroll><div class="wa-msgs" data-wa-msgs><p class="help" style="text-align:center">Carregando…</p></div></div>'+
+    ((g.soAdmins&&!g.pode)?'<div class="wa-foot" style="justify-content:center"><small class="help">Somente administradores podem enviar mensagens neste grupo.</small></div>':'<div class="wa-foot"><textarea rows="1" data-wa-in placeholder="Mensagem" maxlength="4000"></textarea><button type="button" data-wa-send aria-label="Enviar">➤</button></div>');
+  root.querySelector("[data-wa-back]").onclick=function(){waDrawList();};
+  root.querySelector("[data-wa-video]").onclick=function(){waVideo(g);};
+  var cf=root.querySelector("[data-wa-cfg]");if(cf) cf.onclick=function(){waEditGroup(g);};
+  var inp=root.querySelector("[data-wa-in]"),sb=root.querySelector("[data-wa-send]");
+  if(inp){inp.addEventListener("input",function(){inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,130)+"px";});
+    inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey&&!/android|iphone|ipad/i.test(navigator.userAgent)){e.preventDefault();waSend();}});
+    sb.onclick=function(){waSend();inp.focus();};}
+  if(WA.msgs[gid]) waDrawMsgs(true);
+  waPoll(true);
+}
+function waDrawMsgs(toEnd){var box=WA.dlg&&WA.dlg.querySelector("[data-wa-msgs]");if(!box) return;var sc=WA.dlg.querySelector("[data-wa-scroll]");
+  var atEnd=toEnd||(sc.scrollHeight-sc.scrollTop-sc.clientHeight<80);
+  var L=WA.msgs[WA.cur]||[],g=waGroup(WA.cur)||{},h="",lastDay="";
+  if(WA.cur&&WA.last["old_"+WA.cur]!==false&&L.length>=20) h+='<button type="button" class="wa-btn sec" data-wa-old style="align-self:center;padding:.35rem .8rem;font-size:.8rem">Mensagens anteriores</button>';
+  if(!L.length) h+='<p class="help" style="text-align:center;margin-top:1.5rem">Nenhuma mensagem ainda. Diga “A paz do Senhor”! 🙏</p>';
+  L.forEach(function(m){var dy=waDay(m.at);if(dy!==lastDay){h+='<div class="wa-day">'+dy+"</div>";lastDay=dy;}
+    var me=m.uid===WA.uid;
+    h+='<div class="wa-m'+(me?" me":"")+(m.apagada?" del":"")+(m._pend?" pend":"")+'" data-wa-mid="'+esc(m.id||"")+'">'+(!me?'<div class="wa-n" style="color:'+waColor(m.uid)+'">'+esc(m.nome||"")+"</div>":"")+
+      (m.apagada?"🚫 Mensagem apagada":waText(m.txt))+(m.tipo==="video"&&!m.apagada?'<div><button type="button" class="wa-vid" data-wa-join>📹 Entrar na reunião</button></div>':"")+
+      '<div class="wa-t">'+(m._pend?"🕓 ":"")+waTime(m.at)+(me&&!m._pend?" ✓":"")+"</div></div>";});
+  box.innerHTML=h;
+  box.querySelectorAll("[data-wa-join]").forEach(function(b){b.onclick=function(e){e.stopPropagation();waJoin(g);};});
+  var ob=box.querySelector("[data-wa-old]");if(ob) ob.onclick=function(){waOlder(ob);};
+  box.querySelectorAll(".wa-m[data-wa-mid]").forEach(function(el){el.onclick=function(e){if(e.target.closest("a,button")) return;var m=L.filter(function(x){return x.id===el.getAttribute("data-wa-mid");})[0];if(!m||m.apagada||m._pend) return;if(m.uid!==WA.uid&&!g.pode) return;
+    openConfirm("Apagar esta mensagem para todos?",function(){waCall("chatApagar",[WA.cur,m.id],function(r){if(!r.ok){toast(r.msg||"Não foi possível apagar.","error");return;}waMerge(WA.cur,[r.item]);waDrawMsgs();},function(x){toast(x,"error");});});};});
+  if(atEnd) sc.scrollTop=sc.scrollHeight;}
+function waMerge(gid,items){var L=WA.msgs[gid]||(WA.msgs[gid]=[]);(items||[]).forEach(function(m){if(!m) return;var i=-1;for(var k=0;k<L.length;k++){if(L[k].id===m.id||(m.cid&&L[k].cid===m.cid)){i=k;break;}}if(i>=0) L[i]=m;else L.push(m);});
+  L.sort(function(a,b){return (a.at||0)-(b.at||0);});var mx=0;L.forEach(function(m){if(!m._pend) mx=Math.max(mx,m.at||0,m.ed||0);});WA.last[gid]=mx;}
+function waPoll(first){waStop();if(!WA.dlg||WA.view!=="chat"||!WA.cur) return;var gid=WA.cur;
+  waCall("chatNovas",[gid,first&&!WA.msgs[gid]?0:(WA.last[gid]||0)],function(r){if(WA.cur!==gid) return;
+    if(!r.ok){if(r.fora){toast(r.msg,"error");waLoadGroups(waDrawList);return;}}
+    else{var had=(WA.msgs[gid]||[]).length;waMerge(gid,r.itens||[]);if(first||(r.itens||[]).length||!had) waDrawMsgs(first);var L=WA.msgs[gid]||[];if(L.length){var l=L[L.length-1];waSeenSet(gid,l.at);WA.resumo[gid]={id:l.id,at:l.at,uid:l.uid,nome:l.nome,txt:l.apagada?"":String(l.txt||"").slice(0,80),tipo:l.tipo||""};waBadge();}}
+    WA.timer=setTimeout(function(){waPoll(false);},document.hidden?15000:3500);},
+    function(m,tokGone){if(tokGone){toast(m,"error");try{WA.dlg.close();}catch(e){}return;}WA.timer=setTimeout(function(){waPoll(false);},8000);});}
+function waOlder(btn){var gid=WA.cur,L=WA.msgs[gid]||[];busy(btn,true,"Buscando…");
+  waCall("chatAntigas",[gid,L.length?L[0].at:Date.now()],function(r){if(!r.ok){busy(btn,false,"Mensagens anteriores");return;}var sc=WA.dlg.querySelector("[data-wa-scroll]"),h0=sc.scrollHeight;
+    waMerge(gid,r.itens||[]);if(!r.mais) WA.last["old_"+gid]=false;waDrawMsgs(false);sc.scrollTop=sc.scrollHeight-h0;},function(m){busy(btn,false,"Mensagens anteriores");toast(m,"error");});}
+function waSend(txt,tipo){var gid=WA.cur;if(!gid) return;var inp=WA.dlg&&WA.dlg.querySelector("[data-wa-in]");
+  if(txt==null){txt=inp?inp.value.trim():"";if(!txt) return;inp.value="";inp.style.height="auto";}
+  var cid="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),tmp={id:cid,cid:cid,uid:WA.uid,nome:WA.nome,txt:txt,at:Date.now(),_pend:true};if(tipo) tmp.tipo=tipo;
+  (WA.msgs[gid]=WA.msgs[gid]||[]).push(tmp);waDrawMsgs(true);
+  (function tryS(n){waCall("chatEnviar",[gid,txt,cid,tipo||""],function(r){if(!r.ok){WA.msgs[gid]=(WA.msgs[gid]||[]).filter(function(m){return m.cid!==cid;});waDrawMsgs();toast(r.msg||"Não foi possível enviar.","error");if(inp&&!inp.value) inp.value=txt;return;}
+      WA.msgs[gid]=(WA.msgs[gid]||[]).filter(function(m){return m.cid!==cid||!m._pend;});waMerge(gid,[r.item]);waSeenSet(gid,r.item.at);if(WA.cur===gid) waDrawMsgs(true);},
+    function(m,tokGone){if(!tokGone&&n<3){setTimeout(function(){tryS(n+1);},2500*(n+1));return;}WA.msgs[gid]=(WA.msgs[gid]||[]).filter(function(x){return x.cid!==cid;});if(WA.cur===gid) waDrawMsgs();toast("Mensagem não enviada: "+m,"error");if(inp&&!inp.value) inp.value=txt;});})(0);}
+
+/* ---------- reunião por vídeo (Jitsi Meet, sala própria de cada grupo) ---------- */
+function waJitsiUrl(g){var n=String(WA.nome||"Membro").replace(/"/g,"");return "https://meet.jit.si/"+encodeURIComponent(g.sala||("AdalexDigital-"+g.id))+"#userInfo.displayName=%22"+encodeURIComponent(n)+"%22&config.subject=%22"+encodeURIComponent(g.nome||"")+"%22";}
+function waJoin(g){var u=waJitsiUrl(g);try{var a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();}catch(e){try{window.open(u,"_blank");}catch(x){}}}
+function waVideo(g){
+  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.4rem">📹</div><div style="font-weight:900;font-size:1.1rem">Reunião por vídeo — '+esc(g.nome)+'</div>'+
+    '<p style="margin:0;line-height:1.5;font-size:.92rem">A reunião abre no <b>Jitsi Meet</b> (gratuito). Cada grupo tem a sua própria sala, e só quem está no grupo recebe o link.</p>'+
+    '<label style="display:flex;gap:.5rem;align-items:center;justify-content:center;font-weight:700"><input type="checkbox" data-wa-av '+(g.soAdmins&&!g.pode?"disabled":"checked")+'> Avisar o grupo com o botão “Entrar na reunião”</label>'+
+    '<button type="button" class="wa-btn" data-wa-go>📹 Entrar na reunião agora</button>'+
+    '<details style="text-align:left;font-size:.85rem"><summary style="cursor:pointer;font-weight:700">Primeira vez? Leia aqui</summary><ul style="margin:.4rem 0 0;padding-left:1.2rem;line-height:1.5"><li>No celular, o Jitsi pode pedir para instalar o app <b>Jitsi Meet</b> (gratuito) ou abrir pelo navegador. As duas formas funcionam.</li><li>Quem abre a sala primeiro pode precisar tocar em <b>“Entrar com Google”</b> para ser o moderador. Os outros entram direto.</li><li>Permita o uso da <b>câmera</b> e do <b>microfone</b> quando o aparelho perguntar.</li></ul></details></div>',function(d){
+      d.querySelector("[data-wa-go]").onclick=function(){var av=d.querySelector("[data-wa-av]");if(av&&av.checked&&!av.disabled) waSend("📹 "+String(WA.nome||"").split(" ")[0]+" iniciou uma reunião por vídeo do grupo "+g.nome+". Toque no botão para entrar.","video");waJoin(g);d.close();};});}
+
+/* ---------- criar / editar grupo ---------- */
+function waUsers(){return (state.users||[]).filter(function(u){return u&&u.id&&u.name&&u.active!==false;}).slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});}
+function waEditGroup(g){
+  var novo=!g,gest=WA.gestor,G=g?JSON.parse(JSON.stringify(g)):{nome:"",icone:"💬",desc:"",vinculos:[],membros:[],admins:[],soAdmins:false};
+  var deps=(state.departments||[]).filter(function(d){return d&&d.active!==false&&!/d[ií]zimo|ofert|parcela|campanha|\bpix\b/i.test(String(d.name||""));});
+  var V=[["todos","⛪ Igreja toda (todos os membros)"],["dir","🏛️ Diretoria"]].concat(deps.map(function(d){return [d.id,"👥 Equipe: "+d.name];}));
+  var users=waUsers();
+  var h='<div style="padding:1rem 1rem 1.2rem"><div style="font-weight:900;font-size:1.1rem;margin-bottom:.6rem;padding-right:3rem">'+(novo?"➕ Novo grupo":"⚙️ "+esc(G.nome))+'</div><div class="wa-form">'+
+    (gest?'<label>Nome do grupo<input type="text" data-f-nome maxlength="60" value="'+esc(G.nome)+'" placeholder="Ex.: Jovens"></label>'+
+    '<div><b style="font-size:.9rem">Ícone</b><div class="wa-ic" style="display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.25rem">'+WA_ICONS.map(function(i){return '<button type="button" data-ic="'+i+'" class="'+(G.icone===i?"on":"")+'">'+i+"</button>";}).join("")+'</div></div>'+
+    '<label>Descrição (opcional)<input type="text" data-f-desc maxlength="300" value="'+esc(G.desc||"")+'"></label>'+
+    '<div><b style="font-size:.9rem">Quem participa automaticamente</b><div class="help" style="font-size:.8rem">Quem entrar nessas equipes depois já fica no grupo.</div><div class="wa-chk" style="margin-top:.3rem">'+V.map(function(v){return '<label><input type="checkbox" data-vin="'+esc(v[0])+'"'+((G.vinculos||[]).indexOf(v[0])>=0?" checked":"")+"> "+esc(v[1])+"</label>";}).join("")+'</div></div>'+
+    '<label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" data-f-so'+(G.soAdmins?" checked":"")+'> Só administradores enviam mensagens (grupo de avisos)</label>':
+    '<p class="help" style="margin:0">Como administrador deste grupo, você escolhe quem participa.</p>')+
+    '<div><b style="font-size:.9rem">Participantes escolhidos pelo nome</b> <small class="help" data-cnt></small><input type="search" data-f-q placeholder="🔎 Buscar pelo nome" style="width:100%;margin:.3rem 0;box-sizing:border-box"><div class="wa-ppl" data-ppl>'+
+    users.map(function(u){return '<label data-nm="'+esc(String(u.name).toLowerCase())+'"><input type="checkbox" data-mb="'+esc(u.id)+'"'+((G.membros||[]).indexOf(u.id)>=0?" checked":"")+"> "+esc(u.name)+(gest?'<span style="margin-left:auto;font-size:.75rem;display:flex;gap:.25rem;align-items:center"><input type="checkbox" data-ad="'+esc(u.id)+'"'+((G.admins||[]).indexOf(u.id)>=0?" checked":"")+'>admin</span>':"")+"</label>";}).join("")+
+    '</div>'+(gest?'<div class="help" style="font-size:.78rem;margin-top:.2rem">“admin” = administrador do grupo (pode incluir pessoas e apagar mensagens).</div>':"")+'</div>'+
+    '<button type="button" class="wa-btn" data-f-save>💾 '+(novo?"Criar grupo":"Salvar")+'</button>'+
+    (!novo&&gest&&!G.arquivado?'<button type="button" class="wa-btn red" data-f-arq>🗄️ Arquivar grupo</button><small class="help">Arquivar não apaga nada: as mensagens ficam guardadas no Drive e o grupo pode ser reativado.</small>':"")+
+    (!novo&&gest&&G.arquivado?'<button type="button" class="wa-btn sec" data-f-reat>♻️ Reativar grupo</button>':"")+
+    '</div></div>';
+  openDialog(h,function(d){
+    var cnt=function(){var n=d.querySelectorAll("[data-mb]:checked").length;d.querySelector("[data-cnt]").textContent=n?"("+n+" marcado"+(n>1?"s":"")+")":"";};cnt();
+    d.querySelectorAll("[data-mb]").forEach(function(c){c.onchange=cnt;});
+    d.querySelectorAll("[data-ad]").forEach(function(c){c.onchange=function(){if(c.checked){var m=d.querySelector('[data-mb="'+c.getAttribute("data-ad")+'"]');if(m){m.checked=true;cnt();}}};});
+    d.querySelectorAll("[data-ic]").forEach(function(b){b.onclick=function(){d.querySelectorAll("[data-ic]").forEach(function(x){x.classList.remove("on");});b.classList.add("on");G.icone=b.getAttribute("data-ic");};});
+    var q=d.querySelector("[data-f-q]");q.oninput=function(){var t=q.value.trim().toLowerCase();d.querySelectorAll("[data-ppl] label").forEach(function(l){l.style.display=!t||l.getAttribute("data-nm").indexOf(t)>=0?"":"none";});};
+    function collect(){var o=JSON.parse(JSON.stringify(G));if(!novo) o.id=G.id;
+      if(gest){o.nome=d.querySelector("[data-f-nome]").value.trim();o.desc=d.querySelector("[data-f-desc]").value.trim();o.soAdmins=d.querySelector("[data-f-so]").checked;
+        o.vinculos=[].map.call(d.querySelectorAll("[data-vin]:checked"),function(c){return c.getAttribute("data-vin");});
+        /* vínculos que não aparecem mais na lista (departamento desativado) continuam */
+        (G.vinculos||[]).forEach(function(v){if(!V.some(function(x){return x[0]===v;})) o.vinculos.push(v);});
+        o.admins=[].map.call(d.querySelectorAll("[data-ad]:checked"),function(c){return c.getAttribute("data-ad");});}
+      var shown={};users.forEach(function(u){shown[u.id]=1;});
+      o.membros=[].map.call(d.querySelectorAll("[data-mb]:checked"),function(c){return c.getAttribute("data-mb");}).concat((G.membros||[]).filter(function(id){return !shown[id];}));
+      return o;}
+    function save(o,b,lbl){if(!String(o.nome||"").trim()){toast("Informe o nome do grupo.","error");return;}busy(b,true,"Salvando…");
+      waCall("chatGrupoSalvar",[JSON.stringify(o)],function(r){busy(b,false,lbl);if(!r.ok){toast(r.msg||"Não foi possível salvar.","error");return;}toast(novo?"Grupo criado.":"Grupo salvo.","success");d.close();
+        waLoadGroups(function(){if(r.item&&r.item.id&&!r.item.arquivado&&waGroup(r.item.id)) waOpenGroup(r.item.id);else waDrawList();});},function(m){busy(b,false,lbl);toast(m,"error");});}
+    var sv=d.querySelector("[data-f-save]");sv.onclick=function(){save(collect(),sv,sv.textContent);};
+    var ar=d.querySelector("[data-f-arq]");if(ar) ar.onclick=function(){openConfirm("Arquivar o grupo “"+G.nome+"”? Ninguém poderá mandar mensagens, mas nada será apagado.",function(){busy(ar,true,"Arquivando…");waCall("chatGrupoArquivar",[G.id],function(r){if(!r.ok){busy(ar,false,"🗄️ Arquivar grupo");toast(r.msg||"Erro.","error");return;}toast("Grupo arquivado.","success");d.close();waLoadGroups(waDrawList);},function(m){busy(ar,false,"🗄️ Arquivar grupo");toast(m,"error");});});};
+    var re=d.querySelector("[data-f-reat]");if(re) re.onclick=function(){var o=collect();o.arquivado=false;save(o,re,re.textContent);};
+  });}
+
+/* ---------- aviso de mensagem nova com o app aberto ---------- */
+function waBadge(){var n=waUnreadCount();document.querySelectorAll("[data-wa-badge]").forEach(function(b){b.textContent=n?String(n):"";b.style.display=n?"":"none";});}
+function waResumo(cb){if(!WA.tok){if(cb) cb();return;}
+  waCall("chatResumo",[],function(r){if(r&&r.ok){var novos=[];Object.keys(r.ultimas||{}).forEach(function(id){var l=r.ultimas[id]||{},old=WA.resumo[id]||{};if(l.at&&l.at!==old.at&&l.uid!==WA.uid&&l.at>(waSeen()[id]||0)&&!WA.notified[l.id]) novos.push([id,l]);WA.resumo[id]=l;});
+    if(r.gv&&WA._gv&&r.gv!==WA._gv&&WA.dlg&&WA.view==="list") waLoadGroups();WA._gv=r.gv;
+    waBadge();novos.forEach(function(x){waNotify(x[0],x[1]);});}if(cb) cb();},function(){if(cb) cb();});}
+function waNotify(gid,l){WA.notified[l.id]=1;if(WA.dlg&&WA.view==="chat"&&WA.cur===gid&&!document.hidden) return;
+  var g=waGroup(gid),gn=g?g.nome:"WhatsAdalex",body=(l.tipo==="video"?"📹 ":"")+String(l.nome||"").split(" ")[0]+": "+(l.txt||"");
+  if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+    var opt={body:body,tag:"wa-"+gid,icon:"logo.png",badge:"logo.png",data:{wa:gid}};
+    try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){navigator.serviceWorker.getRegistration().then(function(reg){if(reg&&reg.showNotification) reg.showNotification("💬 "+gn,opt);else new Notification("💬 "+gn,opt);}).catch(function(){try{new Notification("💬 "+gn,opt);}catch(e){}});}else new Notification("💬 "+gn,opt);}catch(e){}
+    return;}
+  if(!document.hidden&&!(WA.dlg&&WA.view==="list")) toast("💬 "+gn+" — "+body.slice(0,70));}
+function waBgLoop(){if(WA.bgTimer) clearTimeout(WA.bgTimer);
+  WA.bgTimer=setTimeout(function(){var ok=session&&session.identified&&!session.sim&&HAS_SERVER()&&waLoad();if(ok&&!(WA.dlg&&WA.view==="chat")&&!document.hidden) waResumo(waBgLoop);else waBgLoop();},45000);}
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&WA.tok&&!(WA.dlg&&WA.view==="chat")&&session&&session.identified) waResumo();});
+waBgLoop();
+setTimeout(function(){try{if(session&&session.identified&&HAS_SERVER()&&waLoad()) waResumo();}catch(e){}},6000);
+
+/* ---------- cartão verde no início ---------- */
+function waCardHtml(){return '<button type="button" data-act="chatOpen" data-wa-card style="display:flex;gap:.8rem;align-items:center;width:100%;text-align:left;border:0;border-radius:18px;padding:.85rem 1rem;cursor:pointer;color:#fff;background:linear-gradient(135deg,#1aa857,#0b6b38);box-shadow:0 8px 22px rgba(11,107,56,.28);margin-bottom:.7rem">'+waLogo(46)+'<span style="display:grid;gap:.15rem;flex:1"><b style="font-size:1.08rem">WhatsAdalex <span class="wa-card-badge" data-wa-badge style="display:none"></span></b><span style="font-size:.82rem;opacity:.95">Chat dos grupos da igreja e reuniões por vídeo</span></span><span style="font-size:1.4rem">›</span></button>';}
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{var root=document.getElementById("appRoot"),wc=root&&root.querySelector("[data-wa-card]"),ok=String(ui.page||"home")==="home"&&!ui.homeSec&&session&&session.identified&&!session.sim&&!ui.welcomePreview&&!ui.forceGate&&HAS_SERVER()&&!document.querySelector("dialog[open] [data-lock-go]");
+  if(!ok&&wc) wc.remove();if(ok&&root&&!wc){var sec=root.querySelector("section");if(sec){var t=document.createElement("div");t.innerHTML=waCardHtml();var jf=sec.querySelector("[data-jfa-card]");sec.insertBefore(t.firstChild,jf||sec.children[1]||null);waBadge();}}}catch(e){}return r;};})();
+/* sair da conta: o passe do chat deste aparelho só vale para a mesma pessoa */
+(function(){var _r=render;render=function(){try{var me=waMyUid(),s=waStore();if(me&&s&&s.uid&&s.uid!==me&&!isMasterSession()){waStoreSet(null);WA.tok="";WA.resumo={};}}catch(e){}return _r.apply(this,arguments);};})();
 
 
 setupPwa();

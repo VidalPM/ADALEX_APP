@@ -1,4 +1,4 @@
-const CACHE_NAME = "adalex-digital-v10.107";
+const CACHE_NAME = "adalex-digital-v10.108";
 const ASSETS = ["./", "./index.html", "./logo.png"];
 
 self.addEventListener("install", (event) => {
