@@ -22,6 +22,8 @@ const ARQ_APP       = 'Index.html';
 /* v10.28: o Index.html da pasta do Drive se atualiza sozinho a partir do GitHub (o mesmo que a Vercel publica).
    O arquivo anterior fica guardado como Index_anterior.html. Deixe '' para desligar. */
 const URL_INDEX_GITHUB = 'https://raw.githubusercontent.com/VidalPM/ADALEX_APP/main/index.html';
+/* v13.0: o Index.html vem primeiro do site da Vercel (continua funcionando com o repositorio do GitHub privado). */
+const URL_INDEX_SITE = 'https://adalexapp.vercel.app/index.html';
 const MIN_SYNC_INDEX   = 10;                    // minutos entre uma conferencia e outra
 const ARQ_MANT      = 'adalex_mantenedores.json'; // ofertas mensais dos mantenedores do app (so o servidor le)
 const ARQ_PINS      = 'adalex_senhas_pessoais.json'; // senhas pessoais de 4 digitos (so o servidor le)
@@ -81,6 +83,7 @@ function lerDadosTxt_(indexHtml) {
   if (!m || m[1].trim() === 'null') return null;
   try {
     const o = JSON.parse(m[1]);
+    if (o && o._publico) return null; /* v13.0: o Index.html publico nao traz a lista de membros */
     o.submissions = [];
     txt = JSON.stringify(o);
     gravarTxt_(ARQ_DADOS, txt);
@@ -99,6 +102,7 @@ function paginaAviso_(titulo, linhas) {
 }
 
 function doGet(e) {
+  try { backupCompleto_(false); } catch (err) {}
   if (e && e.parameter && e.parameter.api) return apiGet_(e.parameter.api);
   try { sincronizarIndex_(false); } catch (err) {}
   const ix = lerIndex_();
@@ -129,7 +133,7 @@ function appCodigo() {
   return ix.html.replace(RX_BLOCO, '/*__CUSTOM_STATE_START__*/var EMBEDDED_STATE=null;/*__CUSTOM_STATE_END__*/');
 }
 function appDados() {
-  return lerTxt_(ARQ_DADOS) || 'null';
+  return publicoTxt_(lerTxt_(ARQ_DADOS)) || 'null';
 }
 
 const CARREGADOR_ = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><base target="_top">' +
@@ -193,7 +197,14 @@ function sincronizarIndex_(forcar) {
   try {
     const p = props_(), f0 = arquivo_(ARQ_APP);
     const et = (f0 && !forcar) ? (p.getProperty('IX_ETAG') || '') : '';
-    const r = UrlFetchApp.fetch(URL_INDEX_GITHUB, { muteHttpExceptions: true, followRedirects: true, headers: et ? { 'If-None-Match': et } : {} });
+    let r = null;
+    [URL_INDEX_SITE, URL_INDEX_GITHUB].some(function (u) {
+      if (!u) return false;
+      try { r = UrlFetchApp.fetch(u, { muteHttpExceptions: true, followRedirects: true, headers: et ? { 'If-None-Match': et } : {} }); } catch (err) { r = null; return false; }
+      const c = r.getResponseCode();
+      return c === 200 || c === 304;
+    });
+    if (!r) return 'sem resposta do site nem do GitHub';
     const code = r.getResponseCode();
     if (code === 304) return 'sem mudancas';
     if (code !== 200) return 'GitHub respondeu ' + code;
@@ -356,6 +367,7 @@ function publicar(senha, txt, publicadoBase, forcar) {
     }
     const novo = JSON.parse(txt);
     if (!novo || !novo.church || !Array.isArray(novo.users)) return { ok: false, msg: 'Dados inv\u00e1lidos.' };
+    protegeRestritos_(novo, atual);
     // garantia extra: nada sensivel legivel no arquivo publicado
     novo.users.forEach(function (u) {
       if (u.cpf && !isHashed_(u.cpf)) u.cpf = cpfHash_(u.cpf);
@@ -968,7 +980,7 @@ function publicarArea(senha, pubTxt, privTxt, publicadoBase) {
       if (String(atual.publishedAt || '') !== String(publicadoBase || '')) return { ok: false, conflito: true, publishedAt: atual.publishedAt };
       esc.pub.forEach(function (k) {
         let v = pegaCaminho_(novo, k);
-        if (k === 'users') { if (!Array.isArray(v)) return; v = usuariosSeguros_(atual.users, v); }
+        if (k === 'users') { if (!Array.isArray(v) || novo._publico || (!v.length && (atual.users || []).length)) return; v = usuariosSeguros_(atual.users, v); }
         if (JSON.stringify(v) !== JSON.stringify(pegaCaminho_(atual, k))) { poeCaminho_(atual, k, v); mudouPub = true; }
       });
       if (esc.depts.length && Array.isArray(novo.departments)) {
@@ -1014,12 +1026,12 @@ function json_(o) {
 }
 function apiGet_(op) {
   try {
-    if (op === 'versao') return json_({ ok: true, out: { codigo: CODIGO_VERSAO, visitantes: true, chat: true } });
+    if (op === 'versao') return json_({ ok: true, out: { codigo: CODIGO_VERSAO, visitantes: true, chat: true, dadosProtegidos: true } });
     if (op === 'meta') { try { sincronizarIndex_(false); } catch (err) {} const m = getMeta(); return json_({ ok: true, out: { publishedAt: m.publishedAt, appVersion: m.appVersion } }); }
     if (op === 'dados') {
       let txt = lerTxt_(ARQ_DADOS);
       if (!txt) { const ix = lerIndex_(); if (ix.html) txt = lerDadosTxt_(ix.html); }
-      return ContentService.createTextOutput(txt || 'null').setMimeType(ContentService.MimeType.JSON);
+      return ContentService.createTextOutput(publicoTxt_(txt) || 'null').setMimeType(ContentService.MimeType.JSON);
     }
     return json_({ ok: false, msg: 'Opera\u00e7\u00e3o desconhecida.' });
   } catch (err) { return json_({ ok: false, msg: String(err && err.message || err) }); }
@@ -1027,7 +1039,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '12.0';
+const CODIGO_VERSAO = '13.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1773,8 +1785,9 @@ function livroCaixaStatus(cred, ym) {
   return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
 }
 
-function apiFns_() { return { chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
+  try { backupCompleto_(false); } catch (err) {}
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const fns = apiFns_();
@@ -1807,6 +1820,7 @@ function restaurarDadosDoIndex() {
   const m = ix.html.match(/\/\*__CUSTOM_STATE_START__\*\/var EMBEDDED_STATE=([\s\S]*?);\/\*__CUSTOM_STATE_END__\*\//);
   if (!m || m[1].trim() === 'null') throw new Error('Este Index.html n\u00e3o tem dados embutidos.');
   const o = JSON.parse(m[1]);
+  if (o && o._publico) throw new Error('Este Index.html (vers\u00e3o 13 ou mais nova) n\u00e3o traz a lista de membros. Para voltar dados, use uma c\u00f3pia da pasta ' + PASTA_BACKUP + '.');
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -2495,3 +2509,207 @@ function chatGrupoExcluir(tok, gid) {
     return { ok: true, copia: url };
   } finally { lock.releaseLock(); }
 }
+/* ===================== v13.0 — DADOS DOS MEMBROS PROTEGIDOS + BACKUP DIARIO COMPLETO =====================
+   1) O link publico (?api=dados e a pagina do Apps Script) entrega so os dados da igreja
+      (avisos, cultos, departamentos, diretoria...). A lista de membros (nomes, fotos, codigos,
+      CPFs protegidos) e os codigos das senhas so saem para quem entra com CPF, senha ou PIN.
+      O aparelho recebe uma chave (token) e, nas proximas vezes, usa a chave.
+   2) Cada aparelho envia uma COPIA dos seus lancamentos (dados privados) para a pasta
+      COPIAS_DOS_APARELHOS. Essas copias nunca substituem nada: o gestor confere e junta
+      ao principal so o que estiver faltando.
+   3) Uma vez por dia, todos os arquivos adalex_*.json vao para BACKUP_DIARIO/AAAA-MM-DD
+      (guardados por DIAS_BACKUP_COMPLETO dias). */
+const ARQ_TOKENS = 'adalex_chaves_dados.json';
+const MAX_TOKENS = 3000;
+const PASTA_BACKUP = 'BACKUP_DIARIO';
+const DIAS_BACKUP_COMPLETO = 60;
+const PASTA_COPIAS = 'COPIAS_DOS_APARELHOS';
+const SEGREDOS_IGREJA_ = ['masterAdminPin', 'secretariaPin', 'tesourariaPin', 'ebdPin'];
+
+/* Versao publica dos dados: sem membros e sem os codigos das senhas. */
+function publicoDe_(o) {
+  if (!o || typeof o !== 'object') return o;
+  const p = {};
+  Object.keys(o).forEach(function (k) { p[k] = o[k]; });
+  p.users = [];
+  p.submissions = [];
+  const c = {}, oc = o.church || {};
+  Object.keys(oc).forEach(function (k) { c[k] = oc[k]; });
+  SEGREDOS_IGREJA_.forEach(function (k) { if (k in c) c[k] = ''; });
+  if (c.deptPins && typeof c.deptPins === 'object') { const d = {}; Object.keys(c.deptPins).forEach(function (k) { d[k] = ''; }); c.deptPins = d; }
+  if (Array.isArray(c.accounts)) c.accounts = c.accounts.map(function (a) { const b = {}; Object.keys(a || {}).forEach(function (k) { if (k !== 'pass') b[k] = a[k]; }); return b; });
+  p.church = c;
+  p._publico = true;
+  return p;
+}
+function publicoTxt_(txt) {
+  if (!txt) return txt;
+  try { return JSON.stringify(publicoDe_(JSON.parse(txt))); } catch (err) { return null; }
+}
+/* Quem publica a partir de um aparelho que so tinha os dados publicos nao apaga membros nem senhas. */
+function protegeRestritos_(novo, atual) {
+  if (!novo) return;
+  const pub = !!novo._publico;
+  delete novo._publico;
+  if (!atual) return;
+  if ((pub || !(novo.users || []).length) && (atual.users || []).length) novo.users = atual.users;
+  if (!pub) return;
+  const nc = novo.church = novo.church || {}, ac = atual.church || {};
+  SEGREDOS_IGREJA_.forEach(function (k) { if (!nc[k] && ac[k]) nc[k] = ac[k]; });
+  if (ac.deptPins) { nc.deptPins = nc.deptPins || {}; Object.keys(ac.deptPins).forEach(function (k) { if (!nc.deptPins[k] && ac.deptPins[k]) nc.deptPins[k] = ac.deptPins[k]; }); }
+  if (Array.isArray(ac.accounts) && Array.isArray(nc.accounts)) {
+    const m = {};
+    ac.accounts.forEach(function (a) { if (a && a.id) m[a.id] = a; });
+    nc.accounts.forEach(function (a) { const o = a && m[a.id]; if (o && !a.pass && o.pass) a.pass = o.pass; });
+  }
+}
+
+/* ---- chaves (tokens) dos aparelhos ---- */
+function tokensLer_() { try { const o = lerJson_(ARQ_TOKENS); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (err) { return {}; } }
+function tokenNovo_(q) {
+  const tok = 'dt' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const T = tokensLer_();
+    T[tok] = { quem: String(q.name || q.nome || '').slice(0, 80), uid: String(q.id || ''), at: Date.now(), last: Date.now() };
+    let ks = Object.keys(T);
+    if (ks.length > MAX_TOKENS) {
+      ks.sort(function (a, b) { return (T[a].last || 0) - (T[b].last || 0); });
+      ks.slice(0, ks.length - MAX_TOKENS).forEach(function (k) { delete T[k]; });
+    }
+    gravarTxt_(ARQ_TOKENS, JSON.stringify(T));
+  } finally { lock.releaseLock(); }
+  return tok;
+}
+/* cred: { tok } | { cpfh } (CPF protegido) | { cod, pin } | { uid, pin } | { senha } */
+function credDados_(st, cred) {
+  cred = cred || {};
+  const us = st.users || [];
+  if (cred.tok) {
+    const t = tokensLer_()[String(cred.tok)];
+    return t ? { name: t.quem, id: t.uid, tok: true } : null;
+  }
+  if (cred.cpfh) {
+    if (!isHashed_(cred.cpfh)) return null;
+    return us.filter(function (u) { return u && u.cpf === cred.cpfh && u.active !== false; })[0] || null;
+  }
+  if (cred.cod && cred.pin) {
+    const c = String(cred.cod).replace(/\D/g, '');
+    const u = c ? us.filter(function (x) { const m = String(x.memberCode || '').replace(/\D/g, ''); return m && parseInt(m, 10) === parseInt(c, 10); })[0] : null;
+    return (u && pinConfere_(u.id, String(cred.pin))) ? u : null;
+  }
+  try { return quemEdita_(st, cred); } catch (err) { return null; }
+}
+/* Dados completos (com a lista de membros) para quem se identificou. */
+function dadosCompletos(cred) {
+  const txt = lerTxt_(ARQ_DADOS);
+  if (!txt) return { ok: false, msg: 'Ainda não há dados publicados.' };
+  const st = JSON.parse(txt);
+  const q = credDados_(st, cred);
+  if (!q) { Utilities.sleep(1500); return { ok: false, senha: true, msg: '❌ Acesso não reconhecido.' }; }
+  const tok = q.tok ? String(cred.tok) : tokenNovo_(q);
+  st.submissions = [];
+  return { ok: true, txt: JSON.stringify(st), tok: tok };
+}
+/* So a chave, sem os dados (o aparelho ja tem a lista e so precisa da chave para as proximas vezes). */
+function dadosToken(cred) {
+  if (cred && cred.tok) return { ok: false, msg: 'Já tem chave.' };
+  const st = lerJson_(ARQ_DADOS) || {};
+  const q = credDados_(st, cred);
+  if (!q) { Utilities.sleep(1500); return { ok: false, senha: true, msg: '❌ Acesso não reconhecido.' }; }
+  return { ok: true, tok: tokenNovo_(q) };
+}
+/* > Execute pelo editor se um celular com o app for perdido: todos os aparelhos terao de entrar de novo com CPF ou senha. */
+function revogarChavesDosAparelhos() {
+  const n = Object.keys(tokensLer_()).length;
+  gravarTxt_(ARQ_TOKENS, '{}');
+  Logger.log(n + ' chave(s) apagada(s). Cada aparelho vai pedir CPF ou senha no próximo acesso.');
+}
+
+/* ---- copia dos lancamentos de cada aparelho (nunca substitui o principal) ---- */
+function pastaCopias_() { return pastaUnica_(pasta_(), PASTA_COPIAS); }
+function nomeCopia_(ap) { return 'aparelho_' + String(ap || '').replace(/[^\w-]/g, '').slice(0, 40) + '.json'; }
+function privCopiaAparelho(cred, aparelho, txt) {
+  const ap = String(aparelho || '').replace(/[^\w-]/g, '').slice(0, 40);
+  if (!ap || !txt || String(txt).length > 4500000) return { ok: false, msg: 'Dados inválidos.' };
+  const st = lerJson_(ARQ_DADOS) || {};
+  const q = credDados_(st, cred);
+  if (!q) { Utilities.sleep(800); return { ok: false, senha: true, msg: '❌ Acesso não reconhecido.' }; }
+  let o;
+  try { o = JSON.parse(txt); } catch (err) { return { ok: false, msg: 'Dados inválidos.' }; }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, msg: 'Dados inválidos.' };
+  const em = Date.now();
+  const conteudo = JSON.stringify({ aparelho: ap, quem: String(q.name || q.nome || '').slice(0, 80), uid: String(q.id || ''), em: em, priv: o });
+  const pasta = pastaCopias_(), nome = nomeCopia_(ap), it = pasta.getFilesByName(nome);
+  if (it.hasNext()) it.next().setContent(conteudo); else pasta.createFile(nome, conteudo, 'application/json');
+  return { ok: true, em: em };
+}
+function privCopiasListar(senha) {
+  const st = lerJson_(ARQ_DADOS);
+  if (!autorizado_(st, senha)) return { ok: false, senha: true, msg: '❌ Senha incorreta ou sem permissão.' };
+  const L = [], it = pastaCopias_().getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    const m = f.getName().match(/^aparelho_([\w-]+)\.json$/);
+    if (!m) continue;
+    let quem = '', em = f.getLastUpdated().getTime();
+    try { const o = JSON.parse(f.getBlob().getDataAsString('UTF-8')); quem = o.quem || ''; em = Number(o.em) || em; } catch (err) {}
+    L.push({ aparelho: m[1], quem: quem, em: em, tam: f.getSize() });
+  }
+  L.sort(function (a, b) { return b.em - a.em; });
+  return { ok: true, copias: L };
+}
+function privCopiaLer(senha, aparelho) {
+  const st = lerJson_(ARQ_DADOS);
+  if (!autorizado_(st, senha)) return { ok: false, senha: true, msg: '❌ Senha incorreta ou sem permissão.' };
+  const it = pastaCopias_().getFilesByName(nomeCopia_(aparelho));
+  if (!it.hasNext()) return { ok: false, msg: 'Cópia não encontrada.' };
+  return { ok: true, txt: it.next().getBlob().getDataAsString('UTF-8') };
+}
+
+/* ---- backup diario de todos os arquivos de dados ---- */
+function hojeSP_() { return Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd'); }
+function backupCompleto_(forcar) {
+  const hoje = hojeSP_(), p = props_();
+  if (!forcar && p.getProperty('ULT_BACKUP_COMPLETO') === hoje) return 'já feito hoje';
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return 'ocupado';
+  try {
+    if (!forcar && p.getProperty('ULT_BACKUP_COMPLETO') === hoje) return 'já feito hoje';
+    p.setProperty('ULT_BACKUP_COMPLETO', hoje); /* marca antes: se der erro, nao tenta em toda chamada */
+    const base = pasta_(), raiz = pastaUnica_(base, PASTA_BACKUP);
+    const fi = raiz.getFoldersByName(hoje);
+    const dia = fi.hasNext() ? fi.next() : raiz.createFolder(hoje);
+    let n = 0, kb = 0;
+    const it = base.getFiles();
+    while (it.hasNext()) {
+      const f = it.next();
+      const nm = f.getName();
+      if (!/^adalex_.+\.json$/i.test(nm) || f.isTrashed()) continue;
+      const old = dia.getFilesByName(nm);
+      while (old.hasNext()) old.next().setTrashed(true);
+      f.makeCopy(nm, dia);
+      n++; kb += Math.round(f.getSize() / 1024);
+    }
+    const limite = Date.now() - DIAS_BACKUP_COMPLETO * 86400000, fs = raiz.getFolders();
+    while (fs.hasNext()) {
+      const d = fs.next();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d.getName()) && d.getDateCreated().getTime() < limite) d.setTrashed(true);
+    }
+    const r = { dia: hoje, arquivos: n, kb: kb, em: Date.now() };
+    p.setProperty('ULT_BACKUP_INFO', JSON.stringify(r));
+    return 'cópia de ' + hoje + ': ' + n + ' arquivo(s), ' + kb + ' KB';
+  } finally { lock.releaseLock(); }
+}
+function backupStatus(senha) {
+  const st = lerJson_(ARQ_DADOS);
+  if (!autorizado_(st, senha)) return { ok: false, senha: true, msg: '❌ Senha incorreta ou sem permissão.' };
+  let info = null;
+  try { info = JSON.parse(props_().getProperty('ULT_BACKUP_INFO') || 'null'); } catch (err) {}
+  let url = '';
+  try { url = pastaUnica_(pasta_(), PASTA_BACKUP).getUrl(); } catch (err) {}
+  return { ok: true, info: info, url: url, dias: DIAS_BACKUP_COMPLETO };
+}
+/* > Execute pelo editor para fazer a copia de hoje agora (normalmente ela e feita sozinha no primeiro uso do dia). */
+function backupAgora() { Logger.log(backupCompleto_(true)); }
