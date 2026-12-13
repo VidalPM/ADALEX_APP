@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="13.0";var APP_BUILD=1797206000000;
+var APP_VERSION="13.1";var APP_BUILD=1797195898844;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -20871,6 +20871,55 @@ function waExcluir(G,ed){
     go.onclick=function(){busy(go,true,"Excluindo…");waCall("chatGrupoExcluir",[G.id],function(r){if(!r.ok){busy(go,false,"🗑️ Excluir definitivamente");toast(r.msg||"Não foi possível excluir.","error");return;}
       delete WA.msgs[G.id];delete WA.resumo[G.id];toast("Grupo excluído. A cópia das mensagens ficou no Drive.","success");d._allowClose=true;d.close();try{ed._allowClose=true;ed.close();}catch(e){}waLoadGroups(waDrawList);},
       function(m){busy(go,false,"🗑️ Excluir definitivamente");toast(m,"error");});};});}
+
+
+/* ===================== v13.1 — WHATSADALEX: ABAS NA TELA INICIAL (Grupos / Conversas diretas / Reuniões por vídeo) ===================== */
+var WA_TAB_K="adalex_wa_tab";
+(function(){var s=document.createElement("style");s.textContent=".wa-tabs{display:flex;gap:.3rem;margin:0 0 .6rem;background:#dfeee3;border-radius:14px;padding:.25rem}.wa-tabs button{flex:1;border:0;background:transparent;border-radius:11px;padding:.55rem .3rem;font-weight:800;color:#0b6b38;cursor:pointer;font-size:.86rem;display:flex;gap:.3rem;align-items:center;justify-content:center}.wa-tabs button.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12)}.wa-tabs .wa-dot{min-width:1.1rem;height:1.1rem;font-size:.66rem}"+
+  ".wa-vrow{display:flex;gap:.7rem;align-items:center;background:#fff;border-radius:14px;padding:.6rem .75rem;margin-bottom:.45rem;box-shadow:0 1px 3px rgba(0,0,0,.06)}.wa-vrow .wa-gt{flex:1;min-width:0;display:grid;gap:.1rem}.wa-vrow .wa-gt span{color:#555;font-size:.8rem}.wa-live{color:#dc2626!important;font-weight:800}";document.head.appendChild(s);})();
+function waTab(){var t="";try{t=localStorage.getItem(WA_TAB_K)||"";}catch(e){}return ["grupos","diretas","video"].indexOf(t)>=0?t:"grupos";}
+function waVideoRecente(g){var l=WA.resumo[g.id]||g.ultima||{};if(l.tipo==="video"&&l.at&&Date.now()-l.at<3*3600e3) return l;var L=WA.msgs[g.id]||[];for(var i=L.length-1;i>=0;i--){var m=L[i];if(Date.now()-(m.at||0)>3*3600e3) break;if(m.tipo==="video"&&!m.apagada) return m;}return null;}
+(function(){var _dl=waDrawList;waDrawList=function(){_dl.apply(this,arguments);try{
+  var root=waRoot(),body=root.querySelector(".wa-body.wa-list");if(!body) return;
+  var tab=waTab(),ativos=WA.grupos.filter(function(g){return !g.arquivado;});
+  var un=function(f){return ativos.filter(function(g){return f(g)&&waUnread(g);}).length;};
+  var nG=un(function(g){return !g.dm;}),nD=un(function(g){return !!g.dm;}),nV=ativos.filter(function(g){return !!waVideoRecente(g);}).length;
+  var tabs=document.createElement("div");tabs.className="wa-tabs";
+  tabs.innerHTML='<button type="button" data-tab="grupos" class="'+(tab==="grupos"?"on":"")+'">👥 Grupos'+(nG?'<span class="wa-dot">'+nG+"</span>":"")+'</button><button type="button" data-tab="diretas" class="'+(tab==="diretas"?"on":"")+'">✉️ Diretas'+(nD?'<span class="wa-dot">'+nD+"</span>":"")+'</button><button type="button" data-tab="video" class="'+(tab==="video"?"on":"")+'">📹 Vídeo'+(nV?'<span class="wa-dot" style="background:#dc2626">'+nV+"</span>":"")+"</button>";
+  var bar=body.querySelector(".wa-bar");body.insertBefore(tabs,bar?bar.nextSibling:body.firstChild);
+  tabs.querySelectorAll("[data-tab]").forEach(function(b){b.onclick=function(){try{localStorage.setItem(WA_TAB_K,b.getAttribute("data-tab"));}catch(e){}waDrawList();};});
+  /* botões da barra conforme a aba */
+  var bDm=body.querySelector("[data-wa-dm2]"),bNew=body.querySelector("[data-wa-new2]");
+  if(bDm) bDm.style.display=tab==="grupos"&&WA.gestor?"none":"";if(bNew) bNew.style.display=tab==="grupos"?"":"none";
+  var rows=body.querySelectorAll("button.wa-g[data-wa-g]");
+  var vis=0;rows.forEach(function(r){var g=waGroup(r.getAttribute("data-wa-g"));var show=g&&(tab==="grupos"?!g.dm:tab==="diretas"?!!g.dm:false);r.style.display=show?"":"none";if(show) vis++;});
+  var arq=body.querySelector("details");if(arq) arq.style.display=tab==="grupos"?"":"none";
+  var sug=body.querySelector("[data-wa-sug]");var emptyBox=sug?sug.parentNode:null;
+  if(!emptyBox){var ps=body.querySelectorAll(":scope > div");ps.forEach(function(x){if(x.querySelector&&x.querySelector("svg")&&/grupo/i.test(x.textContent)&&!x.classList.contains("wa-bar")&&!x.classList.contains("wa-tabs")) emptyBox=x;});}
+  if(emptyBox&&emptyBox!==tabs) emptyBox.style.display=tab==="grupos"?"":"none";
+  var anchor=rows.length?rows[rows.length-1]:tabs;
+  var add=function(html){var t=document.createElement("div");t.innerHTML=html;anchor.parentNode.insertBefore(t,anchor.nextSibling);anchor=t;return t;};
+  if(tab==="diretas"&&!vis) add('<div style="text-align:center;padding:1.6rem 1rem;display:grid;gap:.6rem;justify-items:center"><div style="font-size:2.4rem">✉️</div><p style="margin:0">Nenhuma conversa direta ainda.</p><button type="button" class="wa-btn" data-wa-dm3>✉️ Começar uma conversa</button></div>').querySelector("[data-wa-dm3]").onclick=function(){waNewDm();};
+  if(tab==="video"){
+    var L=ativos.slice().sort(function(a,b){var va=waVideoRecente(a),vb=waVideoRecente(b);if(!!va!==!!vb) return va?-1:1;if(!!a.dm!==!!b.dm) return a.dm?1:-1;return String(a.nome).localeCompare(String(b.nome),"pt-BR");});
+    var h='<p class="help" style="margin:.1rem 0 .5rem;font-size:.82rem">Toque em 📹 para entrar na sala de vídeo do grupo ou da conversa. 🔴 = reunião iniciada nas últimas 3 horas.</p>';
+    if(!L.length) h+='<p class="help" style="text-align:center">Nenhum grupo ainda.</p>';
+    L.forEach(function(g){var v=waVideoRecente(g);h+='<div class="wa-vrow"><span class="wa-gi">'+esc(g.icone||(g.dm?"👤":"💬"))+'</span><span class="wa-gt"><b>'+esc(g.nome)+'</b><span'+(v?' class="wa-live"':"")+">"+(v?"🔴 Reunião iniciada por "+esc(String(v.nome||"").split(" ")[0])+" às "+waTime(v.at):(g.dm?"Conversa direta":"Sala de vídeo do grupo"))+'</span></span><button type="button" class="wa-btn" data-wa-vgo="'+esc(g.id)+'" style="padding:.5rem .75rem">📹 '+(v?"Entrar":"Abrir")+"</button></div>";});
+    var box=add('<div>'+h+"</div>");
+    box.querySelectorAll("[data-wa-vgo]").forEach(function(b){b.onclick=function(){var g=waGroup(b.getAttribute("data-wa-vgo"));if(!g) return;if(waVideoRecente(g)) waJoin(g);else waVideo(g);};});
+  }}catch(e){}};})();
+
+
+/* v13.1 — fotos das pessoas no lugar dos ícones (conversa direta e mensagens dos grupos) */
+function waFoto(uid,nome,sz){var u=uid?findUser(uid):null;var h=avatar(u&&u.photo,(u&&u.name)||nome||"?",sz,waColor(uid||nome));return h.replace("border-radius:16px","border-radius:50%");}
+(function(){var _dl=waDrawList;waDrawList=function(){_dl.apply(this,arguments);try{var root=waRoot();
+  root.querySelectorAll(".wa-g[data-wa-g]").forEach(function(r){var g=waGroup(r.getAttribute("data-wa-g"));if(!g||!g.dm) return;var gi=r.querySelector(".wa-gi");if(gi) gi.outerHTML=waFoto(g.outro,g.nome,46);});
+  root.querySelectorAll(".wa-vrow").forEach(function(r){var b=r.querySelector("[data-wa-vgo]"),g=b&&waGroup(b.getAttribute("data-wa-vgo"));if(!g||!g.dm) return;var gi=r.querySelector(".wa-gi");if(gi) gi.outerHTML=waFoto(g.outro,g.nome,46);});}catch(e){}};})();
+(function(){var _dm=waDrawMsgs;waDrawMsgs=function(){_dm.apply(this,arguments);try{var g=waGroup(WA.cur);if(!g||g.dm) return;var L=WA.msgs[WA.cur]||[],by={};L.forEach(function(m){by[m.id]=m;});
+  var prev=null;WA.dlg.querySelectorAll("[data-wa-msgs] > *").forEach(function(el){if(!el.classList.contains("wa-m")){prev=null;return;}var m=by[el.getAttribute("data-wa-mid")];if(!m){prev=null;return;}
+    if(m.uid!==WA.uid){var row=document.createElement("div");row.style.cssText="display:flex;gap:.4rem;align-items:flex-end;max-width:88%";el.parentNode.insertBefore(row,el);
+      var first=!prev||prev.uid!==m.uid;var av=document.createElement("span");av.style.cssText="width:30px;flex:none;align-self:flex-start";av.innerHTML=first?waFoto(m.uid,m.nome,30):"";row.appendChild(av);el.style.maxWidth="100%";row.appendChild(el);}
+    prev=m;});}catch(e){}};})();
 
 
 setupPwa();
