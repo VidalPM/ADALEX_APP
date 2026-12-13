@@ -12947,6 +12947,10 @@ function accChooser(usr,O,onMember,title,sub){
     return L2;}
   var _ao=accessOptions;accessOptions=function(usr){var O=_ao.apply(this,arguments);
     try{if((isAdminUser(usr)||admVerified(usr))&&!isInactive(usr)){var have={};O.forEach(function(o){have[o.k]=1;});if(!O.some(function(o){return o.k==="admin";})) O.unshift({k:"admin",ic:"🛡️",t:"Administrador",s:"senha master",pw:"Senha master"});admAccts().forEach(function(a){if(have["acct:"+a.id]) O=O.filter(function(o){return o.k!=="acct:"+a.id;});O.push({k:"acct:"+a.id,ic:a.icon||"🔑",t:a.name,s:"sua senha master",pw:"Sua senha master",acct:a,adm:true});});}}catch(e){}
+    /* v10.111 — quem tem algum acesso de gestão vê também "Administrador" (só abre com a senha master);
+       as outras opções avisam que a senha master também serve */
+    try{if(O.length&&!isInactive(usr)){if(!O.some(function(o){return o.k==="admin";})) O.unshift({k:"admin",ic:"🛡️",t:"Administrador",s:"senha master",pw:"Senha master"});
+      O.forEach(function(o){if(o.k!=="admin"&&o.k!=="dg"&&!o.adm&&!/master/.test(o.s||"")) {o.s=(o.s||"")+" ou senha master";o.pw=(o.pw||"Senha")+" ou senha master";}});}}catch(e){}
     return O;};
   var _apo=accPwOk;accPwOk=function(o,usr,pw){
     /* v10.110: a senha master (do gestor) abre QUALQUER opção, para qualquer cadastro */
@@ -16673,7 +16677,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.110";var APP_BUILD=1797201000000;
+var APP_VERSION="10.111";var APP_BUILD=1797202000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";

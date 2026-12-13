@@ -57,6 +57,17 @@ const PW='Teste#9876';let fails=0;const ok=(c,m)=>{if(c) console.log('  ok  '+m)
     ok(st.n===accts.length,'depois disso, todas as contas de gestão aparecem para trocar ('+st.n+')');
     ok(!(await E('accPwOk({k:"acct:diretoria",acct:acctById("diretoria")},findUser("'+member+'"),"senhaErrada123")')),'senha errada continua recusada');
   }
+  /* v10.111: caso real do Edson — cadastro com cargo Tesouraria + senha pessoal (não admin): "Administrador" aparece e abre com a senha master */
+  if(member){
+    await E(CLOSE+'session={role:"visitante",identified:false};window.__sc="";ui.welcomePreview=null;var __m=findUser("'+member+'");__m.role="tesouraria";__m.accessPassword=passHash("Pessoal#123");0');
+    const ks=await E('accessOptions(findUser("'+member+'")).map(function(o){return o.k})');
+    ok(ks[0]==='admin','cadastro Tesouraria vê "Administrador" na troca de acesso ('+ks.join(',')+')');
+    await E('accChooser(findUser("'+member+'"),accessOptions(findUser("'+member+'")),function(){},"t","s");0');await p.waitForTimeout(150);
+    await p.click('dialog[open] [data-acc="0"]');await p.fill('dialog[open] #acc_pass',PW);await p.click('dialog[open] #acc_go');await p.waitForTimeout(500);
+    ok(await E('isMasterSession()'),'entra como Administrador com a senha master');
+    const pOk=await E('accPwOk(accessOptions(findUser("'+member+'")).filter(function(o){return o.k==="staff"})[0]||{k:"x"},findUser("'+member+'"),"Pessoal#123")');
+    ok(pOk,'a senha pessoal continua abrindo o acesso do cargo');
+  }
   ok(errs.length===0,'sem erros de JavaScript'+(errs.length?': '+errs.slice(0,3).join(' | '):''));
   await b.close();
   console.log(fails?('\n'+fails+' FALHA(S) — NÃO fazer merge.'):'\nSenha única OK em todas as contas.');process.exit(fails?1:0);
