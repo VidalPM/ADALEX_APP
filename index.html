@@ -11484,7 +11484,7 @@ function ataGenerate(m,A0){var P=ataPeople(m),nP=P.pres.length,nT=P.pool.length,
   t+="Estiveram presentes "+numExt(nP,true)+(nP===1?" pessoa":" pessoas")+(nT?", de um total de "+numExt(nT)+" convocados":"")+(nP?": "+joinE(P.pres.map(function(u){return ataCargoName(u,m);})):"")+". ";
   if(P.aus.length&&P.aus.length<=40) t+="Estiveram ausentes: "+joinE(P.aus.map(function(u){return u.name;}))+". ";else if(P.aus.length) t+="Estiveram ausentes "+numExt(P.aus.length)+" convocados, conforme lista de presença anexa. ";
   t+=A0.quorum?"Verificada a existência de quórum, o presidente declarou aberta a reunião. ":"Não havendo quórum regimental, o presidente registrou a situação e declarou aberta a reunião apenas para comunicações. ";
-  if(A0.anterior) t+="Foi lida e aprovada a ata da reunião anterior. ";
+  if(A0.ab) t+=ataAbText(m,A0);else if(A0.anterior) t+="Foi lida e aprovada a ata da reunião anterior. ";
   var I=(A0.itens||[]).filter(function(x){return x.a||x.d;});if(I.length){t+="Passou-se à ordem do dia, que tratou "+(I.length===1?"do seguinte assunto":"dos seguintes assuntos")+". ";
     I.forEach(function(x,i){t+=mcProper(ordExt(i+1))+" item: "+String(x.a||"").replace(/\.$/,"")+". "+(x.d?String(x.d).trim().replace(/([^.])$/,"$1.")+" ":"");
       var f=x.f!==""&&x.f!=null,c=x.c!==""&&x.c!=null,ab=x.ab!==""&&x.ab!=null;if(f||c||ab){var F=+x.f||0,C=+x.c||0,AB=+x.ab||0;t+="Submetido à votação, "+(F>C?"foi aprovado":"não foi aprovado")+" por "+numExt(F)+(F===1?" voto favorável":" votos favoráveis")+", "+numExt(C)+(C===1?" voto contrário":" votos contrários")+" e "+numExt(AB,true)+(AB===1?" abstenção":" abstenções")+". ";}
@@ -11541,9 +11541,9 @@ function ataOpen(m){var A0=m.ata?Object.assign(ataDefaults(m),clone(m.ata)):ataD
       '<div class="safe-grid-sm"><div><label class="lbl" for="at_dt">Data</label><input class="fld" type="date" id="at_dt" value="'+esc(A0.date)+'"></div><div><label class="lbl" for="at_ini">Horário de início</label><input class="fld" type="time" id="at_ini" value="'+esc(A0.ini)+'"></div></div>'+
       '<label class="lbl" for="at_loc">Local (como deve sair no texto)</label><input class="fld" id="at_loc" value="'+esc(A0.local)+'">'+
       '<div class="safe-grid-sm"><div><label class="lbl" for="at_pr">Presidiu</label><input class="fld" id="at_pr" list="at_pl" value="'+esc(A0.pres)+'"><input class="fld" id="at_prc" value="'+esc(A0.presCargo)+'" placeholder="Cargo (ex.: Pastor Dirigente)" style="margin-top:.25rem"></div><div><label class="lbl" for="at_sc">Secretariou</label><input class="fld" id="at_sc" list="at_pl" value="'+esc(A0.sec)+'"><input class="fld" id="at_scc" value="'+esc(A0.secCargo)+'" placeholder="Cargo (ex.: Primeiro Secretário)" style="margin-top:.25rem"></div></div>'+
-      '<label style="display:flex;gap:.5rem;align-items:center;font-size:.9rem"><input type="checkbox" id="at_q"'+(A0.quorum?" checked":"")+' style="width:20px;height:20px"> Houve quórum (<span data-at-qn>'+P.pres.length+" de "+P.pool.length+'</span>)</label><label style="display:flex;gap:.5rem;align-items:center;font-size:.9rem"><input type="checkbox" id="at_an"'+(A0.anterior?" checked":"")+' style="width:20px;height:20px"> A ata anterior foi lida e aprovada</label></div></details>'+
-    '<details class="card" style="padding:.6rem" open><summary><b>2. Ordem do dia e deliberações</b></summary><div data-at-it style="display:grid;gap:.5rem;margin-top:.4rem"></div><div style="display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.4rem"><button type="button" class="btn-soft btn-sm" data-at-add style="width:auto">➕ Assunto</button><button type="button" class="btn-soft btn-sm" data-at-money style="width:auto">💲 Valor por extenso</button></div>'+(m.mtype==="eleicao"?'<p class="help" style="margin:.3rem 0 0">O resultado da eleição registrado na chamada entra automaticamente no texto.</p>':"")+'</details>'+
-    '<details class="card" style="padding:.6rem" open><summary><b>3. Encerramento</b></summary><div style="display:grid;gap:.4rem;margin-top:.4rem"><label class="lbl" for="at_fim">Horário de término</label><input class="fld" type="time" id="at_fim" value="'+esc(A0.fim)+'"></div></details>'+
+      '<label style="display:flex;gap:.5rem;align-items:center;font-size:.9rem"><input type="checkbox" id="at_q"'+(A0.quorum?" checked":"")+' style="width:20px;height:20px"> Houve quórum (<span data-at-qn>'+P.pres.length+" de "+P.pool.length+'</span>)</label></div></details>'+ataAbHtml(m,A0)+
+    '<details class="card" style="padding:.6rem" open><summary><b>5. Ordem do dia e deliberações</b></summary><div data-at-it style="display:grid;gap:.5rem;margin-top:.4rem"></div><div style="display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.4rem"><button type="button" class="btn-soft btn-sm" data-at-add style="width:auto">➕ Assunto</button><button type="button" class="btn-soft btn-sm" data-at-money style="width:auto">💲 Valor por extenso</button></div>'+(m.mtype==="eleicao"?'<p class="help" style="margin:.3rem 0 0">O resultado da eleição registrado na chamada entra automaticamente no texto.</p>':"")+'</details>'+
+    '<details class="card" style="padding:.6rem" open><summary><b>6. Encerramento</b></summary><div style="display:grid;gap:.4rem;margin-top:.4rem"><label class="lbl" for="at_fim">Horário de término</label><input class="fld" type="time" id="at_fim" value="'+esc(A0.fim)+'"></div></details>'+
     '<button class="btn-main" data-at-gen>⚙️ Gerar texto da ata</button><label class="lbl" for="at_tx">Texto da ata (revise e corrija aqui)</label><textarea class="fld" id="at_tx" rows="12" style="font-family:\'Times New Roman\',serif;font-size:1rem;line-height:1.5;text-align:justify">'+esc(A0.text)+'</textarea>'+
     '<p class="help" style="margin:0">Correções: durante a escrita use “digo” (…quatro, digo, cinco votos…). Erro notado antes de assinar: “Em tempo: onde se lê…, leia-se…”. Erro depois de aprovada: faça uma ata de retificação na próxima reunião.</p>'+
     '<details class="card" style="padding:.6rem"><summary><b>🖨️ Papel e formatação</b></summary><div style="display:grid;gap:.4rem;margin-top:.4rem"><label class="lbl" for="at_tp">Papel timbrado</label><select class="fld" id="at_tp">'+(T.length?T.map(function(t){return '<option value="'+t.id+'"'+(t.id===A0.tpl?" selected":"")+">"+esc(t.name)+"</option>";}).join(""):'<option value="">Folha branca (nenhum papel timbrado cadastrado)</option>')+'</select>'+
@@ -11554,7 +11554,7 @@ function ataOpen(m){var A0=m.ata?Object.assign(ataDefaults(m),clone(m.ata)):ataD
     function itHtml(x,i){return '<div class="card" style="display:grid;gap:.3rem;padding:.55rem;background:#fafaf9"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+mcProper(ordExt(i+1))+' item</b><button type="button" class="btn-soft btn-sm" data-at-del="'+i+'" style="width:auto" aria-label="Remover assunto">✕</button></div><input class="fld" data-ai="'+i+'" data-ak="a" value="'+esc(x.a)+'" placeholder="Assunto (ex.: Prestação de contas do trimestre)"><textarea class="fld" data-ai="'+i+'" data-ak="d" rows="3" placeholder="Discussão e decisão, no passado (ex.: O tesoureiro apresentou… A assembleia deliberou…)">'+esc(x.d)+'</textarea>'+
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem"><input class="fld" type="number" min="0" data-ai="'+i+'" data-ak="f" value="'+esc(x.f)+'" placeholder="Favoráveis" aria-label="Votos favoráveis"><input class="fld" type="number" min="0" data-ai="'+i+'" data-ak="c" value="'+esc(x.c)+'" placeholder="Contrários" aria-label="Votos contrários"><input class="fld" type="number" min="0" data-ai="'+i+'" data-ak="ab" value="'+esc(x.ab)+'" placeholder="Abstenções" aria-label="Abstenções"></div><div class="safe-grid-sm"><input class="fld" data-ai="'+i+'" data-ak="r" list="at_pl" value="'+esc(x.r)+'" placeholder="Responsável (opcional)"><input class="fld" type="date" data-ai="'+i+'" data-ak="p" value="'+esc(x.p)+'" aria-label="Prazo"></div></div>';}
     function drawIt(){box.innerHTML=A0.itens.map(itHtml).join("");}
-    function read(){var g=function(id){return (d.querySelector("#"+id)||{}).value||"";};A0.num=g("at_num");A0.nat=g("at_nat");A0.tipo=g("at_tipo");A0.date=g("at_dt")||A0.date;A0.ini=g("at_ini");A0.local=g("at_loc");A0.pres=g("at_pr");A0.presCargo=g("at_prc");A0.sec=g("at_sc");A0.secCargo=g("at_scc");A0.quorum=d.querySelector("#at_q").checked;A0.anterior=d.querySelector("#at_an").checked;A0.fim=g("at_fim");A0.text=g("at_tx");A0.tpl=g("at_tp");A0.font=g("at_ft");A0.lh=g("at_lh");A0.mt=+g("at_mt")||5;A0.mb=+g("at_mb")||3;
+    function read(){var g=function(id){return (d.querySelector("#"+id)||{}).value||"";};A0.num=g("at_num");A0.nat=g("at_nat");A0.tipo=g("at_tipo");A0.date=g("at_dt")||A0.date;A0.ini=g("at_ini");A0.local=g("at_loc");A0.pres=g("at_pr");A0.presCargo=g("at_prc");A0.sec=g("at_sc");A0.secCargo=g("at_scc");A0.quorum=d.querySelector("#at_q").checked;A0.anterior=d.querySelector("#at_an").checked;A0.fim=g("at_fim");ataAbRead(d,A0);A0.text=g("at_tx");A0.tpl=g("at_tp");A0.font=g("at_ft");A0.lh=g("at_lh");A0.mt=+g("at_mt")||5;A0.mb=+g("at_mb")||3;
       box.querySelectorAll("[data-ai]").forEach(function(el){var it=A0.itens[+el.getAttribute("data-ai")];if(it) it[el.getAttribute("data-ak")]=el.value;});}
     function persist(){read();m.ata=clone(A0);privTouch();}
     d.addEventListener("focusin",function(e){if(e.target.matches("textarea")) lastTa=e.target;});
@@ -11571,7 +11571,264 @@ function ataOpen(m){var A0=m.ata?Object.assign(ataDefaults(m),clone(m.ata)):ataD
           (r.ok.length?'<details><summary class="help">O que já está certo ('+r.ok.length+")</summary>"+r.ok.map(function(x){return '<div style="font-size:.86rem">✅ '+esc(x.t)+"</div>";}).join("")+"</details>":"")+'<p class="help" style="margin:0">Formatação na impressão: folha A4 branca ou papel timbrado, '+(A0.font==="arial"?"Arial":"Times New Roman")+" 12, espaçamento "+(A0.lh==="1.15"?"simples":"1,5")+", texto justificado e assinaturas do presidente e do secretário.</p></div>",function(){});}
       if(b.hasAttribute("data-at-print")){persist();if(!A0.text.trim()){toast("Gere ou escreva o texto da ata.","error");return;}rawPreview("Ata "+A0.num,ataPrintHtml(m,A0));}});
     d.addEventListener("input",function(e){if(e.target.id==="at_tx"&&/\n/.test(e.target.value)){var p=e.target.selectionStart;e.target.value=e.target.value.replace(/\s*\n+\s*/g," ");try{e.target.setSelectionRange(p,p);}catch(x){}}});
-    drawIt();});}
+    drawIt();ataAbBind(d,m,A0);});}
+/* ===================== v10.103 — ATA: ABERTURA PADRÃO, RECEBIMENTOS E DESLIGAMENTOS =====================
+   Sequência (Edson): hora de início → hinos da Harpa → leitura bíblica oficial (livro, capítulo, versículos, ponto central)
+   → leitura da ata anterior (secretário) → relatório financeiro (gestor) → recebimentos em comunhão → desligamentos
+   (com os artigos do Estatuto 2011 e do Regimento Interno da AD Paranaguá) → ordem do dia.
+   Dados em m.ata.ab (atas antigas, sem ab, continuam iguais). */
+var BIB_LIVROS=[["Gênesis"],["Êxodo"],["Levítico"],["Números"],["Deuteronômio"],["Josué"],["Juízes"],["Rute"],["1 Samuel","Primeiro Livro de Samuel"],["2 Samuel","Segundo Livro de Samuel"],["1 Reis","Primeiro Livro dos Reis"],["2 Reis","Segundo Livro dos Reis"],["1 Crônicas","Primeiro Livro das Crônicas"],["2 Crônicas","Segundo Livro das Crônicas"],["Esdras"],["Neemias"],["Ester"],["Jó"],["Salmos"],["Provérbios"],["Eclesiastes"],["Cânticos"],["Isaías"],["Jeremias"],["Lamentações de Jeremias"],["Ezequiel"],["Daniel"],["Oseias"],["Joel"],["Amós"],["Obadias"],["Jonas"],["Miqueias"],["Naum"],["Habacuque"],["Sofonias"],["Ageu"],["Zacarias"],["Malaquias"],
+  ["Mateus","Evangelho segundo Mateus"],["Marcos","Evangelho segundo Marcos"],["Lucas","Evangelho segundo Lucas"],["João","Evangelho segundo João"],["Atos","livro de Atos dos Apóstolos"],["Romanos","Epístola aos Romanos"],["1 Coríntios","Primeira Epístola aos Coríntios"],["2 Coríntios","Segunda Epístola aos Coríntios"],["Gálatas","Epístola aos Gálatas"],["Efésios","Epístola aos Efésios"],["Filipenses","Epístola aos Filipenses"],["Colossenses","Epístola aos Colossenses"],["1 Tessalonicenses","Primeira Epístola aos Tessalonicenses"],["2 Tessalonicenses","Segunda Epístola aos Tessalonicenses"],["1 Timóteo","Primeira Epístola a Timóteo"],["2 Timóteo","Segunda Epístola a Timóteo"],["Tito","Epístola a Tito"],["Filemom","Epístola a Filemom"],["Hebreus","Epístola aos Hebreus"],["Tiago","Epístola de Tiago"],["1 Pedro","Primeira Epístola de Pedro"],["2 Pedro","Segunda Epístola de Pedro"],["1 João","Primeira Epístola de João"],["2 João","Segunda Epístola de João"],["3 João","Terceira Epístola de João"],["Judas","Epístola de Judas"],["Apocalipse","livro de Apocalipse"]];
+function bibLivroExt(nm){var b=BIB_LIVROS.filter(function(x){return x[0]===nm;})[0];if(!b) return nm?"livro de "+nm:"";return b[1]||("livro de "+b[0]);}
+/* "1-6" → "versículos um ao seis"; "16" → "versículo dezesseis"; "1-3, 5" → "versículos um ao três e cinco" */
+function versExt(v){v=String(v||"").replace(/\s+/g,"");if(!v) return "";var parts=v.split(/[,;]/).filter(Boolean),n=0;
+  var L=parts.map(function(p){var m=p.match(/^(\d+)[-–a](\d+)$/i);if(m){n+=2;return numExt(+m[1])+" ao "+numExt(+m[2]);}if(/^\d+$/.test(p)){n++;return numExt(+p);}n++;return ataExtTxt(p);});
+  return (n>1?"versículos ":"versículo ")+joinE(L);}
+/* ordinais por extenso até 99 (incisos e artigos) */
+function ordLeg(n,fem){n=+n||0;var U=["","primeiro","segundo","terceiro","quarto","quinto","sexto","sétimo","oitavo","nono"],D=["","décimo","vigésimo","trigésimo","quadragésimo","quinquagésimo","sexagésimo","septuagésimo","octogésimo","nonagésimo"];
+  var s=[D[Math.floor(n/10)],U[n%10]].filter(Boolean).join(" ");return fem?s.replace(/o\b/g,"a"):s;}
+var ROMAN=function(n){var r="",V=[[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]];n=+n||0;V.forEach(function(x){while(n>=x[0]){r+=x[1];n-=x[0];}});return r;};
+/* catálogo: s = E (Estatuto 2011) / R (Regimento Interno); a = artigo; p = parágrafo ("u" = único); i = inciso; it = item;
+   ob = só obreiros; fo = forma de desligamento sugerida; k = palavras do motivo que sugerem o artigo (sem acento) */
+var LEG_SRC={E:{t:"Estatuto",ext:"do Estatuto Social da Igreja Evangélica Assembleia de Deus em Paranaguá"},R:{t:"Regimento Interno",ext:"do Regimento Interno da Igreja Evangélica Assembleia de Deus em Paranaguá"}};
+var LEG_ITEMS=[
+  {id:"E8-1",s:"E",a:8,i:1,t:"Dever: cumprir o Estatuto, as decisões ministeriais, pastorais e das assembleias",k:/descumpr|desobedec|decis(ao|oes) (do )?minist|nao acat/},
+  {id:"E8-2",s:"E",a:8,i:2,t:"Dever: contribuir voluntariamente com dízimos, ofertas e doações",k:/dizim|nao contribu/},
+  {id:"E8-3",s:"E",a:8,i:3,t:"Dever: comparecer às assembleias, quando convocado",k:/assembleia/},
+  {id:"E8-4",s:"E",a:8,i:4,t:"Dever: zelar pelo patrimônio moral e material da igreja",k:/patrimonio|danific|depred|bens da igreja/},
+  {id:"E8-6",s:"E",a:8,i:6,t:"Dever: rejeitar movimentos ecumênicos discrepantes dos princípios bíblicos",k:/ecumen/},
+  {id:"E8-7",s:"E",a:8,i:7,t:"Dever: frequentar a igreja e cultuar com habitualidade",k:/frequen|falt|ausen|nao (vem|comparece)|afastad/},
+  {id:"E9-1",s:"E",a:9,i:1,t:"Solicitar seu desligamento ou transferência para outra igreja",k:/pedi|pedido|solicit|carta de (mudanca|transferencia|desligamento)|transfer|mudou de igreja|outra (igreja|denomina)|mudou-se|mudanca/,fo:"pedido"},
+  {id:"E9-2",s:"E",a:9,i:2,t:"Abandonar a igreja",k:/abandon|sumiu|desapareceu|nao frequenta|deixou de (vir|frequentar|congregar)|afastou/,fo:"abandono"},
+  {id:"E9-3",s:"E",a:9,i:3,t:"Não pautar a vida pelos preceitos bíblicos, negando os requisitos do art. 5º, I, II e III",k:/pecad|preceito|mau testemunho|vida (desregrada|mundana)|desvio|desviou|mundo/},
+  {id:"E9-4",s:"E",a:9,i:4,t:"Não cumprir os deveres do Estatuto e as determinações da administração geral",k:/deveres|determina|descumpr|desobedec/},
+  {id:"E9-5",s:"E",a:9,i:5,t:"Promover dissidência manifesta ou se rebelar contra a autoridade da igreja, do Ministério e das assembleias",k:/dissid|divis|rebel|insubord|contra o pastor|contra a lideranca|motim|panelinha/},
+  {id:"E9-6",s:"E",a:9,i:6,t:"Vier a falecer",k:/falec|morte|obito|morreu|faleceu/,fo:"falecimento"},
+  {id:"E9-7",s:"E",a:9,i:7,t:"Ajuizar ação contra a igreja ou membros sem antes pleitear junto ao Ministério, ou desacatar decisão do Ministério ou de comissão",k:/process|justica|judicial|ajuiz|acao contra|desacat|advogado/},
+  {id:"E9-8",s:"E",a:9,i:8,t:"Atos contra a moral, a ética e os bons costumes que causem escândalo ou prejuízo à imagem da igreja (exclusão por justa causa, art. 57 do Código Civil)",k:/escandal|imagem|moral|etica|bons costumes|vergonha|exposi/,fo:"justa"},
+  {id:"E9-9-1",s:"E",a:9,i:9,it:1,t:"Não viver de acordo com as doutrinas: adultério (Êx 20.14)",k:/adulter|traicao|traiu/,fo:"desligamento"},
+  {id:"E9-9-2",s:"E",a:9,i:9,it:2,t:"Fornicação (Êx 20.14)",k:/fornica|relac(ao|oes) (sexual|sexuais) antes|sexo antes|morar junto|amasi|juntou|gravidez fora|engravid|uniao estavel/,fo:"desligamento"},
+  {id:"E9-9-3",s:"E",a:9,i:9,it:3,t:"Prostituição (Êx 20.14)",k:/prostitu/,fo:"desligamento"},
+  {id:"E9-9-4",s:"E",a:9,i:9,it:4,t:"Homossexualismo (Lv 18.22; 20.13; Rm 1.26-28)",k:/homossex|lesbian/,fo:"desligamento"},
+  {id:"E9-9-5",s:"E",a:9,i:9,it:5,t:"Relação sexual com animais (Lv 18.23-24)",k:/animal|animais|bestial/,fo:"desligamento"},
+  {id:"E9-9-6",s:"E",a:9,i:9,it:6,t:"Homicídio e sua tentativa (Êx 20.13; 21.18-19)",k:/homicid|matou|assassin|tentativa de (morte|homicidio)/,fo:"desligamento"},
+  {id:"E9-9-7",s:"E",a:9,i:9,it:7,t:"Furto ou roubo (Êx 20.15)",k:/furt|roub|desvio de (dinheiro|valores)|apropri/,fo:"desligamento"},
+  {id:"E9-9-8",s:"E",a:9,i:9,it:8,t:"Crime previsto na lei penal, com condenação transitada em julgado (Rm 13.1-7)",k:/crime|condenad|preso|prisao|penal/,fo:"desligamento"},
+  {id:"E9-9-9",s:"E",a:9,i:9,it:9,t:"Rebelião (1 Sm 15.23)",k:/rebeli/,fo:"desligamento"},
+  {id:"E9-9-10",s:"E",a:9,i:9,it:10,t:"Feitiçaria e suas ramificações (Ap 22.15; Gl 5.19)",k:/feiti|macumba|espiritis|umband|candomb|ocult|bruxa/,fo:"desligamento"},
+  {id:"E14-3",s:"E",a:14,p:3,t:"Recurso: da decisão que desligar o membro cabe recurso à Assembleia Geral Extraordinária em até 30 dias da comunicação",k:/recurso/},
+  {id:"E15-1",s:"E",a:15,i:1,ob:1,t:"Obreiro: desídia no desempenho das atribuições eclesiásticas",k:/desidia|negligen|relaxo|nao cumpre (a )?funcao/},
+  {id:"E15-2",s:"E",a:15,i:2,ob:1,t:"Obreiro: descumprimento das decisões administrativas",k:/descumpr|decis(ao|oes) administrativ/},
+  {id:"E15-3",s:"E",a:15,i:3,ob:1,t:"Obreiro: improbidade administrativa",k:/improbid|desvio|dinheiro|financ/},
+  {id:"E15-4",s:"E",a:15,i:4,ob:1,t:"Obreiro: prevaricação",k:/prevarica/},
+  {id:"E15-3-1",s:"E",a:15,p:3,i:1,t:"Penalidade: advertência",k:/advert/,fo:"advertencia"},
+  {id:"E15-3-2",s:"E",a:15,p:3,i:2,t:"Penalidade: suspensão",k:/suspen/,fo:"suspensao"},
+  {id:"E15-3-3",s:"E",a:15,p:3,i:3,t:"Penalidade: desligamento",k:/deslig|exclu/,fo:"desligamento"},
+  {id:"E15-5",s:"E",a:15,p:5,t:"Readmissão por decisão da Assembleia Geral, mediante pedido de reconciliação",k:/readmi|reconcilia/},
+  {id:"E16-1",s:"E",a:16,i:1,t:"Advertência: faltar sem justificativa a 3 reuniões de obreiros seguidas ou 6 intercaladas no ano",k:/reunio(es)? de obreiros|faltas? (as|nas) reuni/,fo:"advertencia"},
+  {id:"E16-2",s:"E",a:16,i:2,t:"Advertência: faltar sem justificativa às reuniões administrativas avulsas quando convocado",k:/reunio(es)? administrativ/,fo:"advertencia"},
+  {id:"E17-1",s:"E",a:17,i:1,t:"Suspensão: reincidir nas faltas do art. 16",k:/reincid/,fo:"suspensao"},
+  {id:"E17-2",s:"E",a:17,i:2,t:"Suspensão: faltar com o decoro e o respeito aos membros",k:/desrespeit|ofend|xing|briga|agred|decoro|grosse/,fo:"suspensao"},
+  {id:"E17-3",s:"E",a:17,i:3,t:"Suspensão: desrespeitar a ordem nas reuniões ou usar a palavra sem autorização do presidente",k:/tumult|bagunc|sem autoriza|uso da palavra/,fo:"suspensao"},
+  {id:"E17-4",s:"E",a:17,i:4,t:"Suspensão: não apresentar a cada 3 anos certidões negativas (Serasa, SPC, cível, criminal e protesto)",k:/certid|serasa|spc|nome sujo/,fo:"suspensao"},
+  {id:"E18-1",s:"E",a:18,i:1,t:"Desligamento: transgredir os arts. 8º e 9º do Estatuto",k:/deslig|exclu/,fo:"desligamento"},
+  {id:"E18-2",s:"E",a:18,i:2,ob:1,t:"Desligamento: obreiro enquadrado nas faltas do art. 15, I a IV",k:/desidia|improbid|prevarica/,fo:"desligamento"},
+  {id:"R5",s:"R",a:5,t:"Desligamento a pedido, por escrito, protocolado na Secretaria, com devolução da carteira de membro",k:/pedi|pedido|solicit|carta de desligamento|nao quer mais|desist/,fo:"pedido"},
+  {id:"R6-u",s:"R",a:6,p:"u",t:"Confrontação, desobediência ou irreverência à Bíblia Sagrada",k:/irreveren|confront|zomb|desobedi/},
+  {id:"R9-u",s:"R",a:9,p:"u",t:"Faltas sem justificativa aos cultos (Ceia, ensino, departamentos); na reincidência, após visita de obreiro e manifestação de não continuar, desligamento",k:/falt|ausen|nao (vem|comparece|frequenta)|nao quer (mais )?continuar|visita/,fo:"abandono"},
+  {id:"R12-1",s:"R",a:12,i:1,t:"Pena: advertência verbal",k:/advert/,fo:"advertencia"},
+  {id:"R12-2",s:"R",a:12,i:2,t:"Pena: suspensão das atividades de membro por prazo determinado (até 4 meses)",k:/suspen/,fo:"suspensao"},
+  {id:"R12-3",s:"R",a:12,i:3,t:"Pena: afastamento do quadro de membros",k:/afastament/,fo:"afastamento"},
+  {id:"R12-4",s:"R",a:12,i:4,t:"Pena: disciplina por tempo indeterminado, em caso inusitado (inclusive tatuagens e os casos do art. 19, parágrafo único)",k:/indetermin|tatua/,fo:"indeterminado"},
+  {id:"R15",s:"R",a:15,t:"Afastamento comunicado preferencialmente no culto de membros, pelo pastor dirigente",k:/afastament/,fo:"afastamento"},
+  {id:"R15-3",s:"R",a:15,p:3,t:"Afastamento por ausência ou abandono dos deveres por no mínimo 90 dias, comprovado por acompanhamento pessoal",k:/abandon|90 dias|noventa dias|tres meses|meses sem vir|sumiu|afastou/,fo:"abandono"},
+  {id:"R15-4",s:"R",a:15,p:4,t:"Comunicação obrigatória do afastamento ao membro (ou no quadro de avisos por 15 dias)",k:/comunica|nao (foi )?encontrad/},
+  {id:"R17",s:"R",a:17,t:"Atitude contra a liturgia, o decoro e o respeito no local de culto",k:/liturgia|culto.*(tumult|desrespeit)|desacat/},
+  {id:"R18-1",s:"R",a:18,i:1,t:"Falha: desonestidade (inclusive comprar e não pagar)",k:/desonest|calote|nao pag|divida|mentir|mentiu|engan|golpe/},
+  {id:"R18-2",s:"R",a:18,i:2,t:"Falha: discórdia",k:/discord|intriga|fofoc|contenda/},
+  {id:"R18-3",s:"R",a:18,i:3,t:"Falha: dissensão",k:/dissens|divis|dissid/},
+  {id:"R18-4",s:"R",a:18,i:4,t:"Falha: inadimplemento de obrigações civis",k:/inadimpl|divida|pensao|nome sujo|caloteir/},
+  {id:"R18-5",s:"R",a:18,i:5,t:"Falha: corte excessivo de cabelo pelas mulheres ou pintura de cor diferente da natural",k:/cortou o cabelo|cabelo curto|pint(ou|ura) (o )?cabelo|tintura/},
+  {id:"R18-6",s:"R",a:18,i:6,t:"Falha: cabelos crescidos pelos homens",k:/cabelo (grande|comprido|crescido)/},
+  {id:"R18-7",s:"R",a:18,i:7,t:"Falha: uso de barba de qualquer forma e tamanho",k:/barba/},
+  {id:"R18-8",s:"R",a:18,i:8,t:"Falha: sobrancelhas feitas e delineadas pelos homens",k:/sobrancelh/},
+  {id:"R18-9",s:"R",a:18,i:9,t:"Falha: uso de brincos, colares, pulseiras e piercing",k:/brinco|colar|pulseir|piercing|joia/},
+  {id:"R18-10",s:"R",a:18,i:10,t:"Falha: maquiagem em excesso e tatuagens",k:/maquia|tatua/},
+  {id:"R18-11",s:"R",a:18,i:11,t:"Falha: uso de bermuda em público (e exposição em redes sociais)",k:/bermuda|short/},
+  {id:"R18-12",s:"R",a:18,i:12,t:"Falha: camisetas de times em público e ida a jogos em estádios",k:/futebol|estadio|time|camisa de time/},
+  {id:"R18-13",s:"R",a:18,i:13,t:"Falha: saias e blusas indecentes pelas mulheres (e exposição em redes sociais)",k:/saia|blusa|decote|roupa (curta|indecente)|indecen/},
+  {id:"R18-14",s:"R",a:18,i:14,t:"Falha: uso de calças pelas mulheres (salvo escola ou trabalho)",k:/calca/},
+  {id:"R18-15",s:"R",a:18,i:15,t:"Falha: jogos de azar, rifas ou ação entre amigos",k:/jogo de azar|aposta|bet|loteria|rifa|bingo|cassino|tigrinho/},
+  {id:"R18-16",s:"R",a:18,i:16,t:"Falha: bebidas alcoólicas e drogas ilícitas",k:/bebid|alcool|embriag|bebado|cerveja|droga|maconha|cocaina|crack|entorpec/},
+  {id:"R18-17",s:"R",a:18,i:17,t:"Falha: tabagismo",k:/fum|cigarr|tabag|vape|narguil/},
+  {id:"R18-18",s:"R",a:18,i:18,t:"Falha: alimento com sangue sufocado ou consagrado a ídolo",k:/sangue|chouri|sarrabulh|consagrado a idolo/},
+  {id:"R18-19",s:"R",a:18,i:19,t:"Falha: idolatria",k:/idolatr|imagem de santo|santo/},
+  {id:"R18-20",s:"R",a:18,i:20,t:"Falha: movimentos folclóricos e festas religiosas idólatras (inclusive bingos)",k:/folclor|festa junina|carnaval|festa (de|do) (santo|padroeir)|bingo|procissao/},
+  {id:"R18-21",s:"R",a:18,i:21,t:"Falha: namoro com pessoa descrente",k:/namor|descrente|incredul|jugo desigual/},
+  {id:"R18-22",s:"R",a:18,i:22,t:"Falha: abandono por mais de 90 dias ou ausência em 3 Ceias seguidas ou 6 no ano",k:/abandon|ceia|90 dias|noventa dias|tres meses|falt|ausen|sumiu|afastou|nao (vem|frequenta)/,fo:"abandono"},
+  {id:"R18-23",s:"R",a:18,i:23,t:"Falha: falta do recolhimento do dízimo",k:/dizim/},
+  {id:"R18-24",s:"R",a:18,i:24,t:"Falha: violência doméstica contra o cônjuge",k:/violenc|agred|bateu|maria da penha|medida protetiva/},
+  {id:"R18-25",s:"R",a:18,i:25,t:"Falha: participação ou defesa de partidos com ideologia contrária aos princípios bíblicos",k:/partido|politic|ideolog/},
+  {id:"R18-26",s:"R",a:18,i:26,t:"Falha: associação a sociedades secretas e ocultas",k:/maconaria|sociedade secreta|ocult/},
+  {id:"R18-27",s:"R",a:18,i:27,t:"Falha: frequentar bares, casas de jogos e diversões mundanas",k:/\bbar\b|bares|boate|balada|baile|festa mundana|casa de jogo|show/},
+  {id:"R18-28",s:"R",a:18,i:28,t:"Falha: uso indevido dos meios de comunicação e redes sociais, expondo a igreja",k:/rede social|redes sociais|facebook|instagram|whats|tiktok|youtube|internet|postou|publicou|expos/},
+  {id:"R18-29",s:"R",a:18,i:29,t:"Falha: uso de pornografia (ativa ou passivamente)",k:/pornogra|nude|conteudo adulto/},
+  {id:"R19",s:"R",a:19,t:"Suspensão da comunhão a quem permanece na falha, sem arrependimento, após reiterada advertência",k:/reincid|permanec|sem arrependimento|continua|advertid/,fo:"suspensao"},
+  {id:"R19-u",s:"R",a:19,p:"u",t:"Adultério, fornicação, homossexualismo, lesbianismo e libertinagem: disciplina automática (art. 12, IV)",k:/adulter|traicao|traiu|fornica|sexo antes|morar junto|amasi|juntou|gravidez fora|engravid|homossex|lesbian|libertin|prostitu/,fo:"indeterminado"},
+  {id:"R20-1",s:"R",a:20,i:1,ob:1,t:"Obreiro perde a função: abandonar a igreja",k:/abandon|sumiu|afastou/,fo:"obreiro"},
+  {id:"R20-2",s:"R",a:20,i:2,ob:1,t:"Obreiro perde a função: solicitar carta de desligamento",k:/pedi|pedido|solicit|carta de (mudanca|desligamento)|transfer/,fo:"obreiro"},
+  {id:"R20-3",s:"R",a:20,i:3,ob:1,t:"Obreiro perde a função: adotar doutrinas e movimentos estranhos à Palavra (com ampla defesa)",k:/doutrina|heresia|movimento estranho|falsa doutrina|g12|batalha espiritual/,fo:"obreiro"},
+  {id:"R20-4",s:"R",a:20,i:4,ob:1,t:"Obreiro perde a função: acionar juridicamente a igreja",k:/process|justica|judicial|ajuiz/,fo:"obreiro"},
+  {id:"R20-5",s:"R",a:20,i:5,ob:1,t:"Obreiro perde a função: conduta inadequada e desrespeitosa nas reuniões dos órgãos colegiados, mesmo advertido",k:/reuni(ao|oes).*(desrespeit|tumult|briga)|conduta inadequada/,fo:"obreiro"},
+  {id:"R20-6",s:"R",a:20,i:6,ob:1,t:"Obreiro: adultério, fornicação, homossexualismo, pornografia e libertinagem — disciplina automática e perda do ofício",k:/adulter|traicao|traiu|fornica|homossex|pornogra|libertin|prostitu/,fo:"obreiro"},
+  {id:"R20-p3",s:"R",a:20,p:3,ob:1,t:"Obreiro que cumpre a disciplina volta como membro, perdendo as funções eclesiásticas",k:/cumpriu a disciplina|perde a funcao|perda do cargo/,fo:"obreiro"},
+  {id:"R21",s:"R",a:21,ob:1,t:"Obreiro disciplinado por pecados que causem escândalo e graves prejuízos espirituais e morais",k:/escandal|pecad|grave/,fo:"obreiro"},
+  {id:"R22",s:"R",a:22,ob:1,t:"Obreiro convencional sem pagamento das anuidades da CIEADEP/CGADB perde a qualidade de convencional",k:/anuidade|cieadep|cgadb|convenc/,fo:"obreiro"}];
+var LEG_FORMAS=[
+  ["pedido","A pedido do membro (carta de desligamento)",["E9-1","R5"]],
+  ["transf","Transferência para outra igreja (carta de mudança)",["E9-1"]],
+  ["abandono","Abandono da igreja",["E9-2","R15-3"]],
+  ["falecimento","Falecimento",["E9-6"]],
+  ["advertencia","Disciplina: advertência (continua membro)",["E15-3-1","R12-1"]],
+  ["suspensao","Disciplina: suspensão por prazo determinado (até 4 meses)",["E15-3-2","R12-2"]],
+  ["afastamento","Disciplina: afastamento do quadro de membros",["R12-3","R15"]],
+  ["indeterminado","Disciplina por tempo indeterminado (caso inusitado)",["R12-4"]],
+  ["desligamento","Desligamento disciplinar (exclusão do rol)",["E15-3-3","E18-1"]],
+  ["justa","Exclusão por justa causa (art. 57 do Código Civil)",["E9-8"]],
+  ["obreiro","Perda da função de obreiro (permanece membro)",["R20-p3"]]];
+var LEG_DISC=["advertencia","suspensao","afastamento","indeterminado","desligamento","justa","obreiro"];
+function legById(id){return LEG_ITEMS.filter(function(x){return x.id===id;})[0]||null;}
+function legForma(k){return LEG_FORMAS.filter(function(f){return f[0]===k;})[0]||null;}
+function legRef(x){if(!x) return "";return LEG_SRC[x.s].t+", art. "+x.a+(x.a<10?"º":"")+(x.p==="u"?", parágrafo único":(x.p?", § "+x.p+"º":""))+(x.i?", inciso "+ROMAN(x.i):"")+(x.it?", item "+x.it:"");}
+function legRefExt(x){var n=function(v){return v<10?ordLeg(v):numExt(v);};return "artigo "+n(x.a)+(x.p==="u"?", parágrafo único":(x.p?", parágrafo "+n(x.p):""))+(x.i?", inciso "+ordLeg(x.i):"")+(x.it?", item "+numExt(x.it):"");}
+/* "no artigo nono, inciso segundo, e no artigo dezoito, inciso vigésimo segundo, do Estatuto Social…; e no artigo …, do Regimento Interno…" */
+function legFundExt(ids){var by={E:[],R:[]};(ids||[]).forEach(function(id){var x=legById(id);if(x&&by[x.s].indexOf(x)<0) by[x.s].push(x);});
+  var parts=["E","R"].filter(function(s){return by[s].length;}).map(function(s){var L=by[s].map(function(x){return "no "+legRefExt(x);});return (L.length<2?L[0]:L.slice(0,-1).join(", ")+", e "+L[L.length-1])+", "+LEG_SRC[s].ext;});
+  return parts.join("; e ");}
+function legNorm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+function legSuggest(motivo,obreiro){var t=legNorm(motivo);if(t.trim().length<3) return [];return LEG_ITEMS.filter(function(x){return (!x.ob||obreiro)&&x.k&&x.k.test(t);}).map(function(x){return x.id;});}
+function legSuggestForma(ids){var c={};(ids||[]).forEach(function(id){var x=legById(id);if(x&&x.fo) c[x.fo]=(c[x.fo]||0)+1;});var pri=["falecimento","pedido","transf","abandono","indeterminado","desligamento","justa","afastamento","suspensao","advertencia","obreiro"];return pri.filter(function(k){return c[k];})[0]||"";}
+var REC_MODOS=[["carta_rec","Carta de recomendação",["Estatuto, art. 6º, parágrafo único, inciso I","Regimento Interno, art. 3º"],"por carta de recomendação, nos termos do artigo sexto, parágrafo único, inciso primeiro, do Estatuto Social e do artigo terceiro do Regimento Interno"],
+  ["carta_tr","Carta de transferência",["Estatuto, art. 6º, parágrafo único, inciso I"],"por carta de transferência, nos termos do artigo sexto, parágrafo único, inciso primeiro, do Estatuto Social"],
+  ["batismo","Batismo em águas",["Estatuto, art. 6º","Regimento Interno, art. 2º"],"por batismo em águas, nos termos do artigo sexto do Estatuto Social e do artigo segundo do Regimento Interno"],
+  ["reconc","Reconciliação",["Estatuto, art. 6º, parágrafo único, inciso II, e art. 15, § 5º","Regimento Interno, art. 16"],"por reconciliação, nos termos do artigo sexto, parágrafo único, inciso segundo, e do artigo quinze, parágrafo quinto, do Estatuto Social e do artigo dezesseis do Regimento Interno"],
+  ["aclam","Aclamação (sem carta)",["Regimento Interno, art. 4º"],"por aclamação, sem carta de recomendação, após entrevista pastoral, nos termos do artigo quarto do Regimento Interno"],
+  ["solic","Solicitação de admissão",["Estatuto, art. 6º, parágrafo único, inciso III"],"por solicitação de admissão, nos termos do artigo sexto, parágrafo único, inciso terceiro, do Estatuto Social"],
+  ["congreg","Transferência de congregação (mesmo campo)",[],"por transferência de congregação dentro do mesmo campo"],
+  ["outro","Outro (descrever)",[],""]];
+function recModo(k){return REC_MODOS.filter(function(x){return x[0]===k;})[0]||null;}
+var FIN_PER=[["","Não houve leitura"],["mensal","Mensal"],["bimestral","Bimestral"],["trimestral","Trimestral"],["semestral","Semestral"],["anual","Anual"]];
+function ataAbDefaults(){var sc=dirEntry(/^1\S*\s*secret/i)||dirEntry(/secret/i),ts=dirEntry(/^1\S*\s*tesour/i)||dirEntry(/tesour/i);
+  return {hinos:[{n:"",por:""}],livro:"",cap:"",vers:"",msg:"",antSec:sc?sc.name:"",antCargo:sc?funcGender(sc.role,{id:""}).replace(/\(a\)/i,""):"Secretário",finPer:"",finRef:"",finPor:ts?ts.name:"",finCargo:ts?funcGender(ts.role,{id:""}).replace(/\(a\)/i,""):"Tesoureiro",receb:[],desl:[]};}
+function ataAbOf(A0){var d=ataAbDefaults(),ab=A0.ab||{};Object.keys(d).forEach(function(k){if(ab[k]==null) ab[k]=d[k];});if(!ab.hinos.length) ab.hinos=[{n:"",por:""}];A0.ab=ab;return ab;}
+/* texto da abertura (entra entre o quórum e a ordem do dia) */
+function ataAbText(m,A0){var ab=A0.ab;if(!ab) return "";var t="",H=(ab.hinos||[]).filter(function(h){return String(h.n||"").trim();});
+  if(H.length){var porTx=function(v){var L=String(v||"").split(/\s*[,;]\s*|\s+e\s+/).filter(Boolean);if(!L.length) return "";if(L.length===1&&/^(congrega|igreja|irmandade|assembleia|plateia)/i.test(L[0])) return ", pela "+L[0].toLowerCase();if(L.length===1&&/^(coral|conjunto|grupo|c[ií]rculo|louvor|minist[ée]rio|departamento)/i.test(L[0])) return ", pelo "+L[0];return ", por "+joinE(L);},nx=function(h){var n=String(h.n).replace(/\D/g,"");return n?numExt(+n):ataExtTxt(h.n);};
+    t+=H.length===1?"Foi entoado o hino número "+nx(H[0])+" da Harpa Cristã"+porTx(H[0].por)+". ":"Foram entoados os seguintes hinos da Harpa Cristã: "+H.map(function(h){return "número "+nx(h)+porTx(h.por);}).join("; ")+". ";}
+  if(ab.livro){t+="Em seguida, procedeu-se à leitura bíblica oficial, no "+bibLivroExt(ab.livro)+(ab.cap?", capítulo "+numExt(+String(ab.cap).replace(/\D/g,"")||0):"")+(ab.vers?", "+versExt(ab.vers):"")+(ab.msg&&ab.msg.trim()?", tendo como ponto central da mensagem e suas aplicações: "+ab.msg.trim().replace(/\s+/g," ").replace(/[.;:,]$/,""):"")+". ";}
+  if(A0.anterior) t+="Foi lida e aprovada a ata da reunião anterior"+(ab.antSec?", cuja leitura foi feita pelo "+(ab.antCargo?mcProper(ataExtTxt(ab.antCargo))+" ":"")+ab.antSec:"")+". ";
+  if(ab.finPer) t+="Procedeu-se à leitura do relatório financeiro "+ab.finPer+(ab.finRef?", referente a "+ataExtTxt(ab.finRef):"")+(ab.finPor?", feita pelo "+(ab.finCargo?mcProper(ataExtTxt(ab.finCargo))+" ":"")+ab.finPor:"")+". ";
+  var R=(ab.receb||[]).filter(function(r){return r.nome&&r.nome.trim();});
+  if(R.length){t+=(R.length===1?"Foi apresentada, para recebimento em comunhão, a seguinte pessoa: ":"Foram apresentadas, para recebimento em comunhão, as seguintes pessoas: ")+R.map(function(r){var md=recModo(r.modo),how=r.modo==="outro"?(r.modoTxt?"por "+r.modoTxt:""):(md?md[3]:"");return r.nome.trim()+(how?", "+how:"")+(r.outra==="sim"&&r.origem?", procedente de "+ataExtTxt(r.origem):"");}).join("; ")+". ";}
+  var D=(ab.desl||[]).filter(function(x){return x.nome;});
+  var FR={pedido:["Foi registrado o desligamento, a pedido, de ",""],transf:["Foi registrado o desligamento, por transferência para outra igreja, de ",""],abandono:["Foi registrado o desligamento, por abandono da igreja, de ",""],falecimento:["Foi registrado o desligamento, por falecimento, de ",""],
+    advertencia:["Foi registrada a aplicação de disciplina a ",", na forma de advertência"],suspensao:["Foi registrada a aplicação de disciplina a ",", na forma de suspensão por prazo determinado"],indeterminado:["Foi registrada a aplicação de disciplina a ",", por tempo indeterminado"],
+    afastamento:["Foi registrado o afastamento do quadro de membros de ",""],desligamento:["Foi registrado o desligamento, por decisão disciplinar, de ",""],justa:["Foi registrada a exclusão, por justa causa, de ",""],obreiro:["Foi registrada a perda da função de obreiro de ",", que permanece como membro"]};
+  D.forEach(function(x){var f=FR[x.forma]||["Foi registrado o desligamento de ",""],car=x.cargo?(mcProper(String(x.cargo).toLowerCase())+" "):"";
+    t+=f[0]+car+x.nome+f[1]+
+      (x.motivo&&!x.omit&&x.forma!=="falecimento"?", pelo seguinte motivo: "+String(x.motivo).trim().replace(/\s+/g," ").replace(/[.;:,]$/,""):"")+
+      ((x.fund||[]).length?", com fundamento "+legFundExt(x.fund):"")+
+      (["suspensao","indeterminado","afastamento","desligamento","justa"].indexOf(x.forma)>=0?", ressalvado o direito de recurso à Assembleia Geral Extraordinária no prazo de trinta dias, contados da comunicação, conforme o artigo quatorze, parágrafo terceiro, do Estatuto Social":"")+". ";});
+  return t;}
+/* ---- formulário ---- */
+function ataAbHtml(m,A0){var ab=ataAbOf(A0),P=ataPeople(m);
+  var bk='<option value="">— escolha o livro —</option><optgroup label="Antigo Testamento">'+BIB_LIVROS.slice(0,39).map(function(b){return '<option'+(b[0]===ab.livro?" selected":"")+">"+esc(b[0])+"</option>";}).join("")+'</optgroup><optgroup label="Novo Testamento">'+BIB_LIVROS.slice(39).map(function(b){return '<option'+(b[0]===ab.livro?" selected":"")+">"+esc(b[0])+"</option>";}).join("")+"</optgroup>";
+  return '<details class="card" style="padding:.6rem" open data-ab-box><summary><b>2. Abertura: hinos, leitura bíblica, ata anterior e relatório financeiro</b></summary><div style="display:grid;gap:.45rem;margin-top:.4rem">'+
+    '<p class="help" style="margin:0">A hora de início é a do item 1. Siga a sequência: hinos → leitura bíblica → ata anterior → relatório financeiro.</p>'+
+    '<b style="font-size:.9rem">🎵 Hinos da Harpa Cristã</b><div data-ab-hinos style="display:grid;gap:.3rem"></div><button type="button" class="btn-soft btn-sm" data-ab-hadd style="width:auto">➕ Outro hino</button>'+
+    '<b style="font-size:.9rem;margin-top:.3rem">📖 Leitura bíblica oficial</b><label class="lbl" for="ab_livro">Texto encontrado em</label><select class="fld" id="ab_livro">'+bk+'</select>'+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="ab_cap">Capítulo</label><input class="fld" id="ab_cap" type="number" min="1" inputmode="numeric" value="'+esc(ab.cap)+'"></div><div><label class="lbl" for="ab_vers">Versículos</label><input class="fld" id="ab_vers" value="'+esc(ab.vers)+'" placeholder="Ex.: 1-6 ou 1, 3, 5"></div></div>'+
+    '<label class="lbl" for="ab_msg">Ponto central da mensagem e aplicações</label><textarea class="fld" id="ab_msg" rows="3" placeholder="Ex.: a fidelidade de Deus no cuidado com o seu povo; aplicação: confiar e perseverar na oração">'+esc(ab.msg)+'</textarea>'+
+    '<b style="font-size:.9rem;margin-top:.3rem">📄 Leitura da ata da reunião anterior</b><label style="display:flex;gap:.5rem;align-items:center;font-size:.9rem"><input type="checkbox" id="at_an"'+(A0.anterior?" checked":"")+' style="width:20px;height:20px"> A ata anterior foi lida e aprovada</label>'+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="ab_ants">Secretário presente que fez a leitura</label><input class="fld" id="ab_ants" list="ab_pp" value="'+esc(ab.antSec)+'"></div><div><label class="lbl" for="ab_antc">Cargo</label><input class="fld" id="ab_antc" value="'+esc(ab.antCargo)+'" placeholder="Ex.: Primeiro Secretário"></div></div>'+
+    '<b style="font-size:.9rem;margin-top:.3rem">💰 Relatório financeiro</b><div class="safe-grid-sm"><div><label class="lbl" for="ab_finp">Leitura do relatório</label><select class="fld" id="ab_finp">'+FIN_PER.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===ab.finPer?" selected":"")+">"+o[1]+"</option>";}).join("")+'</select></div><div><label class="lbl" for="ab_finr">Referente a</label><input class="fld" id="ab_finr" value="'+esc(ab.finRef)+'" placeholder="Ex.: novembro de 2026"></div></div>'+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="ab_finby">Gestor financeiro presente que fez a leitura</label><input class="fld" id="ab_finby" list="ab_pp" value="'+esc(ab.finPor)+'"></div><div><label class="lbl" for="ab_finc">Cargo</label><input class="fld" id="ab_finc" value="'+esc(ab.finCargo)+'" placeholder="Ex.: Tesoureiro"></div></div>'+
+    '<datalist id="ab_pp">'+P.pres.map(function(u){return '<option value="'+esc(u.name)+'">';}).join("")+"</datalist></div></details>"+
+    '<details class="card" style="padding:.6rem" open><summary><b>3. Pessoas para serem recebidas em comunhão</b></summary><div data-ab-rec style="display:grid;gap:.45rem;margin-top:.4rem"></div><button type="button" class="btn-soft btn-sm" data-ab-radd style="width:auto;margin-top:.4rem">➕ Adicionar pessoa</button></details>'+
+    '<details class="card" style="padding:.6rem" open><summary><b>4. Desligamentos</b></summary><p class="help" style="margin:.3rem 0">Escolha a pessoa no rol de membros, digite o motivo e o app sugere os artigos do Estatuto (2011) e do Regimento Interno da AD Paranaguá. Confira e marque os que se aplicam. Lembre: o Regimento (art. 15, § 1º) pede sigilo sobre os fatos; se preferir, omita o motivo no texto e deixe só os artigos.</p><div data-ab-desl style="display:grid;gap:.5rem"></div><button type="button" class="btn-soft btn-sm" data-ab-dadd style="width:auto;margin-top:.4rem">➕ Desligamento (escolher do rol)</button></details>';}
+function ataMemberSnap(u){var b=null;try{b=memberBirth(u);}catch(e){}var cg="";try{cg=obCargoOf(u);}catch(e){}
+  return {uid:u.id,nome:u.name,cod:u.memberCode||"",cargo:cg,papel:(function(){try{return roleObj(u.role).label;}catch(e){return "";}})(),nasc:b||"",wa:u.whatsapp||"",dep:u.department||"",fun:(u.functions||[]).join(", ")};}
+function ataAbBind(d,m,A0){var ab=A0.ab;
+  var hb=d.querySelector("[data-ab-hinos]"),rb=d.querySelector("[data-ab-rec]"),db=d.querySelector("[data-ab-desl]");
+  function hDraw(){hb.innerHTML=ab.hinos.map(function(h,i){return '<div style="display:grid;grid-template-columns:5.5rem 1fr auto;gap:.3rem;align-items:center"><input class="fld" data-abh="'+i+'" data-k="n" type="number" min="1" max="999" inputmode="numeric" value="'+esc(h.n)+'" placeholder="Nº" aria-label="Número do hino"><input class="fld" data-abh="'+i+'" data-k="por" list="ab_pp" value="'+esc(h.por)+'" placeholder="Entoado por (um ou mais, separados por vírgula)"><button type="button" class="btn-soft btn-sm" data-ab-hdel="'+i+'" style="width:auto" aria-label="Remover hino">✕</button></div>';}).join("");}
+  function rDraw(){rb.innerHTML=ab.receb.length?ab.receb.map(function(r,i){return '<div class="card" style="display:grid;gap:.3rem;padding:.55rem;background:#fafaf9"><div style="display:flex;justify-content:space-between;align-items:center"><b>Pessoa '+(i+1)+'</b><button type="button" class="btn-soft btn-sm" data-ab-rdel="'+i+'" style="width:auto" aria-label="Remover pessoa">✕</button></div>'+
+      '<input class="fld" data-abr="'+i+'" data-k="nome" list="at_pl" value="'+esc(r.nome)+'" placeholder="Nome completo">'+
+      '<label class="lbl">Modo de recebimento</label><select class="fld" data-abr="'+i+'" data-k="modo">'+REC_MODOS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===r.modo?" selected":"")+">"+o[1]+"</option>";}).join("")+"</select>"+
+      (r.modo==="outro"?'<input class="fld" data-abr="'+i+'" data-k="modoTxt" value="'+esc(r.modoTxt||"")+'" placeholder="Descreva (ex.: por decisão do Ministério)">':'<div class="help" style="margin:0">'+esc((recModo(r.modo)||[0,0,[]])[2].join(" · ")||"")+"</div>")+
+      '<label class="lbl">Veio de outra denominação ou congregação?</label><div style="display:flex;gap:1rem"><label style="display:flex;gap:.35rem;align-items:center"><input type="radio" name="abr_o'+i+'" data-abr="'+i+'" data-k="outra" value="sim"'+(r.outra==="sim"?" checked":"")+'> Sim</label><label style="display:flex;gap:.35rem;align-items:center"><input type="radio" name="abr_o'+i+'" data-abr="'+i+'" data-k="outra" value="nao"'+(r.outra!=="sim"?" checked":"")+'> Não</label></div>'+
+      (r.outra==="sim"?'<input class="fld" data-abr="'+i+'" data-k="origem" value="'+esc(r.origem||"")+'" placeholder="De onde veio (igreja/congregação e cidade)">':"")+"</div>";}).join(""):'<p class="help" style="margin:0">Ninguém para receber nesta reunião.</p>';}
+  function fundList(x,ids,sug){return ids.map(function(id){var it=legById(id);if(!it) return "";return '<label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.84rem;line-height:1.35"><input type="checkbox" data-abf="'+x+'" value="'+id+'"'+((ab.desl[x].fund||[]).indexOf(id)>=0?" checked":"")+' style="width:18px;height:18px;flex:none;margin-top:.1rem"><span><b>'+esc(legRef(it))+"</b>"+(it.s==="E"&&it.a===9&&it.i===9?' <span class="help">(no texto registrado do Estatuto aparece como “IV”, logo após o inciso VIII)</span>':"")+"<br>"+esc(it.t)+(sug&&sug.indexOf(id)>=0?' <span style="color:#1d4ed8;font-weight:800">• sugerido</span>':"")+"</span></label>";}).join("");}
+  function dDraw(){db.innerHTML=ab.desl.length?ab.desl.map(function(x,i){var u=findUser(x.uid),ob=!!x.cargo,sug=legSuggest(x.motivo,ob),sel=x.fund||[],shown=sel.concat(sug.filter(function(id){return sel.indexOf(id)<0;})),fo=legForma(x.forma);
+      return '<div class="card" style="display:grid;gap:.35rem;padding:.6rem;background:#fafaf9" data-abd-card="'+i+'"><div style="display:flex;gap:.55rem;align-items:center">'+(u?avatar(u.photo,u.name,44):"")+'<div style="flex:1;min-width:0"><b>'+esc(x.nome)+'</b><div class="help" style="margin:0">'+esc([x.cargo||x.papel,x.cod?"cód. "+x.cod:"",x.nasc?"nasc. "+fmtISO(x.nasc):"",x.dep,x.wa].filter(Boolean).join(" • "))+(x.fun?"<br>Funções: "+esc(x.fun):"")+'</div></div><button type="button" class="btn-soft btn-sm" data-ab-ddel="'+i+'" style="width:auto" aria-label="Remover desligamento">✕</button></div>'+
+        '<label class="lbl">Motivo</label><textarea class="fld" rows="2" data-abd="'+i+'" data-k="motivo" placeholder="Digite o que aconteceu (ex.: pediu carta de mudança; abandonou a igreja há quatro meses; foi visto em estado de embriaguez)">'+esc(x.motivo||"")+'</textarea>'+
+        '<label style="display:flex;gap:.4rem;align-items:center;font-size:.84rem"><input type="checkbox" data-abd="'+i+'" data-k="omit"'+(x.omit?" checked":"")+' style="width:18px;height:18px"> Não escrever o motivo na ata (só os artigos)</label>'+
+        '<label class="lbl">Forma de desligamento (Estatuto e Regimento)</label><select class="fld" data-abd="'+i+'" data-k="forma"><option value="">— escolha —</option>'+LEG_FORMAS.map(function(f){return '<option value="'+f[0]+'"'+(f[0]===x.forma?" selected":"")+">"+esc(f[1])+"</option>";}).join("")+"</select>"+
+        (fo&&fo[2].length?'<div class="help" style="margin:0">Base da forma: '+esc(fo[2].map(function(id){return legRef(legById(id));}).join("; "))+"</div>":"")+
+        '<b style="font-size:.86rem">Artigos que se aplicam</b><div data-abd-fund="'+i+'" style="display:grid;gap:.3rem">'+(shown.length?fundList(i,shown,sug):'<p class="help" style="margin:0">Digite o motivo para ver as sugestões, ou abra a lista completa abaixo.</p>')+'</div>'+
+        '<details><summary class="help" style="cursor:pointer;margin:0">📚 Todos os artigos do Estatuto e do Regimento</summary><input class="fld" data-abd-q="'+i+'" placeholder="Filtrar (ex.: dízimo, bebida, abandono)" style="margin:.3rem 0"><div data-abd-all="'+i+'" style="display:grid;gap:.3rem;max-height:40vh;overflow:auto">'+fundList(i,LEG_ITEMS.filter(function(it){return !it.ob||ob;}).map(function(it){return it.id;}),sug)+"</div></details></div>";}).join(""):'<p class="help" style="margin:0">Nenhum desligamento nesta reunião.</p>';}
+  function applySug(i){var x=ab.desl[i];if(x.man) return;var s=legSuggest(x.motivo,!!x.cargo);x.fund=s.slice(0,6);if(!x.formaMan){var f=legSuggestForma(x.fund);if(f) x.forma=f;}}
+  function redrawFund(i){var x=ab.desl[i],card=db.querySelector('[data-abd-card="'+i+'"]');if(!card) return;var sug=legSuggest(x.motivo,!!x.cargo),sel=x.fund||[],shown=sel.concat(sug.filter(function(id){return sel.indexOf(id)<0;}));
+    card.querySelector('[data-abd-fund="'+i+'"]').innerHTML=shown.length?fundList(i,shown,sug):'<p class="help" style="margin:0">Nenhum artigo sugerido para esse motivo. Abra a lista completa abaixo.</p>';
+    var fs=card.querySelector('select[data-k="forma"]');if(fs&&fs.value!==(x.forma||"")) fs.value=x.forma||"";
+    card.querySelectorAll('[data-abd-all="'+i+'"] input[data-abf]').forEach(function(c){c.checked=sel.indexOf(c.value)>=0;});}
+  hDraw();rDraw();dDraw();
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-ab-hadd],[data-ab-hdel],[data-ab-radd],[data-ab-rdel],[data-ab-dadd],[data-ab-ddel]");if(!b) return;
+    if(b.hasAttribute("data-ab-hadd")){ab.hinos.push({n:"",por:""});hDraw();}
+    if(b.hasAttribute("data-ab-hdel")){ab.hinos.splice(+b.getAttribute("data-ab-hdel"),1);if(!ab.hinos.length) ab.hinos.push({n:"",por:""});hDraw();}
+    if(b.hasAttribute("data-ab-radd")){ab.receb.push({nome:"",modo:"carta_rec",outra:"nao",origem:""});rDraw();}
+    if(b.hasAttribute("data-ab-rdel")){ab.receb.splice(+b.getAttribute("data-ab-rdel"),1);rDraw();}
+    if(b.hasAttribute("data-ab-ddel")){var k=+b.getAttribute("data-ab-ddel");openConfirm("Tirar "+(ab.desl[k]||{}).nome+" dos desligamentos desta ata?",function(){ab.desl.splice(k,1);dDraw();});}
+    if(b.hasAttribute("data-ab-dadd")){memberPick("Desligamento: escolha a pessoa no rol de membros",function(id){var u=typeof id==="object"?id:findUser(id);if(!u) return;if(ab.desl.some(function(x){return x.uid===u.id;})){toast("Essa pessoa já está nos desligamentos.","error");return;}var s=ataMemberSnap(u);s.motivo="";s.forma="";s.fund=[];ab.desl.push(s);dDraw();});}});
+  d.addEventListener("input",function(e){var el=e.target;
+    if(el.hasAttribute("data-abh")){var h=ab.hinos[+el.getAttribute("data-abh")];if(h) h[el.getAttribute("data-k")]=el.value;return;}
+    if(el.hasAttribute("data-abr")&&el.type!=="radio"&&el.tagName!=="SELECT"){var r=ab.receb[+el.getAttribute("data-abr")];if(r) r[el.getAttribute("data-k")]=el.value;return;}
+    if(el.hasAttribute("data-abd")&&el.getAttribute("data-k")==="motivo"){var i=+el.getAttribute("data-abd"),x=ab.desl[i];if(!x) return;x.motivo=el.value;clearTimeout(x._t);x._t=setTimeout(function(){applySug(i);redrawFund(i);},350);return;}
+    if(el.hasAttribute("data-abd-q")){var j=el.getAttribute("data-abd-q"),q=legNorm(el.value);d.querySelectorAll('[data-abd-all="'+j+'"] label').forEach(function(l){l.style.display=!q||legNorm(l.textContent).indexOf(q)>=0?"":"none";});}});
+  d.addEventListener("change",function(e){var el=e.target;
+    if(el.hasAttribute("data-abr")){var r=ab.receb[+el.getAttribute("data-abr")];if(!r) return;r[el.getAttribute("data-k")]=el.value;if(el.tagName==="SELECT"||el.type==="radio") rDraw();return;}
+    if(el.hasAttribute("data-abd")){var x=ab.desl[+el.getAttribute("data-abd")];if(!x) return;var k=el.getAttribute("data-k");if(k==="omit") x.omit=el.checked;else if(k==="forma"){x.forma=el.value;x.formaMan=true;dDraw();}return;}
+    if(el.hasAttribute("data-abf")){var i=+el.getAttribute("data-abf"),y=ab.desl[i];if(!y) return;y.man=true;y.fund=(y.fund||[]).filter(function(id){return id!==el.value;});if(el.checked) y.fund.push(el.value);
+      y.fund.sort(function(a,b){return LEG_ITEMS.indexOf(legById(a))-LEG_ITEMS.indexOf(legById(b));});d.querySelectorAll('input[data-abf="'+i+'"][value="'+el.value+'"]').forEach(function(c){c.checked=el.checked;});}});}
+function ataAbRead(d,A0){var ab=A0.ab;if(!ab) return;var g=function(id){var el=d.querySelector("#"+id);return el?el.value:"";};
+  ab.livro=g("ab_livro");ab.cap=g("ab_cap");ab.vers=g("ab_vers");ab.msg=g("ab_msg");ab.antSec=g("ab_ants");ab.antCargo=g("ab_antc");ab.finPer=g("ab_finp");ab.finRef=g("ab_finr");ab.finPor=g("ab_finby");ab.finCargo=g("ab_finc");
+  (ab.desl||[]).forEach(function(x){delete x._t;});}
+
+/* ===================== v10.103 — SECRETARIA: ⚖️ LEGISLAÇÕES ECLESIÁSTICAS VIGENTES (pasta no Drive) ===================== */
+var LEG_TIPOS=["Estatuto","Regimento Interno","Resoluções e atos normativos","Convenção (CIEADEP / CGADB)","Outros"];
+function legOld(m){if(/n[ãa]o permitida|is not a function|n[ãa]o encontrad|Unknown|desconhecid/i.test(String(m||""))){toast("⚖️ Legislações: cole o Codigo.gs 10.103 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).","error");return true;}return false;}
+function legCall(fn,args){return new Promise(function(res,rej){gasRun(fn,args,function(r){if(r&&r.ok) res(r);else{legOld(r&&r.msg);rej(new Error((r&&r.msg)||"Falha no servidor."));}},function(e){var m=(e&&e.message)||String(e);legOld(m);rej(new Error(m));});});}
+function legFmtSize(n){n=+n||0;return n>1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";}
+A.legTool=function(){if(!dzCanUse()){toast("Só a Secretaria e o gestor usam esta ferramenta.","error");return;}if(!HAS_SERVER()){toast("Precisa do servidor de dados configurado.","error");return;}var cred=dzCred();if(!cred){toast("Entre com a senha da Secretaria ou do gestor para usar a pasta do Drive.","error");return;}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">⚖️ Legislações eclesiásticas vigentes</div><p class="help" style="margin:0">Anexe aqui o Estatuto, o Regimento Interno, resoluções e normas da convenção. Os arquivos ficam na pasta do Drive <b>ADALEX_DIGITAL_DADOS › LEGISLACAO_ECLESIASTICA</b>, separados por tipo, e não ficam públicos. Nada é apagado: uma norma substituída vai para “Revogadas”.</p>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.6rem"><b>📤 Anexar legislação</b><label class="lbl" for="lg_t">Tipo</label><select class="fld" id="lg_t">'+LEG_TIPOS.map(function(t){return "<option>"+esc(t)+"</option>";}).join("")+'</select><label class="lbl" for="lg_n">Nome do documento</label><input class="fld" id="lg_n" placeholder="Ex.: Regimento Interno da AD Paranaguá — vigente"><label class="lbl" for="lg_d">Observação (opcional)</label><input class="fld" id="lg_d" placeholder="Ex.: aprovado em assembleia de 10/03/2024"><button class="btn-main" data-lg-up>📎 Escolher arquivo e enviar</button><p class="help" style="margin:0">PDF, Word ou imagem, até 25 MB. Arquivo maior (como o Estatuto escaneado), coloque direto na pasta do Drive pelo botão abaixo: ele aparece na lista do mesmo jeito.</p></div>'+
+    '<div data-lg-list class="help">Abrindo a pasta no Drive…</div>'+
+    '<div class="card" style="padding:.6rem;display:grid;gap:.3rem"><b>📚 Já usados pelo app na ata</b><p class="help" style="margin:0">Para sugerir os artigos dos desligamentos, o app já traz o Estatuto da IEAD Paranaguá (registrado em 2011) e o Regimento Interno da AD Paranaguá. Se uma norma nova mudar esses artigos, avise para atualizar o app.</p></div></div>',function(d){
+    var box=d.querySelector("[data-lg-list]"),url="";
+    function load(){box.innerHTML="Abrindo a pasta no Drive…";legCall("legislacaoListar",[cred]).then(function(r){url=r.url||"";var I=r.itens||[],V=I.filter(function(x){return !x.revogada;}),R=I.filter(function(x){return x.revogada;});
+      var row=function(x){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .6rem"><span style="font-size:1.3rem">'+(/pdf/i.test(x.mime)?"📕":/image/i.test(x.mime)?"🖼️":"📄")+'</span><span style="flex:1;min-width:0"><b style="font-size:.86rem;word-break:break-word">'+esc(x.name)+'</b><span class="help" style="display:block;margin:0">'+esc([x.tipo||(x.revogada?"Revogada":""),dzFmtDate(x.data),legFmtSize(x.size)].filter(Boolean).join(" • "))+(x.desc?"<br>"+esc(x.desc):"")+'</span></span><button type="button" class="btn-soft btn-sm" data-lg-open="'+esc(x.id)+'" style="width:auto">Abrir</button>'+(x.revogada?"":'<button type="button" class="btn-soft btn-sm" data-lg-rev="'+esc(x.id)+'" style="width:auto" title="Mover para Revogadas">🗄️</button>')+"</div>";};
+      box.className="";box.innerHTML='<div style="display:grid;gap:.35rem"><b>📂 Vigentes ('+V.length+")</b>"+(V.length?V.map(row).join(""):'<p class="help" style="margin:0">Nenhuma legislação anexada ainda.</p>')+(R.length?'<details><summary class="help" style="cursor:pointer">🗄️ Revogadas ('+R.length+')</summary><div style="display:grid;gap:.35rem;margin-top:.3rem">'+R.map(row).join("")+"</div></details>":"")+(url?'<a class="btn-soft" href="'+esc(url)+'" target="_blank" rel="noopener" style="text-decoration:none;justify-content:center">📂 Abrir a pasta no Drive</a>':"")+"</div>";
+      box._items=I;},function(e){box.className="help";box.textContent="Não foi possível abrir a pasta: "+e.message;});}
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-lg-up],[data-lg-open],[data-lg-rev]");if(!b) return;
+      if(b.hasAttribute("data-lg-open")){var it=(box._items||[]).filter(function(x){return x.id===b.getAttribute("data-lg-open");})[0];if(!it) return;var w=null;try{w=window.open("","_blank");}catch(_){}toast("Abrindo "+it.name+"…");
+        legCall("legislacaoBaixar",[cred,it.id]).then(function(r){var bin=atob(r.b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i);var u=URL.createObjectURL(new Blob([a],{type:r.mime||"application/octet-stream"}));if(w) w.location.href=u;else{var x=document.createElement("a");x.href=u;x.download=r.name||it.name;document.body.appendChild(x);x.click();setTimeout(function(){x.remove();},1500);}},function(er){if(w) try{w.close();}catch(_){}toast("Não foi possível abrir: "+er.message,"error");});return;}
+      if(b.hasAttribute("data-lg-rev")){var id=b.getAttribute("data-lg-rev");openConfirm("Marcar esta legislação como revogada? Ela continua guardada na pasta “Revogadas”.",function(){legCall("legislacaoRevogar",[cred,id]).then(function(){toast("Movida para Revogadas.","success");load();},function(er){toast(er.message,"error");});});return;}
+      if(b.hasAttribute("data-lg-up")){var inp=document.createElement("input");inp.type="file";inp.accept=".pdf,.doc,.docx,.odt,.txt,image/*,application/pdf";inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;if(f.size>25*1048576){toast("Arquivo com mais de 25 MB: coloque direto na pasta do Drive.","error");return;}
+        var tp=d.querySelector("#lg_t").value,nm=d.querySelector("#lg_n").value.trim()||f.name.replace(/\.[^.]+$/,""),ext=(f.name.match(/\.[^.]+$/)||[""])[0],ds=d.querySelector("#lg_d").value.trim();b.disabled=true;b.textContent="Enviando…";
+        dzBlobB64(f).then(function(b64){return legCall("legislacaoSalvar",[cred,tp,nm+ext,f.type||"application/octet-stream",b64,ds]);}).then(function(){toast("Legislação salva no Drive.","success");d.querySelector("#lg_n").value="";d.querySelector("#lg_d").value="";load();},function(er){toast(er.message,"error");}).then(function(){b.disabled=false;b.textContent="📎 Escolher arquivo e enviar";});};inp.click();}});
+    load();});};
+TOOL_CATALOG.push({k:"m_leg",g:"membros",ic:"⚖️",t:"Legislações eclesiásticas",s:"Estatuto, regimento e normas vigentes (Drive)",act:"legTool",ok:function(){try{return dzCanUse();}catch(e){return false;}}});
+(function(){var _st=secToolsTiles;secToolsTiles=function(){var T=_st.apply(this,arguments);try{if(dzCanUse()&&!T.some(function(t){return t.k==="m_leg";})) T.push({k:"m_leg",ic:"⚖️",t:"Legislações eclesiásticas",s:"Estatuto, regimento e normas vigentes (Drive)",act:"legTool"});}catch(e){}return T;};
+  var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="secretaria"&&dzCanUse()&&r.indexOf("m_leg")<0&&toolByK("m_leg")){r=r.slice();r.push("m_leg");}return r;};})();
 /* ---------- 2. Declaração de Fé e Biblioteca Digital ---------- */
 function libData(){var c=state.church;c.library=c.library||{decl:null,items:[]};return c.library;}
 function libView(it,title){if(!it||!it.id) return;var url="https://drive.google.com/file/d/"+it.id+"/preview",open="https://drive.google.com/file/d/"+it.id+"/view";
@@ -16342,7 +16599,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.102";var APP_BUILD=1797280000000;
+var APP_VERSION="10.103";var APP_BUILD=1797345600000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18204,7 +18461,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="10.92",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="10.103",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
