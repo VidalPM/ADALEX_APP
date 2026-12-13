@@ -1027,7 +1027,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '10.108';
+const CODIGO_VERSAO = '11.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1773,7 +1773,7 @@ function livroCaixaStatus(cred, ym) {
   return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
 }
 
-function apiFns_() { return { chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -1966,7 +1966,7 @@ function chatMeus_(tk, st) {
   if (!st) { const v = c.get(k); if (v) { try { const o = JSON.parse(v); if (o.gv === gv) return o.ids; } catch (err) {} } }
   st = st || lerJson_(ARQ_DADOS) || {};
   const u = (st.users || []).filter(function (x) { return x && x.id === tk.uid; })[0] || { id: tk.uid, name: tk.nome };
-  const ids = chatGruposLer_().grupos.filter(function (g) { return g && !g.arquivado && (tk.gestor || chatMembro_(st, g, u)); }).map(function (g) { return g.id; });
+  const ids = chatGruposLer_().grupos.filter(function (g) { return g && !g.arquivado && (g.dm ? (g.membros || []).indexOf(tk.uid) >= 0 : (tk.gestor || chatMembro_(st, g, u))); }).map(function (g) { return g.id; });
   try { c.put(k, JSON.stringify({ gv: gv, ids: ids }), 600); } catch (err) {}
   return ids;
 }
@@ -2000,7 +2000,7 @@ function chatSessao_(tok) {
   if (!tk) return { erro: { ok: false, token: true, msg: 'Entre de novo no WhatsAdalex.' } };
   return { tk: tk };
 }
-function chatPodeGerir_(tk, g) { return !!(tk.gestor || (g && (g.admins || []).indexOf(tk.uid) >= 0)); }
+function chatPodeGerir_(tk, g) { if (g && g.dm) return false; return !!(tk.gestor || (g && (g.admins || []).indexOf(tk.uid) >= 0)); }
 
 /* ---- funções chamadas pelo app ---- */
 function chatEntrar(cred) {
@@ -2011,7 +2011,7 @@ function chatEntrar(cred) {
   if (Math.random() < 0.05) chatTokLimpar_();
   const tok = chatRand_(32), o = { uid: q.uid, nome: q.nome, gestor: q.gestor, exp: Date.now() + CHAT_TOK_DIAS * 86400000 };
   props_().setProperty('cht_' + tok, JSON.stringify(o));
-  return { ok: true, token: tok, uid: q.uid, nome: q.nome, gestor: q.gestor };
+  return { ok: true, token: tok, uid: q.uid, nome: q.nome, gestor: q.gestor, push: true };
 }
 function chatSair(tok) { try { props_().deleteProperty('cht_' + String(tok || '')); CacheService.getScriptCache().remove('cht_' + String(tok || '')); } catch (err) {} return { ok: true }; }
 function chatGrupos(tok) {
@@ -2021,7 +2021,9 @@ function chatGrupos(tok) {
   const u = (st.users || []).filter(function (x) { return x && x.id === s.tk.uid; })[0];
   if (u) { s.tk.nome = u.name || s.tk.nome; }
   const ids = chatMeus_(s.tk, st), G = chatGruposLer_().grupos;
-  const out = G.filter(function (g) { return g && (ids.indexOf(g.id) >= 0 || (s.tk.gestor && g.arquivado)); }).map(function (g) {
+  const nomeDe = function (id) { const x = (st.users || []).filter(function (y) { return y && y.id === id; })[0]; return x ? x.name : 'Membro'; };
+  const out = G.filter(function (g) { return g && (ids.indexOf(g.id) >= 0 || (s.tk.gestor && g.arquivado && !g.dm)); }).map(function (g) {
+    if (g.dm) { const o2 = (g.membros || []).filter(function (x) { return x !== s.tk.uid; })[0] || ''; return { id: g.id, dm: true, outro: o2, nome: nomeDe(o2), icone: '👤', sala: g.sala, criadoEm: g.criadoEm || 0, pode: false, ultima: chatUltima_(g.id) }; }
     return { id: g.id, nome: g.nome, icone: g.icone || '', cor: g.cor || '', desc: g.desc || '', vinculos: g.vinculos || [], membros: g.membros || [], admins: g.admins || [], fora: g.fora || [],
       arquivado: !!g.arquivado, sala: g.sala, criadoEm: g.criadoEm || 0, pode: chatPodeGerir_(s.tk, g), soAdmins: !!g.soAdmins, ultima: chatUltima_(g.id) };
   });
@@ -2055,7 +2057,8 @@ function chatEnviar(tok, gid, txt, cid, tipo) {
   gid = String(gid || '');
   txt = String(txt || '').replace(/\r\n?/g, '\n').trim();
   if (!txt) return { ok: false, msg: 'Mensagem vazia.' };
-  if (txt.length > 4000) txt = txt.slice(0, 4000);
+  const maxT = tipo === 'resumo' ? 12000 : 4000;
+  if (txt.length > maxT) txt = txt.slice(0, maxT);
   if (chatMeus_(s.tk, null).indexOf(gid) < 0) return { ok: false, fora: true, msg: 'Você não participa deste grupo.' };
   const g = chatGruposLer_().grupos.filter(function (x) { return x && x.id === gid; })[0];
   if (!g || g.arquivado) return { ok: false, msg: 'Grupo arquivado.' };
@@ -2070,11 +2073,13 @@ function chatEnviar(tok, gid, txt, cid, tipo) {
     const last = L[L.length - 1];
     let at = Date.now(); if (last && last.at >= at) at = last.at + 1;
     const m = { id: 'm' + at.toString(36) + chatRand_(4), cid: cid, uid: s.tk.uid, nome: s.tk.nome, txt: txt, at: at };
-    if (tipo === 'video') m.tipo = 'video';
+    if (tipo === 'video' || tipo === 'resumo') m.tipo = tipo;
     L.push(m);
     while (L.length > CHAT_MAX_ARQ) L.shift();
     gravarTxt_(chatArq_(gid), JSON.stringify(L));
     chatCachePor_(gid, L);
+    lock.releaseLock();
+    try { chatPushEnviar_(g, m); } catch (err) {}
     return { ok: true, item: m };
   } finally { lock.releaseLock(); }
 }
@@ -2138,9 +2143,314 @@ function chatGrupoArquivar(tok, gid) {
   try {
     CacheService.getScriptCache().remove('chat_grupos');
     const o = chatGruposLer_(), g = o.grupos.filter(function (x) { return x && x.id === gid; })[0];
-    if (!g) return { ok: false, msg: 'Grupo não encontrado.' };
+    if (!g || g.dm) return { ok: false, msg: 'Grupo não encontrado.' };
     g.arquivado = true; g.arquivadoPor = s.tk.nome; g.arquivadoEm = Date.now();
     chatGruposGravar_(o);
     return { ok: true };
   } finally { lock.releaseLock(); }
+}
+
+/* ===================== v11.0 — WHATSADALEX: NOTIFICAÇÕES NO CELULAR (Web Push) E CONVERSAS DIRETAS =====================
+   Sem conta externa: o próprio servidor cria a chave das notificações (VAPID, curva P-256) na primeira vez e guarda
+   nas Propriedades do script. Cada mensagem enviada avisa o celular de quem está no grupo (ou na conversa direta),
+   mesmo com o app fechado. O aviso vai sem texto; o celular busca o resumo aqui (chatPushInfo) e mostra a notificação.
+   Inscrições: adalex_push.json { uid: [ { e: endpoint, at } ] } — endereços que o serviço de push recusa (404/410) saem. */
+const ARQ_PUSH = 'adalex_push.json';
+const EC_ = (function () {
+  const B = function (h) { return BigInt('0x' + h); };
+  return { p: B('ffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), n: B('ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+    gx: B('6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), gy: B('4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5') };
+})();
+function ecMod_(a, m) { const r = a % m; return r < BigInt(0) ? r + m : r; }
+function ecInv_(a, m) { let lm = BigInt(1), hm = BigInt(0), low = ecMod_(a, m), high = m; while (low > BigInt(1)) { const r = high / low; const nm = hm - lm * r, nw = high - low * r; hm = lm; lm = nm; high = low; low = nw; } return ecMod_(lm, m); }
+/* pontos em coordenadas jacobianas [X, Y, Z] */
+function ecDbl_(P) {
+  const p = EC_.p, Z0 = BigInt(0); if (P[1] === Z0 || P[2] === Z0) return [Z0, BigInt(1), Z0];
+  const X = P[0], Y = P[1], Z = P[2], YY = Y * Y % p, S = BigInt(4) * X * YY % p, ZZ = Z * Z % p;
+  const M = ecMod_(BigInt(3) * (X - ZZ) * (X + ZZ), p);
+  const X3 = ecMod_(M * M - BigInt(2) * S, p), Y3 = ecMod_(M * (S - X3) - BigInt(8) * YY * YY, p), Z3 = BigInt(2) * Y * Z % p;
+  return [X3, Y3, Z3];
+}
+function ecAdd_(P, Q) {
+  const p = EC_.p, Z0 = BigInt(0);
+  if (P[2] === Z0) return Q; if (Q[2] === Z0) return P;
+  const Z1Z1 = P[2] * P[2] % p, Z2Z2 = Q[2] * Q[2] % p;
+  const U1 = P[0] * Z2Z2 % p, U2 = Q[0] * Z1Z1 % p, S1 = P[1] * Q[2] % p * Z2Z2 % p, S2 = Q[1] * P[2] % p * Z1Z1 % p;
+  if (U1 === U2) return S1 === S2 ? ecDbl_(P) : [Z0, BigInt(1), Z0];
+  const H = ecMod_(U2 - U1, p), R = ecMod_(S2 - S1, p), HH = H * H % p, HHH = H * HH % p, V = U1 * HH % p;
+  const X3 = ecMod_(R * R - HHH - BigInt(2) * V, p), Y3 = ecMod_(R * (V - X3) - S1 * HHH, p), Z3 = P[2] * Q[2] % p * H % p;
+  return [X3, Y3, Z3];
+}
+function ecMul_(k) {
+  let R = [BigInt(0), BigInt(1), BigInt(0)], Q = [EC_.gx, EC_.gy, BigInt(1)];
+  while (k > BigInt(0)) { if (k & BigInt(1)) R = ecAdd_(R, Q); Q = ecDbl_(Q); k = k >> BigInt(1); }
+  const zi = ecInv_(R[2], EC_.p), zi2 = zi * zi % EC_.p;
+  return [R[0] * zi2 % EC_.p, R[1] * zi2 % EC_.p * zi % EC_.p];
+}
+function ecBytes_(x) { let h = x.toString(16); while (h.length < 64) h = '0' + h; const o = []; for (let i = 0; i < 64; i += 2) o.push(parseInt(h.substr(i, 2), 16)); return o; }
+function ecHex_(bytes) { return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+function ecSigned_(arr) { return arr.map(function (b) { b = b & 255; return b > 127 ? b - 256 : b; }); }
+function b64u_(bytes) { return Utilities.base64EncodeWebSafe(ecSigned_(bytes)).replace(/=+$/, ''); }
+function ecSha_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(function (b) { return b & 255; }); }
+function ecRand_() { const n1 = EC_.n - BigInt(1); return ecMod_(BigInt('0x' + ecHex_(ecSha_(Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random()))), n1) + BigInt(1); }
+function vapid_() {
+  const p = props_();
+  let d = p.getProperty('VAPID_D'), pub = p.getProperty('VAPID_PUB');
+  if (!d || !pub) {
+    const k = ecRand_(), Q = ecMul_(k);
+    d = k.toString(16); pub = b64u_([4].concat(ecBytes_(Q[0]), ecBytes_(Q[1])));
+    p.setProperty('VAPID_D', d); p.setProperty('VAPID_PUB', pub);
+  }
+  return { d: BigInt('0x' + d), pub: pub };
+}
+function ecAssinar_(txt, d) {
+  const e = BigInt('0x' + ecHex_(ecSha_(txt))), n = EC_.n;
+  for (let t = 0; t < 20; t++) {
+    const k = ecRand_(), R = ecMul_(k), r = ecMod_(R[0], n);
+    if (r === BigInt(0)) continue;
+    const s = ecMod_(ecInv_(k, n) * (e + r * d), n);
+    if (s === BigInt(0)) continue;
+    return b64u_(ecBytes_(r).concat(ecBytes_(s)));
+  }
+  throw new Error('assinatura falhou');
+}
+function pushJwt_(aud) {
+  const c = CacheService.getScriptCache(), k = 'pjwt_' + ecHex_(ecSha_(aud)).slice(0, 20), v = c.get(k);
+  if (v) return v;
+  const V = vapid_();
+  let sub = ''; try { sub = ScriptApp.getService().getUrl() || ''; } catch (err) {}
+  if (!/^https:/.test(sub)) sub = 'https://github.com/VidalPM/ADALEX_APP';
+  const enc = function (o) { return Utilities.base64EncodeWebSafe(JSON.stringify(o), Utilities.Charset.UTF_8).replace(/=+$/, ''); };
+  const body = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: sub });
+  const jwt = body + '.' + ecAssinar_(body, V.d);
+  c.put(k, jwt, 6 * 3600);
+  return jwt;
+}
+function pushLer_() { try { const o = lerJson_(ARQ_PUSH); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (err) { return {}; } }
+function pushOrigem_(url) { const m = String(url || '').match(/^(https:\/\/[^\/]+)/); return m ? m[1] : ''; }
+function pushPermitido_(url) { return /^https:\/\/([\w-]+\.)*(googleapis\.com|push\.apple\.com|mozilla\.com|mozaws\.net|notify\.windows\.com)\//.test(String(url || '')); }
+
+function chatPushChave(tok) { const s = chatSessao_(tok); if (s.erro) return s.erro; return { ok: true, chave: vapid_().pub }; }
+function chatPushInscrever(tok, subTxt) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  let sub; try { sub = JSON.parse(subTxt); } catch (err) { return { ok: false, msg: 'Inscrição inválida.' }; }
+  const e = String((sub && sub.endpoint) || '');
+  if (!pushPermitido_(e) || e.length > 1200) return { ok: false, msg: 'Endereço de notificação não reconhecido.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const P = pushLer_();
+    Object.keys(P).forEach(function (u) { if (u !== s.tk.uid) { P[u] = (P[u] || []).filter(function (x) { return x.e !== e; }); if (!P[u].length) delete P[u]; } });
+    const L = (P[s.tk.uid] || []).filter(function (x) { return x.e !== e; });
+    L.push({ e: e, at: Date.now(), ua: String((sub && sub.ua) || '').slice(0, 60) });
+    while (L.length > 6) L.shift();
+    P[s.tk.uid] = L;
+    gravarTxt_(ARQ_PUSH, JSON.stringify(P));
+    return { ok: true, aparelhos: L.length };
+  } finally { lock.releaseLock(); }
+}
+function chatPushRemover(tok, endpoint) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const P = pushLer_(); P[s.tk.uid] = (P[s.tk.uid] || []).filter(function (x) { return x.e !== String(endpoint || ''); });
+    if (!P[s.tk.uid].length) delete P[s.tk.uid];
+    gravarTxt_(ARQ_PUSH, JSON.stringify(P));
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+/* o celular pergunta o que chegou (últimas 15 mensagens avisadas, guardadas 6 h) */
+function chatPushInfo(tok, desde) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  let L = []; try { L = JSON.parse(CacheService.getScriptCache().get('psh_' + s.tk.uid) || '[]'); } catch (err) {}
+  const d = Number(desde) || 0;
+  return { ok: true, itens: L.filter(function (x) { return x.at > d; }), ultimo: L[L.length - 1] || null };
+}
+function chatPushEnviar_(g, m) {
+  const P = pushLer_(), uids = Object.keys(P).filter(function (u) { return u !== m.uid && (P[u] || []).length; });
+  if (!uids.length) return;
+  let st = null;
+  const quer = uids.filter(function (uid) {
+    if (g.dm) return (g.membros || []).indexOf(uid) >= 0;
+    if ((g.membros || []).indexOf(uid) >= 0 || (g.admins || []).indexOf(uid) >= 0) return true;
+    if (!st) st = lerJson_(ARQ_DADOS) || {};
+    const u = (st.users || []).filter(function (x) { return x && x.id === uid; })[0];
+    return !!(u && chatMembro_(st, g, u));
+  });
+  if (!quer.length) return;
+  const c = CacheService.getScriptCache(), V = vapid_(), reqs = [], alvo = [];
+  const item = { g: g.id, gn: g.dm ? '' : g.nome, gi: g.icone || '', n: m.nome, t: m.tipo === 'video' ? '📹 ' + m.txt : String(m.txt || '').slice(0, 140), at: m.at, dm: !!g.dm };
+  quer.forEach(function (uid) {
+    let L = []; try { L = JSON.parse(c.get('psh_' + uid) || '[]'); } catch (err) {}
+    L.push(item); while (L.length > 15) L.shift();
+    try { c.put('psh_' + uid, JSON.stringify(L), 21600); } catch (err) {}
+    /* no máximo um aviso a cada 8 s por pessoa e conversa: o celular junta as mensagens */
+    const kk = 'pshg_' + uid + '_' + g.id;
+    if (c.get(kk)) return; c.put(kk, '1', 8);
+    (P[uid] || []).forEach(function (x) {
+      const aud = pushOrigem_(x.e); if (!aud || !pushPermitido_(x.e)) return;
+      let jwt; try { jwt = pushJwt_(aud); } catch (err) { return; }
+      reqs.push({ url: x.e, method: 'post', payload: '', contentType: 'application/octet-stream', muteHttpExceptions: true,
+        headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + jwt + ', k=' + V.pub } });
+      alvo.push([uid, x.e]);
+    });
+  });
+  if (!reqs.length) return;
+  let R = []; try { R = UrlFetchApp.fetchAll(reqs); } catch (err) { return; }
+  const mortos = [];
+  R.forEach(function (r, i) { const code = r.getResponseCode(); if (code === 404 || code === 410) mortos.push(alvo[i]); });
+  if (mortos.length) {
+    const P2 = pushLer_();
+    mortos.forEach(function (a) { P2[a[0]] = (P2[a[0]] || []).filter(function (x) { return x.e !== a[1]; }); if (!P2[a[0]].length) delete P2[a[0]]; });
+    gravarTxt_(ARQ_PUSH, JSON.stringify(P2));
+  }
+}
+/* conversa direta entre duas pessoas: um "grupo" fechado com as duas (o gestor não vê) */
+function chatDireta(tok, outro) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  outro = String(outro || '');
+  if (!outro || outro === s.tk.uid) return { ok: false, msg: 'Escolha outra pessoa.' };
+  const st = lerJson_(ARQ_DADOS) || {};
+  const u2 = (st.users || []).filter(function (x) { return x && x.id === outro; })[0];
+  if (!u2) return { ok: false, msg: 'Pessoa não encontrada.' };
+  const par = [s.tk.uid, outro].sort(), id = 'gd_' + ecHex_(ecSha_(par.join('|'))).slice(0, 20);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    CacheService.getScriptCache().remove('chat_grupos');
+    const o = chatGruposLer_();
+    let g = o.grupos.filter(function (x) { return x && x.id === id; })[0];
+    if (!g) {
+      g = { id: id, dm: true, nome: '', icone: '👤', vinculos: [], membros: par, admins: [], fora: [], sala: 'AdalexDigital-' + chatRand_(18), criadoPor: s.tk.nome, criadoEm: Date.now() };
+      o.grupos.push(g); chatGruposGravar_(o);
+    }
+    return { ok: true, item: g };
+  } finally { lock.releaseLock(); }
+}
+
+/* ===================== v11.0 — WHATSADALEX: RESUMO DE REUNIÃO COM IA (Gemini) =====================
+   O gestor cadastra a conta Google e a chave gratuita do Google AI Studio (aistudio.google.com/apikey).
+   A chave fica só aqui, nas Propriedades do script (IA_KEY); o app nunca recebe a chave.
+   A gravação da reunião (áudio) é enviada pelo app; o Gemini devolve o resumo, que vai para o grupo
+   e para o Drive: ADALEX_DIGITAL_DADOS / RESUMOS_REUNIOES / <grupo> / AAAA-MM-DD HHmm - Resumo.txt
+   O modelo é escolhido sozinho (o "flash" estável mais novo da lista do Google), porque os nomes mudam com o tempo. */
+const IA_API = 'https://generativelanguage.googleapis.com';
+function iaModelos_(key) {
+  const r = UrlFetchApp.fetch(IA_API + '/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) { let m = ''; try { m = JSON.parse(r.getContentText()).error.message; } catch (err) {} return { erro: 'Chave recusada pelo Google (' + r.getResponseCode() + ') ' + m }; }
+  const L = (JSON.parse(r.getContentText()).models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; }).map(function (m) { return String(m.name || '').replace(/^models\//, ''); });
+  const ver = function (n) { const x = n.match(/gemini-(\d+(?:\.\d+)?)/); return x ? parseFloat(x[1]) : 0; };
+  const estavel = L.filter(function (n) { return /^gemini-[\d.]+-flash$/.test(n); }).sort(function (a, b) { return ver(b) - ver(a); });
+  const outros = L.filter(function (n) { return /^gemini-.*flash/.test(n) && !/lite|tts|image|live|audio|exp|preview|thinking/i.test(n) && estavel.indexOf(n) < 0; }).sort(function (a, b) { return ver(b) - ver(a); });
+  const prev = L.filter(function (n) { return /^gemini-.*flash/.test(n) && !/lite|tts|image|live/i.test(n) && estavel.indexOf(n) < 0 && outros.indexOf(n) < 0; }).sort(function (a, b) { return ver(b) - ver(a); });
+  return { lista: estavel.concat(outros, prev) };
+}
+function iaCfg_() { const p = props_(); return { key: p.getProperty('IA_KEY') || '', email: p.getProperty('IA_EMAIL') || '', modelo: p.getProperty('IA_MODELO') || '', em: Number(p.getProperty('IA_EM') || 0), por: p.getProperty('IA_POR') || '' }; }
+function chatIaStatus(tok) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  const c = iaCfg_();
+  return { ok: true, configurada: !!c.key, email: s.tk.gestor ? c.email : '', modelo: c.modelo, em: c.em, por: s.tk.gestor ? c.por : '', gestor: s.tk.gestor };
+}
+function chatIaConfigurar(tok, email, chave) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  if (!s.tk.gestor) return { ok: false, permissao: true, msg: 'Só o gestor configura a IA.' };
+  email = String(email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, msg: 'Informe o e-mail da conta Google.' };
+  const p = props_();
+  chave = String(chave || '').trim();
+  if (!chave) { if (!p.getProperty('IA_KEY')) return { ok: false, msg: 'Cole a chave da API do Google AI Studio.' }; chave = p.getProperty('IA_KEY'); }
+  if (!/^[\w-]{20,80}$/.test(chave)) return { ok: false, msg: 'Chave em formato inválido. Copie a chave inteira no Google AI Studio.' };
+  const m = iaModelos_(chave);
+  if (m.erro) return { ok: false, msg: m.erro };
+  if (!m.lista.length) return { ok: false, msg: 'A chave funciona, mas nenhum modelo Gemini Flash está disponível para ela.' };
+  p.setProperties({ IA_KEY: chave, IA_EMAIL: email, IA_MODELO: m.lista[0], IA_EM: String(Date.now()), IA_POR: s.tk.nome });
+  return { ok: true, email: email, modelo: m.lista[0] };
+}
+function chatIaRemover(tok) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  if (!s.tk.gestor) return { ok: false, permissao: true, msg: 'Só o gestor configura a IA.' };
+  ['IA_KEY', 'IA_MODELO', 'IA_EM', 'IA_POR'].forEach(function (k) { props_().deleteProperty(k); });
+  return { ok: true };
+}
+/* arquivos grandes vão pelo "Files API" do Gemini (guardados lá por 48 h e apagados pelo Google) */
+function iaUpload_(key, bytes, mime, nome) {
+  const st = UrlFetchApp.fetch(IA_API + '/upload/v1beta/files', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': key, 'X-Goog-Upload-Protocol': 'resumable', 'X-Goog-Upload-Command': 'start', 'X-Goog-Upload-Header-Content-Length': String(bytes.length), 'X-Goog-Upload-Header-Content-Type': mime },
+    payload: JSON.stringify({ file: { display_name: nome } }) });
+  const h = st.getAllHeaders(), url = h['x-goog-upload-url'] || h['X-Goog-Upload-URL'] || h['X-Goog-Upload-Url'];
+  if (!url) throw new Error('Envio ao Gemini recusado (' + st.getResponseCode() + ').');
+  const up = UrlFetchApp.fetch(url, { method: 'post', contentType: mime, payload: bytes, muteHttpExceptions: true,
+    headers: { 'X-Goog-Upload-Command': 'upload, finalize', 'X-Goog-Upload-Offset': '0' } });
+  let f = JSON.parse(up.getContentText()).file;
+  if (!f || !f.uri) throw new Error('Envio ao Gemini falhou (' + up.getResponseCode() + ').');
+  for (let i = 0; i < 40 && f.state === 'PROCESSING'; i++) {
+    Utilities.sleep(3000);
+    f = JSON.parse(UrlFetchApp.fetch(IA_API + '/v1beta/' + f.name, { headers: { 'x-goog-api-key': key }, muteHttpExceptions: true }).getContentText());
+  }
+  if (f.state && f.state !== 'ACTIVE') throw new Error('O Gemini não conseguiu ler a gravação (' + f.state + ').');
+  return { file_data: { mime_type: mime, file_uri: f.uri } };
+}
+function iaGerar_(key, partes) {
+  const c = iaCfg_(), tentados = {};
+  let lista = c.modelo ? [c.modelo] : [];
+  let ultimo = '';
+  for (let volta = 0; volta < 2; volta++) {
+    for (let i = 0; i < lista.length; i++) {
+      const mdl = lista[i]; if (tentados[mdl]) continue; tentados[mdl] = 1;
+      const r = UrlFetchApp.fetch(IA_API + '/v1beta/models/' + mdl + ':generateContent', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { 'x-goog-api-key': key }, payload: JSON.stringify({ contents: [{ role: 'user', parts: partes }], generationConfig: { temperature: 0.3 } }) });
+      const code = r.getResponseCode();
+      let j = {}; try { j = JSON.parse(r.getContentText()); } catch (err) {}
+      if (code === 200) {
+        if (mdl !== c.modelo) props_().setProperty('IA_MODELO', mdl);
+        const t = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+        const txt = t.map(function (x) { return x.text || ''; }).join('').trim();
+        if (txt) return { txt: txt, modelo: mdl };
+        ultimo = 'O Gemini não devolveu texto (' + ((((j.candidates || [])[0]) || {}).finishReason || 'sem motivo') + ').';
+        continue;
+      }
+      ultimo = (j.error && j.error.message) || ('erro ' + code);
+      if (code === 429) return { erro: 'O limite gratuito do Gemini acabou por hoje (ou por agora). Tente mais tarde. ' + ultimo };
+      if (code === 400 && !/not found|not supported/i.test(ultimo)) return { erro: 'O Gemini recusou: ' + ultimo };
+    }
+    if (volta === 0) { const m = iaModelos_(key); if (m.erro) return { erro: m.erro }; lista = m.lista; }
+  }
+  return { erro: 'Não foi possível gerar o resumo: ' + ultimo };
+}
+const IA_PROMPT_ = 'Você é o secretário de uma igreja evangélica (Assembleia de Deus). A gravação anexada é de uma reunião do grupo "{G}"{T}. ' +
+  'Escreva em português do Brasil, em linguagem formal e respeitosa, um RESUMO DA REUNIÃO com estas partes:\n' +
+  '1. Assuntos tratados (tópicos curtos).\n2. Decisões tomadas.\n3. Tarefas combinadas (quem fará o quê e até quando, se foi dito).\n' +
+  '4. Datas e próximos encontros mencionados.\n5. Pedidos de oração citados (se houver).\n' +
+  'Use os nomes das pessoas só quando forem ditos na gravação; não invente nomes, valores ou decisões. ' +
+  'Se uma parte da gravação estiver inaudível, diga isso. Se a gravação não tiver fala, responda apenas: "Não foi possível ouvir a reunião nesta gravação." ' +
+  'Não use tabelas; use títulos curtos e marcadores com "•".';
+function chatResumir(tok, gid, mime, b64, titulo) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  gid = String(gid || '');
+  if (chatMeus_(s.tk, null).indexOf(gid) < 0) return { ok: false, fora: true, msg: 'Você não participa deste grupo.' };
+  const g = chatGruposLer_().grupos.filter(function (x) { return x && x.id === gid; })[0];
+  if (!g) return { ok: false, msg: 'Grupo não encontrado.' };
+  const c = iaCfg_();
+  if (!c.key) return { ok: false, semIa: true, msg: 'A IA ainda não foi configurada. O gestor precisa cadastrar a conta Google e a chave do Gemini no WhatsAdalex (botão 🤖 IA).' };
+  mime = String(mime || 'audio/webm').split(';')[0];
+  if (!/^(audio|video)\//.test(mime)) return { ok: false, msg: 'Envie um arquivo de áudio ou vídeo.' };
+  b64 = String(b64 || '').replace(/^data:[^,]*,/, '');
+  if (!b64 || b64.length > 36000000) return { ok: false, msg: 'Gravação vazia ou grande demais (máximo 25 MB).' };
+  const bytes = Utilities.base64Decode(b64);
+  const nomeG = g.dm ? 'conversa direta' : g.nome;
+  const prompt = IA_PROMPT_.replace('{G}', nomeG).replace('{T}', titulo ? ' (' + String(titulo).slice(0, 120) + ')' : '');
+  let midia;
+  try { midia = bytes.length > 14 * 1024 * 1024 ? iaUpload_(c.key, bytes, mime, 'reuniao-' + gid) : { inline_data: { mime_type: mime, data: b64 } }; }
+  catch (err) { return { ok: false, msg: String(err && err.message || err) }; }
+  const r = iaGerar_(c.key, [midia, { text: prompt }]);
+  if (r.erro) return { ok: false, msg: r.erro };
+  const quando = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm');
+  const texto = '🤖 Resumo da reunião (' + quando + ')' + (titulo ? ' — ' + String(titulo).slice(0, 120) : '') + '\n\n' + r.txt + '\n\n— Gerado pela IA (Gemini) a pedido de ' + s.tk.nome + '. Confira antes de usar como ata.';
+  let url = '';
+  try {
+    const pt = pastaUnica_(pastaUnica_(pasta_(), 'RESUMOS_REUNIOES'), (g.dm ? 'Conversas diretas' : String(g.nome || 'Grupo').replace(/[\\\/:*?"<>|]+/g, '-').slice(0, 80)));
+    const f = pt.createFile(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd HHmm') + ' - Resumo.txt', texto, MimeType.PLAIN_TEXT);
+    try { f.setDescription('Pedido por ' + s.tk.nome + ' • modelo ' + r.modelo); } catch (err) {}
+    url = f.getUrl();
+  } catch (err) {}
+  const env = chatEnviar(tok, gid, texto.slice(0, 12000), 'ia' + Date.now(), 'resumo');
+  return { ok: true, texto: texto, url: url, item: env && env.item, modelo: r.modelo };
 }

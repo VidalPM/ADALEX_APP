@@ -16677,7 +16677,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.111";var APP_BUILD=1797202000000;
+var APP_VERSION="11.0";var APP_BUILD=1797194133769;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18539,7 +18539,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="10.108",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="11.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -20105,12 +20105,16 @@ function waStoreSet(o){try{if(o) localStorage.setItem(WA_K,JSON.stringify(o));el
 function waSeen(){try{return JSON.parse(localStorage.getItem(WA_SEEN_K)||"{}")||{};}catch(e){return {};}}
 function waSeenSet(gid,at){var s=waSeen();if((s[gid]||0)<at){s[gid]=at;try{localStorage.setItem(WA_SEEN_K,JSON.stringify(s));}catch(e){}}}
 function waMyUid(){return (session&&session.identified&&session.userId&&!session.sim)?session.userId:"";}
-function waLoad(){var s=waStore(),me=waMyUid();if(s&&s.tok&&(!me||s.uid===me||isMasterSession())){WA.tok=s.tok;WA.uid=s.uid;WA.nome=s.nome||"";WA.gestor=!!s.gestor;return true;}WA.tok="";return false;}
+function waLoad(){var s=waStore(),me=waMyUid();if(s&&s.tok&&!s.gestor&&waAdmSess()){waStoreSet(null);s=null;}if(s&&s.tok&&(!me||s.uid===me||isMasterSession())){WA.tok=s.tok;WA.uid=s.uid;WA.nome=s.nome||"";WA.gestor=!!s.gestor;return true;}WA.tok="";return false;}
+function waAdmSess(){try{return !!(session&&session.identified&&(isMasterSession()||session.admAcct));}catch(e){return false;}}
 function waCred(cb){
+  /* v11.0: quem entrou como Administrador (senha master) entra no chat como gestor, mesmo que o cadastro do CPF seja de outro cargo */
+  if(waAdmSess()){var pa=syncCred(),mea=waMyUid();if(pa){cb({senha:pa,uid:mea||undefined});return;}
+    askPassword("💬 WhatsAdalex — Administrador","Digite a senha master para entrar no chat como gestor.",function(p,dd){dd._allowClose=true;dd.close();try{setSyncCred(p);}catch(e){}cb({senha:p,uid:mea||undefined});});return;}
   if(isPinSession()){var u=findUser(session.userId);if(!u){cb(null);return;}pinGate("💬 WhatsAdalex",function(p){cb(p?{uid:u.id,pin:p}:null);},true);return;}
   var pw=syncCred(),me=waMyUid();if(pw){cb({senha:pw,uid:me||undefined});return;}
   askPassword("💬 WhatsAdalex","Digite a sua senha pessoal (ou a senha master) para entrar no chat.",function(p,dd){dd._allowClose=true;dd.close();cb({senha:p,uid:me||undefined});});}
-function waGsErr(e){var m=String((e&&e.message)||e||"");return /permitida/i.test(m)?"O servidor ainda não tem o WhatsAdalex. O gestor precisa colar o Codigo.gs 10.108 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).":"Sem conexão com o servidor. Tente de novo.";}
+function waGsErr(e){var m=String((e&&e.message)||e||"");return /permitida/i.test(m)?"O servidor ainda não tem o WhatsAdalex. O gestor precisa colar o Codigo.gs 11.0 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).":"Sem conexão com o servidor. Tente de novo.";}
 function waEnsure(cb,fail){
   if(waLoad()) return cb();
   waCred(function(cred){if(!cred){if(fail) fail("Entre no app com o seu CPF para usar o WhatsAdalex.");return;}
@@ -20146,7 +20150,7 @@ function waCss(){if(document.getElementById("waCss")) return;var s=document.crea
 
 /* ---------- tela principal ---------- */
 A.chatOpen=function(gid){
-  gid=(typeof gid==="string"&&/^g\w+$/.test(gid))?gid:"";
+  gid=(typeof gid==="string"&&/^g[\w-]+$/.test(gid))?gid:"";
   if(!session||!session.identified){toast("Entre com a biometria ou com seu CPF e senha.");try{openLogin();}catch(e){}return;}
   if(!HAS_SERVER()){toast("O WhatsAdalex precisa do servidor de dados.","error");return;}
   waCss();
@@ -20319,6 +20323,179 @@ function waCardHtml(){return '<button type="button" data-act="chatOpen" data-wa-
   if(!ok&&wc) wc.remove();if(ok&&root&&!wc){var sec=root.querySelector("section");if(sec){var t=document.createElement("div");t.innerHTML=waCardHtml();var jf=sec.querySelector("[data-jfa-card]");sec.insertBefore(t.firstChild,jf||sec.children[1]||null);waBadge();}}}catch(e){}return r;};})();
 /* sair da conta: o passe do chat deste aparelho só vale para a mesma pessoa */
 (function(){var _r=render;render=function(){try{var me=waMyUid(),s=waStore();if(me&&s&&s.uid&&s.uid!==me&&!isMasterSession()){waStoreSet(null);WA.tok="";WA.resumo={};}}catch(e){}return _r.apply(this,arguments);};})();
+
+
+/* ===================== v11.0 — WHATSADALEX: NOTIFICAÇÕES NO CELULAR (app fechado) E CONVERSAS DIRETAS =====================
+   O celular se inscreve no serviço de notificações do próprio navegador (Web Push). A cada mensagem o servidor avisa
+   quem está no grupo ou na conversa direta; o sw.js busca o resumo e mostra a notificação. Tocar abre a conversa.
+   iPhone: só funciona com o app instalado na tela de início (iOS 16.4 ou mais novo). */
+var WA_PUSH_K="adalex_wa_push",WA_ASK_K="adalex_wa_push_ask";
+function waIdbSet(k,v){try{var r=indexedDB.open("adalex-wa",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv");};r.onsuccess=function(){try{var t=r.result.transaction("kv","readwrite");t.objectStore("kv").put(v,k);}catch(e){}};}catch(e){}}
+function waIdbCfg(){if(WA.tok&&!IS_GAS){try{waIdbSet("cfg",{tok:WA.tok,url:serverUrl(),uid:WA.uid});}catch(e){}}}
+function waIos(){var u=navigator.userAgent||"";return /iphone|ipad|ipod/i.test(u)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
+function waStandalone(){try{return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}catch(e){return false;}}
+function waPushState(){
+  if(IS_GAS) return "gas";
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)) return (waIos()&&!waStandalone())?"ios":"unsupported";
+  if(Notification.permission==="denied") return "denied";
+  if(Notification.permission==="granted"&&localStorage.getItem(WA_PUSH_K)) return "on";
+  return "off";}
+function waB64ToBytes(s){s=String(s).replace(/-/g,"+").replace(/_/g,"/");while(s.length%4) s+="=";var b=atob(s),o=new Uint8Array(b.length);for(var i=0;i<b.length;i++) o[i]=b.charCodeAt(i);return o;}
+function waPushOn(interactive,cb){cb=cb||function(){};
+  var st=waPushState();if(st==="gas"||st==="unsupported"||st==="ios"||st==="denied"){cb(st);return;}
+  function go(){if(Notification.permission!=="granted"){cb("off");return;}
+    navigator.serviceWorker.ready.then(function(reg){
+      waCall("chatPushChave",[],function(r){if(!r.ok||!r.chave){cb("erro");return;}
+        var key=waB64ToBytes(r.chave);
+        reg.pushManager.getSubscription().then(function(sub){
+          /* chave do servidor mudou: refaz a inscrição */
+          if(sub&&sub.options&&sub.options.applicationServerKey){try{var a=new Uint8Array(sub.options.applicationServerKey);if(a.length!==key.length||a.some(function(x,i){return x!==key[i];})) return sub.unsubscribe().then(function(){return null;});}catch(e){}}
+          return sub;}).then(function(sub){return sub||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});})
+        .then(function(sub){var j=sub.toJSON();j.ua=(waIos()?"iPhone":/android/i.test(navigator.userAgent)?"Android":"Computador");
+          waCall("chatPushInscrever",[JSON.stringify(j)],function(x){if(x.ok){try{localStorage.setItem(WA_PUSH_K,JSON.stringify({e:sub.endpoint,uid:WA.uid,at:Date.now()}));}catch(e){}waIdbCfg();cb("on");}else cb("erro");},function(){cb("erro");});})
+        .catch(function(){cb("erro");});},function(){cb("erro");});}).catch(function(){cb("erro");});}
+  if(Notification.permission==="granted") return go();
+  if(!interactive){cb("off");return;}
+  try{var pr=Notification.requestPermission(function(){});if(pr&&pr.then) pr.then(go);else setTimeout(go,300);}catch(e){go();}}
+function waPushHint(st){
+  if(st==="ios") return "No iPhone, as notificações só funcionam com o app instalado na tela de início: no Safari toque em Compartilhar → “Adicionar à Tela de Início” e abra o app por lá.";
+  if(st==="denied") return "As notificações estão bloqueadas para este app. Libere em Configurações do celular → Notificações (ou no cadeado do navegador) e toque de novo.";
+  if(st==="unsupported") return "Este navegador não recebe notificações. Use o Chrome no Android ou o app instalado no iPhone.";
+  if(st==="gas") return "Abra o app pelo link do aplicativo instalado (não pelo link do Google) para receber notificações.";
+  if(st==="erro") return "Não foi possível ativar agora. Verifique a internet e tente de novo.";
+  return "";}
+function waPushBtn(){var st=waPushState();if(st==="on") return '<p class="help" style="text-align:center;font-size:.78rem;margin-top:.6rem">🔔 Notificações ativas neste aparelho.</p>';
+  return '<div style="text-align:center;margin-top:.8rem;display:grid;gap:.35rem;justify-items:center"><button type="button" class="wa-btn" data-wa-push>🔔 Receber notificações no celular</button><small class="help" data-wa-push-hint style="max-width:30rem">'+esc(st==="off"?"Avisa as mensagens dos seus grupos e conversas diretas, mesmo com o app fechado.":waPushHint(st))+"</small></div>";}
+function waPushBind(root,after){var b=root.querySelector("[data-wa-push]");if(!b) return;b.onclick=function(){busy(b,true,"Ativando…");waPushOn(true,function(st){busy(b,false,"🔔 Receber notificações no celular");if(st==="on"){toast("🔔 Notificações ativadas neste aparelho.","success");if(after) after();}else{var h=root.querySelector("[data-wa-push-hint]");if(h) h.textContent=waPushHint(st)||"Permita as notificações quando o celular perguntar.";}});};}
+
+/* lista: botão de notificações + conversa direta; nomes das conversas diretas */
+(function(){var _dl=waDrawList;waDrawList=function(){_dl.apply(this,arguments);try{var root=waRoot();
+  var nf=root.querySelector("[data-wa-notif]");if(nf&&nf.parentNode) nf.parentNode.remove();
+  var body=root.querySelector(".wa-body");if(body){var t=document.createElement("div");t.innerHTML=waPushBtn();body.appendChild(t);waPushBind(t,function(){waDrawList();});}
+  var hd=root.querySelector(".wa-head");if(hd&&!hd.querySelector("[data-wa-dm]")){var b=document.createElement("button");b.type="button";b.setAttribute("data-wa-dm","");b.title="Conversa direta";b.textContent="✉️ Conversa";var nb=hd.querySelector("[data-wa-new]");hd.insertBefore(b,nb||null);b.onclick=function(){waNewDm();};}
+  }catch(e){}};})();
+function waNewDm(){memberPick("✉️ Conversa direta com…",function(id){if(id===WA.uid){toast("Escolha outra pessoa.","error");return;}
+  waCall("chatDireta",[id],function(r){if(!r.ok){toast(r.msg||"Não foi possível abrir a conversa.","error");return;}waLoadGroups(function(){if(waGroup(r.item.id)) waOpenGroup(r.item.id);else waDrawList();});},function(m){toast(m,"error");});});}
+(function(){var _og=waOpenGroup;waOpenGroup=function(gid){_og.apply(this,arguments);try{var g=waGroup(gid);if(g&&g.dm){var sm=waRoot().querySelector(".wa-head small");if(sm) sm.textContent="Conversa direta";var u=findUser(g.outro);var gi=waRoot().querySelector(".wa-head .wa-gi");if(u&&u.photo&&gi&&typeof avatar==="function") gi.outerHTML=avatar(u.photo,u.name,38);}}catch(e){}};})();
+
+/* depois de entrar no chat: guarda o passe para o sw.js e mantém a inscrição em dia */
+(function(){var _lg=waLoadGroups;waLoadGroups=function(cb){return _lg.call(this,function(){waIdbCfg();try{if(waPushState()==="on"||(("Notification" in window)&&Notification.permission==="granted")) waPushSync();}catch(e){}if(cb) cb();});};})();
+function waPushSync(){var s=null;try{s=JSON.parse(localStorage.getItem(WA_PUSH_K)||"null");}catch(e){}
+  if(s&&s.uid===WA.uid&&Date.now()-(s.at||0)<3*864e5) return;waPushOn(false,function(){});}
+
+/* convite para ativar (uma vez por dia, até ativar ou bloquear) */
+function waPushAsk(){
+  if(!session||!session.identified||session.sim||!HAS_SERVER()||ui.welcomePreview) return;
+  var st=waPushState();if(st!=="off"&&!(st==="ios"&&false)) return;
+  var day=new Date().toISOString().slice(0,10);if(localStorage.getItem(WA_ASK_K)===day) return;
+  if(document.querySelector("dialog[open]")){setTimeout(waPushAsk,20000);return;}
+  try{localStorage.setItem(WA_ASK_K,day);}catch(e){}
+  waCss();
+  openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.7rem;text-align:center;justify-items:center">'+waLogo(64)+'<div style="font-weight:900;font-size:1.12rem">Receba as mensagens do WhatsAdalex</div><p style="margin:0;line-height:1.5;font-size:.93rem">Ative as notificações para saber na hora quando chegar mensagem nos <b>seus grupos</b> e nas <b>conversas diretas</b>, mesmo com o app fechado.</p><button type="button" class="wa-btn" data-wa-push style="width:100%">🔔 Ativar notificações</button><small class="help" data-wa-push-hint></small><button type="button" class="wa-btn sec" data-close style="width:100%">Agora não</button></div>',function(d){
+    var b=d.querySelector("[data-wa-push]");b.onclick=function(){busy(b,true,"Ativando…");
+      waEnsure(function(){waPushOn(true,function(r){busy(b,false,"🔔 Ativar notificações");if(r==="on"){toast("🔔 Notificações ativadas.","success");d._allowClose=true;d.close();}else d.querySelector("[data-wa-push-hint]").textContent=waPushHint(r)||"Permita as notificações quando o celular perguntar.";});},
+        function(m){busy(b,false,"🔔 Ativar notificações");d.querySelector("[data-wa-push-hint]").textContent=m;});};});}
+setTimeout(function(){try{waPushAsk();}catch(e){}},9000);
+/* ao abrir: inscrição em dia (se já permitiu) */
+setTimeout(function(){try{if(session&&session.identified&&HAS_SERVER()&&waLoad()){waIdbCfg();if(("Notification" in window)&&Notification.permission==="granted") waPushSync();}}catch(e){}},7000);
+
+/* tocar na notificação abre a conversa */
+function waOpenFromPush(g){if(!g) return;var go=function(){if(!session||!session.identified){try{sessionStorage.setItem("adalex_wa_open",g);}catch(e){}return;}A.chatOpen(g==="1"?"":g);};setTimeout(go,400);}
+try{if(navigator.serviceWorker) navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.wa) waOpenFromPush(String(e.data.wa));});}catch(e){}
+(function(){try{var q=new URLSearchParams(location.search),g=q.get("wa");if(g){q.delete("wa");var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);try{sessionStorage.setItem("adalex_wa_open",g);}catch(e){}}}catch(e){}})();
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{var g=sessionStorage.getItem("adalex_wa_open");if(g&&session&&session.identified&&!ui.welcomePreview&&!document.querySelector("dialog[open] [data-lock-go]")){sessionStorage.removeItem("adalex_wa_open");setTimeout(function(){A.chatOpen(g==="1"?"":g);},300);}}catch(e){}return r;};})();
+
+
+/* ===================== v11.0 — WHATSADALEX: BARRA DE AÇÕES, IA (Gemini) PARA RESUMIR REUNIÕES ===================== */
+(function(){var s=document.createElement("style");s.textContent=".wa-bar{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.55rem}.wa-bar button{flex:1;min-width:7.5rem;border:1px solid #9ccfae;background:#fff;color:#0b6b38;border-radius:12px;padding:.55rem .6rem;font-weight:800;cursor:pointer;font-size:.88rem}"+
+  ".wa-m.ia{background:#fff8e1;border:1px solid #f3d27a;max-width:94%}.wa-rec{font-size:2.4rem;font-weight:900;font-variant-numeric:tabular-nums;color:#0b6b38}.wa-dotrec{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;background:#dc2626;margin-right:.4rem;animation:waBl 1s infinite}@keyframes waBl{50%{opacity:.2}}";document.head.appendChild(s);})();
+/* botões no corpo da lista (o cabeçalho fica limpo no celular) */
+(function(){var _dl=waDrawList;waDrawList=function(){_dl.apply(this,arguments);try{var root=waRoot(),hd=root.querySelector(".wa-head"),body=root.querySelector(".wa-body");if(!hd||!body) return;
+  ["[data-wa-dm]","[data-wa-new]"].forEach(function(q){var b=hd.querySelector(q);if(b) b.remove();});
+  var bar=document.createElement("div");bar.className="wa-bar";
+  bar.innerHTML='<button type="button" data-wa-dm2>✉️ Conversa direta</button>'+(WA.gestor?'<button type="button" data-wa-new2>➕ Novo grupo</button><button type="button" data-wa-ia>🤖 IA</button>':"");
+  body.insertBefore(bar,body.firstChild);
+  bar.querySelector("[data-wa-dm2]").onclick=function(){waNewDm();};
+  var n=bar.querySelector("[data-wa-new2]");if(n) n.onclick=function(){waEditGroup(null);};
+  var ia=bar.querySelector("[data-wa-ia]");if(ia) ia.onclick=function(){waIaCfg();};}catch(e){}};})();
+/* mensagens de resumo com destaque */
+(function(){var _dm=waDrawMsgs;waDrawMsgs=function(){_dm.apply(this,arguments);try{var L=WA.msgs[WA.cur]||[];L.forEach(function(m){if(m.tipo==="resumo"&&!m.apagada){var el=WA.dlg.querySelector('.wa-m[data-wa-mid="'+(window.CSS&&CSS.escape?CSS.escape(m.id):m.id)+'"]');if(el) el.classList.add("ia");}});}catch(e){}};})();
+
+/* ---- gestor: cadastrar a conta Google e a chave do Gemini ---- */
+function waIaCfg(){
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.65rem"><div style="font-weight:900;font-size:1.1rem;padding-right:3rem">🤖 IA do WhatsAdalex (Gemini)</div><div data-ia-st class="help">Verificando…</div>'+
+    '<ol style="margin:0;padding-left:1.2rem;line-height:1.55;font-size:.9rem"><li>Abra <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><b>aistudio.google.com/apikey</b></a> entrando com a <b>conta Google da igreja</b>.</li><li>Toque em <b>“Create API key”</b> (Criar chave) e copie a chave.</li><li>Informe a conta e cole a chave abaixo. A chave fica guardada só no servidor; ninguém vê pelo app.</li></ol>'+
+    '<div class="wa-form"><label>Conta Google (e-mail)<input type="text" data-ia-mail inputmode="email" autocomplete="off" placeholder="igreja@gmail.com"></label><label>Chave da API do Gemini<input type="text" data-ia-key autocomplete="off" placeholder="cole aqui a chave" style="font-family:monospace"></label>'+
+    '<button type="button" class="wa-btn" data-ia-save>💾 Salvar e testar</button><button type="button" class="wa-btn red" data-ia-del style="display:none">Desligar a IA</button></div>'+
+    '<p class="help" style="margin:0;font-size:.8rem;line-height:1.45">⚠️ No plano gratuito, o Google pode usar o conteúdo enviado para melhorar os produtos dele (e pessoas podem revisar). Não grave assuntos sigilosos. O plano gratuito tem limite diário de uso.</p></div>',function(d){
+    var st=d.querySelector("[data-ia-st]"),del=d.querySelector("[data-ia-del]");
+    waCall("chatIaStatus",[],function(r){if(!r.ok){st.textContent=r.msg||"Erro.";return;}if(r.configurada){st.innerHTML="✅ IA ligada"+(r.email?" com a conta <b>"+esc(r.email)+"</b>":"")+(r.modelo?" • modelo "+esc(r.modelo):"")+(r.em?" • desde "+esc(new Date(r.em).toLocaleDateString("pt-BR")):"")+'. <br>Para trocar a chave, cole uma nova; para manter, deixe o campo vazio.';d.querySelector("[data-ia-mail]").value=r.email||"";del.style.display="";}else st.textContent="A IA ainda não está ligada.";},function(m){st.textContent=m;});
+    var sv=d.querySelector("[data-ia-save]");sv.onclick=function(){busy(sv,true,"Testando a chave…");
+      waCall("chatIaConfigurar",[d.querySelector("[data-ia-mail]").value,d.querySelector("[data-ia-key]").value],function(r){busy(sv,false,"💾 Salvar e testar");if(!r.ok){toast(r.msg||"Não foi possível salvar.","error");return;}toast("✅ IA ligada (modelo "+r.modelo+").","success");d._allowClose=true;d.close();},function(m){busy(sv,false,"💾 Salvar e testar");toast(m,"error");});};
+    del.onclick=function(){openConfirm("Desligar a IA? A chave será apagada do servidor (os resumos já feitos continuam guardados).",function(){waCall("chatIaRemover",[],function(r){if(r.ok){toast("IA desligada.","success");d._allowClose=true;d.close();}else toast(r.msg||"Erro.","error");},function(m){toast(m,"error");});});};});}
+
+/* ---- resumir reunião: gravar aqui ou enviar a gravação ---- */
+var WA_MAX_MB=25;
+function waResumoDlg(g){
+  var desk=!/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent)&&navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.08rem;padding-right:3rem">🤖 Resumo da reunião com IA — '+esc(g.nome)+'</div>'+
+    '<p style="margin:0;line-height:1.5;font-size:.9rem">A IA (Gemini) ouve a gravação e escreve o resumo: assuntos, decisões, tarefas e datas. O resumo aparece no grupo e fica guardado no Drive.</p>'+
+    '<label class="wa-form" style="display:grid"><span style="font-weight:700;font-size:.9rem">Assunto da reunião (opcional)</span><input type="text" data-rs-tit maxlength="120" placeholder="Ex.: Planejamento do congresso"></label>'+
+    (desk?'<button type="button" class="wa-btn" data-rs-tab>🖥️ Gravar a reunião deste computador</button><small class="help" style="margin-top:-.3rem">Escolha a aba do Jitsi e marque “Compartilhar áudio da aba”. Grava as vozes de todos e o seu microfone.</small>':"")+
+    '<button type="button" class="wa-btn'+(desk?" sec":"")+'" data-rs-mic>🎙️ Gravar pelo microfone deste aparelho</button><small class="help" style="margin-top:-.3rem">Bom para reunião presencial, ou com outro aparelho perto do som da chamada. No celular, deixe esta tela aberta enquanto grava.</small>'+
+    '<button type="button" class="wa-btn sec" data-rs-file>📁 Enviar uma gravação (áudio ou vídeo, até '+WA_MAX_MB+' MB)</button><input type="file" data-rs-in accept="audio/*,video/*" hidden>'+
+    '<div data-rs-msg class="help"></div></div>',function(d){
+    var tit=function(){return d.querySelector("[data-rs-tit]").value.trim();};
+    var inp=d.querySelector("[data-rs-in]");d.querySelector("[data-rs-file]").onclick=function(){inp.click();};
+    inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;if(f.size>WA_MAX_MB*1048576){toast("Arquivo grande demais ("+Math.round(f.size/1048576)+" MB). O máximo é "+WA_MAX_MB+" MB; envie só o áudio.","error");return;}d._allowClose=true;d.close();waResumoEnviar(g,f,f.type||"audio/mpeg",tit());};
+    d.querySelector("[data-rs-mic]").onclick=function(){var t=tit();d._allowClose=true;d.close();waGravar(g,"mic",t);};
+    var tb=d.querySelector("[data-rs-tab]");if(tb) tb.onclick=function(){var t=tit();d._allowClose=true;d.close();waGravar(g,"tab",t);};});}
+function waRecMime(){var c=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];for(var i=0;i<c.length;i++){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(c[i])) return c[i];}catch(e){}}return "";}
+function waGravar(g,modo,titulo){
+  if(!window.MediaRecorder||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast("Este aparelho não grava áudio pelo app. Use “Enviar uma gravação”.","error");return;}
+  var streams=[],ac=null,lock=null;
+  function stopAll(){streams.forEach(function(s){s.getTracks().forEach(function(t){try{t.stop();}catch(e){}});});try{if(ac) ac.close();}catch(e){}try{if(lock) lock.release();}catch(e){}}
+  function start(stream){var mime=waRecMime(),rec;try{rec=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:24000}:{audioBitsPerSecond:24000});}catch(e){try{rec=new MediaRecorder(stream);}catch(x){stopAll();toast("Não foi possível iniciar a gravação.","error");return;}}
+    var parts=[],t0=Date.now(),pausedMs=0,pausedAt=0,tm=null,cancel=false,size=0;
+    try{if(navigator.wakeLock) navigator.wakeLock.request("screen").then(function(l){lock=l;}).catch(function(){});}catch(e){}
+    rec.ondataavailable=function(e){if(e.data&&e.data.size){parts.push(e.data);size+=e.data.size;}};
+    rec.start(10000);
+    var d=openDialog('<div style="padding:1.3rem 1rem;display:grid;gap:.7rem;text-align:center"><div style="font-weight:900">🎙️ Gravando a reunião — '+esc(g.nome)+'</div><div class="wa-rec"><span class="wa-dotrec" data-rc-dot></span><span data-rc-t>00:00</span></div><small class="help" data-rc-sz></small>'+
+      '<button type="button" class="wa-btn sec" data-rc-pause>⏸️ Pausar</button><button type="button" class="wa-btn" data-rc-stop>⏹️ Encerrar e gerar o resumo</button><button type="button" class="wa-btn red" data-rc-cancel>Cancelar (descartar a gravação)</button>'+
+      '<small class="help">Não feche esta tela. A gravação fica só neste aparelho até você encerrar.</small></div>',function(dd){dd._guard=true;});
+    function el(q){return d.querySelector(q);}
+    tm=setInterval(function(){var ms=(pausedAt?pausedAt:Date.now())-t0-pausedMs,s=Math.floor(ms/1000);el("[data-rc-t]").textContent=(s>=3600?Math.floor(s/3600)+":":"")+("0"+Math.floor(s/60)%60).slice(-2)+":"+("0"+s%60).slice(-2);el("[data-rc-sz]").textContent=(size/1048576).toFixed(1)+" MB de "+WA_MAX_MB+" MB";
+      if(size>WA_MAX_MB*1048576*0.96&&rec.state==="recording"){toast("Limite de tamanho atingido: encerrando a gravação.");el("[data-rc-stop]").click();}},1000);
+    var pb=el("[data-rc-pause]");pb.onclick=function(){if(rec.state==="recording"){rec.pause();pausedAt=Date.now();pb.textContent="▶️ Continuar";el("[data-rc-dot]").style.visibility="hidden";}else if(rec.state==="paused"){rec.resume();pausedMs+=Date.now()-pausedAt;pausedAt=0;pb.textContent="⏸️ Pausar";el("[data-rc-dot]").style.visibility="";}};
+    rec.onstop=function(){clearInterval(tm);stopAll();d._allowClose=true;try{d.close();}catch(e){}if(cancel) return;var blob=new Blob(parts,{type:(rec.mimeType||mime||"audio/webm")});if(blob.size<2000){toast("A gravação ficou vazia.","error");return;}waResumoEnviar(g,blob,blob.type,titulo);};
+    el("[data-rc-stop]").onclick=function(){busy(el("[data-rc-stop]"),true,"Encerrando…");try{rec.stop();}catch(e){}};
+    el("[data-rc-cancel]").onclick=function(){openConfirm("Descartar a gravação?",function(){cancel=true;try{rec.stop();}catch(e){clearInterval(tm);stopAll();d._allowClose=true;d.close();}});};}
+  var mic=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  if(modo!=="tab"){mic.then(function(s){streams.push(s);start(s);}).catch(function(){toast("Permita o uso do microfone para gravar.","error");});return;}
+  navigator.mediaDevices.getDisplayMedia({video:true,audio:true}).then(function(ds){streams.push(ds);
+    if(!ds.getAudioTracks().length){stopAll();toast("A aba foi compartilhada sem áudio. Tente de novo e marque “Compartilhar áudio da aba”.","error");return;}
+    mic.then(function(ms){streams.push(ms);return ms;}).catch(function(){return null;}).then(function(ms){
+      try{ac=new (window.AudioContext||window.webkitAudioContext)();var dest=ac.createMediaStreamDestination();ac.createMediaStreamSource(new MediaStream(ds.getAudioTracks())).connect(dest);if(ms) ac.createMediaStreamSource(ms).connect(dest);start(dest.stream);}
+      catch(e){start(new MediaStream(ds.getAudioTracks()));}});
+  }).catch(function(){toast("Compartilhamento cancelado.","error");});}
+function waResumoEnviar(g,blob,mime,titulo){
+  var d=openDialog('<div style="padding:1.4rem 1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.2rem">🤖</div><div style="font-weight:900">Gerando o resumo…</div><p class="help" data-rs-p style="margin:0">Enviando a gravação ('+(blob.size/1048576).toFixed(1)+' MB). Isso pode levar alguns minutos; não feche o app.</p></div>',function(dd){dd._guard=true;});
+  var fr=new FileReader();fr.onload=function(){var b64=String(fr.result||"").replace(/^data:[^,]*,/,"");d.querySelector("[data-rs-p]").textContent="A IA está ouvindo a reunião e escrevendo o resumo…";
+    waCall("chatResumir",[g.id,mime||"audio/webm",b64,titulo||""],function(r){d._allowClose=true;d.close();
+      if(!r.ok){waResumoFalha(g,blob,mime,r.msg||"Não foi possível gerar o resumo.");return;}
+      toast("✅ Resumo pronto e enviado ao grupo.","success");
+      if(r.item){waMerge(g.id,[r.item]);if(WA.cur===g.id) waDrawMsgs(true);}
+      openDialog('<div style="padding:1.1rem 1rem;display:grid;gap:.6rem"><div style="font-weight:900;padding-right:3rem">🤖 Resumo da reunião</div><div style="white-space:pre-wrap;line-height:1.5;font-size:.92rem;max-height:60vh;overflow:auto;background:#fff8e1;border-radius:12px;padding:.8rem">'+esc(r.texto)+'</div>'+(r.url?'<a class="wa-btn sec" href="'+esc(r.url)+'" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">📄 Abrir no Drive</a>':"")+'<button type="button" class="wa-btn" data-rs-cp>📋 Copiar texto</button></div>',function(x){x.querySelector("[data-rs-cp]").onclick=function(){try{navigator.clipboard.writeText(r.texto).then(function(){toast("Copiado.","success");});}catch(e){}};});},
+      function(m){d._allowClose=true;d.close();waResumoFalha(g,blob,mime,m);});};
+  fr.onerror=function(){d._allowClose=true;d.close();toast("Não foi possível ler a gravação.","error");};fr.readAsDataURL(blob);}
+/* se der erro, a gravação não se perde: pode tentar de novo ou baixar */
+function waResumoFalha(g,blob,mime,msg){var url=URL.createObjectURL(blob),ext=/mp4/.test(mime)?"m4a":/ogg/.test(mime)?"ogg":/mpeg|mp3/.test(mime)?"mp3":"webm";
+  openDialog('<div style="padding:1.2rem 1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">⚠️</div><div style="font-weight:900">O resumo não foi gerado</div><p style="margin:0;color:#b91c1c;font-size:.9rem">'+esc(msg)+'</p><button type="button" class="wa-btn" data-rf-again>🔁 Tentar de novo</button><a class="wa-btn sec" href="'+url+'" download="reuniao-'+esc(String(g.nome||"grupo").replace(/[^\w-]+/g,"_"))+"."+ext+'" style="text-decoration:none">💾 Baixar a gravação</a></div>',function(d){d.querySelector("[data-rf-again]").onclick=function(){d._allowClose=true;d.close();waResumoEnviar(g,blob,mime,"");};});}
+/* a lista mostra sempre a última mensagem conhecida (inclusive a que acabei de enviar) */
+(function(){var _mg=waMerge;waMerge=function(gid,items){_mg.apply(this,arguments);try{var L=(WA.msgs[gid]||[]).filter(function(m){return !m._pend;}),l=L[L.length-1];if(l&&(!WA.resumo[gid]||(WA.resumo[gid].at||0)<=l.at)) WA.resumo[gid]={id:l.id,at:l.at,uid:l.uid,nome:l.nome,txt:l.apagada?"":String(l.txt||"").slice(0,80),tipo:l.tipo||""};}catch(e){}};})();
+/* o botão fica na janela de vídeo de cada grupo */
+(function(){var _v=waVideo;waVideo=function(g){_v.apply(this,arguments);try{var ds=document.querySelectorAll("dialog.adalex[open]"),d=ds[ds.length-1];var go=d&&d.querySelector("[data-wa-go]");if(!go) return;
+  var b=document.createElement("button");b.type="button";b.className="wa-btn sec";b.textContent="🤖 Resumir a reunião com IA";go.parentNode.insertBefore(b,go.nextSibling);b.onclick=function(){d._allowClose=true;d.close();waResumoDlg(g);};}catch(e){}};})();
 
 
 setupPwa();
