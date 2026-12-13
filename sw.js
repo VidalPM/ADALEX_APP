@@ -1,4 +1,4 @@
-const CACHE_NAME = "adalex-digital-v12.0";
+const CACHE_NAME = "adalex-digital-v12.1";
 const ASSETS = ["./", "./index.html", "./logo.png"];
 
 self.addEventListener("install", (event) => {
@@ -76,7 +76,7 @@ async function waPushShow() {
   const itens = (info && info.itens) || [];
   if (!itens.length) {
     const u = info && info.ultimo;
-    if (u) return self.registration.showNotification(u.dm ? "💬 " + u.n : "💬 " + (u.gi ? u.gi + " " : "") + u.gn, { body: (u.dm ? "" : u.n + ": ") + u.t, tag: "wa-" + u.g, icon, badge: icon, data: { wa: u.g } });
+    if (u) return self.registration.showNotification("💬 WhatsAdalex" + (u.dm ? "" : " — " + u.gn), { body: (u.dm ? "Mensagem de " : "Nova mensagem de ") + String(u.n || "").split(" ")[0] + ". Entre no app para ver.", tag: "wa-" + u.g, icon, badge: icon, data: { wa: u.g } });
     return self.registration.showNotification("💬 WhatsAdalex", { body: "Você tem mensagem nova.", tag: "wa", icon, badge: icon, data: {} });
   }
   let max = 0;
@@ -85,8 +85,10 @@ async function waPushShow() {
   await waSet("lastAt", max);
   const ps = Object.keys(por).map((g) => {
     const L = por[g], u = L[L.length - 1];
-    const titulo = u.dm ? "💬 " + u.n : "💬 " + (u.gi ? u.gi + " " : "") + u.gn;
-    const body = L.slice(-4).map((x) => (u.dm ? "" : String(x.n || "").split(" ")[0] + ": ") + x.t).join("\n");
+    /* v12.1: a notificação não mostra o texto; para ler é preciso entrar no app (biometria, PIN ou senha) */
+    const titulo = "💬 WhatsAdalex" + (u.dm ? "" : " — " + u.gn);
+    const quem = L.map((x) => String(x.n || "").split(" ")[0]).filter((n, i, A) => n && A.indexOf(n) === i).slice(0, 3).join(", ");
+    const body = (L.length > 1 ? L.length + " mensagens novas de " : (u.dm ? "Mensagem de " : "Nova mensagem de ")) + quem + ". Entre no app para ver.";
     return self.registration.showNotification(titulo, { body, tag: "wa-" + g, renotify: true, icon, badge: icon, vibrate: [120, 60, 120], data: { wa: g } });
   });
   return Promise.all(ps);
