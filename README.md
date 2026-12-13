@@ -32,6 +32,20 @@ Sempre que o `Codigo.gs` mudar:
 2. Vá em **Implantar → Gerenciar implantações → editar (lápis) → Versão: Nova versão → Implantar**.
 3. O link `/exec` continua o mesmo, então não precisa mexer no `index.html`.
 
+## Testes automáticos
+
+Antes de cada publicação rode, na pasta do repositório:
+
+```
+node tests/rodar-todos.js
+```
+
+Ele abre uma cópia do app num navegador sem internet (com dados de teste, sem tocar nos dados reais) e confere:
+entrada (visitante, membro, senha master, senha errada), todas as páginas e abas do Painel Gestor,
+contribuições, atas, contratos, o "Backup & Publicar", a senha única do gestor e o peso do app.
+Se aparecer **FALHA**, não publique. O GitHub também roda esses testes sozinho em cada pull request
+(aba **Actions**).
+
 ## Atualizar o aplicativo
 
 Quando personalizar o app pelo **Painel Gestor**, use a aba **Backup & Publicar** para baixar o
