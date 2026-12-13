@@ -46,6 +46,17 @@ const PW='Teste#9876';let fails=0;const ok=(c,m)=>{if(c) console.log('  ok  '+m)
     const st2=JSON.parse(await E('JSON.stringify({acct:session.acct,master:isMasterSession(),asked:!!document.querySelector("dialog[open] #acc_box[style*=grid]")})'));
     ok(clicked&&!st2.asked&&(lbl==='admin'?st2.master:st2.acct===lbl.slice(5)),'troca '+k+' → '+lbl+' sem pedir a senha de novo');
   }
+  /* v10.110: cadastro do gestor que NÃO é admin (ex.: CPF em outro cadastro) — a senha master abre a conta Diretoria */
+  if(member){
+    await E(CLOSE+'session={role:"visitante",identified:false};window.__sc="";ui.welcomePreview=null;0');
+    const dirOk=await E('accPwOk({k:"acct:diretoria",acct:acctById("diretoria")},findUser("'+member+'"),'+JSON.stringify(PW)+')');
+    ok(dirOk,'senha master aceita na conta Diretoria mesmo num cadastro sem cargo de admin');
+    await E('accEnter({k:"acct:diretoria",acct:acctById("diretoria")},findUser("'+member+'"),'+JSON.stringify(PW)+');0');await p.waitForTimeout(400);
+    const st=JSON.parse(await E('JSON.stringify({acct:session.acct,pin:isPinSession(),page:ui.page,n:accessOptions(findUser("'+member+'")).filter(function(o){return o.adm}).length})'));
+    ok(st.acct==='diretoria'&&!st.pin&&st.page==='diretoria','entra na Diretoria com a senha master (página '+st.page+', sem PIN)');
+    ok(st.n===accts.length,'depois disso, todas as contas de gestão aparecem para trocar ('+st.n+')');
+    ok(!(await E('accPwOk({k:"acct:diretoria",acct:acctById("diretoria")},findUser("'+member+'"),"senhaErrada123")')),'senha errada continua recusada');
+  }
   ok(errs.length===0,'sem erros de JavaScript'+(errs.length?': '+errs.slice(0,3).join(' | '):''));
   await b.close();
   console.log(fails?('\n'+fails+' FALHA(S) — NÃO fazer merge.'):'\nSenha única OK em todas as contas.');process.exit(fails?1:0);

@@ -12933,7 +12933,10 @@ function accChooser(usr,O,onMember,title,sub){
    (ou a senha pessoal dele). Entrar como membro continua com a senha pessoal de 4 dígitos. ===== */
 (function(){
   /* o administrador conta como parte de todas as equipes */
-  var _ato=acctTeamOk;acctTeamOk=function(p,u){try{if(isAdminUser(u)) return true;}catch(e){}return _ato.apply(this,arguments);};
+  /* v10.110: quem abriu a sessão com a senha master (session.admAcct) também */
+  function admVerified(u){try{return !!(u&&session&&session.identified&&session.userId===u.id&&(session.admAcct===u.id||isMasterSession()));}catch(e){return false;}}
+  window.admVerified=admVerified;
+  var _ato=acctTeamOk;acctTeamOk=function(p,u){try{if(isAdminUser(u)||admVerified(u)) return true;}catch(e){}return _ato.apply(this,arguments);};
   /* departamentos sem conta própria: conta "virtual" só para o administrador (não é salva nos dados) */
   var VD="vdep:";
   function vdepOf(d){return {id:VD+d.id,name:deptShortName(d),icon:DEP_ICONS[d.icon]||"🏛️",role:"lideranca",pages:["home","dep:"+d.id],identify:true,active:true,teamOnly:true,virtual:true,pass:""};}
@@ -12943,20 +12946,22 @@ function accChooser(usr,O,onMember,title,sub){
     (state.departments||[]).forEach(function(d){if(deptHasPage(d)&&!cov["dep:"+d.id]) L2.push(vdepOf(d));});
     return L2;}
   var _ao=accessOptions;accessOptions=function(usr){var O=_ao.apply(this,arguments);
-    try{if(isAdminUser(usr)&&!isInactive(usr)) admAccts().forEach(function(a){O.push({k:"acct:"+a.id,ic:a.icon||"🔑",t:a.name,s:"sua senha master",pw:"Sua senha master",acct:a,adm:true});});}catch(e){}
+    try{if((isAdminUser(usr)||admVerified(usr))&&!isInactive(usr)){var have={};O.forEach(function(o){have[o.k]=1;});if(!O.some(function(o){return o.k==="admin";})) O.unshift({k:"admin",ic:"🛡️",t:"Administrador",s:"senha master",pw:"Senha master"});admAccts().forEach(function(a){if(have["acct:"+a.id]) O=O.filter(function(o){return o.k!=="acct:"+a.id;});O.push({k:"acct:"+a.id,ic:a.icon||"🔑",t:a.name,s:"sua senha master",pw:"Sua senha master",acct:a,adm:true});});}}catch(e){}
     return O;};
   var _apo=accPwOk;accPwOk=function(o,usr,pw){
+    /* v10.110: a senha master (do gestor) abre QUALQUER opção, para qualquer cadastro */
+    try{if(o&&(o.acct||o.k==="admin"||o.k==="staff")&&passMatches(state.church.masterAdminPin,pw)) return true;}catch(e){}
     if(o&&o.acct&&isAdminUser(usr)) return passMatches(state.church.masterAdminPin,pw)||!!(usr.accessPassword&&passMatches(usr.accessPassword,pw))||!!(o.acct.pass&&passMatches(o.acct.pass,pw));
     return _apo.apply(this,arguments);};
   /* v10.104 — conta aberta pelo administrador com a senha master: não pede a senha pessoal de 4 dígitos
      (publicar, contribuições, áreas restritas e bloqueio usam a própria senha master) */
   var _ae=accEnter;accEnter=function(o,usr,pw){var r=_ae.apply(this,arguments);
-    try{if(o&&o.acct&&isAdminUser(usr)&&session&&session.acct===o.acct.id){session.admAcct=usr.id;session.pinOk=true;try{if(!syncCred()) setSyncCred(pw);}catch(e){}saveSession();}}catch(e){}return r;};
+    try{if(o&&o.acct&&(isAdminUser(usr)||passMatches(state.church.masterAdminPin,normalizePass(pw)))&&session&&session.acct===o.acct.id){session.admAcct=usr.id;session.pinOk=true;try{if(!syncCred()) setSyncCred(pw);}catch(e){}saveSession();try{var fp=acctFirstPage();if(fp&&fp!==ui.page&&(ui.page==="home"||!acctPageOk(ui.page))){ui.page=fp;render();}}catch(e){}}}catch(e){}return r;};
   var _ips=isPinSession;isPinSession=function(){var r=_ips.apply(this,arguments);
-    try{if(r&&session.authBy==="acct"&&session.admAcct&&session.admAcct===session.userId&&isAdminUser(findUser(session.userId))) return false;}catch(e){}return r;};
+    try{if(r&&session.authBy==="acct"&&session.admAcct&&session.admAcct===session.userId) return false;}catch(e){}return r;};
   /* v10.109 — senha digitada UMA vez: com a sessão já aberta pela senha master (como Administrador ou numa conta),
      trocar para outra conta de gestão/departamento não pede a senha de novo */
-  function admQuickPw(usr){try{if(!usr||!isAdminUser(usr)||!session||!session.identified||session.userId!==usr.id) return "";
+  function admQuickPw(usr){try{if(!usr||!session||!session.identified||session.userId!==usr.id) return "";
     if(!(isMasterSession()||session.admAcct===usr.id)) return "";var pw=syncCred();return pw&&passMatches(state.church.masterAdminPin,normalizePass(pw))?pw:"";}catch(e){return "";}}
   window.admQuickPw=admQuickPw;
   var _ach=accChooser;accChooser=function(usr,O,onMember,title,sub){var r=_ach.apply(this,arguments);
@@ -12969,7 +12974,7 @@ function accChooser(usr,O,onMember,title,sub){
     return r;};
   /* botão do topo: para o gestor, mostra "acessos" (e não só "membro") */
   var _rnA=renderNav;renderNav=function(){_rnA.apply(this,arguments);try{var b=document.querySelector('[data-act="accSwitch"]');var u=session&&session.userId?findUser(session.userId):null;
-    if(b&&u&&isAdminUser(u)&&admQuickPw(u)) b.innerHTML="🔁<span>acessos</span>";}catch(e){}};
+    if(b&&u&&admQuickPw(u)) b.innerHTML="🔁<span>acessos</span>";}catch(e){}};
 })();
 /* ===== v10.31 — Janela do Dirigente vira página própria (aba 👔 Dirigente) ===== */
 setTimeout(function(){var _lk=A.lockApp;A.lockApp=function(){ui.dgOk=null;return _lk.apply(this,arguments);};},0);
@@ -16668,7 +16673,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.109";var APP_BUILD=1797200000000;
+var APP_VERSION="10.110";var APP_BUILD=1797201000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
