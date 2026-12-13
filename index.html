@@ -11719,14 +11719,18 @@ var REC_MODOS=[["carta_rec","Carta de recomendação",["Estatuto, art. 6º, par�
 function recModo(k){return REC_MODOS.filter(function(x){return x[0]===k;})[0]||null;}
 var FIN_PER=[["","Não houve leitura"],["mensal","Mensal"],["bimestral","Bimestral"],["trimestral","Trimestral"],["semestral","Semestral"],["anual","Anual"]];
 function ataAbDefaults(){var sc=dirEntry(/^1\S*\s*secret/i)||dirEntry(/secret/i),ts=dirEntry(/^1\S*\s*tesour/i)||dirEntry(/tesour/i);
-  return {hinos:[{n:"",por:""}],livro:"",cap:"",vers:"",msg:"",antSec:sc?sc.name:"",antCargo:sc?funcGender(sc.role,{id:""}).replace(/\(a\)/i,""):"Secretário",finPer:"",finRef:"",finPor:ts?ts.name:"",finCargo:ts?funcGender(ts.role,{id:""}).replace(/\(a\)/i,""):"Tesoureiro",receb:[],desl:[]};}
+  return {hinos:[{n:"",por:""}],livro:"",cap:"",vers:"",msg:"",antSec:sc?sc.name:"",antCargo:sc?funcGender(sc.role,{id:""}).replace(/\(a\)/i,""):"Secretário",finPer:"",finRef:"",finPor:ts?ts.name:"",finCargo:ts?funcGender(ts.role,{id:""}).replace(/\(a\)/i,""):"Tesoureiro",antAprov:"unanime",antRet:"",antEm:"",receb:[],desl:[]};}
 function ataAbOf(A0){var d=ataAbDefaults(),ab=A0.ab||{};Object.keys(d).forEach(function(k){if(ab[k]==null) ab[k]=d[k];});if(!ab.hinos.length) ab.hinos=[{n:"",por:""}];A0.ab=ab;return ab;}
 /* texto da abertura (entra entre o quórum e a ordem do dia) */
 function ataAbText(m,A0){var ab=A0.ab;if(!ab) return "";var t="",H=(ab.hinos||[]).filter(function(h){return String(h.n||"").trim();});
   if(H.length){var porTx=function(v){var L=String(v||"").split(/\s*[,;]\s*|\s+e\s+/).filter(Boolean);if(!L.length) return "";if(L.length===1&&/^(congrega|igreja|irmandade|assembleia|plateia)/i.test(L[0])) return ", pela "+L[0].toLowerCase();if(L.length===1&&/^(coral|conjunto|grupo|c[ií]rculo|louvor|minist[ée]rio|departamento)/i.test(L[0])) return ", pelo "+L[0];return ", por "+joinE(L);},nx=function(h){var n=String(h.n).replace(/\D/g,"");return n?numExt(+n):ataExtTxt(h.n);};
     t+=H.length===1?"Foi entoado o hino número "+nx(H[0])+" da Harpa Cristã"+porTx(H[0].por)+". ":"Foram entoados os seguintes hinos da Harpa Cristã: "+H.map(function(h){return "número "+nx(h)+porTx(h.por);}).join("; ")+". ";}
   if(ab.livro){t+="Em seguida, procedeu-se à leitura bíblica oficial, no "+bibLivroExt(ab.livro)+(ab.cap?", capítulo "+numExt(+String(ab.cap).replace(/\D/g,"")||0):"")+(ab.vers?", "+versExt(ab.vers):"")+(ab.msg&&ab.msg.trim()?", tendo como ponto central da mensagem e suas aplicações: "+ab.msg.trim().replace(/\s+/g," ").replace(/[.;:,]$/,""):"")+". ";}
-  if(A0.anterior) t+="Foi lida e aprovada a ata da reunião anterior"+(ab.antSec?", cuja leitura foi feita pelo "+(ab.antCargo?mcProper(ataExtTxt(ab.antCargo))+" ":"")+ab.antSec:"")+". ";
+  if(A0.anterior){var rd=ab.antSec?", cuja leitura foi feita pelo "+(ab.antCargo?mcProper(ataExtTxt(ab.antCargo))+" ":"")+ab.antSec:"",cl=function(v){return String(v||"").trim().replace(/\s+/g," ").replace(/[.;:,]$/,"");};
+    if(ab.antAprov==="retif") t+="Foi lida e aprovada, com retificações, a ata da reunião anterior"+rd+(cl(ab.antRet)?", devendo ser feitas as seguintes retificações: "+cl(ab.antRet):"")+". ";
+    else if(ab.antAprov==="emendas") t+="Foi lida e aprovada, com emendas, a ata da reunião anterior"+rd+(cl(ab.antEm)?", ficando acrescentadas, na íntegra, as seguintes emendas: “"+cl(ab.antEm)+"”":"")+". ";
+    else if(ab.antAprov==="unanime") t+="Foi lida e aprovada por unanimidade a ata da reunião anterior"+rd+". ";
+    else t+="Foi lida e aprovada a ata da reunião anterior"+rd+". ";}
   if(ab.finPer) t+="Procedeu-se à leitura do relatório financeiro "+ab.finPer+(ab.finRef?", referente a "+ataExtTxt(ab.finRef):"")+(ab.finPor?", feita pelo "+(ab.finCargo?mcProper(ataExtTxt(ab.finCargo))+" ":"")+ab.finPor:"")+". ";
   var R=(ab.receb||[]).filter(function(r){return r.nome&&r.nome.trim();});
   if(R.length){t+=(R.length===1?"Foi apresentada, para recebimento em comunhão, a seguinte pessoa: ":"Foram apresentadas, para recebimento em comunhão, as seguintes pessoas: ")+R.map(function(r){var md=recModo(r.modo),how=r.modo==="outro"?(r.modoTxt?"por "+r.modoTxt:""):(md?md[3]:"");return r.nome.trim()+(how?", "+how:"")+(r.outra==="sim"&&r.origem?", procedente de "+ataExtTxt(r.origem):"");}).join("; ")+". ";}
@@ -11751,6 +11755,9 @@ function ataAbHtml(m,A0){var ab=ataAbOf(A0),P=ataPeople(m);
     '<label class="lbl" for="ab_msg">Ponto central da mensagem e aplicações</label><textarea class="fld" id="ab_msg" rows="3" placeholder="Ex.: a fidelidade de Deus no cuidado com o seu povo; aplicação: confiar e perseverar na oração">'+esc(ab.msg)+'</textarea>'+
     '<b style="font-size:.9rem;margin-top:.3rem">📄 Leitura da ata da reunião anterior</b><label style="display:flex;gap:.5rem;align-items:center;font-size:.9rem"><input type="checkbox" id="at_an"'+(A0.anterior?" checked":"")+' style="width:20px;height:20px"> A ata anterior foi lida e aprovada</label>'+
     '<div class="safe-grid-sm"><div><label class="lbl" for="ab_ants">Secretário presente que fez a leitura</label><input class="fld" id="ab_ants" list="ab_pp" value="'+esc(ab.antSec)+'"></div><div><label class="lbl" for="ab_antc">Cargo</label><input class="fld" id="ab_antc" value="'+esc(ab.antCargo)+'" placeholder="Ex.: Primeiro Secretário"></div></div>'+
+    '<label class="lbl" for="ab_apr">Aprovação da ata anterior</label><select class="fld" id="ab_apr">'+[["unanime","Aprovada por unanimidade"],["retif","Aprovada com retificações a serem feitas"],["emendas","Aprovada com emendas"]].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===(ab.antAprov||"unanime")?" selected":"")+">"+o[1]+"</option>";}).join("")+'</select>'+
+    '<div data-ab-ret'+(ab.antAprov==="retif"?"":' hidden')+'><label class="lbl" for="ab_ret">Retificações a serem feitas</label><textarea class="fld" id="ab_ret" rows="3" placeholder="Aponte cada retificação (ex.: onde se lê “cinco votos”, leia-se “seis votos”)">'+esc(ab.antRet||"")+'</textarea></div>'+
+    '<div data-ab-em'+(ab.antAprov==="emendas"?"":' hidden')+'><label class="lbl" for="ab_em">Emendas (texto integral a ser acrescentado)</label><textarea class="fld" id="ab_em" rows="4" placeholder="Escreva a emenda completa, como deve constar na ata">'+esc(ab.antEm||"")+'</textarea></div>'+
     '<b style="font-size:.9rem;margin-top:.3rem">💰 Relatório financeiro</b><div class="safe-grid-sm"><div><label class="lbl" for="ab_finp">Leitura do relatório</label><select class="fld" id="ab_finp">'+FIN_PER.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===ab.finPer?" selected":"")+">"+o[1]+"</option>";}).join("")+'</select></div><div><label class="lbl" for="ab_finr">Referente a</label><input class="fld" id="ab_finr" value="'+esc(ab.finRef)+'" placeholder="Ex.: novembro de 2026"></div></div>'+
     '<div class="safe-grid-sm"><div><label class="lbl" for="ab_finby">Gestor financeiro presente que fez a leitura</label><input class="fld" id="ab_finby" list="ab_pp" value="'+esc(ab.finPor)+'"></div><div><label class="lbl" for="ab_finc">Cargo</label><input class="fld" id="ab_finc" value="'+esc(ab.finCargo)+'" placeholder="Ex.: Tesoureiro"></div></div>'+
     '<datalist id="ab_pp">'+P.pres.map(function(u){return '<option value="'+esc(u.name)+'">';}).join("")+"</datalist></div></details>"+
@@ -11795,12 +11802,13 @@ function ataAbBind(d,m,A0){var ab=A0.ab;
     if(el.hasAttribute("data-abd")&&el.getAttribute("data-k")==="motivo"){var i=+el.getAttribute("data-abd"),x=ab.desl[i];if(!x) return;x.motivo=el.value;clearTimeout(x._t);x._t=setTimeout(function(){applySug(i);redrawFund(i);},350);return;}
     if(el.hasAttribute("data-abd-q")){var j=el.getAttribute("data-abd-q"),q=legNorm(el.value);d.querySelectorAll('[data-abd-all="'+j+'"] label').forEach(function(l){l.style.display=!q||legNorm(l.textContent).indexOf(q)>=0?"":"none";});}});
   d.addEventListener("change",function(e){var el=e.target;
+    if(el.id==="ab_apr"){ab.antAprov=el.value;var r1=d.querySelector("[data-ab-ret]"),r2=d.querySelector("[data-ab-em]");if(r1) r1.hidden=el.value!=="retif";if(r2) r2.hidden=el.value!=="emendas";return;}
     if(el.hasAttribute("data-abr")){var r=ab.receb[+el.getAttribute("data-abr")];if(!r) return;r[el.getAttribute("data-k")]=el.value;if(el.tagName==="SELECT"||el.type==="radio") rDraw();return;}
     if(el.hasAttribute("data-abd")){var x=ab.desl[+el.getAttribute("data-abd")];if(!x) return;var k=el.getAttribute("data-k");if(k==="omit") x.omit=el.checked;else if(k==="forma"){x.forma=el.value;x.formaMan=true;dDraw();}return;}
     if(el.hasAttribute("data-abf")){var i=+el.getAttribute("data-abf"),y=ab.desl[i];if(!y) return;y.man=true;y.fund=(y.fund||[]).filter(function(id){return id!==el.value;});if(el.checked) y.fund.push(el.value);
       y.fund.sort(function(a,b){return LEG_ITEMS.indexOf(legById(a))-LEG_ITEMS.indexOf(legById(b));});d.querySelectorAll('input[data-abf="'+i+'"][value="'+el.value+'"]').forEach(function(c){c.checked=el.checked;});}});}
 function ataAbRead(d,A0){var ab=A0.ab;if(!ab) return;var g=function(id){var el=d.querySelector("#"+id);return el?el.value:"";};
-  ab.livro=g("ab_livro");ab.cap=g("ab_cap");ab.vers=g("ab_vers");ab.msg=g("ab_msg");ab.antSec=g("ab_ants");ab.antCargo=g("ab_antc");ab.finPer=g("ab_finp");ab.finRef=g("ab_finr");ab.finPor=g("ab_finby");ab.finCargo=g("ab_finc");
+  ab.livro=g("ab_livro");ab.cap=g("ab_cap");ab.vers=g("ab_vers");ab.msg=g("ab_msg");ab.antSec=g("ab_ants");ab.antCargo=g("ab_antc");ab.antAprov=g("ab_apr")||"unanime";ab.antRet=g("ab_ret");ab.antEm=g("ab_em");ab.finPer=g("ab_finp");ab.finRef=g("ab_finr");ab.finPor=g("ab_finby");ab.finCargo=g("ab_finc");
   (ab.desl||[]).forEach(function(x){delete x._t;});}
 
 /* ===================== v10.103 — SECRETARIA: ⚖️ LEGISLAÇÕES ECLESIÁSTICAS VIGENTES (pasta no Drive) ===================== */
@@ -16605,7 +16613,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.104";var APP_BUILD=1797347400000;
+var APP_VERSION="10.105";var APP_BUILD=1797349200000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
