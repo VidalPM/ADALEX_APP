@@ -11491,7 +11491,7 @@ function ataGenerate(m,A0){var P=ataPeople(m),nP=P.pres.length,nT=P.pool.length,
       if(x.r) t+="Ficou responsável "+x.r+(x.p?", com prazo até "+dateExt(x.p).replace(/^Aos? /,"").replace(/^primeiro dia/,"o primeiro dia").replace(/^(\w+) dias/,"o dia $1")+"":"")+". ";});}
   if(m.mtype==="eleicao"&&m.elec&&m.elec.items&&m.elec.items.length){t+="Em seguida, procedeu-se à eleição. ";m.elec.items.forEach(function(it){var dp=(state.departments||[]).filter(function(x){return x.id===it.dept;})[0],ws=it.cands.filter(function(c){return c.win;}),val=it.validos!==""&&it.validos!=null?+it.validos:it.cands.reduce(function(s,c){return s+(+c.votes||0);},0);
     t+="Para "+(it.cargo?"o cargo de "+it.cargo+" ":"")+(dp?"do "+deptShortName(dp):"da igreja")+", "+joinE(it.cands.map(function(c){var u=findUser(c.uid)||{name:c.name};return u.name+" obteve "+numExt(+c.votes||0)+((+c.votes||0)===1?" voto":" votos");}))+", com "+numExt(val)+" votos válidos, "+numExt(+it.nulos||0)+" nulos e "+numExt(+it.brancos||0)+" em branco"+(ws.length?", sendo "+(ws.length>1?"eleitos ":"eleito(a) ")+joinE(ws.map(function(c){return (findUser(c.uid)||{name:c.name}).name;})):"")+". ";});}
-  t+="Nada mais havendo a tratar, o presidente declarou encerrada a reunião"+(A0.fim?" às "+hourExt(A0.fim):"")+", e eu, "+(A0.sec||"__________")+", "+ataExtTxt(A0.secCargo||"secretário").toLowerCase()+", lavrei a presente ata, que, lida e aprovada, vai assinada por mim e pelo presidente.";
+  t+="Nada mais havendo a tratar, o presidente declarou encerrada a reunião"+(A0.fim?" às "+hourExt(A0.fim):"")+", e eu, "+(A0.sec||"__________")+", "+ataExtTxt(A0.secCargo||"secretário").toLowerCase()+", lavrei a presente ata, que, lida e aprovada, vai assinada por mim e pelo presidente, tendo como testemunhas todos os "+(/^(ob_ord|ob_ext|obdir)$/.test(m.mtype||"")?"obreiros presentes":"presentes")+".";
   return t.replace(/\s+/g," ").trim();}
 /* conferência pelas normas */
 var ATA_ABBR=/\b(Sr|Sra|Srs|Sras|Pr|Pra|Ev|Dc|Pb|Coop|Dr|Dra|Prof|Profa|Obs|obs|etc|Av|R|n|nº|N|Nº|Tel|tel|Ex|Exa|Ilmo|Ilma|Vsa|Pe|Rev|Revmo|Dep|Depto|Sec|Tes|Pres)\.(?=\s|$|,)/g;
@@ -16613,7 +16613,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.105";var APP_BUILD=1797349200000;
+var APP_VERSION="10.106";var APP_BUILD=1797351000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
