@@ -8664,7 +8664,7 @@ function ctForm(c0,onSaved,seed){
     '<div data-ctk="total">'+F("ct_fp","1º pagamento em",c.firstPay||"","",' type="date"').replace(/^<div>|<\/div>$/g,"")+"</div>"+
     '<div data-ctk="evento">'+F("ct_pe","Pagar em até (dias após o evento)",c.payDays||5,"5",' type="number" min="0" max="60"').replace(/^<div>|<\/div>$/g,"")+"</div>"+
     S("ct_pm","Forma de pagamento",[["Pix","Pix"],["Transferência bancária","Transferência bancária"],["Boleto","Boleto"],["Dinheiro, mediante recibo","Dinheiro (com recibo)"]],c.payMethod)+
-    S("ct_rj","Reajuste anual (a cada 12 meses)",[["sm","Pelo % de aumento do salário mínimo"],["ipca","Pelo IPCA/IBGE"],["inpc","Pelo INPC/IBGE"],["nenhum","Sem reajuste"]],c.reajIdx||"ipca",true)+
+    S("ct_rj","Reajuste anual (a cada 12 meses)",[["ipca","Pelo IPCA/IBGE (padrão)"],["inpc","Pelo INPC/IBGE"],["sm","Pelo % de aumento do salário mínimo"],["nenhum","Sem reajuste"]],c.reajIdx||"ipca",true)+
     H("5. Garantias, multas e rescisão")+F("ct_wa","Garantia dos serviços (dias)",c.warranty,"90",' type="number" min="0"')+F("ct_no","Aviso prévio para rescindir (dias)",c.notice,"30",' type="number" min="0"')+
     F("ct_pn","Multa rescisória (% do restante)",c.penalty,"10",' type="number" min="0" max="100"')+F("ct_lf","Multa por atraso no pagamento (%)",c.lateFine,"2",' type="number" min="0" max="10" step="0.5"')+F("ct_fo","Foro (comarca)",c.forum,"Paranaguá/PR","",true)+
     A("ct_ex","Cláusulas específicas (opcional)",c.extra,"Condições particulares combinadas com o MEI")+
@@ -8986,7 +8986,7 @@ function ctTextEdit(c,onSave){
       if(a==="auto"){openConfirm("Descartar as edições e voltar ao texto gerado pelos dados do formulário?",function(){ed.innerHTML=auto;});return;}
       try{ed.focus();document.execCommand(a,false,null);}catch(x){}});
   });}
-function ctModelSeed(m,keepMei,keepText){var K=["reajIdx","type","objDesc","objPlace","objScope","objSchedule","materials","termN","termU","valueKind","value","payDay","parcelas","payDays","payMethod","payOnDelivery","warranty","notice","penalty","lateFine","forum","extra","repName","repCpf","repRole","repId","fiscal","fiscalCpf","fiscalId"];
+function ctModelSeed(m,keepMei,keepText){var K=["type","objDesc","objPlace","objScope","objSchedule","materials","termN","termU","valueKind","value","payDay","parcelas","payDays","payMethod","payOnDelivery","warranty","notice","penalty","lateFine","forum","extra","repName","repCpf","repRole","repId","fiscal","fiscalCpf","fiscalId"];
   if(keepMei) K=K.concat(["meiName","meiFantasia","meiCnpj","meiTitular","meiCpf","meiAddress","meiEmail","meiPhone","meiPix","meiBank"]);
   var o={};K.forEach(function(k){if(m[k]!=null&&m[k]!=="") o[k]=clone(m[k]);});o.witnesses=clone(m.witnesses&&m.witnesses.length?m.witnesses:[{},{}]);
   if(keepText&&m.docHtml){o.docHtml=m.docHtml;o.docBase=m.docBase||"";}o.modelOf=m.num||m.id;return o;}
@@ -16342,7 +16342,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.101";var APP_BUILD=1797220000000;
+var APP_VERSION="10.102";var APP_BUILD=1797280000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
