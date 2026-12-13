@@ -1,4 +1,4 @@
-const CACHE_NAME = "adalex-digital-v11.1";
+const CACHE_NAME = "adalex-digital-v11.2";
 const ASSETS = ["./", "./index.html", "./logo.png"];
 
 self.addEventListener("install", (event) => {
@@ -23,7 +23,7 @@ self.addEventListener("fetch", (event) => {
   const isNav = req.mode === "navigate" || (req.headers.get("accept") || "").includes("text/html") || req.url.endsWith("index.html");
   if (isNav) {
     event.respondWith(
-      fetch(req, { cache: "no-store" })
+      fetch(req, { cache: "no-cache" })
         .then((response) => {
           if (response && response.status === 200) {
             const copy = response.clone();
