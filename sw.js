@@ -1,4 +1,4 @@
-const CACHE_NAME = "adalex-digital-v10.111";
+const CACHE_NAME = "adalex-digital-v11.0";
 const ASSETS = ["./", "./index.html", "./logo.png"];
 
 self.addEventListener("install", (event) => {
@@ -49,4 +49,56 @@ self.addEventListener("fetch", (event) => {
       return cached || networkFetch;
     })
   );
+});
+/* ===== v11.0 — WhatsAdalex: notificações com o app fechado (Web Push sem texto; o resumo vem do servidor) ===== */
+function waIdb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("adalex-wa", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function waGet(k) { const db = await waIdb(); return new Promise((res) => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); }
+async function waSet(k, v) { const db = await waIdb(); return new Promise((res) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = () => res(); t.onerror = () => res(); }); }
+async function waPushShow() {
+  let info = null, cfg = null;
+  try {
+    cfg = await waGet("cfg");
+    if (cfg && cfg.tok && cfg.url) {
+      const desde = (await waGet("lastAt")) || 0;
+      const r = await fetch(cfg.url, { method: "POST", body: JSON.stringify({ fn: "chatPushInfo", args: [cfg.tok, desde] }), redirect: "follow" });
+      const j = await r.json();
+      info = j && j.out;
+    }
+  } catch (e) {}
+  const icon = "./logo.png";
+  const itens = (info && info.itens) || [];
+  if (!itens.length) {
+    const u = info && info.ultimo;
+    if (u) return self.registration.showNotification(u.dm ? "💬 " + u.n : "💬 " + (u.gi ? u.gi + " " : "") + u.gn, { body: (u.dm ? "" : u.n + ": ") + u.t, tag: "wa-" + u.g, icon, badge: icon, data: { wa: u.g } });
+    return self.registration.showNotification("💬 WhatsAdalex", { body: "Você tem mensagem nova.", tag: "wa", icon, badge: icon, data: {} });
+  }
+  let max = 0;
+  const por = {};
+  itens.forEach((x) => { (por[x.g] = por[x.g] || []).push(x); if (x.at > max) max = x.at; });
+  await waSet("lastAt", max);
+  const ps = Object.keys(por).map((g) => {
+    const L = por[g], u = L[L.length - 1];
+    const titulo = u.dm ? "💬 " + u.n : "💬 " + (u.gi ? u.gi + " " : "") + u.gn;
+    const body = L.slice(-4).map((x) => (u.dm ? "" : String(x.n || "").split(" ")[0] + ": ") + x.t).join("\n");
+    return self.registration.showNotification(titulo, { body, tag: "wa-" + g, renotify: true, icon, badge: icon, vibrate: [120, 60, 120], data: { wa: g } });
+  });
+  return Promise.all(ps);
+}
+self.addEventListener("push", (event) => { event.waitUntil(waPushShow()); });
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const g = (event.notification.data && event.notification.data.wa) || "";
+  const url = new URL("./?wa=" + encodeURIComponent(g || "1"), self.registration.scope).href;
+  event.waitUntil((async () => {
+    const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of cs) { try { c.postMessage({ wa: g || "1" }); await c.focus(); return; } catch (e) {} }
+    if (self.clients.openWindow) await self.clients.openWindow(url);
+  })());
 });
