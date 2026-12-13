@@ -3080,9 +3080,9 @@ function tabDocTpl(){
   var list=state.docTemplates.map(function(t){
     var thumb=t.bg?'<img src="'+t.bg+'" alt="" style="width:56px;height:76px;object-fit:cover;border-radius:6px;border:1px solid #e7e5e4">':'<div style="width:56px;height:76px;border-radius:6px;border:1px solid #e7e5e4;background:#fff;display:flex;align-items:center;justify-content:center;font-size:1.4rem">📄</div>';
     return '<div class="card" style="display:flex;gap:.75rem;align-items:center;margin-bottom:.6rem">'+thumb+'<div style="flex:1;min-width:0"><div style="font-weight:800">'+esc(t.name)+'</div><div class="help" style="margin:.1rem 0 .45rem">Documento: '+esc(t.docName||"—")+" • "+(t.els||[]).length+" campo(s)"+(t.photo&&t.photo.show?" • com foto":"")+'</div>'+
-      '<div style="display:flex;flex-wrap:wrap;gap:.35rem"><button class="btn-main btn-sm" data-act="docDesign" data-id="'+t.id+'">✏️ Editar layout</button><button class="btn-soft btn-sm" data-act="docGenerate" data-id="'+t.id+'">📄 Gerar documento</button><button class="btn-soft btn-sm" data-act="docDup" data-id="'+t.id+'">Duplicar</button><button class="btn-danger btn-sm" data-act="docDel" data-id="'+t.id+'">Excluir</button></div></div></div>';
+      '<div style="display:flex;flex-wrap:wrap;gap:.35rem"><button class="btn-main btn-sm" data-act="docDesign" data-id="'+t.id+'">✏️ Editar layout</button><button class="btn-soft btn-sm" data-act="secDocs">⭐ Padrão / usar nas ferramentas</button><button class="btn-soft btn-sm" data-act="docDup" data-id="'+t.id+'">Duplicar</button><button class="btn-danger btn-sm" data-act="docDel" data-id="'+t.id+'">Excluir</button></div></div></div>';
   }).join("");
-  return hd("Modelos de Documentos","Monte o layout de cada documento: use uma página em branco ou envie o PDF/imagem do seu modelo e posicione os campos. A foto da pessoa aparece no lugar marcado.")+
+  return hd("Modelos de Documentos","Modelos-base usados pelas ferramentas (cartas, atas…). O papel timbrado padrão é escolhido em Secretaria → 📐 Modelos padrão de documentos. Monte o layout de cada documento: use uma página em branco ou envie o PDF/imagem do seu modelo e posicione os campos. A foto da pessoa aparece no lugar marcado.")+
     '<div class="card" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.8rem"><button class="btn-main" data-act="docNew" data-kind="blank">+ Novo modelo (página em branco)</button><button class="btn-soft" data-act="docNew" data-kind="file">+ Novo modelo a partir de PDF ou imagem</button></div>'+
     (list||'<p class="help">Nenhum modelo ainda. Crie o primeiro acima.</p>')+
     '<div class="card" style="background:#f0f9ff;border:1px solid #bae6fd"><p class="help" style="margin:0;color:#0c4a6e">Dica: dê ao modelo o mesmo nome do tipo de documento do formulário (ex.: <b>Carta de Recomendação</b>). Assim, nos <b>Registros</b>, o botão “Gerar documento” já abre o modelo certo, com os dados do pedido preenchidos.</p></div>';
@@ -7966,22 +7966,61 @@ function memberPick(title,cb){
 }
 A.secMemberReports=function(){memberPick("📊 Relatórios de membro",function(id){A.userReports({getAttribute:function(){return id;}});});};
 A.secMemberList=function(){openInline("users");};
+/* ===================== MODELOS PADRÃO DE DOCUMENTOS (Secretaria) =====================
+   Esta ferramenta NÃO emite documentos: aqui se criam e formatam os modelos-base
+   (ex.: papel timbrado da AD Paranaguá) que as outras ferramentas usam (cartas, atas…). */
+function docPadrao(){var c=state.church||{};return (c.docPadrao&&typeof c.docPadrao==="object")?c.docPadrao:{};}
+function docTimbradoPadrao(){var id=docPadrao().timbrado;if(!id) return null;var t=docTplById(id);return t&&t.bg?t:null;}
+var DOC_USOS=[{k:"cartas",t:"✉️ Cartas de recomendação e mudança"},{k:"atas",t:"📝 Atas de reunião"}];
+function docCanEditTpl(){return canSecretaria()&&!(typeof isReadOnly==="function"&&isReadOnly());}
+function docPadraoPublish(msg){
+  if(typeof isMasterSession==="function"&&isMasterSession()&&typeof HAS_SERVER==="function"&&HAS_SERVER()&&typeof svPublish==="function"){svPublish(function(){toast(msg||"Modelos publicados para todos.","success");},function(m){toast("Salvo neste aparelho. Use “Publicar para todos” para enviar ("+(m||"sem conexão")+").","error");});}
+}
 A.secDocs=function(){
-  var T=(state.docTemplates||[]).slice();
-  if(!T.length){openConfirm("Ainda não há modelos de documento. Deseja criar um agora?",function(){openInline("doctpl");});return;}
-  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📄 Emitir documento</div><p class="help" style="margin:0">Escolha o modelo. Em seguida, escolha a pessoa e confira os dados.</p><div style="display:grid;gap:.35rem;max-height:55vh;overflow:auto">'+
-    T.map(function(t){return '<button type="button" class="card" data-sd="'+esc(t.id)+'" style="display:flex;gap:.6rem;align-items:center;padding:.6rem .7rem;text-align:left;cursor:pointer;width:100%"><span style="font-size:1.3rem">📄</span><span style="flex:1;min-width:0;font-weight:800;font-size:.9rem">'+esc(t.name||t.docName||"Documento")+"</span>›</button>";}).join("")+
-    '</div>'+(canEditMembers()?'<button type="button" class="btn-soft" data-sd-edit>📝 Criar ou editar modelos</button>':"")+"</div>",function(d){
+  state.docTemplates=state.docTemplates||[];
+  var T=state.docTemplates,pad=docTimbradoPadrao(),ed=docCanEditTpl();
+  var thumb=function(t,w,h){return t.bg?'<img src="'+t.bg+'" alt="" style="width:'+w+'px;height:'+h+'px;object-fit:cover;border-radius:6px;border:1px solid #e7e5e4;background:#fff;flex:none">':'<div style="width:'+w+'px;height:'+h+'px;border-radius:6px;border:1px solid #e7e5e4;background:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex:none">📄</div>';};
+  var kind=function(t){return t.bg&&!(t.els||[]).length?"Papel timbrado (fundo)":(t.bg?"Fundo + "+(t.els||[]).length+" campo(s)":"Página em branco • "+(t.els||[]).length+" campo(s)");};
+  var padCard='<div class="card" style="display:flex;gap:.65rem;align-items:center;padding:.65rem;border:2px solid #f59e0b;background:#fffbeb">'+(pad?thumb(pad,48,66):'<div style="width:48px;height:66px;border-radius:6px;border:1px dashed #d6d3d1;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex:none">⭐</div>')+
+    '<div style="flex:1;min-width:0"><div style="font-weight:900;font-size:.92rem">⭐ Papel timbrado padrão</div><div style="font-size:.88rem;font-weight:700">'+(pad?esc(pad.name):"Ainda não escolhido")+'</div>'+
+    '<div class="help" style="margin:.15rem 0 0">'+(pad?"Base de: "+DOC_USOS.map(function(u){return u.t;}).join(", ")+". Cada ferramenta ainda pode escolher outro no seu ajuste.":"Escolha abaixo qual modelo é o papel timbrado da igreja (botão ⭐ Tornar padrão). Enquanto isso, as ferramentas usam o primeiro papel com fundo da lista.")+'</div></div></div>';
+  var list=T.map(function(t){var isPad=pad&&pad.id===t.id;
+    return '<div class="card" style="display:flex;gap:.6rem;align-items:center;padding:.55rem .6rem">'+thumb(t,42,58)+'<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:.9rem">'+(isPad?"⭐ ":"")+esc(t.name||"Modelo")+'</div><div class="help" style="margin:.1rem 0 .35rem">'+esc(kind(t))+(t.docName?" • "+esc(t.docName):"")+'</div>'+
+      (ed?'<div style="display:flex;flex-wrap:wrap;gap:.3rem"><button type="button" class="btn-main btn-sm" data-sdm="edit" data-id="'+esc(t.id)+'" style="width:auto">✏️ Formatar</button>'+
+        (t.bg&&!isPad?'<button type="button" class="btn-soft btn-sm" data-sdm="pad" data-id="'+esc(t.id)+'" style="width:auto">⭐ Tornar padrão</button>':"")+
+        '<button type="button" class="btn-soft btn-sm" data-sdm="ren" data-id="'+esc(t.id)+'" style="width:auto">Renomear</button><button type="button" class="btn-soft btn-sm" data-sdm="dup" data-id="'+esc(t.id)+'" style="width:auto">Duplicar</button><button type="button" class="btn-danger btn-sm" data-sdm="del" data-id="'+esc(t.id)+'" style="width:auto">Excluir</button></div>':"")+
+      "</div></div>";}).join("");
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📐 Modelos padrão de documentos</div>'+
+    '<p class="help" style="margin:0">Aqui se <b>criam e formatam</b> os modelos-base da AD Paranaguá (papel timbrado, cabeçalhos, layouts). Os documentos são <b>emitidos nas próprias ferramentas</b> (cartas, atas…), que usam estes modelos como base.</p>'+
+    padCard+
+    (ed?'<div style="display:flex;flex-wrap:wrap;gap:.4rem"><button type="button" class="btn-main btn-sm" data-sdm="newfile" style="width:auto">+ Novo papel timbrado (PDF ou imagem)</button><button type="button" class="btn-soft btn-sm" data-sdm="newblank" style="width:auto">+ Novo modelo em branco</button></div>':"")+
+    '<div style="display:grid;gap:.4rem;max-height:48vh;overflow:auto">'+(list||'<p class="help">Nenhum modelo ainda. Comece enviando o PDF ou a imagem do papel timbrado.</p>')+"</div></div>",function(d){
     d.classList.add("dz-dialog");
-    d.addEventListener("click",function(e){var b=e.target.closest("[data-sd]");if(b){var id=b.getAttribute("data-sd");d._allowClose=true;d.close();setTimeout(function(){A.docGenerate({getAttribute:function(){return id;}});},60);return;}
-      if(e.target.closest("[data-sd-edit]")){d._allowClose=true;d.close();setTimeout(function(){openInline("doctpl");},60);}});
+    function reopen(){setTimeout(A.secDocs,120);}
+    function closeThen(fn){d._allowClose=true;d.close();setTimeout(fn,60);}
+    function design(id){closeThen(function(){var before=JSON.stringify(docTplById(id)||{});A.docDesign({getAttribute:function(){return id;}});
+      var L=document.querySelectorAll("dialog.dz-dialog[open]"),dd=L[L.length-1];
+      if(dd) dd.addEventListener("close",function(){var now=docTplById(id);if(now&&JSON.stringify(now)!==before) docPadraoPublish("✅ Modelo salvo e publicado para todos.");reopen();},{once:true});});}
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-sdm]");if(!b||!ed) return;var a=b.getAttribute("data-sdm"),id=b.getAttribute("data-id"),t=id?docTplById(id):null;
+      if(a==="newfile"||a==="newblank"){var nt=newDocTemplate(a==="newblank");
+        var add=function(){if(a==="newfile"&&/^Novo modelo$/.test(nt.name)) nt.name="Papel timbrado";if(a==="newfile") nt.els=[];state.docTemplates.push(nt);save();if(a==="newfile"&&!docTimbradoPadrao()){state.church.docPadrao=Object.assign({},docPadrao(),{timbrado:nt.id});save();}design(nt.id);};
+        if(a==="newfile") docPickBackground(nt,add);else add();return;}
+      if(!t) return;
+      if(a==="edit"){design(id);return;}
+      if(a==="pad"){state.church.docPadrao=Object.assign({},docPadrao(),{timbrado:id});save();toast("⭐ “"+(t.name||"Modelo")+"” agora é o papel timbrado padrão.","success");docPadraoPublish("⭐ Papel timbrado padrão publicado para todos.");closeThen(A.secDocs);return;}
+      if(a==="ren"){var nm=prompt("Nome do modelo:",t.name||"");if(nm==null) return;nm=nm.trim();if(!nm) return;t.name=nm;save();docPadraoPublish();closeThen(A.secDocs);return;}
+      if(a==="dup"){var c=clone(t);c.id="dt"+Date.now();c.name=(t.name||"Modelo")+" (cópia)";state.docTemplates.push(c);save();toast("Modelo duplicado.","success");closeThen(A.secDocs);return;}
+      if(a==="del"){var used=[];if(docPadrao().timbrado===id) used.push("é o papel timbrado padrão");if((priv().letterCfg||{}).tplId===id) used.push("está escolhido nas cartas");
+        closeThen(function(){openConfirm("Excluir o modelo “"+(t.name||"Modelo")+"”?"+(used.length?" Atenção: este modelo "+used.join(" e ")+"; as ferramentas passarão a usar outro papel.":"")+" Atas e cartas já emitidas não mudam.",function(){
+          state.docTemplates=state.docTemplates.filter(function(x){return x.id!==id;});if(docPadrao().timbrado===id){var p=Object.assign({},docPadrao());delete p.timbrado;state.church.docPadrao=p;}save();toast("Modelo excluído.");docPadraoPublish();reopen();});});return;}
+    });
   });
 };
 var _secToolsTilesBase=secToolsTiles;
 secToolsTiles=function(){
   var T=[];
   if(canEditMembers()){T.push({k:"m_add",ic:"➕",t:"Adicionar membro",s:"Cadastro com ficha completa",act:"userNew"});T.push({k:"m_edit",ic:"✏️",t:"Editar membro",s:"Buscar e editar o cadastro",act:"userPickEdit"});}
-  if(canSecretaria()){T.push({k:"docs",ic:"📄",t:"Emitir documento",s:"Cartas, declarações, certificados",act:"secDocs"});T.push({k:"m_rep",ic:"📊",t:"Relatórios de membro",s:"Ficha, EBD, dízimos, presenças",act:"secMemberReports"});}
+  if(canSecretaria()){T.push({k:"docs",ic:"📐",t:"Modelos padrão de documentos",s:"Papel timbrado e modelos-base das cartas, ofícios e atas",act:"secDocs"});T.push({k:"m_rep",ic:"📊",t:"Relatórios de membro",s:"Ficha, EBD, dízimos, presenças",act:"secMemberReports"});}
   if(canEditMembers()){T.push({k:"m_list",ic:"👥",t:"Lista de membros",s:"Todos os cadastros",act:"secMemberList"});T.push({k:"m_imp",ic:"📥",t:"Importar do SIGLOC",s:"Completar e atualizar dados pelo PDF",act:"importMembersPdf"});}
   return T.concat(_secToolsTilesBase());
 };
@@ -7999,7 +8038,7 @@ var TOOL_CATALOG=[
   {k:"m_rep",g:"membros",ic:"📊",t:"Relatórios de membro",s:"Ficha, EBD, dízimos, presenças",act:"secMemberReports",ok:canSecretaria},
   {k:"m_imp",g:"membros",ic:"📥",t:"Importar do SIGLOC",s:"Completar e atualizar dados pelo PDF",act:"importMembersPdf",ok:canEditMembers},
   {k:"cards",g:"membros",ic:"🪪",t:"Carteiras de membro",s:"Individual ou em lote",act:"memberCardsBatch",ok:canSecretaria},
-  {k:"docs",g:"secretaria",ic:"📄",t:"Emitir documento",s:"Cartas, declarações, certificados",act:"secDocs",ok:canSecretaria},
+  {k:"docs",g:"secretaria",ic:"📐",t:"Modelos padrão de documentos",s:"Papel timbrado e modelos-base das cartas, ofícios e atas",act:"secDocs",ok:canSecretaria},
   {k:"reuniao",g:"secretaria",ic:"🙋",t:function(){return MEET_KINDS.reuniao.label();},s:"Lista de presença",act:"meetNew",attrs:' data-kind="reuniao"',ok:canSecretaria},
   {k:"ceia",g:"secretaria",ic:"🍷",t:function(){return MEET_KINDS.ceia.label();},s:"Lista de presença",act:"meetNew",attrs:' data-kind="ceia"',ok:canSecretaria},
   {k:"freq",g:"secretaria",ic:"📊",t:"Frequência",s:"Relatório por período",act:"meetFreq",ok:canSecretaria},
@@ -9341,7 +9380,7 @@ function ltBodySegs(L){var txt=String(L.body||LT_BODY_DEF),name={t:(L.treat+" "+
 function ltCfg(){var P=priv();P.letterCfg=P.letterCfg||{};var c=P.letterCfg;
   var D={tplId:"",left:.322,right:.968,offY:0,scale:1,showHeader:true,showTitle:true,showPhoto:true,showCode:true,showObsBox:true,showContact:true,showSeal:true,seal:"",origem:"Assembleia de Deus - Alexandra",city:String(churchCity()||"Paranaguá").replace(/\s*\/\s*[A-Za-z]{2}$/,""),contact:state.church.email||"",validade:"30 dias a partir da sua emissão.",destRec:"POR ONDE PASSAR"};
   Object.keys(D).forEach(function(k){if(c[k]==null) c[k]=D[k];});return c;}
-function ltTpl(){var c=ltCfg(),T=(state.docTemplates||[]).filter(function(t){return t.bg;});return T.filter(function(t){return t.id===c.tplId;})[0]||T[0]||null;}
+function ltTpl(){var c=ltCfg(),T=(state.docTemplates||[]).filter(function(t){return t.bg;});return T.filter(function(t){return t.id===c.tplId;})[0]||(typeof docTimbradoPadrao==="function"&&docTimbradoPadrao())||T[0]||null;}
 function ltSexo(u){try{return String(((fichas()||{})[u.id]||{}).sexo||"");}catch(e){return "";}}
 function ltG(u,m,f,n){var s=ltSexo(u);return /^f/i.test(s)?f:(/^m/i.test(s)?m:n);}
 function ltCargo(u){var f={};try{f=(fichas()||{})[u.id]||{};}catch(e){}var c=String(f.cargoMinisterial||"").trim();if(c&&!/^membro$/i.test(c)) return c;var r=roleObj(u.role).label;return /membro|visit|crian/i.test(r)?"":"";}
@@ -9458,7 +9497,7 @@ function ltSignerOpts(sel,re){var U=state.users.filter(function(u){return u.role
   return '<option value="">— escolher —</option>'+U.map(function(u){return '<option value="'+u.id+'"'+(u.id===sel?" selected":"")+">"+esc(ltSignerName(u))+((u.functions||[]).length?" — "+esc((u.functions||[]).join(", ")):"")+"</option>";}).join("")+'<option value="__all">Mostrar todos os membros…</option>';}
 A.letters=function(pre){
   if(!canSecretaria()){toast("Sem permissão.","error");return;}
-  if(!ltTpl()){openConfirm("Nenhum papel timbrado (modelo com fundo) foi encontrado. Cadastre o papel timbrado em Gestor → Modelos de documentos. Abrir agora?",function(){openInline("doctpl");});return;}
+  if(!ltTpl()){openConfirm("Nenhum papel timbrado (modelo com fundo) foi encontrado. Cadastre o papel timbrado em Secretaria → Modelos padrão de documentos. Abrir agora?",function(){A.secDocs();});return;}
   var c=ltCfg(),st={kind:"recomendacao",uid:pre&&pre.getAttribute&&pre.getAttribute("data-id")||""};
   if(pre&&pre._lt){st.kind=pre.kind==="mudanca"?"mudanca":"recomendacao";st.uid=pre.uid||"";st.upd=pre.rec||null;}
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✉️ Carta de recomendação / mudança</div><div class="pq-tabs"><button type="button" data-lk="recomendacao">📨 Recomendação</button><button type="button" data-lk="mudanca">🚚 Mudança</button></div><div data-lt-body style="display:grid;gap:.55rem"></div></div>',function(d){
@@ -9588,7 +9627,7 @@ function ltConfig(){
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⚙️ Ajustar a carta no papel timbrado</div>'+
     '<div data-lc-prev class="help">Gerando prévia…</div>'+
     '<details class="dc" open><summary style="cursor:pointer;font-weight:800">📄 Página e margens</summary><div style="display:grid;gap:.5rem;margin-top:.5rem">'+
-    '<div><label class="lbl" for="lc_t">Papel timbrado</label><select class="fld" id="lc_t">'+T.map(function(t){return '<option value="'+t.id+'"'+((ltTpl()||{}).id===t.id?" selected":"")+">"+esc(t.name)+"</option>";}).join("")+"</select></div>"+
+    '<div><label class="lbl" for="lc_t">Papel timbrado</label><select class="fld" id="lc_t"><option value=""'+(!T.some(function(t){return t.id===c.tplId;})?" selected":"")+'>⭐ Papel timbrado padrão'+(docTimbradoPadrao()?" ("+esc(docTimbradoPadrao().name)+")":"")+'</option>'+T.map(function(t){return '<option value="'+t.id+'"'+(c.tplId===t.id?" selected":"")+">"+esc(t.name)+"</option>";}).join("")+"</select></div>"+
     '<div class="safe-grid-sm">'+R("lc_l","Margem esquerda (%)",15,45,.5,(c.left*100).toFixed(1))+R("lc_r","Margem direita (%)",80,100,.5,(c.right*100).toFixed(1))+R("lc_y","Subir / descer tudo (%)",-10,10,.25,((+c.offY||0)*100).toFixed(2))+R("lc_s","Tamanho geral das letras",.7,1.4,.01,(+c.scale||1).toFixed(2))+"</div></div></details>"+
     '<details class="dc"><summary style="cursor:pointer;font-weight:800">🏷️ Textos padrão</summary><div class="safe-grid-sm" style="margin-top:.5rem"><div style="grid-column:1/-1"><label class="lbl" for="lc_or">Origem</label><input class="fld" id="lc_or" value="'+esc(c.origem)+'"></div><div><label class="lbl" for="lc_ci">Cidade</label><input class="fld" id="lc_ci" value="'+esc(c.city)+'"></div><div><label class="lbl" for="lc_va">Validade</label><input class="fld" id="lc_va" value="'+esc(c.validade)+'"></div><div style="grid-column:1/-1"><label class="lbl" for="lc_de">Destino padrão (recomendação)</label><input class="fld" id="lc_de" value="'+esc(c.destRec)+'"></div><div style="grid-column:1/-1"><label class="lbl" for="lc_bd">Texto da carta ({MEMBRO} = nome em destaque)</label><textarea class="fld" id="lc_bd" rows="4">'+esc(c.bodyText||LT_BODY_DEF)+'</textarea></div></div></details>'+
     '<div style="font-weight:900;margin-top:.2rem">🧩 Itens da carta</div><p class="help" style="margin:0">Toque em cada item para mover, mudar o tamanho, a cor, o negrito e os textos.</p>'+LT_ELS.map(elBox).join("")+
@@ -11475,7 +11514,7 @@ function ataTpls(){return (state.docTemplates||[]).filter(function(t){return t.b
 function ataNextNum(m){var y=String(m.date||nfToday()).slice(0,4),n=0;meetings().forEach(function(x){if(x!==m&&x.ata&&x.ata.num&&String(x.ata.num).split("/")[1]===y) n=Math.max(n,parseInt(x.ata.num,10)||0);});return String(n+1).padStart(3,"0")+"/"+y;}
 function ataDefaults(m){var dg=dirDirigente(),sc=dirEntry(/^1\S*\s*secret/i)||dirEntry(/secret/i),nat=m.mtype==="ob_ext"?"Extraordinária":"Ordinária";
   return {num:ataNextNum(m),nat:nat,tipo:String(m.title||"Reunião").replace(/^Reunião (Ordinária|Extraordinária) /i,"Reunião "),date:m.date||nfToday(),ini:"",fim:"",local:"no Templo Sede da "+(state.church.name||"igreja")+(state.church.address?", situado à "+state.church.address:""),
-    pres:dg?dg.name:"",presCargo:dg?"Pastor Dirigente":"",sec:sc?sc.name:"",secCargo:sc?funcGender(sc.role,{id:""}).replace(/\(a\)/i,""):"Secretário",quorum:true,anterior:true,itens:[{a:"",d:"",f:"",c:"",ab:"",r:"",p:""}],tpl:(ataTpls()[0]||{}).id||"",mt:5,mb:3,text:""};}
+    pres:dg?dg.name:"",presCargo:dg?"Pastor Dirigente":"",sec:sc?sc.name:"",secCargo:sc?funcGender(sc.role,{id:""}).replace(/\(a\)/i,""):"Secretário",quorum:true,anterior:true,itens:[{a:"",d:"",f:"",c:"",ab:"",r:"",p:""}],tpl:((typeof docTimbradoPadrao==="function"&&docTimbradoPadrao())||ataTpls()[0]||{}).id||"",mt:5,mb:3,text:""};}
 function ataPeople(m){var pool=meetPool(m),pres=m.present.map(function(id){return findUser(id);}).filter(Boolean).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}),aus=pool.filter(function(u){return m.present.indexOf(u.id)<0;});return {pool:pool,pres:pres,aus:aus};}
 function ataCargoName(u,m){var f=(m.funcs&&m.funcs[u.id])||obCargoOf(u);return (f?mcProper(String(f).toLowerCase())+" ":"")+u.name;}
 function ataGenerate(m,A0){var P=ataPeople(m),nP=P.pres.length,nT=P.pool.length,ch=state.church.name||"igreja";
@@ -16613,7 +16652,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="10.106";var APP_BUILD=1797351000000;
+var APP_VERSION="10.107";var APP_BUILD=1797361000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
