@@ -13005,6 +13005,55 @@ function accChooser(usr,O,onMember,title,sub){
   /* botão do topo: para o gestor, mostra "acessos" (e não só "membro") */
   var _rnA=renderNav;renderNav=function(){_rnA.apply(this,arguments);try{var b=document.querySelector('[data-act="accSwitch"]');var u=session&&session.userId?findUser(session.userId):null;
     if(b&&u&&admQuickPw(u)) b.innerHTML="🔁<span>acessos</span>";}catch(e){}};
+  /* ===== v18.4 — SENHA ÚNICA POR PESSOA (pedido do Edson, 14/12/2026): quem participa de uma ou mais equipes
+     (cargo com senha pessoal e/ou contas de equipe) vê UMA opção "Minhas equipes", que abre de uma vez todas as
+     páginas liberadas para as equipes dele, com uma senha só (a pessoal, a de qualquer das contas dele ou a master).
+     A conta administrativa continua separada ("Administrador", senha master). Membro continua com o PIN. ===== */
+  var MT="multi:";
+  var _canM0=can;
+  function mtRoleRank(r){var o=roleObj(r)||{};return (o.level||0)*10+(["diretoria","secretaria","tesouraria","ebd","lideranca"].indexOf(r)>=0?5-["diretoria","secretaria","tesouraria","ebd","lideranca"].indexOf(r):0);}
+  function mtTeamAccts(usr,master){if(!usr) return [];if(master||isAdminUser(usr)) return admAccts();
+    return acctList().filter(function(a){if(a.active===false||!a.pass) return false;var R=(a.pages||[]).filter(acctRestricted);if(!R.length) return a.teamOnly===false;return R.some(function(p){return _ato(p,usr);});});}
+  function mtStaffRole(usr){return usr&&usr.accessPassword&&roleLevel(usr.role)>=2&&roleLevel(usr.role)<4&&usr.role!=="admin_geral"?usr.role:"";}
+  function mtBuild(usr,master){var L2=mtTeamAccts(usr,master),pages=["home"],roles=[],sr=mtStaffRole(usr),add=function(p){if(p&&pages.indexOf(p)<0) pages.push(p);};
+    if(sr){roles.push(sr);(ACCT_DEF_PAGES[sr]||[]).forEach(add);
+      /* o cargo com senha pessoal continua vendo tudo o que o cargo já via */
+      Object.keys(ACCT_PERM_PAGE).forEach(function(k){try{if(_canM0(k,sr)) add(ACCT_PERM_PAGE[k]);}catch(e){}});
+      var allDep=false;try{allDep=_canM0("verPaginasDepartamentos",sr)&&roleLevel(sr)>=3;}catch(e){}
+      (state.departments||[]).forEach(function(d){if(deptHasPage(d)&&(allDep||tmDeptMatch(d,usr))) add("dep:"+d.id);});}
+    L2.forEach(function(a){var r=a.role||"membro";if(roles.indexOf(r)<0&&roleLevel(r)>=2) roles.push(r);(a.pages||[]).forEach(function(p){if(master||isAdminUser(usr)||a.teamOnly===false||!acctRestricted(p)||_ato(p,usr)) add(p);});});
+    if(master||isAdminUser(usr)){["secretaria","tesouraria","ebd","diretoria"].forEach(add);(state.departments||[]).forEach(function(d){if(deptHasPage(d)) add("dep:"+d.id);});
+      ["diretoria","secretaria","tesouraria","ebd","lideranca"].forEach(function(r){if(roles.indexOf(r)<0) roles.push(r);});}
+    roles.sort(function(a,b){return mtRoleRank(b)-mtRoleRank(a);});
+    var ORD=["home","secretaria","tesouraria","ebd","diretoria"];pages.sort(function(x,y){var a1=ORD.indexOf(x),b1=ORD.indexOf(y);a1=a1<0?99:a1;b1=b1<0?99:b1;return a1-b1;});
+    var main=roles[0]||"membro";
+    return {id:MT+usr.id,name:"Equipes",icon:"🧩",role:main,roles:roles,pages:pages,accts:L2,identify:true,active:true,teamOnly:false,virtual:true,multi:true,pass:""};}
+  window.mtBuild=mtBuild;
+  /* entrando em "Minhas equipes", começa no Início (com o menu de todas as equipes) */
+  var _afpM=acctFirstPage;acctFirstPage=function(){try{if(session&&session.acct&&String(session.acct).indexOf(MT)===0) return "home";}catch(e){}return _afpM.apply(this,arguments);};
+  var _abi2=acctById;acctById=function(id){if(typeof id==="string"&&id.indexOf(MT)===0){var u=findUser(id.slice(MT.length));if(!u) return null;return mtBuild(u,admVerified(u));}return _abi2.apply(this,arguments);};
+  function mtLabel(m){var n=[];m.pages.forEach(function(p){if(p==="home") return;try{n.push(acctPageLabel(p).replace(/^\S+\s/,""));}catch(e){}});return n.length>4?n.slice(0,4).join(", ")+" e mais "+(n.length-4):n.join(", ");}
+  var _ao2=accessOptions;accessOptions=function(usr){var O=_ao2.apply(this,arguments);
+    try{if(!usr||isInactive(usr)) return O;var team=O.filter(function(o){return o.k==="staff"||(o.acct&&!o.acct.multi);});if(!team.length) return O;
+      var m=mtBuild(usr,admVerified(usr));if(m.pages.length<2&&!m.roles.length) return O;
+      var rest=O.filter(function(o){return team.indexOf(o)<0;}),pos=rest.length&&rest[0].k==="admin"?1:0;
+      rest.splice(pos,0,{k:"acct:"+m.id,ic:"🧩",t:"Equipes",s:(mtLabel(m)||"suas equipes")+" • uma senha só",pw:"Sua senha (pessoal, da sua equipe ou master)",acct:m,multi:true,adm:!!(isAdminUser(usr)||admVerified(usr))});
+      return rest;}catch(e){return O;}};
+  var _apo2=accPwOk;accPwOk=function(o,usr,pw){
+    if(o&&o.multi&&o.acct){try{if(passMatches(state.church.masterAdminPin,pw)) return true;if(usr&&usr.accessPassword&&passMatches(usr.accessPassword,pw)) return true;
+      return (o.acct.accts||[]).some(function(a){return a.pass&&passMatches(a.pass,pw);});}catch(e){return false;}}
+    return _apo2.apply(this,arguments);};
+  /* senha pessoal (ou master) na opção "Minhas equipes": não pede o PIN de 4 dígitos, como antes no acesso do cargo */
+  var _aeM=accEnter;accEnter=function(o,usr,pw){var r=_aeM.apply(this,arguments);
+    try{if(o&&o.multi&&usr&&session&&session.acct===o.acct.id&&((usr.accessPassword&&passMatches(usr.accessPassword,pw))||passMatches(state.church.masterAdminPin,pw))){session.pwAcct=usr.id;session.pinOk=true;saveSession();
+      var fp=acctFirstPage();if(fp&&(ui.page==="home"||!acctPageOk(ui.page))&&fp!==ui.page){ui.page=fp;render();}}}catch(e){}return r;};
+  var _ipsM=isPinSession;isPinSession=function(){var r=_ipsM.apply(this,arguments);try{if(r&&session.authBy==="acct"&&session.pwAcct&&session.pwAcct===session.userId) return false;}catch(e){}return r;};
+  /* vários cargos ao mesmo tempo: uma permissão vale se QUALQUER cargo das equipes a der */
+  function mtRoles(){try{if(!session||!session.acct||String(session.acct).indexOf(MT)!==0) return null;var a=acctSession();return a&&a.roles&&a.roles.length>1?a.roles:null;}catch(e){return null;}}
+  var _canM=can;can=function(key,roleId){var r=_canM.apply(this,arguments);if(r||roleId) return r;var R=mtRoles();if(!R) return r;
+    if(PERM_MANAGE.some(function(x){return x.k===key;})) return r;for(var i=0;i<R.length;i++){try{if(_canM(key,R[i])) return true;}catch(e){}}return r;};
+  var _visM=visible;visible=function(vis,roleId,dep){var r=_visM.apply(this,arguments);if(r||(roleId&&roleId!==session.role)) return r;var R=mtRoles();if(!R) return r;
+    for(var i=0;i<R.length;i++){try{if(_visM(vis,R[i],dep)) return true;}catch(e){}}return r;};
 })();
 /* ===== v10.31 — Janela do Dirigente vira página própria (aba 👔 Dirigente) ===== */
 setTimeout(function(){var _lk=A.lockApp;A.lockApp=function(){ui.dgOk=null;return _lk.apply(this,arguments);};},0);
@@ -16703,7 +16752,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="18.3";var APP_BUILD=1797217656365;
+var APP_VERSION="18.4";var APP_BUILD=1797226662266;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
