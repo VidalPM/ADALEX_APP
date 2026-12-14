@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="16.0";var APP_BUILD=1797213488384;
+var APP_VERSION="17.0";var APP_BUILD=1797214606418;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18565,7 +18565,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="16.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="17.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -21110,6 +21110,108 @@ function waArquivarDrive(g){var gid=g.id,c=waClr(gid);
     d._allowClose=true;d.close();if(x==="chat"&&gid){if(WA.dlg&&document.body.contains(WA.dlg)) waOpenGroup(gid);else A.chatOpen(gid);}});
   try{waCss();}catch(e){}
   return _ou.apply(this,arguments);};})();
+
+/* ===================== v17.0 — WHATSADALEX: CHAMADA DE VOZ (Edson) =====================
+   Nas conversas diretas: botão 📞. O áudio vai direto entre os dois aparelhos (WebRTC, sem passar pelo servidor),
+   com cancelamento de eco, redução de ruído e controle de volume do próprio celular/navegador
+   (+ isolamento de voz onde o Chrome oferecer) e um filtro que corta zumbidos graves e equilibra o volume da voz.
+   O servidor (Codigo.gs 17.0) só faz a campainha: chamadaIniciar/Recebida/Estado/Atender/Encerrar. */
+var WA_ICE=[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]}];
+function waMicConstr(){var sc={};try{sc=navigator.mediaDevices.getSupportedConstraints()||{};}catch(e){}
+  var a={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000};
+  if(sc.voiceIsolation) a.voiceIsolation=true;
+  return {audio:a,video:false};}
+/* mic → corta graves (<100 Hz: zumbido, vento, ventilador) → compressor suave (voz por igual) → conexão */
+function waMicProc(stream){try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC) return {track:stream.getAudioTracks()[0],stop:function(){}};
+  var ctx=new AC(),src=ctx.createMediaStreamSource(stream),hp=ctx.createBiquadFilter(),comp=ctx.createDynamicsCompressor(),dst=ctx.createMediaStreamDestination();
+  hp.type="highpass";hp.frequency.value=100;hp.Q.value=.7;
+  comp.threshold.value=-26;comp.knee.value=18;comp.ratio.value=3.5;comp.attack.value=.004;comp.release.value=.22;
+  src.connect(hp);hp.connect(comp);comp.connect(dst);try{ctx.resume();}catch(e){}
+  return {track:dst.stream.getAudioTracks()[0],ctx:ctx,stop:function(){try{ctx.close();}catch(e){}}};}catch(e){return {track:stream.getAudioTracks()[0],stop:function(){}};}}
+/* Opus para voz: correção de perdas (FEC), mono, 32 kbps */
+function waOpusSdp(sdp){try{var m=String(sdp).match(/a=rtpmap:(\d+) opus\/48000/i);if(!m) return sdp;var pt=m[1],re=new RegExp("a=fmtp:"+pt+" ([^\\r\\n]*)");
+  var extra={useinbandfec:"1",usedtx:"1",stereo:"0","sprop-stereo":"0",maxaveragebitrate:"32000",minptime:"10"};
+  if(re.test(sdp)) return sdp.replace(re,function(all,p){var o={};p.split(";").forEach(function(kv){var x=kv.split("=");if(x[0]) o[x[0].trim()]=(x[1]||"").trim();});Object.keys(extra).forEach(function(k){o[k]=extra[k];});return "a=fmtp:"+pt+" "+Object.keys(o).map(function(k){return k+"="+o[k];}).join(";");});
+  return sdp.replace(m[0],m[0]+"\r\na=fmtp:"+pt+" "+Object.keys(extra).map(function(k){return k+"="+extra[k];}).join(";"));}catch(e){return sdp;}}
+function waIceDone(pc,cb){if(pc.iceGatheringState==="complete"){cb();return;}var ok=false,f=function(){if(ok) return;ok=true;cb();};
+  pc.addEventListener("icegatheringstatechange",function(){if(pc.iceGatheringState==="complete") f();});setTimeout(f,3500);}
+var WC=null;/* chamada atual */
+function waCallSupported(){return !!(window.RTCPeerConnection&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);}
+function waRing(on){try{if(!on){if(WC&&WC.ring){clearInterval(WC.ring.iv);try{WC.ring.ctx.close();}catch(e){}WC.ring=null;}try{navigator.vibrate&&navigator.vibrate(0);}catch(e){}return;}
+  var AC=window.AudioContext||window.webkitAudioContext,ctx=AC?new AC():null,toca=function(){try{navigator.vibrate&&navigator.vibrate([500,250,500]);}catch(e){}if(!ctx) return;try{ctx.resume();}catch(e){}
+    [0,.45].forEach(function(t0){var o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=t0?660:880;g.gain.setValueAtTime(0,ctx.currentTime+t0);g.gain.linearRampToValueAtTime(.18,ctx.currentTime+t0+.03);g.gain.linearRampToValueAtTime(0,ctx.currentTime+t0+.38);o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+t0);o.stop(ctx.currentTime+t0+.4);});};
+  toca();if(WC) WC.ring={ctx:ctx,iv:setInterval(toca,2200)};}catch(e){}}
+function waCallUi(o){/* o: {nome, uid, st, botoes:"saindo"|"entrando"|"falando"} */
+  if(!WC) return;var d=WC.dlg;
+  if(!d||!document.body.contains(d)){d=WC.dlg=openDialog('<div data-wc style="padding:1.8rem 1.1rem 1.4rem;display:grid;gap:.8rem;justify-items:center;text-align:center;background:linear-gradient(160deg,#0b6b38,#128c4a 55%,#1aa857);color:#fff;border-radius:18px;min-height:min(70vh,560px);align-content:center"></div>',function(dd){dd.classList.add("wa-calld");});
+    d.addEventListener("close",function(){if(WC&&WC.dlg===d&&!WC.fim) waCallEnd("fim");});}
+  var u=WC.outroUid?findUser(WC.outroUid):null,ft='<div style="border:3px solid rgba(255,255,255,.6);border-radius:50%;display:inline-block">'+(typeof waFoto==="function"?waFoto(WC.outroUid,WC.outroNome,108):"")+'</div>';
+  var bt="";if(o.botoes==="entrando") bt='<div style="display:flex;gap:2.2rem;justify-content:center;margin-top:1rem"><button type="button" data-wc-x="recusar" style="'+waCallBtn("#dc2626")+'" aria-label="Recusar">✖</button><button type="button" data-wc-x="atender" style="'+waCallBtn("#22c55e")+'" aria-label="Atender">📞</button></div><small style="opacity:.85">Recusar · Atender</small>';
+  else bt='<div style="display:flex;gap:1.6rem;justify-content:center;margin-top:1rem">'+(o.botoes==="falando"?'<button type="button" data-wc-x="mudo" style="'+waCallBtn(WC.mudo?"#f59e0b":"rgba(255,255,255,.22)")+'" aria-label="Mudo">'+(WC.mudo?"🔇":"🎙️")+'</button>':"")+'<button type="button" data-wc-x="desligar" style="'+waCallBtn("#dc2626")+'" aria-label="Desligar">📞</button></div><small style="opacity:.85">'+(o.botoes==="falando"?(WC.mudo?"Microfone desligado · ":"")+"Toque no vermelho para desligar":"Cancelar")+'</small>';
+  var box=d.querySelector("[data-wc]");box.innerHTML='<small style="opacity:.85;letter-spacing:.04em">📞 CHAMADA DE VOZ · WhatsAdalex</small>'+ft+'<b style="font-size:1.35rem">'+esc(WC.outroNome||"")+'</b><div data-wc-st style="font-size:1rem;opacity:.95">'+esc(o.st||"")+'</div>'+
+    (o.botoes==="falando"?'<small style="opacity:.8">🔒 Áudio direto entre os aparelhos · 🎧 redução de ruído ligada</small>':"")+bt;
+  box.querySelectorAll("[data-wc-x]").forEach(function(b){b.onclick=function(){var x=b.getAttribute("data-wc-x");if(x==="desligar") waCallEnd(WC.atendida?"fim":(WC.entrada?"recusada":"cancelada"));else if(x==="recusar") waCallEnd("recusada");else if(x==="atender") waCallAtender();else if(x==="mudo"){WC.mudo=!WC.mudo;try{WC.mic.getAudioTracks().forEach(function(t){t.enabled=!WC.mudo;});}catch(e){}waCallUi({st:WC.stTxt,botoes:"falando"});}};});}
+function waCallBtn(bg){return "width:4.2rem;height:4.2rem;border-radius:50%;border:0;background:"+bg+";color:#fff;font-size:1.6rem;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.25)";}
+function waCallSt(t){if(!WC) return;WC.stTxt=t;var el=WC.dlg&&WC.dlg.querySelector("[data-wc-st]");if(el) el.textContent=t;}
+function waCallPc(){var pc=new RTCPeerConnection({iceServers:WA_ICE});WC.pc=pc;
+  var au=document.createElement("audio");au.autoplay=true;au.setAttribute("playsinline","");au.style.display="none";document.body.appendChild(au);WC.au=au;
+  pc.ontrack=function(e){try{au.srcObject=e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]);var p=au.play();if(p&&p.catch) p.catch(function(){});}catch(x){}};
+  pc.onconnectionstatechange=function(){if(!WC||WC.pc!==pc) return;var s=pc.connectionState;
+    if(s==="connected"){clearTimeout(WC.falhaT);if(!WC.t0){WC.t0=Date.now();WC.relogio=setInterval(function(){if(!WC||!WC.t0) return;var sg=Math.floor((Date.now()-WC.t0)/1000);waCallSt(("0"+Math.floor(sg/60)).slice(-2)+":"+("0"+sg%60).slice(-2));},1000);}waCallUi({st:"00:00",botoes:"falando"});}
+    else if(s==="disconnected"){waCallSt("Reconectando…");clearTimeout(WC.falhaT);WC.falhaT=setTimeout(function(){if(WC&&WC.pc===pc&&pc.connectionState!=="connected") waCallEnd("fim","A ligação caiu.");},12000);}
+    else if(s==="failed") waCallEnd("fim",WC.t0?"A ligação caiu.":"Não foi possível conectar o áudio. Algumas redes de celular bloqueiam ligações diretas: tente pelo Wi-Fi, ou use a reunião pelo Meet (📹).");};
+  return pc;}
+function waCallMic(cb,fail){navigator.mediaDevices.getUserMedia(waMicConstr()).then(function(st){WC.mic=st;WC.proc=waMicProc(st);cb(WC.proc.track);}).catch(function(e){fail(/NotAllowed|Permission/i.test(String(e&&e.name||e))?"Permita o uso do microfone para fazer a chamada (no cadeado ao lado do endereço, ou em Configurações do app).":"Não foi possível usar o microfone: "+(e&&e.message||e));});}
+function waCallPollEstado(){if(!WC||WC.fim||!WC.id) return;clearTimeout(WC.pollT);
+  waCall("chamadaEstado",[WC.id],function(r){if(!WC||WC.fim) return;
+    if(!r.ok||r.estado==="fim"){var mt=r.motivo||"";waCallEnd("_remoto",(WC.atendida?"Chamada encerrada"+(r.fimPor&&!WC.entrada?"":"")+".":(mt==="recusada"?(WC.entrada?"Chamada encerrada.":"Chamada recusada."):(WC.entrada?"Chamada perdida.":"Ninguém atendeu."))));return;}
+    if(!WC.entrada&&r.estado==="atendida"&&r.resposta&&!WC.atendida){WC.atendida=true;waRing(false);waCallSt("Conectando…");WC.pc.setRemoteDescription({type:"answer",sdp:r.resposta}).catch(function(e){waCallEnd("fim","Falha ao conectar: "+(e&&e.message||e));});}
+    WC.pollT=setTimeout(waCallPollEstado,WC.atendida?3500:1500);},function(){if(WC&&!WC.fim) WC.pollT=setTimeout(waCallPollEstado,3000);});}
+/* ligar */
+function waCallStart(g){if(!waCallSupported()){toast("Este navegador não faz chamadas de voz. Use o app instalado no Chrome (Android) ou Safari (iPhone).","error");return;}
+  if(WC){toast("Já existe uma chamada em andamento.","error");return;}
+  WC={entrada:false,gid:g.id,outroUid:g.outro,outroNome:g.nome};waCallUi({st:"Preparando o microfone…",botoes:"saindo"});
+  waCallMic(function(track){if(!WC||WC.fim) return;var pc=waCallPc();pc.addTrack(track,new MediaStream([track]));
+    pc.createOffer({offerToReceiveAudio:true}).then(function(of){return pc.setLocalDescription(of);}).then(function(){waCallSt("Chamando…");
+      waIceDone(pc,function(){if(!WC||WC.fim) return;waCall("chamadaIniciar",[g.id,waOpusSdp(pc.localDescription.sdp)],function(r){if(!WC||WC.fim) return;
+        if(!r.ok){waCallEnd("_local",r.msg||"Não foi possível ligar.");return;}WC.id=r.id;waCallSt("Chamando… 🔔");WC.semResp=setTimeout(function(){if(WC&&!WC.atendida) waCallEnd("semResposta","Ninguém atendeu.");},45000);waCallPollEstado();},
+        function(m){waCallEnd("_local",m);});});}).catch(function(e){waCallEnd("_local","Falha ao preparar a chamada: "+(e&&e.message||e));});},
+    function(m){waCallEnd("_local",m);});}
+/* receber */
+function waCallIncoming(c){if(WC||!c||!c.id) return;if((WA._callSeen||{})[c.id]) return;(WA._callSeen=WA._callSeen||{})[c.id]=1;
+  var g=waGroup(c.gid);WC={entrada:true,id:c.id,gid:c.gid,outroUid:c.de,outroNome:(g&&g.nome)||c.deNome||"Alguém"};
+  waCallUi({st:"está ligando para você…",botoes:"entrando"});waRing(true);waCallPollEstado();
+  WC.semResp=setTimeout(function(){if(WC&&!WC.atendida) waCallEnd("_remoto","Chamada perdida.");},50000);}
+function waCallAtender(){if(!WC||!WC.entrada||WC.atendendo) return;WC.atendendo=true;waRing(false);waCallUi({st:"Conectando…",botoes:"saindo"});
+  waCall("chamadaEstado",[WC.id],function(r){if(!WC||WC.fim) return;if(!r.ok||r.estado!=="chamando"||!r.oferta){waCallEnd("_remoto","A chamada já terminou.");return;}
+    waCallMic(function(track){if(!WC||WC.fim) return;var pc=waCallPc();
+      pc.setRemoteDescription({type:"offer",sdp:r.oferta}).then(function(){pc.addTrack(track,new MediaStream([track]));return pc.createAnswer();}).then(function(an){return pc.setLocalDescription(an);}).then(function(){
+        waIceDone(pc,function(){if(!WC||WC.fim) return;waCall("chamadaAtender",[WC.id,waOpusSdp(pc.localDescription.sdp)],function(x){if(!WC||WC.fim) return;if(!x.ok){waCallEnd("_remoto",x.msg||"A chamada terminou.");return;}WC.atendida=true;clearTimeout(WC.semResp);waCallPollEstado();},function(m){waCallEnd("fim",m);});});
+      }).catch(function(e){waCallEnd("fim","Falha ao conectar: "+(e&&e.message||e));});},function(m){waCallEnd("recusada",m);});},function(m){waCallEnd("_local",m);});}
+/* desligar (motivo: fim/recusada/cancelada/semResposta; "_remoto"/"_local" = só fecha aqui) */
+function waCallEnd(motivo,msg){if(!WC||WC.fim) return;var c=WC;c.fim=true;waRing(false);clearTimeout(c.pollT);clearTimeout(c.semResp);clearTimeout(c.falhaT);clearInterval(c.relogio);
+  if(c.id&&motivo!=="_remoto"&&motivo!=="_local") waCall("chamadaEncerrar",[c.id,motivo],function(){},function(){});
+  else if(c.id&&motivo==="_local") waCall("chamadaEncerrar",[c.id,"cancelada"],function(){},function(){});
+  try{c.pc&&c.pc.close();}catch(e){}try{c.mic&&c.mic.getTracks().forEach(function(t){t.stop();});}catch(e){}try{c.proc&&c.proc.stop();}catch(e){}try{if(c.au){c.au.srcObject=null;c.au.remove();}}catch(e){}
+  var dur=c.t0?Math.round((Date.now()-c.t0)/1000):0;
+  var tx=msg||(dur?"Chamada encerrada · "+Math.floor(dur/60)+" min "+(dur%60)+" s":"Chamada encerrada.");
+  if(c.dlg&&document.body.contains(c.dlg)){var b=c.dlg.querySelector("[data-wc]");if(b) b.innerHTML='<div style="font-size:2.4rem">📞</div><b style="font-size:1.2rem">'+esc(c.outroNome||"")+'</b><div style="opacity:.95;max-width:22rem">'+esc(tx)+'</div><button type="button" data-wc-ok style="margin-top:1rem;background:#fff;color:#0b6b38;border:0;border-radius:12px;padding:.65rem 1.2rem;font-weight:800;cursor:pointer">OK</button>';
+    var ok=c.dlg.querySelector("[data-wc-ok]"),fechar=function(){try{c.dlg._allowClose=true;c.dlg.close();}catch(e){}};if(ok) ok.onclick=fechar;setTimeout(fechar,motivo==="_local"&&msg?15000:3500);}
+  WC=null;setTimeout(function(){if(WA.dlg&&WA.cur===c.gid) waPoll(false);},1500);}
+/* vigia de chamadas recebidas: a cada 6 s com o app aberto e na tela (e logo ao voltar para o app / tocar no aviso) */
+function waCallCheck(){if(WC||document.hidden||!session||!session.identified||session.sim) return;if(!WA.tok&&!waLoad()) return;
+  if(WA._ccBusy) return;WA._ccBusy=true;
+  waCall("chamadaRecebida",[],function(r){WA._ccBusy=false;if(r&&r.ok&&r.chamada){var c=r.chamada;var go=function(){waCallIncoming(c);};if(!WA.grupos||!WA.grupos.length) waLoadGroups(go);else go();}},function(){WA._ccBusy=false;});}
+(function(){var loop=function(){try{waCallCheck();}catch(e){}setTimeout(loop,6000);};setTimeout(loop,4000);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden) setTimeout(waCallCheck,600);});
+  try{if(navigator.serviceWorker) navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.call) setTimeout(waCallCheck,800);});}catch(e){}})();
+/* botão 📞 no topo da conversa direta */
+(function(){var _og=waOpenGroup;waOpenGroup=function(gid){_og.apply(this,arguments);try{var g=waGroup(gid);if(!g||!g.dm) return;var hd=waRoot().querySelector(".wa-head"),vb=hd&&hd.querySelector("[data-wa-video]");
+  if(hd&&!hd.querySelector("[data-wa-call]")){var b=document.createElement("button");b.type="button";b.setAttribute("data-wa-call","");b.title="Chamada de voz";b.setAttribute("aria-label","Chamada de voz");b.textContent="📞";if(vb) hd.insertBefore(b,vb);else hd.appendChild(b);b.onclick=function(){waCallStart(g);};}}catch(e){}};})();
+/* registro das chamadas na conversa */
+(function(){var _dm=waDrawMsgs;waDrawMsgs=function(){_dm.apply(this,arguments);try{if(!WA.dlg) return;var by={};(WA.msgs[WA.cur]||[]).forEach(function(m){by[m.id]=m;});
+  WA.dlg.querySelectorAll(".wa-m[data-wa-mid]").forEach(function(el){var m=by[el.getAttribute("data-wa-mid")];if(!m||m.tipo!=="chamada"||m.apagada) return;var st=(m.cha||{}).st;el.style.cssText+=";border-left:4px solid "+(st==="ok"?"#16a34a":"#dc2626");
+    if(!el.querySelector("[data-wc-again]")){var g=waGroup(WA.cur);if(g&&g.dm){var b=document.createElement("button");b.type="button";b.setAttribute("data-wc-again","");b.className="wa-vid";b.textContent="📞 Ligar de novo";b.onclick=function(e){e.stopPropagation();waCallStart(g);};var t=el.querySelector(".wa-t");el.insertBefore(b,t);}}});}catch(e){}};})();
 
 
 setupPwa();

@@ -1039,7 +1039,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '16.0';
+const CODIGO_VERSAO = '17.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1785,7 +1785,7 @@ function livroCaixaStatus(cred, ym) {
   return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
 }
 
-function apiFns_() { return { dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatAnexoEnviar: chatAnexoEnviar, chatAnexoBaixar: chatAnexoBaixar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatAnexoEnviar: chatAnexoEnviar, chamadaIniciar: chamadaIniciar, chamadaRecebida: chamadaRecebida, chamadaEstado: chamadaEstado, chamadaAtender: chamadaAtender, chamadaEncerrar: chamadaEncerrar, chatAnexoBaixar: chatAnexoBaixar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try { backupCompleto_(false); } catch (err) {}
   try {
@@ -2098,6 +2098,7 @@ function chatPor_(tok, gid, txt, cid, tipo, arq) {
     const m = { id: 'm' + at.toString(36) + chatRand_(4), cid: cid, uid: s.tk.uid, nome: s.tk.nome, txt: txt, at: at };
     if (tipo === 'video' || tipo === 'resumo') m.tipo = tipo;
     if (arq && tipo === 'arquivo') { m.tipo = 'arquivo'; m.arq = arq; }
+    if (tipo === 'chamada' && arq && arq.cha) { m.tipo = 'chamada'; m.cha = arq.cha; }
     L.push(m);
     while (L.length > CHAT_MAX_ARQ) L.shift();
     gravarTxt_(chatArq_(gid), JSON.stringify(L));
@@ -2296,7 +2297,8 @@ function chatPushInfo(tok, desde) {
   return { ok: true, itens: novos, ultimo: L[L.length - 1] || null };
 }
 function chatPushEnviar_(g, m) {
-  const P = pushLer_(), uids = Object.keys(P).filter(function (u) { return u !== m.uid && (P[u] || []).length; });
+  if (m.tipo === 'chamada' && !m.toque && !(m.cha && m.cha.st === 'perdida')) return;
+  const P = pushLer_(), uids = Object.keys(P).filter(function (u) { return u !== m.uid && (!m.para || u === m.para) && (P[u] || []).length; });
   if (!uids.length) return;
   let st = null;
   const quer = uids.filter(function (uid) {
@@ -2309,18 +2311,19 @@ function chatPushEnviar_(g, m) {
   if (!quer.length) return;
   const c = CacheService.getScriptCache(), V = vapid_(), reqs = [], alvo = [];
   const item = { g: g.id, gn: g.dm ? '' : g.nome, gi: g.icone || '', n: m.nome, t: m.tipo === 'video' ? '📹 ' + m.txt : String(m.txt || '').slice(0, 140), at: m.at, dm: !!g.dm };
+  if (m.toque) { item.c = m.toque; item.t = '📞'; } else if (m.tipo === 'chamada') item.t = '📞 perdida';
   quer.forEach(function (uid) {
     let L = []; try { L = JSON.parse(c.get('psh_' + uid) || '[]'); } catch (err) {}
     L.push(item); while (L.length > 15) L.shift();
     try { c.put('psh_' + uid, JSON.stringify(L), 21600); } catch (err) {}
     /* no máximo um aviso a cada 8 s por pessoa e conversa: o celular junta as mensagens */
     const kk = 'pshg_' + uid + '_' + g.id;
-    if (c.get(kk)) return; c.put(kk, '1', 8);
+    if (!m.toque) { if (c.get(kk)) return; c.put(kk, '1', 8); }
     (P[uid] || []).forEach(function (x) {
       const aud = pushOrigem_(x.e); if (!aud || !pushPermitido_(x.e)) return;
       let jwt; try { jwt = pushJwt_(aud); } catch (err) { return; }
       reqs.push({ url: x.e, method: 'post', payload: '', contentType: 'application/octet-stream', muteHttpExceptions: true,
-        headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + jwt + ', k=' + V.pub } });
+        headers: { TTL: m.toque ? '60' : '86400', Urgency: 'high', Authorization: 'vapid t=' + jwt + ', k=' + V.pub } });
       alvo.push([uid, x.e]);
     });
   });
@@ -2826,4 +2829,97 @@ function chatAnexoBaixar(tok, gid, fid) {
   if (String(f.getDescription() || '').indexOf('adalex-chat:' + gid + '|') !== 0) return { ok: false, msg: 'Este arquivo não é deste grupo.' };
   const b = f.getBlob();
   return { ok: true, nome: String(f.getName() || '').replace(/^\d{4}-\d\d-\d\d \d{6} - /, ''), mime: b.getContentType() || 'application/octet-stream', b64: Utilities.base64Encode(b.getBytes()) };
+}
+
+/* ===================== v17.0 — WHATSADALEX: CHAMADA DE VOZ (conversas diretas) =====================
+   O áudio vai direto de um celular ao outro (WebRTC). O servidor só faz a "campainha": guarda por poucos
+   minutos (CacheService) a oferta/resposta da conexão, avisa o outro por notificação e, no fim, registra na
+   conversa "📞 Chamada de voz — 3 min 12 s" / "Chamada não atendida". Nada de áudio passa pelo servidor. */
+const CH_TTL = 900;
+function chamadaLer_(id) { try { return JSON.parse(CacheService.getScriptCache().get('chc_' + String(id || '').replace(/[^\w]/g, '')) || 'null'); } catch (err) { return null; } }
+function chamadaGravar_(o) { CacheService.getScriptCache().put('chc_' + o.id, JSON.stringify(o), CH_TTL); }
+function chamadaDe_(s, id) {
+  const o = chamadaLer_(id);
+  if (!o) return { erro: { ok: false, fim: true, msg: 'A chamada terminou.' } };
+  if (o.de !== s.tk.uid && o.para !== s.tk.uid) return { erro: { ok: false, msg: 'Chamada de outra pessoa.' } };
+  return { o: o };
+}
+function chamadaIniciar(tok, gid, oferta) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  gid = String(gid || '');
+  const g = chatGruposLer_().grupos.filter(function (x) { return x && x.id === gid; })[0];
+  if (!g || !g.dm || (g.membros || []).indexOf(s.tk.uid) < 0) return { ok: false, msg: 'A chamada de voz é feita nas conversas diretas.' };
+  const para = (g.membros || []).filter(function (x) { return x !== s.tk.uid; })[0];
+  if (!para) return { ok: false, msg: 'Conversa sem a outra pessoa.' };
+  oferta = String(oferta || '');
+  if (!/^v=0/.test(oferta) || oferta.length > 60000) return { ok: false, msg: 'Não foi possível preparar o áudio.' };
+  const c = CacheService.getScriptCache(), agora = Date.now();
+  const ja = chamadaLer_(c.get('chp_' + para));
+  if (ja && ja.estado !== 'fim' && agora - ja.at < 3 * 3600000 && (ja.estado === 'atendida' || agora - ja.at < 50000)) return { ok: false, ocupado: true, msg: 'A pessoa está em outra chamada.' };
+  const id = chatRand_(18);
+  const o = { id: id, gid: gid, de: s.tk.uid, deNome: s.tk.nome, para: para, oferta: oferta, estado: 'chamando', at: agora };
+  chamadaGravar_(o);
+  c.put('chp_' + para, id, CH_TTL); c.put('chp_' + s.tk.uid, id, CH_TTL);
+  try { chatPushEnviar_(g, { uid: s.tk.uid, nome: s.tk.nome, tipo: 'chamada', toque: id, para: para, txt: '', at: agora }); } catch (err) {}
+  return { ok: true, id: id };
+}
+function chamadaRecebida(tok) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  const o = chamadaLer_(CacheService.getScriptCache().get('chp_' + s.tk.uid));
+  if (!o || o.para !== s.tk.uid || o.estado !== 'chamando' || Date.now() - o.at > 50000) return { ok: true, chamada: null };
+  return { ok: true, chamada: { id: o.id, gid: o.gid, de: o.de, deNome: o.deNome, at: o.at } };
+}
+function chamadaEstado(tok, id) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  const q = chamadaDe_(s, id); if (q.erro) return q.erro;
+  const o = q.o, eu = o.de === s.tk.uid ? 'de' : 'para';
+  const r = { ok: true, estado: o.estado, motivo: o.motivo || '', fimPor: o.fimPor || '', at: o.at, atendidaEm: o.atendidaEm || 0 };
+  if (eu === 'de' && o.resposta) r.resposta = o.resposta;
+  if (eu === 'para') { r.oferta = o.oferta; r.deNome = o.deNome; r.gid = o.gid; r.de = o.de; }
+  return r;
+}
+function chamadaAtender(tok, id, resposta) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  resposta = String(resposta || '');
+  if (!/^v=0/.test(resposta) || resposta.length > 60000) return { ok: false, msg: 'Não foi possível preparar o áudio.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const q = chamadaDe_(s, id); if (q.erro) return q.erro;
+    const o = q.o;
+    if (o.para !== s.tk.uid) return { ok: false, msg: 'Só quem recebe atende.' };
+    if (o.estado !== 'chamando') return { ok: false, fim: o.estado === 'fim', msg: o.estado === 'fim' ? 'A chamada terminou.' : 'Chamada já atendida.' };
+    o.resposta = resposta; o.estado = 'atendida'; o.atendidaEm = Date.now();
+    chamadaGravar_(o);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function chamadaEncerrar(tok, id, motivo) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  let o, txt = '', cha = null;
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const q = chamadaDe_(s, id); if (q.erro) return { ok: true };
+    o = q.o;
+    if (o.estado === 'fim') return { ok: true };
+    motivo = String(motivo || 'fim');
+    const agora = Date.now();
+    if (o.estado === 'atendida') {
+      const seg = Math.max(1, Math.round((agora - o.atendidaEm) / 1000)), mi = Math.floor(seg / 60), se = seg % 60;
+      txt = '📞 Chamada de voz — ' + (mi ? mi + ' min ' : '') + se + ' s'; cha = { st: 'ok', seg: seg };
+    } else if (motivo === 'recusada') { txt = '📞 Chamada recusada'; cha = { st: 'recusada' }; }
+    else { txt = '📞 Chamada de voz não atendida'; cha = { st: 'perdida' }; }
+    o.estado = 'fim'; o.motivo = motivo; o.fimPor = s.tk.nome; o.fimEm = agora;
+    chamadaGravar_(o);
+    const c = CacheService.getScriptCache();
+    [o.de, o.para].forEach(function (u) { if (c.get('chp_' + u) === o.id) c.remove('chp_' + u); });
+  } finally { lock.releaseLock(); }
+  /* registro na conversa, sempre em nome de quem ligou */
+  try { const tk = { uid: o.de, nome: o.deNome }; chamadaRegistro_(tk, o.gid, txt, 'call' + o.id, cha); } catch (err) {}
+  return { ok: true };
+}
+function chamadaRegistro_(tk, gid, txt, cid, cha) {
+  const tmp = 'cht_' + chatRand_(24);
+  const c = CacheService.getScriptCache();
+  c.put(tmp, JSON.stringify({ uid: tk.uid, nome: tk.nome, gestor: false, exp: Date.now() + 60000 }), 60);
+  try { chatPor_(tmp.slice(4), gid, txt, cid, 'chamada', { cha: cha }); } finally { c.remove(tmp); }
 }
