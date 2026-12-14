@@ -1,4 +1,4 @@
-const CACHE_NAME = "adalex-digital-v16.0";
+const CACHE_NAME = "adalex-digital-v17.0";
 const ASSETS = ["./", "./index.html", "./logo.png"];
 
 self.addEventListener("install", (event) => {
@@ -83,30 +83,39 @@ async function waPushShow() {
     if (u) return self.registration.showNotification(u.dm ? "👤 " + nm(u.n) : "💬 " + u.gn, opts(u.g, (u.dm ? "" : nm(u.n) + " ") + (vid(u) ? "iniciou uma reunião por vídeo 📹" : "enviou uma mensagem 🔒") + " — entre no app para ver."));
     return self.registration.showNotification("💬 WhatsAdalex", { body: "Você tem mensagem nova 🔒 — entre no app para ver.", tag: "wa", renotify: true, icon, badge: icon, vibrate: [200, 100, 200], data: {} });
   }
+  /* v17.0 — chamada de voz: aviso de "está ligando" separado, que fica na tela até a pessoa tocar */
+  const toques = itens.filter((x) => x.c && Date.now() - (x.at || 0) < 60000);
+  const pT = toques.map((x) => self.registration.showNotification("📞 " + nm(x.n) + " está ligando…", { body: "Chamada de voz do WhatsAdalex — toque para atender.", tag: "call-" + x.c, renotify: true, silent: false, requireInteraction: true, icon, badge: icon, vibrate: [600, 300, 600, 300, 600, 300, 600], timestamp: Date.now(), data: { wa: x.g, call: x.c } }));
+  const perd = (x) => String(x && x.t || "") === "📞 perdida";
+  const resto = itens.filter((x) => !x.c);
+  if (!resto.length) { let mx = 0; itens.forEach((x) => { if (x.at > mx) mx = x.at; }); await waSet("lastAt", mx); return Promise.all(pT); }
   let max = 0;
   const por = {};
-  itens.forEach((x) => { (por[x.g] = por[x.g] || []).push(x); if (x.at > max) max = x.at; });
+  itens.forEach((x) => { if (x.at > max) max = x.at; });
+  resto.forEach((x) => { (por[x.g] = por[x.g] || []).push(x); });
   await waSet("lastAt", max);
   const ps = Object.keys(por).map((g) => {
     const L = por[g], u = L[L.length - 1];
     const titulo = u.dm ? "👤 " + nm(u.n) : "💬 " + (u.gn || "WhatsAdalex");
     const quem = L.map((x) => nm(x.n)).filter((n, i, A) => n && A.indexOf(n) === i).slice(0, 3).join(", ");
     let body;
-    if (L.some(vid)) body = (u.dm ? "" : nm(L.filter(vid).pop().n) + " ") + "iniciou uma reunião por vídeo 📹";
+    if (L.some(perd) && L.length === 1) body = (u.dm ? "" : nm(u.n) + " ") + "Chamada de voz perdida 📞";
+    else if (L.some(vid)) body = (u.dm ? "" : nm(L.filter(vid).pop().n) + " ") + "iniciou uma reunião por vídeo 📹";
     else if (u.dm) body = L.length > 1 ? L.length + " mensagens novas 🔒" : "Enviou uma mensagem 🔒";
     else body = L.length > 1 ? L.length + " mensagens novas de " + quem + " 🔒" : quem + " enviou uma mensagem 🔒";
     return self.registration.showNotification(titulo, opts(g, body + " — entre no app para ver."));
   });
-  return Promise.all(ps);
+  return Promise.all(ps.concat(pT));
 }
 self.addEventListener("push", (event) => { event.waitUntil(waPushShow()); });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const g = (event.notification.data && event.notification.data.wa) || "";
-  const url = new URL("./?wa=" + encodeURIComponent(g || "1"), self.registration.scope).href;
+  const call = (event.notification.data && event.notification.data.call) || "";
+  const url = new URL("./?wa=" + encodeURIComponent(g || "1") + (call ? "&call=" + encodeURIComponent(call) : ""), self.registration.scope).href;
   event.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of cs) { try { c.postMessage({ wa: g || "1" }); await c.focus(); return; } catch (e) {} }
+    for (const c of cs) { try { c.postMessage({ wa: g || "1", call: call }); await c.focus(); return; } catch (e) {} }
     if (self.clients.openWindow) await self.clients.openWindow(url);
   })());
 });
