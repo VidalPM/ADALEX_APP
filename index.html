@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="15.1";var APP_BUILD=1797212710035;
+var APP_VERSION="16.0";var APP_BUILD=1797213488384;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18565,7 +18565,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="15.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="16.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -20938,6 +20938,178 @@ function waFoto(uid,nome,sz){var u=uid?findUser(uid):null;var h=avatar(u&&u.phot
     if(m.uid!==WA.uid){var row=document.createElement("div");row.style.cssText="display:flex;gap:.4rem;align-items:flex-end;max-width:88%";el.parentNode.insertBefore(row,el);
       var first=!prev||prev.uid!==m.uid;var av=document.createElement("span");av.style.cssText="width:30px;flex:none;align-self:flex-start";av.innerHTML=first?waFoto(m.uid,m.nome,30):"";row.appendChild(av);el.style.maxWidth="100%";row.appendChild(el);}
     prev=m;});}catch(e){}};})();
+
+/* ===================== v16.0 — WHATSADALEX: ARQUIVOS ANEXOS E LIMPAR CONVERSA (Edson) =====================
+   📎 envia arquivos (máx. 20 MB; ficam no Drive da igreja, pasta CHAT_ANEXOS, e só quem é do grupo baixa).
+   🧹 Limpar conversa (só neste aparelho, as mensagens no servidor não são apagadas):
+     • manter os arquivos enviados e recebidos • apagar tudo (libera o espaço dos arquivos guardados no aparelho)
+     • salvar uma cópia no Google Drive do próprio usuário (pela tela "Compartilhar" do celular → Drive) e limpar. */
+var WA_ARQ_MAX=20*1024*1024;
+function waClrK(){return "adalex_wa_clr_"+(WA.uid||waMyUid()||"");}
+function waClrAll(){try{return JSON.parse(localStorage.getItem(waClrK())||"{}")||{};}catch(e){return {};}}
+function waClr(gid){return waClrAll()[gid]||null;}
+function waClrSet(gid,o){var a=waClrAll();if(o) a[gid]=o;else delete a[gid];try{localStorage.setItem(waClrK(),JSON.stringify(a));}catch(e){}}
+function waVisivel(m,c){return !c||(m.at||0)>c.at||!!m._pend||(c.keep&&m.tipo==="arquivo"&&!m.apagada);}
+/* arquivos guardados no aparelho (IndexedDB) */
+function waArqDb(cb){try{var r=indexedDB.open("adalex-wa-arq",1);r.onupgradeneeded=function(){r.result.createObjectStore("f");};r.onsuccess=function(){cb(r.result);};r.onerror=function(){cb(null);};}catch(e){cb(null);}}
+function waArqGet(fid,cb){waArqDb(function(db){if(!db){cb(null);return;}try{var q=db.transaction("f").objectStore("f").get(fid);q.onsuccess=function(){cb(q.result||null);};q.onerror=function(){cb(null);};}catch(e){cb(null);}});}
+function waArqPut(fid,o){waArqDb(function(db){if(!db) return;try{db.transaction("f","readwrite").objectStore("f").put(o,fid);}catch(e){}});}
+function waArqDoGrupo(gid,cb){waArqDb(function(db){var L=[];if(!db){cb(L);return;}try{var q=db.transaction("f").objectStore("f").openCursor();q.onsuccess=function(){var c=q.result;if(!c){cb(L);return;}var v=c.value||{};if(v.gid===gid) L.push({fid:c.key,tam:(v.blob&&v.blob.size)||0,mid:v.mid||""});c.continue();};q.onerror=function(){cb(L);};}catch(e){cb(L);}});}
+function waArqApagar(fids,cb){waArqDb(function(db){if(!db||!fids.length){if(cb) cb();return;}try{var t=db.transaction("f","readwrite"),s=t.objectStore("f");fids.forEach(function(f){s.delete(f);});t.oncomplete=function(){if(cb) cb();};t.onerror=function(){if(cb) cb();};}catch(e){if(cb) cb();}});}
+function waTam(n){n=Number(n)||0;return n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":n>=1024?Math.round(n/1024)+" KB":n+" bytes";}
+function waArqIco(mime,nome){mime=String(mime||"");nome=String(nome||"").toLowerCase();
+  if(/^image\//.test(mime)) return "🖼️";if(/pdf/.test(mime)||/\.pdf$/.test(nome)) return "📕";if(/^audio\//.test(mime)) return "🎵";if(/^video\//.test(mime)) return "🎬";
+  if(/word|\.docx?$/.test(mime+nome)) return "📘";if(/sheet|excel|\.xlsx?$|\.csv$/.test(mime+nome)) return "📗";if(/presentation|powerpoint|\.pptx?$/.test(mime+nome)) return "📙";if(/zip|rar|7z/.test(mime+nome)) return "🗜️";return "📄";}
+function waB64Blob(b64,mime){var b=atob(b64),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i);return new Blob([u],{type:mime||"application/octet-stream"});}
+function waBlobUrl(blob,cb){var fr=new FileReader();fr.onload=function(){cb(String(fr.result||""));};fr.onerror=function(){cb("");};fr.readAsDataURL(blob);}
+function waArqBaixar(gid,m,cb,fail){var a=m.arq||{};if(!a.id){if(fail) fail("Arquivo ainda sendo enviado.");return;}
+  waArqGet(a.id,function(o){if(o&&o.blob){cb(o.blob);return;}
+    waCall("chatAnexoBaixar",[gid,a.id],function(r){if(!r.ok||!r.b64){if(fail) fail(r.msg||"Não foi possível baixar o arquivo.");return;}
+      var blob=waB64Blob(r.b64,r.mime||a.mime);waArqPut(a.id,{blob:blob,nome:a.nome,mime:a.mime,gid:gid,mid:m.id,at:Date.now()});cb(blob);},function(x){if(fail) fail(x);});});}
+function waSalvarBlob(blob,nome){var u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=nome||"arquivo";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},60000);}
+function waPodeCompartilhar(file){try{return !!(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]}));}catch(e){return false;}}
+function waAbrirArq(gid,m,btn){var a=m.arq||{};if(btn) busy(btn,true,"Baixando…");
+  waArqBaixar(gid,m,function(blob){if(btn) busy(btn,false,"Abrir");var url=URL.createObjectURL(blob),img=/^image\//.test(blob.type||a.mime),file=null;
+    try{file=new File([blob],a.nome||"arquivo",{type:blob.type||a.mime||"application/octet-stream"});}catch(e){}
+    var sh=file&&waPodeCompartilhar(file);
+    openDialog('<div style="padding:1rem;display:grid;gap:.6rem;text-align:center">'+(img?'<img src="'+url+'" alt="" style="max-width:100%;max-height:62vh;border-radius:10px;justify-self:center">':'<div style="font-size:3rem">'+waArqIco(a.mime,a.nome)+'</div>')+
+      '<b style="word-break:break-word">'+esc(a.nome||"arquivo")+'</b><small class="help">'+waTam(blob.size)+' • guardado neste aparelho</small>'+
+      '<button type="button" class="btn-main" data-x="ver">'+(img?"🔍 Abrir em tela cheia":"📂 Abrir")+'</button>'+
+      '<button type="button" class="btn-soft" data-x="baixar">⬇️ Baixar / salvar no aparelho</button>'+(sh?'<button type="button" class="btn-soft" data-x="share">📤 Compartilhar / salvar no Drive</button>':"")+'</div>',function(d){
+      d.addEventListener("close",function(){setTimeout(function(){URL.revokeObjectURL(url);},30000);});
+      d.addEventListener("click",function(e){var b=e.target.closest("[data-x]");if(!b) return;var x=b.getAttribute("data-x");
+        if(x==="ver") waOpenUrl(url);else if(x==="baixar") waSalvarBlob(blob,a.nome);else if(x==="share") navigator.share({files:[file],title:a.nome}).catch(function(){});});});},
+    function(msg){if(btn) busy(btn,false,"Abrir");toast(msg,"error");});}
+/* desenho das mensagens: esconde o que foi limpo e mostra os cartões dos arquivos */
+(function(){var _dm=waDrawMsgs;waDrawMsgs=function(){var gid=WA.cur,c=gid?waClr(gid):null,full=gid?WA.msgs[gid]:null,ok="old_"+gid,oldV=WA.last[ok];
+  if(c&&full){WA.msgs[gid]=full.filter(function(m){return waVisivel(m,c);});WA.last[ok]=false;}
+  try{_dm.apply(this,arguments);}finally{if(c&&full){var cur=WA.msgs[gid];WA.msgs[gid]=full;cur.forEach(function(m){if(full.indexOf(m)<0) full.push(m);});if(oldV===undefined) delete WA.last[ok];else WA.last[ok]=oldV;}}
+  try{if(!WA.dlg||!gid) return;var by={};(WA.msgs[gid]||[]).forEach(function(m){by[m.id]=m;});
+    WA.dlg.querySelectorAll(".wa-m[data-wa-mid]").forEach(function(el){var m=by[el.getAttribute("data-wa-mid")];if(!m||m.tipo!=="arquivo"||m.apagada||!m.arq) return;var a=m.arq;
+      var n=el.querySelector(".wa-n"),t=el.querySelector(".wa-t"),leg=String(m.txt||"")!==("📎 "+a.nome)?String(m.txt||""):"";
+      el.innerHTML=(n?n.outerHTML:"")+'<div class="wa-arq">'+(a.th?'<button type="button" class="wa-arq-th" data-wa-arq><img src="'+esc(a.th)+'" alt=""></button>':"")+
+        '<div class="wa-arq-r"><span class="wa-arq-i">'+waArqIco(a.mime,a.nome)+'</span><span class="wa-arq-n"><b>'+esc(a.nome||"arquivo")+'</b><small>'+waTam(a.tam)+'</small></span>'+(m._pend?'<small>enviando…</small>':'<button type="button" class="wa-arq-b" data-wa-arq>Abrir</button>')+'</div></div>'+(leg?'<div>'+waText(leg)+'</div>':"")+(t?t.outerHTML:"");
+      if(!m._pend) el.querySelectorAll("[data-wa-arq]").forEach(function(b){b.onclick=function(e){e.stopPropagation();waAbrirArq(gid,m,el.querySelector(".wa-arq-b"));};});});
+    var box=WA.dlg.querySelector("[data-wa-msgs]");if(c&&box&&!box.querySelector("[data-wa-clrinfo]")){var p=document.createElement("p");p.setAttribute("data-wa-clrinfo","");p.className="help";p.style.cssText="text-align:center;font-size:.78rem;margin:.2rem 0 .4rem";p.textContent="🧹 Conversa limpa neste aparelho em "+waDay(c.em||c.at)+(c.keep?" (arquivos mantidos)":"")+".";box.insertBefore(p,box.firstChild);}
+  }catch(e){}};})();
+/* botões 📎 (rodapé) e 🧹 (topo) na conversa */
+(function(){var _og=waOpenGroup;waOpenGroup=function(gid){_og.apply(this,arguments);try{var root=waRoot(),g=waGroup(gid);if(!g) return;waArqCss();
+  var hd=root.querySelector(".wa-head"),vb=hd&&hd.querySelector("[data-wa-video]");if(hd&&!hd.querySelector("[data-wa-clr]")){var b=document.createElement("button");b.type="button";b.setAttribute("data-wa-clr","");b.title="Limpar conversa";b.textContent="🧹";if(vb) hd.insertBefore(b,vb);else hd.appendChild(b);b.onclick=function(){waLimpar(g);};}
+  var ft=root.querySelector(".wa-foot"),inp=ft&&ft.querySelector("[data-wa-in]");if(inp&&!ft.querySelector("[data-wa-clip]")){var c=document.createElement("button");c.type="button";c.setAttribute("data-wa-clip","");c.className="wa-clip";c.title="Enviar arquivo";c.setAttribute("aria-label","Enviar arquivo");c.textContent="📎";ft.insertBefore(c,inp);
+    var fi=document.createElement("input");fi.type="file";fi.multiple=true;fi.style.display="none";ft.appendChild(fi);c.onclick=function(){fi.value="";fi.click();};
+    fi.onchange=function(){var fs=[].slice.call(fi.files||[]);if(fs.length) waAnexar(g,fs);};}}catch(e){}};})();
+function waArqCss(){if(document.getElementById("waArqCss")) return;var s=document.createElement("style");s.id="waArqCss";s.textContent=
+  ".wa-arq{display:grid;gap:.3rem;margin:.15rem 0;min-width:12rem}.wa-arq-th{border:0;padding:0;background:none;cursor:pointer;justify-self:start}.wa-arq-th img{display:block;max-width:220px;max-height:220px;border-radius:9px}"+
+  ".wa-arq-r{display:flex;gap:.5rem;align-items:center;background:rgba(0,0,0,.05);border-radius:10px;padding:.4rem .5rem}.wa-arq-i{font-size:1.6rem}.wa-arq-n{display:grid;flex:1;min-width:0}.wa-arq-n b{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wa-arq-n small{color:#667;font-size:.72rem}"+
+  ".wa-arq-b{border:0;background:#128c4a;color:#fff;border-radius:9px;padding:.35rem .6rem;font-weight:800;cursor:pointer;font-size:.8rem}"+
+  ".wa-foot .wa-clip{background:transparent!important;color:#334!important;font-size:1.35rem!important;width:2.4rem!important}";
+  document.head.appendChild(s);}
+/* preparar e enviar arquivos */
+function waImgCanvas(img,max){var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,k=Math.min(1,max/Math.max(w,h));var cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(w*k));cv.height=Math.max(1,Math.round(h*k));var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,0,cv.width,cv.height);return cv;}
+function waPrepImg(file,cb){var u=URL.createObjectURL(file),img=new Image();img.onload=function(){var th="";try{var q=[[160,.6],[130,.5],[100,.45]];for(var i=0;i<q.length;i++){th=waImgCanvas(img,q[i][0]).toDataURL("image/jpeg",q[i][1]);if(th.length<=4200) break;th="";}}catch(e){th="";}
+    if(file.size<=1.5*1048576||!/jpe?g|png|webp|heic|heif/i.test(file.type)){URL.revokeObjectURL(u);cb(file,th);return;}
+    try{waImgCanvas(img,2000).toBlob(function(b){URL.revokeObjectURL(u);if(b&&b.size<file.size){var n=String(file.name||"foto").replace(/\.[^.]+$/,"")+".jpg";try{b=new File([b],n,{type:"image/jpeg"});}catch(e){b.name=n;}cb(b,th);}else cb(file,th);},"image/jpeg",.85);}catch(e){URL.revokeObjectURL(u);cb(file,th);}};
+  img.onerror=function(){URL.revokeObjectURL(u);cb(file,"");};img.src=u;}
+function waAnexar(g,files){var f=files[0],rest=files.slice(1);if(!f) return;
+  var nxt=function(){if(rest.length) setTimeout(function(){waAnexar(g,rest);},300);};
+  if(f.size>WA_ARQ_MAX){toast("“"+f.name+"” tem "+waTam(f.size)+". O máximo é 20 MB.","error");nxt();return;}
+  var go=function(file,th){var img=/^image\//.test(file.type||""),url=img?URL.createObjectURL(file):"";
+    openDialog('<div class="wa-form" style="padding:1rem;text-align:center"><b>📎 Enviar arquivo para '+esc(g.dm?g.nome:g.nome)+'</b>'+(img?'<img src="'+url+'" alt="" style="max-width:100%;max-height:45vh;border-radius:10px;justify-self:center">':'<div style="font-size:3rem">'+waArqIco(file.type,file.name)+'</div>')+
+      '<div style="word-break:break-word"><b>'+esc(file.name||"arquivo")+'</b><br><small class="help">'+waTam(file.size)+(files.length>1||rest.length?" • depois vêm mais "+rest.length:"")+'</small></div>'+
+      '<label style="text-align:left">Legenda (opcional)<textarea data-x-leg rows="2" maxlength="2000" style="padding:.55rem .7rem;border:1px solid #cdd;border-radius:10px;font:inherit"></textarea></label>'+
+      '<button type="button" class="wa-btn" data-x="go">➤ Enviar</button><button type="button" class="wa-btn sec" data-x="no">Cancelar</button></div>',function(d){
+      d.addEventListener("close",function(){if(url) setTimeout(function(){URL.revokeObjectURL(url);},5000);});
+      d.addEventListener("click",function(e){var b=e.target.closest("[data-x]");if(!b) return;var leg=d.querySelector("[data-x-leg]").value.trim();d._allowClose=true;d.close();if(b.getAttribute("data-x")==="go") waEnviarArq(g,file,th,leg);nxt();});});};
+  if(/^image\//.test(f.type||"")) waPrepImg(f,go);else go(f,"");}
+function waEnviarArq(g,file,th,leg){var gid=g.id,nome=String(file.name||"arquivo"),mime=file.type||"application/octet-stream";
+  var cid="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),tmp={id:cid,cid:cid,uid:WA.uid,nome:WA.nome,txt:leg||("📎 "+nome),at:Date.now(),_pend:true,tipo:"arquivo",arq:{nome:nome,mime:mime,tam:file.size,th:th||""}};
+  (WA.msgs[gid]=WA.msgs[gid]||[]).push(tmp);if(WA.cur===gid) waDrawMsgs(true);
+  var fr=new FileReader();fr.onerror=function(){WA.msgs[gid]=(WA.msgs[gid]||[]).filter(function(m){return m.cid!==cid;});if(WA.cur===gid) waDrawMsgs();toast("Não foi possível ler o arquivo.","error");};
+  fr.onload=function(){var b64=String(fr.result||"").replace(/^data:[^,]*,/,"");
+    (function tryS(n){waCall("chatAnexoEnviar",[gid,nome,mime,b64,cid,leg||"",th||""],function(r){WA.msgs[gid]=(WA.msgs[gid]||[]).filter(function(m){return m.cid!==cid||!m._pend;});
+        if(!r.ok){if(WA.cur===gid) waDrawMsgs();toast(r.msg||"Não foi possível enviar o arquivo.","error");return;}
+        if(r.item&&r.item.arq&&r.item.arq.id) waArqPut(r.item.arq.id,{blob:file,nome:nome,mime:mime,gid:gid,mid:r.item.id,at:Date.now()});
+        waMerge(gid,[r.item]);waSeenSet(gid,r.item.at);if(WA.cur===gid) waDrawMsgs(true);},
+      function(m,tokGone){if(!tokGone&&n<2){setTimeout(function(){tryS(n+1);},3000*(n+1));return;}WA.msgs[gid]=(WA.msgs[gid]||[]).filter(function(x){return x.cid!==cid;});if(WA.cur===gid) waDrawMsgs();toast("Arquivo não enviado: "+m,"error");});})(0);};
+  fr.readAsDataURL(file);}
+/* 🧹 limpar conversa */
+function waUltimoAt(gid){var mx=0;(WA.msgs[gid]||[]).forEach(function(m){if(!m._pend) mx=Math.max(mx,m.at||0);});return mx;}
+function waLimparAplicar(g,keep,cb){var gid=g.id,at=waUltimoAt(gid),prev=waClr(gid);if(!at&&prev) at=prev.at;
+  waClrSet(gid,{at:at||Date.now(),keep:keep?1:0,em:Date.now()});
+  var fim=function(){if(WA.cur===gid) waDrawMsgs(true);if(cb) cb();};
+  if(keep){fim();return;}
+  waArqDoGrupo(gid,function(L){waArqApagar(L.map(function(x){return x.fid;}),fim);});}
+function waLimpar(g){var gid=g.id;
+  waArqDoGrupo(gid,function(L){var tam=0;L.forEach(function(x){tam+=x.tam;});
+    openDialog('<div class="wa-form" style="padding:1.1rem;text-align:center"><div style="font-size:2.2rem">🧹</div><b style="font-size:1.1rem">Limpar a conversa</b>'+
+      '<p class="help" style="margin:0">A limpeza vale só para <b>este aparelho</b>. Os outros participantes continuam vendo as mensagens, e nada é apagado do servidor da igreja.'+(L.length?' Arquivos guardados neste aparelho: <b>'+L.length+'</b> ('+waTam(tam)+').':'')+'</p>'+
+      '<button type="button" class="wa-btn" data-x="keep">🗂️ Limpar mensagens e manter os arquivos enviados e recebidos</button>'+
+      '<button type="button" class="wa-btn sec" data-x="all">🗑️ Apagar tudo deste aparelho (libera espaço)</button>'+
+      '<button type="button" class="wa-btn sec" data-x="drive">☁️ Arquivar no meu Google Drive e limpar</button>'+
+      '<button type="button" class="wa-btn sec" data-x="no">Cancelar</button>'+
+      (waClr(gid)?'<button type="button" class="wa-btn sec" data-x="undo" style="font-size:.8rem">↩️ Mostrar de novo as mensagens limpas</button>':"")+'</div>',function(d){
+      d.addEventListener("click",function(e){var b=e.target.closest("[data-x]");if(!b) return;var x=b.getAttribute("data-x");d._allowClose=true;d.close();
+        if(x==="keep") waLimparAplicar(g,true,function(){toast("Conversa limpa. Os arquivos continuam aqui.","success");});
+        else if(x==="all") openConfirm("Apagar todas as mensagens e arquivos desta conversa deste aparelho?",function(){waLimparAplicar(g,false,function(){toast("Conversa limpa"+(tam?" e "+waTam(tam)+" liberados":"")+".","success");});});
+        else if(x==="drive") waArquivarDrive(g);
+        else if(x==="undo"){waClrSet(gid,null);if(WA.cur===gid) waDrawMsgs(true);toast("As mensagens voltaram a aparecer.","success");}});});});}
+function waTodasMsgs(gid,cb,prog){var L=(WA.msgs[gid]||[]).filter(function(m){return !m._pend;}),n=0;
+  (function mais(){var antes=L.length?L.reduce(function(a,m){return Math.min(a,m.at||a);},Infinity):Date.now();if(n++>40){cb(L);return;}
+    waCall("chatAntigas",[gid,antes],function(r){if(!r.ok){cb(L);return;}waMerge(gid,r.itens||[]);L=(WA.msgs[gid]||[]).filter(function(m){return !m._pend;});if(prog) prog(L.length);if(r.mais&&(r.itens||[]).length) mais();else{WA.last["old_"+gid]=false;cb(L);}},function(){cb(L);});})();}
+function waArquivoHtml(g,L,emb){var h='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsAdalex — '+esc(g.nome)+'</title><style>body{font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#eef5ee;margin:0;padding:1rem;color:#1c1c1c}h1{font-size:1.2rem;color:#0b6b38;margin:.2rem 0}.m{max-width:82%;background:#fff;border-radius:12px;padding:.45rem .65rem;margin:.3rem 0;box-shadow:0 1px 1px rgba(0,0,0,.08);white-space:pre-wrap;word-wrap:break-word}.me{margin-left:auto;background:#d4f5d9}.n{font-weight:700;font-size:.8rem;color:#0b6b38}.t{font-size:.7rem;color:#667;text-align:right}.d{text-align:center;font-size:.75rem;color:#334;margin:.6rem 0}img{max-width:100%;border-radius:8px}a.f{display:inline-block;background:#128c4a;color:#fff;border-radius:8px;padding:.3rem .6rem;text-decoration:none;margin:.2rem 0}</style></head><body>';
+  h+='<h1>💬 WhatsAdalex — '+esc(g.nome)+'</h1><p style="font-size:.85rem;color:#555">Conversa arquivada por '+esc(WA.nome||"")+' em '+esc(new Date().toLocaleString("pt-BR"))+' • '+L.length+' mensagens</p>';
+  var dia="";L.forEach(function(m){var dt=new Date(m.at||0),ds=dt.toLocaleDateString("pt-BR");if(ds!==dia){dia=ds;h+='<div class="d">'+ds+'</div>';}
+    var me=m.uid===WA.uid,a=m.arq||{},corpo="";
+    if(m.apagada) corpo="<i>🚫 Mensagem apagada</i>";
+    else if(m.tipo==="arquivo"){var e=emb[a.id],leg=String(m.txt||"")!==("📎 "+a.nome)?esc(m.txt):"";
+      if(e&&/^image\//.test(a.mime||"")) corpo='<img src="'+e+'" alt="'+esc(a.nome)+'"><br>'+esc(a.nome);
+      else if(e) corpo='<a class="f" download="'+esc(a.nome)+'" href="'+e+'">'+waArqIco(a.mime,a.nome)+' '+esc(a.nome)+' ('+waTam(a.tam)+')</a>';
+      else corpo='📎 '+esc(a.nome)+' ('+waTam(a.tam)+') — arquivo não incluído nesta cópia';
+      if(leg) corpo+='<br>'+leg;}
+    else corpo=esc(m.txt||"");
+    h+='<div class="m'+(me?" me":"")+'">'+(me?"":'<div class="n">'+esc(m.nome||"")+'</div>')+corpo+'<div class="t">'+("0"+dt.getHours()).slice(-2)+":"+("0"+dt.getMinutes()).slice(-2)+'</div></div>';});
+  return h+'</body></html>';}
+function waArquivarDrive(g){var gid=g.id,c=waClr(gid);
+  var d=openDialog('<div style="padding:1.3rem 1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2.2rem">☁️</div><b>Preparando a cópia da conversa…</b><p class="help" data-x-p style="margin:0">Buscando as mensagens.</p></div>',function(dd){dd._guard=true;});
+  var P=function(t){var p=d&&d.querySelector("[data-x-p]");if(p) p.textContent=t;};
+  waTodasMsgs(gid,function(L){L=L.filter(function(m){return waVisivel(m,c);}).sort(function(a,b){return (a.at||0)-(b.at||0);});
+    var arqs=L.filter(function(m){return m.tipo==="arquivo"&&!m.apagada&&m.arq&&m.arq.id;}),emb={},tot=0,i=0;
+    (function prox(){if(i>=arqs.length){fim();return;}var m=arqs[i++];P("Juntando os arquivos ("+i+" de "+arqs.length+")…");
+      if(tot+(m.arq.tam||0)>60*1048576){prox();return;}
+      waArqBaixar(gid,m,function(blob){waBlobUrl(blob,function(u){if(u){emb[m.arq.id]=u;tot+=blob.size;}prox();});},function(){prox();});})();
+    function fim(){var html=waArquivoHtml(g,L,emb),dt=new Date(),ds=dt.getFullYear()+"-"+("0"+(dt.getMonth()+1)).slice(-2)+"-"+("0"+dt.getDate()).slice(-2),
+        nome="WhatsAdalex - "+String(g.nome||"conversa").replace(/[\\\/:*?"<>|]+/g,"-").slice(0,60)+" - "+ds+".html",blob=new Blob([html],{type:"text/html"}),file=null;
+      try{file=new File([blob],nome,{type:"text/html"});}catch(e){}
+      var sh=file&&waPodeCompartilhar(file);d._allowClose=true;d.close();
+      openDialog('<div class="wa-form" style="padding:1.1rem;text-align:center"><div style="font-size:2.2rem">☁️</div><b>Cópia pronta</b><p class="help" style="margin:0">'+L.length+' mensagens'+(arqs.length?' e '+Object.keys(emb).length+' de '+arqs.length+' arquivos':'')+' ('+waTam(blob.size)+').<br>'+
+        (sh?'Toque em <b>Salvar no Google Drive</b> e escolha <b>Drive</b> na lista do celular: a cópia vai para a conta Google conectada no seu aparelho.':'Este aparelho não abre a tela de compartilhar. O arquivo será baixado: depois envie-o para o seu Google Drive (drive.google.com → Novo → Upload).')+'</p>'+
+        (sh?'<button type="button" class="wa-btn" data-x="share">☁️ Salvar no Google Drive</button>':'')+'<button type="button" class="wa-btn'+(sh?" sec":"")+'" data-x="dl">⬇️ Baixar o arquivo</button><button type="button" class="wa-btn sec" data-x="no">Cancelar (não limpar)</button></div>',function(d2){
+        var feito=function(){d2._allowClose=true;d2.close();waLimparAplicar(g,false,function(){toast("Conversa arquivada e limpa deste aparelho.","success");});};
+        d2.addEventListener("click",function(e){var b=e.target.closest("[data-x]");if(!b) return;var x=b.getAttribute("data-x");
+          if(x==="no"){d2._allowClose=true;d2.close();return;}
+          if(x==="dl"){waSalvarBlob(blob,nome);setTimeout(function(){openConfirm("A cópia foi baixada. Limpar a conversa deste aparelho agora?",feito);},800);return;}
+          if(x==="share") navigator.share({files:[file],title:nome}).then(feito).catch(function(err){if(err&&err.name!=="AbortError") toast("Não foi possível compartilhar: "+(err.message||err),"error");});});});}
+  },function(n){P("Buscando as mensagens ("+n+")…");});}
+
+/* v16.0 — passagem elegante para o Google Meet (Edson): tela "Entrando na reunião…" e, ao voltar ao app, "Você saiu da reunião".
+   O Google não deixa o Meet abrir dentro de outro app/site, então ele abre no app do Meet (celular) ou em outra aba (computador). */
+(function(){var _ou=waOpenUrl;waOpenUrl=function(u){if(!waMeetOf(u)) return _ou.apply(this,arguments);
+  var gid=WA.cur||"",g=gid?waGroup(gid):null,nm=g?(g.dm?g.nome:g.nome):"";
+  if(WA._meetDlg){try{WA._meetDlg._allowClose=true;WA._meetDlg.close();}catch(e){}}
+  var saiu=false,d=openDialog('<div data-mt style="padding:1.6rem 1.1rem;display:grid;gap:.7rem;text-align:center;justify-items:center">'+waLogo(64)+
+    '<div data-mt-t style="font-weight:900;font-size:1.15rem">📹 Entrando na reunião…</div><p class="help" data-mt-p style="margin:0">'+(nm?'Reunião de <b>'+esc(nm)+'</b>. ':'')+'O Google Meet está abrindo. Quando terminar, é só voltar para o app.</p>'+
+    '<div data-mt-b style="display:grid;gap:.45rem;width:100%"><button type="button" class="wa-btn sec" data-mt-x="again">Não abriu? Toque aqui</button></div></div>',function(dd){dd.classList.add("wa-meet");});
+  WA._meetDlg=d;
+  var vis=function(){if(document.hidden){saiu=true;return;}if(!saiu||!document.body.contains(d)) return;
+    d.querySelector("[data-mt-t]").textContent="Você saiu da reunião";d.querySelector("[data-mt-p]").innerHTML=(nm?'Reunião de <b>'+esc(nm)+'</b>. ':'')+'Que bom ter você de volta! 🙏';
+    d.querySelector("[data-mt-b]").innerHTML=(gid?'<button type="button" class="wa-btn" data-mt-x="chat">💬 Voltar à conversa</button>':'<button type="button" class="wa-btn" data-mt-x="fechar">💬 Voltar ao app</button>')+'<button type="button" class="wa-btn sec" data-mt-x="again">📹 Voltar para a reunião</button>';};
+  document.addEventListener("visibilitychange",vis);
+  d.addEventListener("close",function(){document.removeEventListener("visibilitychange",vis);if(WA._meetDlg===d) WA._meetDlg=null;});
+  d.addEventListener("click",function(e){var b=e.target.closest("[data-mt-x]");if(!b) return;var x=b.getAttribute("data-mt-x");
+    if(x==="again"){saiu=false;d.querySelector("[data-mt-t]").textContent="📹 Entrando na reunião…";_ou(u);return;}
+    d._allowClose=true;d.close();if(x==="chat"&&gid){if(WA.dlg&&document.body.contains(WA.dlg)) waOpenGroup(gid);else A.chatOpen(gid);}});
+  try{waCss();}catch(e){}
+  return _ou.apply(this,arguments);};})();
 
 
 setupPwa();
