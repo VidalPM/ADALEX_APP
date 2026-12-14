@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="14.3";var APP_BUILD=1797211854709;
+var APP_VERSION="15.0";var APP_BUILD=1797212117351;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18565,7 +18565,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="14.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="15.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -20245,19 +20245,25 @@ function waDrawMsgs(toEnd){var box=WA.dlg&&WA.dlg.querySelector("[data-wa-msgs]"
     var me=m.uid===WA.uid;
     h+='<div class="wa-m'+(me?" me":"")+(m.apagada?" del":"")+(m._pend?" pend":"")+'" data-wa-mid="'+esc(m.id||"")+'">'+(!me?'<div class="wa-n" style="color:'+waColor(m.uid)+'">'+esc(m.nome||"")+"</div>":"")+
       (m.apagada?"🚫 Mensagem apagada":waText(m.txt))+(m.tipo==="video"&&!m.apagada?'<div><button type="button" class="wa-vid" data-wa-join="'+esc(waMeetOf(m.txt))+'">📹 Entrar na reunião</button></div>':"")+
-      '<div class="wa-t">'+(m._pend?"🕓 ":"")+waTime(m.at)+(me&&!m._pend?" ✓":"")+"</div></div>";});
+      '<div class="wa-t">'+(m._pend?"🕓 ":"")+waTime(m.at)+(me&&!m._pend?waTick(m,WA.cur):"")+"</div></div>";});
   box.innerHTML=h;
   box.querySelectorAll("[data-wa-join]").forEach(function(b){b.onclick=function(e){e.stopPropagation();var u=b.getAttribute("data-wa-join");if(u) waOpenUrl(u);else waJoin(g);};});
   var ob=box.querySelector("[data-wa-old]");if(ob) ob.onclick=function(){waOlder(ob);};
   box.querySelectorAll(".wa-m[data-wa-mid]").forEach(function(el){el.onclick=function(e){if(e.target.closest("a,button")) return;var m=L.filter(function(x){return x.id===el.getAttribute("data-wa-mid");})[0];if(!m||m.apagada||m._pend) return;if(m.uid!==WA.uid&&!g.pode) return;
     openConfirm("Apagar esta mensagem para todos?",function(){waCall("chatApagar",[WA.cur,m.id],function(r){if(!r.ok){toast(r.msg||"Não foi possível apagar.","error");return;}waMerge(WA.cur,[r.item]);waDrawMsgs();},function(x){toast(x,"error");});});};});
   if(atEnd) sc.scrollTop=sc.scrollHeight;}
+/* v15.0 — tiques (Edson): ✓ cinza = enviada ao servidor; ✓✓ verde = chegou ao celular de todos; ✓✓ azul = todos abriram */
+function waTickInfo(m,gid){var R=(WA.rec||{})[gid];if(!R) return null;var n=0,e=0,l=0;Object.keys(R).forEach(function(u){if(u===m.uid) return;n++;var x=R[u]||[0,0];if((x[0]||0)>=m.at) e++;if((x[1]||0)>=m.at) l++;});return {n:n,e:e,l:l};}
+function waTick(m,gid){var I=waTickInfo(m,gid),st=I&&I.n?(I.l>=I.n?2:(I.e>=I.n?1:0)):0,cor=st===2?"#2563eb":(st===1?"#16a34a":"#9ca3af"),
+  tt=I&&I.n?(st===2?"Lida":st===1?"Entregue":"Enviada")+(I.n>1?" — entregue a "+I.e+" de "+I.n+", lida por "+I.l:""):"Enviada";
+  return ' <span class="wa-tk" title="'+esc(tt)+'" aria-label="'+esc(tt)+'" style="color:'+cor+';font-weight:900;letter-spacing:-.32em;margin-right:.3em">'+(st?"✓✓":"✓")+"</span>";}
 function waMerge(gid,items){var L=WA.msgs[gid]||(WA.msgs[gid]=[]);(items||[]).forEach(function(m){if(!m) return;var i=-1;for(var k=0;k<L.length;k++){if(L[k].id===m.id||(m.cid&&L[k].cid===m.cid)){i=k;break;}}if(i>=0) L[i]=m;else L.push(m);});
   L.sort(function(a,b){return (a.at||0)-(b.at||0);});var mx=0;L.forEach(function(m){if(!m._pend) mx=Math.max(mx,m.at||0,m.ed||0);});WA.last[gid]=mx;}
 function waPoll(first){waStop();if(!WA.dlg||WA.view!=="chat"||!WA.cur) return;var gid=WA.cur;
-  waCall("chatNovas",[gid,first&&!WA.msgs[gid]?0:(WA.last[gid]||0)],function(r){if(WA.cur!==gid) return;
+  WA.rec=WA.rec||{};WA.rv=WA.rv||{};
+  waCall("chatNovas",[gid,first&&!WA.msgs[gid]?0:(WA.last[gid]||0),document.hidden?0:1,first?"":(WA.rv[gid]||"")],function(r){if(WA.cur!==gid) return;
     if(!r.ok){if(r.fora){toast(r.msg,"error");waLoadGroups(waDrawList);return;}}
-    else{var had=(WA.msgs[gid]||[]).length;waMerge(gid,r.itens||[]);if(first||(r.itens||[]).length||!had) waDrawMsgs(first);var L=WA.msgs[gid]||[];if(L.length){var l=L[L.length-1];waSeenSet(gid,l.at);WA.resumo[gid]={id:l.id,at:l.at,uid:l.uid,nome:l.nome,txt:l.apagada?"":String(l.txt||"").slice(0,80),tipo:l.tipo||""};waBadge();}}
+    else{var had=(WA.msgs[gid]||[]).length,rc=false;if(r.rec){WA.rec[gid]=r.rec;rc=true;}if(r.rv) WA.rv[gid]=r.rv;waMerge(gid,r.itens||[]);if(first||(r.itens||[]).length||!had||rc) waDrawMsgs(first);var L=WA.msgs[gid]||[];if(L.length){var l=L[L.length-1];waSeenSet(gid,l.at);WA.resumo[gid]={id:l.id,at:l.at,uid:l.uid,nome:l.nome,txt:l.apagada?"":String(l.txt||"").slice(0,80),tipo:l.tipo||""};waBadge();}}
     WA.timer=setTimeout(function(){waPoll(false);},document.hidden?15000:3500);},
     function(m,tokGone){if(tokGone){toast(m,"error");try{WA.dlg.close();}catch(e){}return;}WA.timer=setTimeout(function(){waPoll(false);},8000);});}
 function waOlder(btn){var gid=WA.cur,L=WA.msgs[gid]||[];busy(btn,true,"Buscando…");
