@@ -1039,7 +1039,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '13.0';
+const CODIGO_VERSAO = '14.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -2373,9 +2373,9 @@ function chatIaConfigurar(tok, email, chave) {
   email = String(email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, msg: 'Informe o e-mail da conta Google.' };
   const p = props_();
-  chave = String(chave || '').trim();
+  chave = String(chave || '').replace(/\s+/g, '').replace(/^["'“”]+|["'“”]+$/g, '');
   if (!chave) { if (!p.getProperty('IA_KEY')) return { ok: false, msg: 'Cole a chave da API do Google AI Studio.' }; chave = p.getProperty('IA_KEY'); }
-  if (!/^[\w-]{20,80}$/.test(chave)) return { ok: false, msg: 'Chave em formato inválido. Copie a chave inteira no Google AI Studio.' };
+  if (!/^[\w.\-]{20,200}$/.test(chave)) return { ok: false, msg: 'Chave em formato inválido. Copie a chave inteira no Google AI Studio.' };
   const m = iaModelos_(chave);
   if (m.erro) return { ok: false, msg: m.erro };
   if (!m.lista.length) return { ok: false, msg: 'A chave funciona, mas nenhum modelo Gemini Flash está disponível para ela.' };
