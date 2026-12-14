@@ -1039,7 +1039,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '15.0';
+const CODIGO_VERSAO = '16.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1785,7 +1785,7 @@ function livroCaixaStatus(cred, ym) {
   return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
 }
 
-function apiFns_() { return { dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatAnexoEnviar: chatAnexoEnviar, chatAnexoBaixar: chatAnexoBaixar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try { backupCompleto_(false); } catch (err) {}
   try {
@@ -2074,7 +2074,8 @@ function chatAntigas(tok, gid, antesAt) {
   L = (L || []).filter(function (m) { return (m.at || 0) < a; });
   return { ok: true, itens: L.slice(-150), mais: L.length > 150 };
 }
-function chatEnviar(tok, gid, txt, cid, tipo) {
+function chatEnviar(tok, gid, txt, cid, tipo) { return chatPor_(tok, gid, txt, cid, tipo === 'arquivo' ? '' : tipo, null); }
+function chatPor_(tok, gid, txt, cid, tipo, arq) {
   const s = chatSessao_(tok); if (s.erro) return s.erro;
   gid = String(gid || '');
   txt = String(txt || '').replace(/\r\n?/g, '\n').trim();
@@ -2096,6 +2097,7 @@ function chatEnviar(tok, gid, txt, cid, tipo) {
     let at = Date.now(); if (last && last.at >= at) at = last.at + 1;
     const m = { id: 'm' + at.toString(36) + chatRand_(4), cid: cid, uid: s.tk.uid, nome: s.tk.nome, txt: txt, at: at };
     if (tipo === 'video' || tipo === 'resumo') m.tipo = tipo;
+    if (arq && tipo === 'arquivo') { m.tipo = 'arquivo'; m.arq = arq; }
     L.push(m);
     while (L.length > CHAT_MAX_ARQ) L.shift();
     gravarTxt_(chatArq_(gid), JSON.stringify(L));
@@ -2783,3 +2785,45 @@ function chatRecDe_(gid) {
 
 /* > Execute pelo editor para autorizar o acesso a internet (Gemini, Index.html). O registro deve mostrar 200. */
 function testarInternet() { Logger.log(UrlFetchApp.fetch('https://www.google.com').getResponseCode()); }
+
+/* ===================== v16.0 — WHATSADALEX: ARQUIVOS ANEXOS =====================
+   Edson: enviar arquivos no chat. Cada arquivo vai para ADALEX_DIGITAL_DADOS / CHAT_ANEXOS / <id do grupo>
+   (descrição "adalex-chat:<gid>|<quem enviou>") e a mensagem guarda só {id, nome, mime, tam, th (miniatura pequena)}.
+   Só quem participa do grupo baixa o arquivo. Nada é apagado do Drive. */
+const CHAT_ANEXO_MAX = 20 * 1024 * 1024;
+function chatAnexoPasta_(gid) { return pastaUnica_(pastaUnica_(pasta_(), 'CHAT_ANEXOS'), String(gid).replace(/[^\w-]/g, '')); }
+function chatAnexoEnviar(tok, gid, nome, mime, b64, cid, legenda, th) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  gid = String(gid || '');
+  if (chatMeus_(s.tk, null).indexOf(gid) < 0) return { ok: false, fora: true, msg: 'Você não participa deste grupo.' };
+  const g = chatGruposLer_().grupos.filter(function (x) { return x && x.id === gid; })[0];
+  if (!g || g.arquivado) return { ok: false, msg: 'Grupo arquivado.' };
+  if (g.soAdmins && !chatPodeGerir_(s.tk, g)) return { ok: false, msg: 'Neste grupo só os administradores enviam mensagens.' };
+  cid = String(cid || '').slice(0, 40);
+  if (cid) { const ja = chatMsgsLer_(gid).filter(function (m) { return m && m.cid === cid; })[0]; if (ja) return { ok: true, item: ja }; }
+  nome = String(nome || 'arquivo').replace(/[\\\/:*?"<>|\r\n]+/g, '-').trim().slice(0, 120) || 'arquivo';
+  mime = String(mime || 'application/octet-stream').split(';')[0].slice(0, 100);
+  b64 = String(b64 || '').replace(/^data:[^,]*,/, '');
+  if (!b64) return { ok: false, msg: 'Arquivo vazio.' };
+  if (b64.length > Math.ceil(CHAT_ANEXO_MAX * 4 / 3) + 8) return { ok: false, msg: 'Arquivo grande demais (máximo 20 MB).' };
+  const bytes = Utilities.base64Decode(b64);
+  const quando = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd HHmmss');
+  const f = chatAnexoPasta_(gid).createFile(Utilities.newBlob(bytes, mime, quando + ' - ' + nome));
+  try { f.setDescription('adalex-chat:' + gid + '|' + s.tk.nome); } catch (err) {}
+  th = String(th || '');
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(th) || th.length > 4200) th = '';
+  const arq = { id: f.getId(), nome: nome, mime: mime, tam: bytes.length };
+  if (th) arq.th = th;
+  legenda = String(legenda || '').replace(/\r\n?/g, '\n').trim().slice(0, 2000);
+  return chatPor_(tok, gid, legenda || ('📎 ' + nome), cid, 'arquivo', arq);
+}
+function chatAnexoBaixar(tok, gid, fid) {
+  const s = chatSessao_(tok); if (s.erro) return s.erro;
+  gid = String(gid || '');
+  if (chatMeus_(s.tk, null).indexOf(gid) < 0) return { ok: false, fora: true, msg: 'Você não participa deste grupo.' };
+  let f;
+  try { f = DriveApp.getFileById(String(fid || '')); } catch (err) { return { ok: false, msg: 'Arquivo não encontrado.' }; }
+  if (String(f.getDescription() || '').indexOf('adalex-chat:' + gid + '|') !== 0) return { ok: false, msg: 'Este arquivo não é deste grupo.' };
+  const b = f.getBlob();
+  return { ok: true, nome: String(f.getName() || '').replace(/^\d{4}-\d\d-\d\d \d{6} - /, ''), mime: b.getContentType() || 'application/octet-stream', b64: Utilities.base64Encode(b.getBytes()) };
+}
