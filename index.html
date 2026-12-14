@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="18.0";var APP_BUILD=1797215956985;
+var APP_VERSION="18.1";var APP_BUILD=1797216526787;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21041,17 +21041,18 @@ function waLimparAplicar(g,keep,cb){var gid=g.id,at=waUltimoAt(gid),prev=waClr(g
   waArqDoGrupo(gid,function(L){waArqApagar(L.map(function(x){return x.fid;}),fim);});}
 function waLimpar(g){var gid=g.id;
   waArqDoGrupo(gid,function(L){var tam=0;L.forEach(function(x){tam+=x.tam;});
-    openDialog('<div class="wa-form" style="padding:1.1rem;text-align:center"><div style="font-size:2.2rem">🧹</div><b style="font-size:1.1rem">Limpar a conversa</b>'+
+    openDialog('<div class="wa-form" style="padding:1.1rem;text-align:center"><div style="font-size:2.2rem">🧹</div><b style="font-size:1.1rem">Limpar ou excluir a conversa</b>'+
       '<p class="help" style="margin:0">A limpeza vale só para <b>este aparelho</b>. Os outros participantes continuam vendo as mensagens, e nada é apagado do servidor da igreja.'+(L.length?' Arquivos guardados neste aparelho: <b>'+L.length+'</b> ('+waTam(tam)+').':'')+'</p>'+
       '<button type="button" class="wa-btn" data-x="keep">🗂️ Limpar mensagens e manter os arquivos enviados e recebidos</button>'+
       '<button type="button" class="wa-btn sec" data-x="all">🗑️ Apagar tudo deste aparelho (libera espaço)</button>'+
       '<button type="button" class="wa-btn sec" data-x="drive">☁️ Arquivar no meu Google Drive e limpar</button>'+
-      '<button type="button" class="wa-btn sec" data-x="no">Cancelar</button>'+
+      '<button type="button" class="wa-btn red" data-x="excluir">❌ Excluir esta conversa</button>'+'<button type="button" class="wa-btn sec" data-x="no">Cancelar</button>'+
       (waClr(gid)?'<button type="button" class="wa-btn sec" data-x="undo" style="font-size:.8rem">↩️ Mostrar de novo as mensagens limpas</button>':"")+'</div>',function(d){
       d.addEventListener("click",function(e){var b=e.target.closest("[data-x]");if(!b) return;var x=b.getAttribute("data-x");d._allowClose=true;d.close();
         if(x==="keep") waLimparAplicar(g,true,function(){toast("Conversa limpa. Os arquivos continuam aqui.","success");});
         else if(x==="all") openConfirm("Apagar todas as mensagens e arquivos desta conversa deste aparelho?",function(){waLimparAplicar(g,false,function(){toast("Conversa limpa"+(tam?" e "+waTam(tam)+" liberados":"")+".","success");});});
         else if(x==="drive") waArquivarDrive(g);
+        else if(x==="excluir") waExcluirConversa(g);
         else if(x==="undo"){waClrSet(gid,null);if(WA.cur===gid) waDrawMsgs(true);toast("As mensagens voltaram a aparecer.","success");}});});});}
 function waTodasMsgs(gid,cb,prog){var L=(WA.msgs[gid]||[]).filter(function(m){return !m._pend;}),n=0;
   (function mais(){var antes=L.length?L.reduce(function(a,m){return Math.min(a,m.at||a);},Infinity):Date.now();if(n++>40){cb(L);return;}
@@ -21069,7 +21070,7 @@ function waArquivoHtml(g,L,emb){var h='<!DOCTYPE html><html lang="pt-BR"><head><
     else corpo=esc(m.txt||"");
     h+='<div class="m'+(me?" me":"")+'">'+(me?"":'<div class="n">'+esc(m.nome||"")+'</div>')+corpo+'<div class="t">'+("0"+dt.getHours()).slice(-2)+":"+("0"+dt.getMinutes()).slice(-2)+'</div></div>';});
   return h+'</body></html>';}
-function waArquivarDrive(g){var gid=g.id,c=waClr(gid);
+function waArquivarDrive(g,depois){var gid=g.id,c=waClr(gid);
   var d=openDialog('<div style="padding:1.3rem 1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2.2rem">☁️</div><b>Preparando a cópia da conversa…</b><p class="help" data-x-p style="margin:0">Buscando as mensagens.</p></div>',function(dd){dd._guard=true;});
   var P=function(t){var p=d&&d.querySelector("[data-x-p]");if(p) p.textContent=t;};
   waTodasMsgs(gid,function(L){L=L.filter(function(m){return waVisivel(m,c);}).sort(function(a,b){return (a.at||0)-(b.at||0);});
@@ -21084,7 +21085,7 @@ function waArquivarDrive(g){var gid=g.id,c=waClr(gid);
       openDialog('<div class="wa-form" style="padding:1.1rem;text-align:center"><div style="font-size:2.2rem">☁️</div><b>Cópia pronta</b><p class="help" style="margin:0">'+L.length+' mensagens'+(arqs.length?' e '+Object.keys(emb).length+' de '+arqs.length+' arquivos':'')+' ('+waTam(blob.size)+').<br>'+
         (sh?'Toque em <b>Salvar no Google Drive</b> e escolha <b>Drive</b> na lista do celular: a cópia vai para a conta Google conectada no seu aparelho.':'Este aparelho não abre a tela de compartilhar. O arquivo será baixado: depois envie-o para o seu Google Drive (drive.google.com → Novo → Upload).')+'</p>'+
         (sh?'<button type="button" class="wa-btn" data-x="share">☁️ Salvar no Google Drive</button>':'')+'<button type="button" class="wa-btn'+(sh?" sec":"")+'" data-x="dl">⬇️ Baixar o arquivo</button><button type="button" class="wa-btn sec" data-x="no">Cancelar (não limpar)</button></div>',function(d2){
-        var feito=function(){d2._allowClose=true;d2.close();waLimparAplicar(g,false,function(){toast("Conversa arquivada e limpa deste aparelho.","success");});};
+        var feito=function(){d2._allowClose=true;d2.close();if(depois){depois();return;}waLimparAplicar(g,false,function(){toast("Conversa arquivada e limpa deste aparelho.","success");});};
         d2.addEventListener("click",function(e){var b=e.target.closest("[data-x]");if(!b) return;var x=b.getAttribute("data-x");
           if(x==="no"){d2._allowClose=true;d2.close();return;}
           if(x==="dl"){waSalvarBlob(blob,nome);setTimeout(function(){openConfirm("A cópia foi baixada. Limpar a conversa deste aparelho agora?",feito);},800);return;}
@@ -21270,6 +21271,25 @@ function waTelPinta(){var c=WA_TEL_COR[WA._telEst]||WA_TEL_COR.parado;document.q
 (function(){try{var q=new URLSearchParams(location.search),a=q.get("atender");if(a){sessionStorage.setItem("adalex_call_auto",a);q.delete("atender");q.delete("call");var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);}}catch(e){}
   try{if(navigator.serviceWorker) navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.atender){try{sessionStorage.setItem("adalex_call_auto",String(e.data.atender));}catch(x){}setTimeout(waCallCheck,500);}});}catch(e){}
   var _in=waCallIncoming;waCallIncoming=function(c){var r=_in.apply(this,arguments);try{var a=sessionStorage.getItem("adalex_call_auto");if(a&&c&&a===c.id&&WC&&WC.id===c.id){sessionStorage.removeItem("adalex_call_auto");setTimeout(waCallAtender,300);}}catch(e){}return r;};})();
+
+/* v18.1 — excluir conversa (Edson): oferece salvar no Google Drive antes. Vale só neste aparelho: a conversa some da lista
+   (e as mensagens e arquivos guardados aqui são apagados); se chegar mensagem nova, ela volta a aparecer, como no WhatsApp.
+   Nada é apagado do servidor da igreja e os outros participantes continuam com a conversa. */
+function waOcultasK(){return "adalex_wa_ocultas_"+(WA.uid||waMyUid()||"");}
+function waOcultas(){try{return JSON.parse(localStorage.getItem(waOcultasK())||"{}")||{};}catch(e){return {};}}
+function waOcultaSet(gid,at){var o=waOcultas();if(at) o[gid]=at;else delete o[gid];try{localStorage.setItem(waOcultasK(),JSON.stringify(o));}catch(e){}}
+function waOculta(g){var h=waOcultas()[g.id];if(!h) return false;var l=WA.resumo[g.id]||g.ultima||{};if((l.at||0)>h){waOcultaSet(g.id,0);return false;}return true;}
+function waExcluirConversa(g){
+  openDialog('<div class="wa-form" style="padding:1.1rem;text-align:center"><div style="font-size:2.2rem">❌</div><b style="font-size:1.1rem">Excluir a conversa'+(g.nome?' com '+esc(g.nome):'')+'?</b>'+
+    '<p class="help" style="margin:0">Deseja <b>salvar uma cópia</b> antes? A conversa some só <b>deste aparelho</b>: os outros participantes continuam com ela, e nada é apagado do servidor da igreja. Se chegar mensagem nova, ela volta para a lista.</p>'+
+    '<button type="button" class="wa-btn" data-x="salvar">☁️ Salvar no meu Google Drive e excluir</button>'+
+    '<button type="button" class="wa-btn red" data-x="sem">🗑️ Excluir sem salvar</button>'+
+    '<button type="button" class="wa-btn sec" data-x="no">Cancelar</button></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-x]");if(!b) return;var x=b.getAttribute("data-x");d._allowClose=true;d.close();
+      var fim=function(){waLimparAplicar(g,false,function(){var l=WA.resumo[g.id]||g.ultima||{};waOcultaSet(g.id,Math.max(l.at||0,waUltimoAt(g.id),1));WA.cur=null;try{waStop();}catch(e2){}waDrawList();toast("Conversa excluída deste aparelho.","success");});};
+      if(x==="salvar") waArquivarDrive(g,fim);else if(x==="sem") fim();});});}
+(function(){var _dl=waDrawList;waDrawList=function(){var G=WA.grupos;try{if(G&&G.length) WA.grupos=G.filter(function(g){return !waOculta(g);});}catch(e){}
+  try{return _dl.apply(this,arguments);}finally{WA.grupos=G;}};})();
 
 
 setupPwa();
