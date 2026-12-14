@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="17.1";var APP_BUILD=1797215182550;
+var APP_VERSION="18.0";var APP_BUILD=1797215956985;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18565,7 +18565,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="17.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="18.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -21146,11 +21146,11 @@ function waCallUi(o){/* o: {nome, uid, st, botoes:"saindo"|"entrando"|"falando"}
   if(!d||!document.body.contains(d)){d=WC.dlg=openDialog('<div data-wc style="padding:1.8rem 1.1rem 1.4rem;display:grid;gap:.8rem;justify-items:center;text-align:center;background:linear-gradient(160deg,#0b6b38,#128c4a 55%,#1aa857);color:#fff;border-radius:18px;min-height:min(70vh,560px);align-content:center"></div>',function(dd){dd.classList.add("wa-calld");});
     d.addEventListener("close",function(){if(WC&&WC.dlg===d&&!WC.fim) waCallEnd("fim");});}
   var u=WC.outroUid?findUser(WC.outroUid):null,ft='<div style="border:3px solid rgba(255,255,255,.6);border-radius:50%;display:inline-block">'+(typeof waFoto==="function"?waFoto(WC.outroUid,WC.outroNome,108):"")+'</div>';
-  var bt="";if(o.botoes==="entrando") bt='<div style="display:flex;gap:2.2rem;justify-content:center;margin-top:1rem"><button type="button" data-wc-x="recusar" style="'+waCallBtn("#dc2626")+'" aria-label="Recusar">✖</button><button type="button" data-wc-x="atender" style="'+waCallBtn("#22c55e")+'" aria-label="Atender">📞</button></div><small style="opacity:.85">Recusar · Atender</small>';
-  else bt='<div style="display:flex;gap:1.6rem;justify-content:center;margin-top:1rem">'+(o.botoes==="falando"?'<button type="button" data-wc-x="mudo" style="'+waCallBtn(WC.mudo?"#f59e0b":"rgba(255,255,255,.22)")+'" aria-label="Mudo">'+(WC.mudo?"🔇":"🎙️")+'</button>':"")+'<button type="button" data-wc-x="desligar" style="'+waCallBtn("#dc2626")+'" aria-label="Desligar">📞</button></div><small style="opacity:.85">'+(o.botoes==="falando"?(WC.mudo?"Microfone desligado · ":"")+"Toque no vermelho para desligar":"Cancelar")+'</small>';
+  var bt="";if(o.botoes==="entrando") bt='<div style="display:flex;gap:1.4rem;justify-content:center;margin-top:1rem;align-items:flex-start"><span style="display:grid;gap:.35rem;justify-items:center"><button type="button" data-wc-x="recusar" style="'+waCallBtn("#dc2626")+'" aria-label="Recusar">'+waTelSvg("#fff",30,true)+'</button><small>Recusar</small></span><span style="display:grid;gap:.35rem;justify-items:center"><button type="button" data-wc-x="ocupado" style="'+waCallBtn("#6b7280")+'" aria-label="Ligo depois">⏰</button><small>Ligo depois</small></span><span style="display:grid;gap:.35rem;justify-items:center"><button type="button" data-wc-x="atender" style="'+waCallBtn("#22c55e")+'" aria-label="Atender">'+waTelSvg("#fff",30)+'</button><small>Atender</small></span></div>';
+  else bt='<div style="display:flex;gap:1.6rem;justify-content:center;margin-top:1rem">'+(o.botoes==="falando"?'<button type="button" data-wc-x="mudo" style="'+waCallBtn(WC.mudo?"#f59e0b":"rgba(255,255,255,.22)")+'" aria-label="Mudo">'+(WC.mudo?"🔇":"🎙️")+'</button>':"")+'<button type="button" data-wc-x="desligar" style="'+waCallBtn("#dc2626")+'" aria-label="Desligar">'+waTelSvg("#fff",30,true)+'</button></div><small style="opacity:.85">'+(o.botoes==="falando"?(WC.mudo?"Microfone desligado · ":"")+"Toque no vermelho para desligar":"Cancelar")+'</small>';
   var box=d.querySelector("[data-wc]");box.innerHTML='<small style="opacity:.85;letter-spacing:.04em">📞 CHAMADA DE VOZ · WhatsAdalex</small>'+ft+'<b style="font-size:1.35rem">'+esc(WC.outroNome||"")+'</b><div data-wc-st style="font-size:1rem;opacity:.95">'+esc(o.st||"")+'</div>'+
     (o.botoes==="falando"?'<small style="opacity:.8">🔒 Áudio direto entre os aparelhos · 🎧 redução de ruído ligada</small>':"")+bt;
-  box.querySelectorAll("[data-wc-x]").forEach(function(b){b.onclick=function(){var x=b.getAttribute("data-wc-x");if(x==="desligar") waCallEnd(WC.atendida?"fim":(WC.entrada?"recusada":"cancelada"));else if(x==="recusar") waCallEnd("recusada");else if(x==="atender") waCallAtender();else if(x==="mudo"){WC.mudo=!WC.mudo;try{WC.mic.getAudioTracks().forEach(function(t){t.enabled=!WC.mudo;});}catch(e){}waCallUi({st:WC.stTxt,botoes:"falando"});}};});}
+  box.querySelectorAll("[data-wc-x]").forEach(function(b){b.onclick=function(){var x=b.getAttribute("data-wc-x");if(x==="desligar") waCallEnd(WC.atendida?"fim":(WC.entrada?"recusada":"cancelada"));else if(x==="recusar") waCallEnd("recusada");else if(x==="ocupado") waCallEnd("ocupado","Chamada recusada. Avisamos que você liga depois.");else if(x==="atender") waCallAtender();else if(x==="mudo"){WC.mudo=!WC.mudo;try{WC.mic.getAudioTracks().forEach(function(t){t.enabled=!WC.mudo;});}catch(e){}waCallUi({st:WC.stTxt,botoes:"falando"});}};});}
 function waCallBtn(bg){return "width:4.2rem;height:4.2rem;border-radius:50%;border:0;background:"+bg+";color:#fff;font-size:1.6rem;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.25)";}
 function waCallSt(t){if(!WC) return;WC.stTxt=t;var el=WC.dlg&&WC.dlg.querySelector("[data-wc-st]");if(el) el.textContent=t;}
 function waCallPc(){var pc=new RTCPeerConnection({iceServers:WA_ICE});WC.pc=pc;
@@ -21164,7 +21164,7 @@ function waCallPc(){var pc=new RTCPeerConnection({iceServers:WA_ICE});WC.pc=pc;
 function waCallMic(cb,fail){navigator.mediaDevices.getUserMedia(waMicConstr()).then(function(st){WC.mic=st;WC.proc=waMicProc(st);cb(WC.proc.track);}).catch(function(e){fail(/NotAllowed|Permission/i.test(String(e&&e.name||e))?"Permita o uso do microfone para fazer a chamada (no cadeado ao lado do endereço, ou em Configurações do app).":"Não foi possível usar o microfone: "+(e&&e.message||e));});}
 function waCallPollEstado(){if(!WC||WC.fim||!WC.id) return;clearTimeout(WC.pollT);
   waCall("chamadaEstado",[WC.id],function(r){if(!WC||WC.fim) return;
-    if(!r.ok||r.estado==="fim"){var mt=r.motivo||"";waCallEnd("_remoto",(WC.atendida?"Chamada encerrada"+(r.fimPor&&!WC.entrada?"":"")+".":(mt==="recusada"?(WC.entrada?"Chamada encerrada.":"Chamada recusada."):(WC.entrada?"Chamada perdida.":"Ninguém atendeu."))));return;}
+    if(!r.ok||r.estado==="fim"){var mt=r.motivo||"";waCallEnd("_remoto",(WC.atendida?"Chamada encerrada"+(r.fimPor&&!WC.entrada?"":"")+".":(mt==="ocupado"&&!WC.entrada?"Chamada recusada: "+String(WC.outroNome||"a pessoa").split(" ")[0]+" vai ligar depois.":mt==="recusada"||mt==="ocupado"?(WC.entrada?"Chamada encerrada.":"Chamada recusada."):(WC.entrada?"Chamada perdida.":"Ninguém atendeu."))));return;}
     if(!WC.entrada&&r.estado==="atendida"&&r.resposta&&!WC.atendida){WC.atendida=true;waRing(false);waCallSt("Conectando…");WC.pc.setRemoteDescription({type:"answer",sdp:r.resposta}).catch(function(e){waCallEnd("fim","Falha ao conectar: "+(e&&e.message||e));});}
     WC.pollT=setTimeout(waCallPollEstado,WC.atendida?3500:1500);},function(){if(WC&&!WC.fim) WC.pollT=setTimeout(waCallPollEstado,3000);});}
 /* ligar */
@@ -21249,6 +21249,27 @@ function waBeep(tipo){try{if(document.hidden) return;var AC=window.AudioContext|
 (function(){var _s=showUpdatePopup;showUpdatePopup=function(){var r=_s.apply(this,arguments);setTimeout(function(){if(document.querySelector("dialog[open]")) waBeep("upd");},300);return r;};
   var _u=updMsgShow;updMsgShow=function(){var r=_u.apply(this,arguments);waBeep("upd");return r;};})();
 (function(){var _dl=waDrawList;waDrawList=function(){_dl.apply(this,arguments);try{var bar=waRoot().querySelector(".wa-bar");if(bar&&!bar.querySelector("[data-wa-beep]")){var b=document.createElement("button");b.type="button";b.setAttribute("data-wa-beep","");b.textContent="🔔 Ouvir o aviso";b.onclick=function(){waBeep("msg");setTimeout(function(){waBeep("upd");},1300);};bar.appendChild(b);}}catch(e){}};})();
+
+/* v18.0 — ícone de telefone com cor (Edson): cinza parado, AMARELO chamando, VERDE em ligação, VERMELHO recusada/encerrada (por 8 s) */
+function waTelSvg(cor,sz,desliga){sz=sz||22;return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" aria-hidden="true" style="display:block'+(desliga?";transform:rotate(135deg)":"")+'"><path fill="'+cor+'" d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>';}
+var WA_TEL_COR={parado:"#9ca3af",chamando:"#facc15",falando:"#22c55e",fim:"#ef4444"};
+WA._telEst="parado";
+function waTelPinta(){var c=WA_TEL_COR[WA._telEst]||WA_TEL_COR.parado;document.querySelectorAll("[data-wa-call]").forEach(function(b){b.innerHTML=waTelSvg(c,20);b.style.display="inline-flex";b.style.alignItems="center";b.title=WA._telEst==="chamando"?"Chamando…":WA._telEst==="falando"?"Em ligação":WA._telEst==="fim"?"Chamada encerrada":"Chamada de voz";});}
+(function(){var tinha=false,fimT=null;setInterval(function(){var e;
+  if(WC&&!WC.fim){tinha=true;e=WC.atendida&&WC.t0?"falando":"chamando";}
+  else if(tinha){tinha=false;e="fim";clearTimeout(fimT);fimT=setTimeout(function(){if(!WC){WA._telEst="parado";waTelPinta();}},8000);}
+  else e=WA._telEst==="fim"?"fim":"parado";
+  if(e!==WA._telEst){WA._telEst=e;waTelPinta();}},400);})();
+(function(){var _og=waOpenGroup;waOpenGroup=function(){_og.apply(this,arguments);try{waTelPinta();}catch(e){}};})();
+/* registro das chamadas na conversa com o telefone colorido (verde = atendida, vermelho = recusada/perdida) */
+(function(){var _dm=waDrawMsgs;waDrawMsgs=function(){_dm.apply(this,arguments);try{if(!WA.dlg) return;var by={};(WA.msgs[WA.cur]||[]).forEach(function(m){by[m.id]=m;});
+  WA.dlg.querySelectorAll(".wa-m[data-wa-mid]").forEach(function(el){var m=by[el.getAttribute("data-wa-mid")];if(!m||m.tipo!=="chamada"||m.apagada||el.querySelector("[data-wc-ico]")) return;var ok=(m.cha||{}).st==="ok";
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),n;while((n=w.nextNode())){if(n.nodeValue.indexOf("📞 ")===0){n.nodeValue=n.nodeValue.slice(3);var sp=document.createElement("span");sp.setAttribute("data-wc-ico","");sp.style.cssText="display:inline-block;vertical-align:-4px;margin-right:.3rem";sp.innerHTML=waTelSvg(ok?"#16a34a":"#dc2626",18,!ok);n.parentNode.insertBefore(sp,n);break;}}
+    var ag=el.querySelector("[data-wc-again]");if(ag) ag.innerHTML='<span style="display:inline-flex;gap:.35rem;align-items:center">'+waTelSvg("#fff",16)+'Ligar de novo</span>';});}catch(e){}};})();
+/* v18.0 — tocar em "Atender" no aviso do celular: o app abre (pede biometria/PIN se estiver bloqueado) e já atende */
+(function(){try{var q=new URLSearchParams(location.search),a=q.get("atender");if(a){sessionStorage.setItem("adalex_call_auto",a);q.delete("atender");q.delete("call");var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);}}catch(e){}
+  try{if(navigator.serviceWorker) navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.atender){try{sessionStorage.setItem("adalex_call_auto",String(e.data.atender));}catch(x){}setTimeout(waCallCheck,500);}});}catch(e){}
+  var _in=waCallIncoming;waCallIncoming=function(c){var r=_in.apply(this,arguments);try{var a=sessionStorage.getItem("adalex_call_auto");if(a&&c&&a===c.id&&WC&&WC.id===c.id){sessionStorage.removeItem("adalex_call_auto");setTimeout(waCallAtender,300);}}catch(e){}return r;};})();
 
 
 setupPwa();

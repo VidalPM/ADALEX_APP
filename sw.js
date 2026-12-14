@@ -1,4 +1,4 @@
-const CACHE_NAME = "adalex-digital-v17.1";
+const CACHE_NAME = "adalex-digital-v18.0";
 const ASSETS = ["./", "./index.html", "./logo.png"];
 
 self.addEventListener("install", (event) => {
@@ -85,8 +85,9 @@ async function waPushShow() {
   }
   /* v17.0 — chamada de voz: aviso de "está ligando" separado, que fica na tela até a pessoa tocar */
   const toques = itens.filter((x) => x.c && Date.now() - (x.at || 0) < 60000);
-  const pT = toques.map((x) => self.registration.showNotification("📞 " + nm(x.n) + " está ligando…", { body: "Chamada de voz do WhatsAdalex — toque para atender.", tag: "call-" + x.c, renotify: true, silent: false, requireInteraction: true, icon, badge: icon, vibrate: [120, 60, 120, 60, 120, 60, 320, 200, 420, 900, 120, 60, 120, 60, 120, 60, 320, 200, 420], timestamp: Date.now(), data: { wa: x.g, call: x.c } }));
+  const pT = toques.map((x) => self.registration.showNotification("📞 " + nm(x.n) + " está ligando…", { body: "Chamada de voz do WhatsAdalex. Arraste para o lado para recusar.", tag: "call-" + x.c, renotify: true, silent: false, requireInteraction: true, icon, badge: icon, vibrate: [120, 60, 120, 60, 120, 60, 320, 200, 420, 900, 120, 60, 120, 60, 120, 60, 320, 200, 420], timestamp: Date.now(), actions: [{ action: "atender", title: "✅ Atender" }, { action: "depois", title: "⏰ Ligo depois" }], data: { wa: x.g, call: x.c } }));
   const perd = (x) => String(x && x.t || "") === "📞 perdida";
+  if (itens.some(perd)) { try { const ns = await self.registration.getNotifications(); ns.forEach((n) => { if (n.data && n.data.call) n.close(); }); } catch (e) {} }
   const resto = itens.filter((x) => !x.c);
   if (!resto.length) { let mx = 0; itens.forEach((x) => { if (x.at > mx) mx = x.at; }); await waSet("lastAt", mx); return Promise.all(pT); }
   let max = 0;
@@ -108,14 +109,25 @@ async function waPushShow() {
   return Promise.all(ps.concat(pT));
 }
 self.addEventListener("push", (event) => { event.waitUntil(waPushShow()); });
+/* v18.0 — chamada: "Ligo depois" recusa e manda mensagem; arrastar o aviso para o lado = recusar */
+async function waCallFim(id, motivo) {
+  try { const cfg = await waGet("cfg"); if (!cfg || !cfg.tok || !cfg.url) return; await fetch(cfg.url, { method: "POST", body: JSON.stringify({ fn: "chamadaEncerrar", args: [cfg.tok, id, motivo] }), redirect: "follow" }); } catch (e) {}
+}
+self.addEventListener("notificationclose", (event) => {
+  const d = event.notification.data || {};
+  if (d.call) event.waitUntil(waCallFim(d.call, "recusada"));
+});
 self.addEventListener("notificationclick", (event) => {
+  const d0 = event.notification.data || {};
+  if (d0.call && event.action === "depois") { event.notification.close(); event.waitUntil(waCallFim(d0.call, "ocupado")); return; }
   event.notification.close();
   const g = (event.notification.data && event.notification.data.wa) || "";
   const call = (event.notification.data && event.notification.data.call) || "";
-  const url = new URL("./?wa=" + encodeURIComponent(g || "1") + (call ? "&call=" + encodeURIComponent(call) : ""), self.registration.scope).href;
+  const atd = call && event.action === "atender" ? call : "";
+  const url = new URL("./?wa=" + encodeURIComponent(g || "1") + (call ? "&call=" + encodeURIComponent(call) : "") + (atd ? "&atender=" + encodeURIComponent(atd) : ""), self.registration.scope).href;
   event.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of cs) { try { c.postMessage({ wa: g || "1", call: call }); await c.focus(); return; } catch (e) {} }
+    for (const c of cs) { try { c.postMessage({ wa: g || "1", call: call, atender: atd }); await c.focus(); return; } catch (e) {} }
     if (self.clients.openWindow) await self.clients.openWindow(url);
   })());
 });
