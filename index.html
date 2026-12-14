@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="18.1";var APP_BUILD=1797216526787;
+var APP_VERSION="18.2";var APP_BUILD=1797217018266;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21041,18 +21041,19 @@ function waLimparAplicar(g,keep,cb){var gid=g.id,at=waUltimoAt(gid),prev=waClr(g
   waArqDoGrupo(gid,function(L){waArqApagar(L.map(function(x){return x.fid;}),fim);});}
 function waLimpar(g){var gid=g.id;
   waArqDoGrupo(gid,function(L){var tam=0;L.forEach(function(x){tam+=x.tam;});
-    openDialog('<div class="wa-form" style="padding:1.1rem;text-align:center"><div style="font-size:2.2rem">🧹</div><b style="font-size:1.1rem">Limpar ou excluir a conversa</b>'+
+    openDialog('<div class="wa-form" style="padding:1.1rem;text-align:center"><div style="font-size:2.2rem">🧹</div><b style="font-size:1.1rem">Limpar, arquivar ou excluir a conversa</b>'+
       '<p class="help" style="margin:0">A limpeza vale só para <b>este aparelho</b>. Os outros participantes continuam vendo as mensagens, e nada é apagado do servidor da igreja.'+(L.length?' Arquivos guardados neste aparelho: <b>'+L.length+'</b> ('+waTam(tam)+').':'')+'</p>'+
       '<button type="button" class="wa-btn" data-x="keep">🗂️ Limpar mensagens e manter os arquivos enviados e recebidos</button>'+
       '<button type="button" class="wa-btn sec" data-x="all">🗑️ Apagar tudo deste aparelho (libera espaço)</button>'+
       '<button type="button" class="wa-btn sec" data-x="drive">☁️ Arquivar no meu Google Drive e limpar</button>'+
-      '<button type="button" class="wa-btn red" data-x="excluir">❌ Excluir esta conversa</button>'+'<button type="button" class="wa-btn sec" data-x="no">Cancelar</button>'+
+      (waArquivada(gid)?'<button type="button" class="wa-btn sec" data-x="desarq">📤 Desarquivar conversa</button>':'<button type="button" class="wa-btn sec" data-x="arq">🗄️ Arquivar conversa</button>')+'<button type="button" class="wa-btn red" data-x="excluir">❌ Excluir esta conversa</button>'+'<button type="button" class="wa-btn sec" data-x="no">Cancelar</button>'+
       (waClr(gid)?'<button type="button" class="wa-btn sec" data-x="undo" style="font-size:.8rem">↩️ Mostrar de novo as mensagens limpas</button>':"")+'</div>',function(d){
       d.addEventListener("click",function(e){var b=e.target.closest("[data-x]");if(!b) return;var x=b.getAttribute("data-x");d._allowClose=true;d.close();
         if(x==="keep") waLimparAplicar(g,true,function(){toast("Conversa limpa. Os arquivos continuam aqui.","success");});
         else if(x==="all") openConfirm("Apagar todas as mensagens e arquivos desta conversa deste aparelho?",function(){waLimparAplicar(g,false,function(){toast("Conversa limpa"+(tam?" e "+waTam(tam)+" liberados":"")+".","success");});});
         else if(x==="drive") waArquivarDrive(g);
         else if(x==="excluir") waExcluirConversa(g);
+        else if(x==="arq"||x==="desarq"){waArquivarSet(gid,x==="arq");WA.cur=null;try{waStop();}catch(e2){}waDrawList();toast(x==="arq"?"Conversa arquivada. Veja em 🗄️ Arquivadas, no topo da lista.":"Conversa de volta à lista.","success");}
         else if(x==="undo"){waClrSet(gid,null);if(WA.cur===gid) waDrawMsgs(true);toast("As mensagens voltaram a aparecer.","success");}});});});}
 function waTodasMsgs(gid,cb,prog){var L=(WA.msgs[gid]||[]).filter(function(m){return !m._pend;}),n=0;
   (function mais(){var antes=L.length?L.reduce(function(a,m){return Math.min(a,m.at||a);},Infinity):Date.now();if(n++>40){cb(L);return;}
@@ -21290,6 +21291,26 @@ function waExcluirConversa(g){
       if(x==="salvar") waArquivarDrive(g,fim);else if(x==="sem") fim();});});}
 (function(){var _dl=waDrawList;waDrawList=function(){var G=WA.grupos;try{if(G&&G.length) WA.grupos=G.filter(function(g){return !waOculta(g);});}catch(e){}
   try{return _dl.apply(this,arguments);}finally{WA.grupos=G;}};})();
+
+/* v18.2 — arquivar conversa (Edson): a conversa sai da lista principal e vai para "🗄️ Arquivadas" (no topo da lista),
+   com todas as mensagens guardadas. Vale para este aparelho; para trazer de volta: abrir e tocar 🧹 → Desarquivar. */
+function waArqK(){return "adalex_wa_arquivadas_"+(WA.uid||waMyUid()||"");}
+function waArquivadas(){try{return JSON.parse(localStorage.getItem(waArqK())||"{}")||{};}catch(e){return {};}}
+function waArquivada(gid){return !!waArquivadas()[gid];}
+function waArquivarSet(gid,on){var o=waArquivadas();if(on) o[gid]=Date.now();else delete o[gid];try{localStorage.setItem(waArqK(),JSON.stringify(o));}catch(e){}}
+(function(){var _dl=waDrawList;waDrawList=function(){var G=WA.grupos,ver=!!WA._verArq,arqs=waArquivadas(),nArq=0,nNovo=0;
+  try{if(G&&G.length){G.forEach(function(g){if(arqs[g.id]&&!g.arquivado){nArq++;try{if(waUnread(g)) nNovo++;}catch(e){}}});
+    if(ver&&!nArq) ver=WA._verArq=false;
+    WA.grupos=G.filter(function(g){return ver?(!!arqs[g.id]&&!g.arquivado):!arqs[g.id];});}}catch(e){}
+  var r;try{r=_dl.apply(this,arguments);}finally{WA.grupos=G;}
+  try{var root=waRoot(),body=root.querySelector(".wa-list");if(body&&(nArq||ver)){var b=document.createElement("button");b.type="button";b.setAttribute("data-wa-arqv","");
+      b.style.cssText="display:flex;gap:.6rem;align-items:center;width:100%;border:0;background:"+(ver?"#128c4a;color:#fff":"#fff;color:#0b6b38")+";border-radius:14px;padding:.6rem .8rem;margin-bottom:.45rem;font-weight:800;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06);font-size:.92rem";
+      b.innerHTML=ver?'‹ Voltar às conversas <span style="margin-left:auto;font-weight:600;opacity:.9">🗄️ Arquivadas ('+nArq+')</span>':'🗄️ Arquivadas <span style="margin-left:auto">'+(nNovo?'<span class="wa-dot">'+nNovo+'</span> ':'')+nArq+' ›</span>';
+      b.onclick=function(){WA._verArq=!ver;waDrawList();};
+      var first=body.querySelector(".wa-g, [data-wa-vrow], .wa-vrow"),bar=body.querySelector(".wa-bar");
+      if(first&&first.parentNode) first.parentNode.insertBefore(b,first);else if(bar&&bar.nextSibling) body.insertBefore(b,bar.nextSibling);else body.insertBefore(b,body.firstChild);
+      if(ver){var sm=root.querySelector(".wa-head small");if(sm) sm.textContent="Conversas arquivadas";}}}catch(e){}
+  return r;};})();
 
 
 setupPwa();
