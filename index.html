@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="13.1";var APP_BUILD=1797195898844;
+var APP_VERSION="14.0";var APP_BUILD=1797223387000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18565,7 +18565,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="13.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="14.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -20604,7 +20604,7 @@ function waIaCfg(){
     var st=d.querySelector("[data-ia-st]"),del=d.querySelector("[data-ia-del]");
     waCall("chatIaStatus",[],function(r){if(!r.ok){st.textContent=r.msg||"Erro.";return;}if(r.configurada){st.innerHTML="✅ IA ligada"+(r.email?" com a conta <b>"+esc(r.email)+"</b>":"")+(r.modelo?" • modelo "+esc(r.modelo):"")+(r.em?" • desde "+esc(new Date(r.em).toLocaleDateString("pt-BR")):"")+'. <br>Para trocar a chave, cole uma nova; para manter, deixe o campo vazio.';d.querySelector("[data-ia-mail]").value=r.email||"";del.style.display="";}else st.textContent="A IA ainda não está ligada.";},function(m){st.textContent=m;});
     var sv=d.querySelector("[data-ia-save]");sv.onclick=function(){busy(sv,true,"Testando a chave…");
-      waCall("chatIaConfigurar",[d.querySelector("[data-ia-mail]").value,d.querySelector("[data-ia-key]").value],function(r){busy(sv,false,"💾 Salvar e testar");if(!r.ok){toast(r.msg||"Não foi possível salvar.","error");return;}toast("✅ IA ligada (modelo "+r.modelo+").","success");d._allowClose=true;d.close();},function(m){busy(sv,false,"💾 Salvar e testar");toast(m,"error");});};
+      waCall("chatIaConfigurar",[d.querySelector("[data-ia-mail]").value,d.querySelector("[data-ia-key]").value.replace(/\s+/g,"")],function(r){busy(sv,false,"💾 Salvar e testar");if(!r.ok){toast(r.msg||"Não foi possível salvar.","error");return;}toast("✅ IA ligada (modelo "+r.modelo+").","success");d._allowClose=true;d.close();},function(m){busy(sv,false,"💾 Salvar e testar");toast(m,"error");});};
     del.onclick=function(){openConfirm("Desligar a IA? A chave será apagada do servidor (os resumos já feitos continuam guardados).",function(){waCall("chatIaRemover",[],function(r){if(r.ok){toast("IA desligada.","success");d._allowClose=true;d.close();}else toast(r.msg||"Erro.","error");},function(m){toast(m,"error");});});};});}
 
 /* ---- resumir reunião: gravar aqui ou enviar a gravação ---- */
