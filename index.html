@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="14.0";var APP_BUILD=1797223387000;
+var APP_VERSION="14.1";var APP_BUILD=1797223987000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -20140,7 +20140,7 @@ function waCred(cb){
   if(isPinSession()){var u=findUser(session.userId);if(!u){cb(null);return;}pinGate("💬 WhatsAdalex",function(p){cb(p?{uid:u.id,pin:p}:null);},true);return;}
   var pw=syncCred(),me=waMyUid();if(pw){cb({senha:pw,uid:me||undefined});return;}
   askPassword("💬 WhatsAdalex","Digite a sua senha pessoal (ou a senha master) para entrar no chat.",function(p,dd){dd._allowClose=true;dd.close();cb({senha:p,uid:me||undefined});});}
-function waGsErr(e){var m=String((e&&e.message)||e||"");return /permitida/i.test(m)?"O servidor ainda não tem o WhatsAdalex. O gestor precisa colar o Codigo.gs 12.0 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).":"Sem conexão com o servidor. Tente de novo.";}
+function waGsErr(e){var m=String((e&&e.message)||e||"");return /permitida/i.test(m)?"O servidor ainda não tem o WhatsAdalex. O gestor precisa colar o Codigo.gs 12.0 no Apps Script (Implantar → Gerenciar implantações → editar → Nova versão).":(/failed to fetch|networkerror|load failed|network request failed/i.test(m)||!m?"Sem conexão com o servidor. Tente de novo.":"Erro no servidor: "+m);}
 function waEnsure(cb,fail){
   if(waLoad()) return cb();
   waCred(function(cred){if(!cred){if(fail) fail("Entre no app com o seu CPF para usar o WhatsAdalex.");return;}
