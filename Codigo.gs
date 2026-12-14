@@ -1039,7 +1039,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '17.0';
+const CODIGO_VERSAO = '18.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -2906,7 +2906,7 @@ function chamadaEncerrar(tok, id, motivo) {
     if (o.estado === 'atendida') {
       const seg = Math.max(1, Math.round((agora - o.atendidaEm) / 1000)), mi = Math.floor(seg / 60), se = seg % 60;
       txt = '📞 Chamada de voz — ' + (mi ? mi + ' min ' : '') + se + ' s'; cha = { st: 'ok', seg: seg };
-    } else if (motivo === 'recusada') { txt = '📞 Chamada recusada'; cha = { st: 'recusada' }; }
+    } else if (motivo === 'recusada' || motivo === 'ocupado') { txt = '📞 Chamada recusada'; cha = { st: 'recusada' }; }
     else { txt = '📞 Chamada de voz não atendida'; cha = { st: 'perdida' }; }
     o.estado = 'fim'; o.motivo = motivo; o.fimPor = s.tk.nome; o.fimEm = agora;
     chamadaGravar_(o);
@@ -2915,6 +2915,8 @@ function chamadaEncerrar(tok, id, motivo) {
   } finally { lock.releaseLock(); }
   /* registro na conversa, sempre em nome de quem ligou */
   try { const tk = { uid: o.de, nome: o.deNome }; chamadaRegistro_(tk, o.gid, txt, 'call' + o.id, cha); } catch (err) {}
+  /* v18.0 — "Ligo depois": quem recebeu recusa e manda uma mensagem automática */
+  if (motivo === 'ocupado' && o.para === s.tk.uid) { try { chatPor_(tok, o.gid, 'No momento não posso atender. Ligo depois! 🙏', 'busy' + o.id, '', null); } catch (err) {} }
   return { ok: true };
 }
 function chamadaRegistro_(tk, gid, txt, cid, cha) {
