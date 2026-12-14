@@ -1039,7 +1039,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '14.0';
+const CODIGO_VERSAO = '15.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -2047,15 +2047,23 @@ function chatGrupos(tok) {
 function chatResumo(tok) {
   const s = chatSessao_(tok); if (s.erro) return s.erro;
   const ids = chatMeus_(s.tk, null), out = {};
-  ids.forEach(function (id) { out[id] = chatUltima_(id); });
+  ids.forEach(function (id) { out[id] = chatUltima_(id); try { if (out[id] && out[id].at) chatRecMarcar_(id, s.tk.uid, out[id].at, 0); } catch (err) {} });
   return { ok: true, ultimas: out, gv: CacheService.getScriptCache().get('chat_gv') || '0' };
 }
-function chatNovas(tok, gid, desdeAt) {
+function chatNovas(tok, gid, desdeAt, lido, rv) {
   const s = chatSessao_(tok); if (s.erro) return s.erro;
   gid = String(gid || '');
   if (chatMeus_(s.tk, null).indexOf(gid) < 0) return { ok: false, fora: true, msg: 'Você não participa deste grupo.' };
   const d = Number(desdeAt) || 0, L = chatMsgsLer_(gid);
-  return { ok: true, itens: d ? L.filter(function (m) { return (m.at || 0) > d || (m.ed || 0) > d; }) : L };
+  const out = { ok: true, itens: d ? L.filter(function (m) { return (m.at || 0) > d || (m.ed || 0) > d; }) : L };
+  try {
+    const u = L[L.length - 1];
+    if (u) chatRecMarcar_(gid, s.tk.uid, u.at, (lido === 0 || lido === false || lido === '0') ? 0 : u.at);
+    const r = chatRecDe_(gid);
+    if (r.rv !== String(rv || '')) { out.rec = r.rec; }
+    out.rv = r.rv;
+  } catch (err) {}
+  return out;
 }
 function chatAntigas(tok, gid, antesAt) {
   const s = chatSessao_(tok); if (s.erro) return s.erro;
@@ -2093,6 +2101,7 @@ function chatEnviar(tok, gid, txt, cid, tipo) {
     gravarTxt_(chatArq_(gid), JSON.stringify(L));
     chatCachePor_(gid, L);
     lock.releaseLock();
+    try { chatRecMarcar_(gid, s.tk.uid, at, at); } catch (err) {}
     try { chatPushEnviar_(g, m); } catch (err) {}
     return { ok: true, item: m };
   } finally { lock.releaseLock(); }
@@ -2280,8 +2289,9 @@ function chatPushRemover(tok, endpoint) {
 function chatPushInfo(tok, desde) {
   const s = chatSessao_(tok); if (s.erro) return s.erro;
   let L = []; try { L = JSON.parse(CacheService.getScriptCache().get('psh_' + s.tk.uid) || '[]'); } catch (err) {}
-  const d = Number(desde) || 0;
-  return { ok: true, itens: L.filter(function (x) { return x.at > d; }), ultimo: L[L.length - 1] || null };
+  const d = Number(desde) || 0, novos = L.filter(function (x) { return x.at > d; });
+  try { const mx = {}; novos.forEach(function (x) { if (x.g && x.at > (mx[x.g] || 0)) mx[x.g] = x.at; }); Object.keys(mx).forEach(function (g) { chatRecMarcar_(g, s.tk.uid, mx[g], 0); }); } catch (err) {}
+  return { ok: true, itens: novos, ultimo: L[L.length - 1] || null };
 }
 function chatPushEnviar_(g, m) {
   const P = pushLer_(), uids = Object.keys(P).filter(function (u) { return u !== m.uid && (P[u] || []).length; });
@@ -2713,3 +2723,63 @@ function backupStatus(senha) {
 }
 /* > Execute pelo editor para fazer a copia de hoje agora (normalmente ela e feita sozinha no primeiro uso do dia). */
 function backupAgora() { Logger.log(backupCompleto_(true)); }
+
+/* ===================== v15.0 — WhatsAdalex: confirmação de entrega e leitura (tiques) =====================
+   Para cada conversa guarda, por pessoa, até que hora as mensagens já CHEGARAM ao aparelho (e) e até que hora foram LIDAS (l).
+   ✓ cinza = no servidor; ✓✓ verde = chegou ao aparelho de todos; ✓✓ azul = todos leram.
+   Fica no cache (rápido) e é copiado para adalex_chat_recibos.json no Drive a cada 5 minutos. */
+const ARQ_CHAT_REC = 'adalex_chat_recibos.json';
+function chatRecArq_() { try { const o = JSON.parse(lerTxt_(ARQ_CHAT_REC) || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (err) { return {}; } }
+function chatRecLer_(gid) {
+  const c = CacheService.getScriptCache(), v = c.get('rcb_' + gid);
+  if (v) { try { return JSON.parse(v); } catch (err) {} }
+  const o = chatRecArq_()[gid] || {};
+  try { c.put('rcb_' + gid, JSON.stringify(o), 21600); } catch (err) {}
+  return o;
+}
+function chatRecMarcar_(gid, uid, e, l) {
+  gid = String(gid || ''); uid = String(uid || ''); e = Number(e) || 0; l = Number(l) || 0;
+  if (!gid || !uid || !e) return;
+  const c = CacheService.getScriptCache(), rec = chatRecLer_(gid), cur = rec[uid] || [0, 0];
+  if (e <= cur[0] && l <= cur[1]) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(1500)) return;
+  try {
+    const r2 = chatRecLer_(gid), c2 = r2[uid] || [0, 0];
+    r2[uid] = [Math.max(c2[0], e, l), Math.max(c2[1], l)];
+    try { c.put('rcb_' + gid, JSON.stringify(r2), 21600); } catch (err) {}
+    let dirty = []; try { dirty = JSON.parse(c.get('rcb_dirty') || '[]'); } catch (err) {}
+    if (dirty.indexOf(gid) < 0) { dirty.push(gid); c.put('rcb_dirty', JSON.stringify(dirty), 21600); }
+    if (!c.get('rcb_svt')) {
+      c.put('rcb_svt', '1', 300);
+      const arq = chatRecArq_();
+      dirty.forEach(function (g) {
+        let m = {}; try { m = JSON.parse(c.get('rcb_' + g) || '{}'); } catch (err) {}
+        const a = arq[g] || (arq[g] = {});
+        Object.keys(m).forEach(function (u) { const x = a[u] || [0, 0], y = m[u] || [0, 0]; a[u] = [Math.max(x[0], y[0]), Math.max(x[1], y[1])]; });
+      });
+      gravarTxt_(ARQ_CHAT_REC, JSON.stringify(arq));
+      c.remove('rcb_dirty');
+    }
+  } finally { lock.releaseLock(); }
+}
+/* quem participa da conversa (10 min no cache) */
+function chatMembrosUids_(gid) {
+  const c = CacheService.getScriptCache(), gv = c.get('chat_gv') || '0', k = 'chmb_' + gid;
+  const v = c.get(k); if (v) { try { const o = JSON.parse(v); if (o.gv === gv) return o.ids; } catch (err) {} }
+  const g = chatGruposLer_().grupos.filter(function (x) { return x && x.id === gid; })[0];
+  let ids = [];
+  if (g && g.dm) ids = (g.membros || []).slice();
+  else if (g) { const st = lerJson_(ARQ_DADOS) || {}; ids = (st.users || []).filter(function (u) { return u && u.id && u.active !== false && chatMembro_(st, g, u); }).map(function (u) { return u.id; }); }
+  try { c.put(k, JSON.stringify({ gv: gv, ids: ids }), 600); } catch (err) {}
+  return ids;
+}
+function chatRecDe_(gid) {
+  const rec = chatRecLer_(gid), out = {};
+  chatMembrosUids_(gid).forEach(function (u) { out[u] = rec[u] || [0, 0]; });
+  const txt = JSON.stringify(out);
+  const rv = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, txt)).slice(0, 12);
+  return { rec: out, rv: rv };
+}
+
+/* > Execute pelo editor para autorizar o acesso a internet (Gemini, Index.html). O registro deve mostrar 200. */
+function testarInternet() { Logger.log(UrlFetchApp.fetch('https://www.google.com').getResponseCode()); }
