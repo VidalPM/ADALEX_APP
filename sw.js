@@ -1,4 +1,4 @@
-const CACHE_NAME = "adalex-digital-v17.0";
+const CACHE_NAME = "adalex-digital-v17.1";
 const ASSETS = ["./", "./index.html", "./logo.png"];
 
 self.addEventListener("install", (event) => {
@@ -85,7 +85,7 @@ async function waPushShow() {
   }
   /* v17.0 — chamada de voz: aviso de "está ligando" separado, que fica na tela até a pessoa tocar */
   const toques = itens.filter((x) => x.c && Date.now() - (x.at || 0) < 60000);
-  const pT = toques.map((x) => self.registration.showNotification("📞 " + nm(x.n) + " está ligando…", { body: "Chamada de voz do WhatsAdalex — toque para atender.", tag: "call-" + x.c, renotify: true, silent: false, requireInteraction: true, icon, badge: icon, vibrate: [600, 300, 600, 300, 600, 300, 600], timestamp: Date.now(), data: { wa: x.g, call: x.c } }));
+  const pT = toques.map((x) => self.registration.showNotification("📞 " + nm(x.n) + " está ligando…", { body: "Chamada de voz do WhatsAdalex — toque para atender.", tag: "call-" + x.c, renotify: true, silent: false, requireInteraction: true, icon, badge: icon, vibrate: [120, 60, 120, 60, 120, 60, 320, 200, 420, 900, 120, 60, 120, 60, 120, 60, 320, 200, 420], timestamp: Date.now(), data: { wa: x.g, call: x.c } }));
   const perd = (x) => String(x && x.t || "") === "📞 perdida";
   const resto = itens.filter((x) => !x.c);
   if (!resto.length) { let mx = 0; itens.forEach((x) => { if (x.at > mx) mx = x.at; }); await waSet("lastAt", mx); return Promise.all(pT); }

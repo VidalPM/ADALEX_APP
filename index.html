@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="17.0";var APP_BUILD=1797214606418;
+var APP_VERSION="17.1";var APP_BUILD=1797215182550;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21212,6 +21212,43 @@ function waCallCheck(){if(WC||document.hidden||!session||!session.identified||se
 (function(){var _dm=waDrawMsgs;waDrawMsgs=function(){_dm.apply(this,arguments);try{if(!WA.dlg) return;var by={};(WA.msgs[WA.cur]||[]).forEach(function(m){by[m.id]=m;});
   WA.dlg.querySelectorAll(".wa-m[data-wa-mid]").forEach(function(el){var m=by[el.getAttribute("data-wa-mid")];if(!m||m.tipo!=="chamada"||m.apagada) return;var st=(m.cha||{}).st;el.style.cssText+=";border-left:4px solid "+(st==="ok"?"#16a34a":"#dc2626");
     if(!el.querySelector("[data-wc-again]")){var g=waGroup(WA.cur);if(g&&g.dm){var b=document.createElement("button");b.type="button";b.setAttribute("data-wc-again","");b.className="wa-vid";b.textContent="📞 Ligar de novo";b.onclick=function(e){e.stopPropagation();waCallStart(g);};var t=el.querySelector(".wa-t");el.insertBefore(b,t);}}});}catch(e){}};})();
+
+/* v17.1 — "Toque ADALEX" (Edson): toque próprio das chamadas, em som de sino (composição original do app):
+   cinco badaladas subindo (mi–sol#–si–mi agudo) e uma de resposta, repetindo a cada 2,8 s, com vibração no mesmo ritmo.
+   Quem liga ouve o sinal de chamada brasileiro (425 Hz, 1 s tocando / 4 s em silêncio) até a pessoa atender. */
+var WA_TOQUE=[[659.3,0],[830.6,.17],[987.8,.34],[1318.5,.51],[987.8,.95]];
+var WA_TOQUE_VIB=[120,60,120,60,120,60,320,200,420];
+function waSino(ctx,dest,f,t,dur,vol){[[1,1],[2,.42],[2.76,.3],[5.4,.12],[8.93,.05]].forEach(function(p){var o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f*p[0];
+  var d=dur/(p[0]>2?p[0]*.55:1);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*p[1],t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(dest);o.start(t);o.stop(t+d+.05);});}
+function waToqueUmaVez(ctx){var t=ctx.currentTime+.03,m=ctx.createGain();m.gain.value=.16;m.connect(ctx.destination);
+  WA_TOQUE.forEach(function(n,i){waSino(ctx,m,n[0],t+n[1],i===3?1.6:(i===4?1.8:1.1),i===3?1:.85);});}
+waRing=function(on){try{
+  if(!on){if(WC&&WC.ring){clearInterval(WC.ring.iv);try{WC.ring.ctx.close();}catch(e){}WC.ring=null;}try{navigator.vibrate&&navigator.vibrate(0);}catch(e){}return;}
+  var AC=window.AudioContext||window.webkitAudioContext,ctx=AC?new AC():null;
+  var toca=function(){try{navigator.vibrate&&navigator.vibrate(WA_TOQUE_VIB);}catch(e){}if(!ctx) return;try{ctx.resume();}catch(e){}try{waToqueUmaVez(ctx);}catch(e){}};
+  toca();if(WC) WC.ring={ctx:ctx,iv:setInterval(toca,2800)};}catch(e){}};
+/* sinal de chamada para quem liga */
+(function(){var rb=null;
+  var liga=function(){var AC=window.AudioContext||window.webkitAudioContext;if(!AC) return;var ctx=new AC(),toca=function(){try{ctx.resume();var t=ctx.currentTime+.02,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=425;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+.02);g.gain.setValueAtTime(.07,t+.98);g.gain.linearRampToValueAtTime(0,t+1);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+1.05);}catch(e){}};
+    toca();rb={ctx:ctx,iv:setInterval(toca,5000)};};
+  var desliga=function(){if(!rb) return;clearInterval(rb.iv);try{rb.ctx.close();}catch(e){}rb=null;};
+  setInterval(function(){var quer=!!(WC&&!WC.entrada&&WC.id&&!WC.atendida&&!WC.fim);if(quer&&!rb) liga();else if(!quer&&rb) desliga();},400);})();
+/* ouvir o toque (lista do WhatsAdalex) */
+function waToqueOuvir(){var AC=window.AudioContext||window.webkitAudioContext;if(!AC){toast("Este aparelho não toca sons pelo app.","error");return;}var ctx=new AC();waToqueUmaVez(ctx);try{navigator.vibrate&&navigator.vibrate(WA_TOQUE_VIB);}catch(e){}setTimeout(function(){try{ctx.close();}catch(e){}},3500);}
+(function(){var _dl=waDrawList;waDrawList=function(){_dl.apply(this,arguments);try{var bar=waRoot().querySelector(".wa-bar");if(bar&&!bar.querySelector("[data-wa-toque]")){var b=document.createElement("button");b.type="button";b.setAttribute("data-wa-toque","");b.textContent="🔔 Ouvir o toque";b.onclick=function(){waToqueOuvir();};bar.appendChild(b);}}catch(e){}};})();
+
+/* v17.1 — "Aviso ADALEX" (Edson): som próprio do app para mensagem nova (duas notas de sino: si → mi) e
+   para atualização (três notas subindo: mi → sol# → si). Toca com o app aberto; com o app fechado, quem toca é o som de notificação do celular. */
+var WA_BEEP={msg:[[987.8,0],[1318.5,.11]],upd:[[659.3,0],[830.6,.13],[987.8,.26]]};
+function waBeep(tipo){try{if(document.hidden) return;var AC=window.AudioContext||window.webkitAudioContext;if(!AC) return;
+  if(!WA._bctx||WA._bctx.state==="closed") WA._bctx=new AC();var ctx=WA._bctx;try{ctx.resume();}catch(e){}
+  var t=ctx.currentTime+.03,m=ctx.createGain();m.gain.value=.13;m.connect(ctx.destination);
+  (WA_BEEP[tipo]||WA_BEEP.msg).forEach(function(n,i,L){waSino(ctx,m,n[0],t+n[1],i===L.length-1?.9:.5,1);});
+  try{navigator.vibrate&&navigator.vibrate(tipo==="upd"?[80,50,80,50,160]:[90,60,160]);}catch(e){}}catch(e){}}
+(function(){var _n=waNotify;waNotify=function(gid,l){var vis=!(WA.dlg&&WA.view==="chat"&&WA.cur===gid&&!document.hidden);var r=_n.apply(this,arguments);if(vis&&l&&l.uid!==WA.uid) waBeep("msg");return r;};})();
+(function(){var _s=showUpdatePopup;showUpdatePopup=function(){var r=_s.apply(this,arguments);setTimeout(function(){if(document.querySelector("dialog[open]")) waBeep("upd");},300);return r;};
+  var _u=updMsgShow;updMsgShow=function(){var r=_u.apply(this,arguments);waBeep("upd");return r;};})();
+(function(){var _dl=waDrawList;waDrawList=function(){_dl.apply(this,arguments);try{var bar=waRoot().querySelector(".wa-bar");if(bar&&!bar.querySelector("[data-wa-beep]")){var b=document.createElement("button");b.type="button";b.setAttribute("data-wa-beep","");b.textContent="🔔 Ouvir o aviso";b.onclick=function(){waBeep("msg");setTimeout(function(){waBeep("upd");},1300);};bar.appendChild(b);}}catch(e){}};})();
 
 
 setupPwa();
