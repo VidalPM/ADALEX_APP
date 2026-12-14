@@ -1,4 +1,4 @@
-const CACHE_NAME = "adalex-digital-v14.1";
+const CACHE_NAME = "adalex-digital-v14.2";
 const ASSETS = ["./", "./index.html", "./logo.png"];
 
 self.addEventListener("install", (event) => {
@@ -73,11 +73,15 @@ async function waPushShow() {
     }
   } catch (e) {}
   const icon = "./logo.png";
+  /* v14.2 (Edson): a notificação aparece mesmo com o celular bloqueado, com o nome de quem enviou e do grupo; só o conteúdo fica oculto */
+  const nm = (n) => { const p = String(n || "").trim().split(/\s+/).filter(Boolean); return p.length > 1 ? p[0] + " " + p[p.length - 1] : (p[0] || "Alguém"); };
+  const vid = (x) => /^📹/.test(String(x && x.t || ""));
+  const opts = (g, body, n) => ({ body, tag: "wa-" + g, renotify: true, silent: false, requireInteraction: false, icon, badge: icon, vibrate: [200, 100, 200], timestamp: Date.now(), data: { wa: g } });
   const itens = (info && info.itens) || [];
   if (!itens.length) {
     const u = info && info.ultimo;
-    if (u) return self.registration.showNotification("💬 WhatsAdalex" + (u.dm ? "" : " — " + u.gn), { body: (u.dm ? "Mensagem de " : "Nova mensagem de ") + String(u.n || "").split(" ")[0] + ". Entre no app para ver.", tag: "wa-" + u.g, icon, badge: icon, data: { wa: u.g } });
-    return self.registration.showNotification("💬 WhatsAdalex", { body: "Você tem mensagem nova.", tag: "wa", icon, badge: icon, data: {} });
+    if (u) return self.registration.showNotification(u.dm ? "👤 " + nm(u.n) : "💬 " + u.gn, opts(u.g, (u.dm ? "" : nm(u.n) + " ") + (vid(u) ? "iniciou uma reunião por vídeo 📹" : "enviou uma mensagem 🔒") + " — entre no app para ver."));
+    return self.registration.showNotification("💬 WhatsAdalex", { body: "Você tem mensagem nova 🔒 — entre no app para ver.", tag: "wa", renotify: true, icon, badge: icon, vibrate: [200, 100, 200], data: {} });
   }
   let max = 0;
   const por = {};
@@ -85,11 +89,13 @@ async function waPushShow() {
   await waSet("lastAt", max);
   const ps = Object.keys(por).map((g) => {
     const L = por[g], u = L[L.length - 1];
-    /* v12.1: a notificação não mostra o texto; para ler é preciso entrar no app (biometria, PIN ou senha) */
-    const titulo = "💬 WhatsAdalex" + (u.dm ? "" : " — " + u.gn);
-    const quem = L.map((x) => String(x.n || "").split(" ")[0]).filter((n, i, A) => n && A.indexOf(n) === i).slice(0, 3).join(", ");
-    const body = (L.length > 1 ? L.length + " mensagens novas de " : (u.dm ? "Mensagem de " : "Nova mensagem de ")) + quem + ". Entre no app para ver.";
-    return self.registration.showNotification(titulo, { body, tag: "wa-" + g, renotify: true, icon, badge: icon, vibrate: [120, 60, 120], data: { wa: g } });
+    const titulo = u.dm ? "👤 " + nm(u.n) : "💬 " + (u.gn || "WhatsAdalex");
+    const quem = L.map((x) => nm(x.n)).filter((n, i, A) => n && A.indexOf(n) === i).slice(0, 3).join(", ");
+    let body;
+    if (L.some(vid)) body = (u.dm ? "" : nm(L.filter(vid).pop().n) + " ") + "iniciou uma reunião por vídeo 📹";
+    else if (u.dm) body = L.length > 1 ? L.length + " mensagens novas 🔒" : "Enviou uma mensagem 🔒";
+    else body = L.length > 1 ? L.length + " mensagens novas de " + quem + " 🔒" : quem + " enviou uma mensagem 🔒";
+    return self.registration.showNotification(titulo, opts(g, body + " — entre no app para ver."));
   });
   return Promise.all(ps);
 }

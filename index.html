@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="14.1";var APP_BUILD=1797223987000;
+var APP_VERSION="14.2";var APP_BUILD=1797224587000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -20244,10 +20244,10 @@ function waDrawMsgs(toEnd){var box=WA.dlg&&WA.dlg.querySelector("[data-wa-msgs]"
   L.forEach(function(m){var dy=waDay(m.at);if(dy!==lastDay){h+='<div class="wa-day">'+dy+"</div>";lastDay=dy;}
     var me=m.uid===WA.uid;
     h+='<div class="wa-m'+(me?" me":"")+(m.apagada?" del":"")+(m._pend?" pend":"")+'" data-wa-mid="'+esc(m.id||"")+'">'+(!me?'<div class="wa-n" style="color:'+waColor(m.uid)+'">'+esc(m.nome||"")+"</div>":"")+
-      (m.apagada?"🚫 Mensagem apagada":waText(m.txt))+(m.tipo==="video"&&!m.apagada?'<div><button type="button" class="wa-vid" data-wa-join>📹 Entrar na reunião</button></div>':"")+
+      (m.apagada?"🚫 Mensagem apagada":waText(m.txt))+(m.tipo==="video"&&!m.apagada?'<div><button type="button" class="wa-vid" data-wa-join="'+esc(waMeetOf(m.txt))+'">📹 Entrar na reunião</button></div>':"")+
       '<div class="wa-t">'+(m._pend?"🕓 ":"")+waTime(m.at)+(me&&!m._pend?" ✓":"")+"</div></div>";});
   box.innerHTML=h;
-  box.querySelectorAll("[data-wa-join]").forEach(function(b){b.onclick=function(e){e.stopPropagation();waJoin(g);};});
+  box.querySelectorAll("[data-wa-join]").forEach(function(b){b.onclick=function(e){e.stopPropagation();var u=b.getAttribute("data-wa-join");if(u) waOpenUrl(u);else waJoin(g);};});
   var ob=box.querySelector("[data-wa-old]");if(ob) ob.onclick=function(){waOlder(ob);};
   box.querySelectorAll(".wa-m[data-wa-mid]").forEach(function(el){el.onclick=function(e){if(e.target.closest("a,button")) return;var m=L.filter(function(x){return x.id===el.getAttribute("data-wa-mid");})[0];if(!m||m.apagada||m._pend) return;if(m.uid!==WA.uid&&!g.pode) return;
     openConfirm("Apagar esta mensagem para todos?",function(){waCall("chatApagar",[WA.cur,m.id],function(r){if(!r.ok){toast(r.msg||"Não foi possível apagar.","error");return;}waMerge(WA.cur,[r.item]);waDrawMsgs();},function(x){toast(x,"error");});});};});
@@ -20271,16 +20271,27 @@ function waSend(txt,tipo){var gid=WA.cur;if(!gid) return;var inp=WA.dlg&&WA.dlg.
       WA.msgs[gid]=(WA.msgs[gid]||[]).filter(function(m){return m.cid!==cid||!m._pend;});waMerge(gid,[r.item]);waSeenSet(gid,r.item.at);if(WA.cur===gid) waDrawMsgs(true);},
     function(m,tokGone){if(!tokGone&&n<3){setTimeout(function(){tryS(n+1);},2500*(n+1));return;}WA.msgs[gid]=(WA.msgs[gid]||[]).filter(function(x){return x.cid!==cid;});if(WA.cur===gid) waDrawMsgs();toast("Mensagem não enviada: "+m,"error");if(inp&&!inp.value) inp.value=txt;});})(0);}
 
-/* ---------- reunião por vídeo (Jitsi Meet, sala própria de cada grupo) ---------- */
-function waJitsiUrl(g){var n=String(WA.nome||"Membro").replace(/"/g,"");return "https://meet.jit.si/"+encodeURIComponent(g.sala||("AdalexDigital-"+g.id))+"#userInfo.displayName=%22"+encodeURIComponent(n)+"%22&config.subject=%22"+encodeURIComponent(g.nome||"")+"%22";}
-function waJoin(g){var u=waJitsiUrl(g);try{var a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();}catch(e){try{window.open(u,"_blank");}catch(x){}}}
-function waVideo(g){
-  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.4rem">📹</div><div style="font-weight:900;font-size:1.1rem">Reunião por vídeo — '+esc(g.nome)+'</div>'+
-    '<p style="margin:0;line-height:1.5;font-size:.92rem">A reunião abre no <b>Jitsi Meet</b> (gratuito). Cada grupo tem a sua própria sala, e só quem está no grupo recebe o link.</p>'+
+/* ---------- reunião por vídeo (Google Meet desde a 14.2) ---------- */
+/* v14.2 — reuniões por vídeo pelo Google Meet (Edson): quem inicia cria a reunião no Meet e manda o link ao grupo */
+function waMeetOf(t){var m=String(t||"").match(/https:\/\/meet\.google\.com\/[a-z]{3,4}-[a-z]{4}-[a-z]{3,4}\b/i);return m?m[0].toLowerCase():"";}
+function waMeetNorm(v){v=String(v||"").trim();var u=waMeetOf(v);if(u) return u;var c=v.replace(/^.*meet\.google\.com\//i,"").replace(/[?#].*$/,"").trim().toLowerCase();if(/^[a-z]{3,4}-?[a-z]{4}-?[a-z]{3,4}$/.test(c)){if(c.indexOf("-")<0) c=c.slice(0,3)+"-"+c.slice(3,7)+"-"+c.slice(7);return "https://meet.google.com/"+c;}return "";}
+function waOpenUrl(u){try{var a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();}catch(e){try{window.open(u,"_blank");}catch(x){}}}
+function waMeetAtual(g){var v=waVideoRecente(g);return v?waMeetOf(v.txt):"";}
+function waJoin(g){var u=waMeetAtual(g);if(u){waOpenUrl(u);return;}waVideo(g);}
+function waVideo(g){try{waCss();}catch(e){}var atual=waMeetAtual(g),v=atual?waVideoRecente(g):null;
+  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.4rem">📹</div><div style="font-weight:900;font-size:1.1rem">Reunião por vídeo — '+esc(g.nome||"conversa")+'</div>'+
+    (atual?'<div class="card" style="padding:.7rem;display:grid;gap:.4rem;background:#fef2f2"><b>🔴 Reunião em andamento</b><span class="help" style="margin:0">Iniciada por '+esc(String(v.nome||"").split(" ")[0])+" às "+esc(waTime(v.at))+'</span><button type="button" class="wa-btn" data-wa-cur>📹 Entrar na reunião</button></div><p class="help" style="margin:0">Ou crie uma reunião nova:</p>':"")+
+    '<p style="margin:0;line-height:1.5;font-size:.92rem">A reunião é feita no <b>Google Meet</b>. Você cria a reunião e o app manda o link para o grupo.</p>'+
+    '<button type="button" class="wa-btn sec" data-wa-new>1️⃣ Criar a reunião no Google Meet</button>'+
+    '<label style="display:grid;gap:.3rem;text-align:left;font-weight:700;font-size:.9rem">2️⃣ Cole aqui o link da reunião<input type="text" data-wa-link inputmode="url" autocomplete="off" placeholder="meet.google.com/abc-defg-hij" style="font-family:monospace;padding:.6rem;border:1px solid #d6d3d1;border-radius:10px;font-size:1rem"></label>'+
     '<label style="display:flex;gap:.5rem;align-items:center;justify-content:center;font-weight:700"><input type="checkbox" data-wa-av '+(g.soAdmins&&!g.pode?"disabled":"checked")+'> Avisar o grupo com o botão “Entrar na reunião”</label>'+
-    '<button type="button" class="wa-btn" data-wa-go>📹 Entrar na reunião agora</button>'+
-    '<details style="text-align:left;font-size:.85rem"><summary style="cursor:pointer;font-weight:700">Primeira vez? Leia aqui</summary><ul style="margin:.4rem 0 0;padding-left:1.2rem;line-height:1.5"><li>No celular, o Jitsi pode pedir para instalar o app <b>Jitsi Meet</b> (gratuito) ou abrir pelo navegador. As duas formas funcionam.</li><li>Quem abre a sala primeiro pode precisar tocar em <b>“Entrar com Google”</b> para ser o moderador. Os outros entram direto.</li><li>Permita o uso da <b>câmera</b> e do <b>microfone</b> quando o aparelho perguntar.</li></ul></details></div>',function(d){
-      d.querySelector("[data-wa-go]").onclick=function(){var av=d.querySelector("[data-wa-av]");if(av&&av.checked&&!av.disabled) waSend("📹 "+String(WA.nome||"").split(" ")[0]+" iniciou uma reunião por vídeo do grupo "+g.nome+". Toque no botão para entrar.","video");waJoin(g);d.close();};});}
+    '<button type="button" class="wa-btn" data-wa-go>📨 Enviar o link e entrar</button>'+
+    '<details style="text-align:left;font-size:.85rem"><summary style="cursor:pointer;font-weight:700">Como funciona? Leia aqui</summary><ul style="margin:.4rem 0 0;padding-left:1.2rem;line-height:1.5"><li>O botão 1️⃣ abre o Google Meet (no celular, o app <b>Meet</b>) já criando uma reunião nova na sua conta Google.</li><li>No Meet, toque em <b>Compartilhar</b> / <b>Copiar link</b> e volte aqui para colar no campo 2️⃣.</li><li>Você é o anfitrião: quando alguém tocar em “Pedir para participar”, toque em <b>Permitir</b>.</li><li>Para entrar é preciso ter uma conta Google (Gmail). Permita a <b>câmera</b> e o <b>microfone</b> quando o aparelho perguntar.</li></ul></details></div>',function(d){
+    var cur=d.querySelector("[data-wa-cur]");if(cur) cur.onclick=function(){waOpenUrl(atual);d._allowClose=true;d.close();};
+    d.querySelector("[data-wa-new]").onclick=function(){waOpenUrl("https://meet.google.com/new");setTimeout(function(){try{d.querySelector("[data-wa-link]").focus();}catch(e){}},600);};
+    d.querySelector("[data-wa-go]").onclick=function(){var u=waMeetNorm(d.querySelector("[data-wa-link]").value);if(!u){toast("Cole o link da reunião do Google Meet (ex.: meet.google.com/abc-defg-hij).","error");return;}
+      var av=d.querySelector("[data-wa-av]");if(av&&av.checked&&!av.disabled){var prev=WA.cur;WA.cur=g.id;try{waSend("📹 "+String(WA.nome||"").split(" ")[0]+" iniciou uma reunião pelo Google Meet"+(g.dm?"":" do grupo "+g.nome)+". Toque no botão para entrar: "+u,"video");}finally{WA.cur=prev;}}
+      waOpenUrl(u);d._allowClose=true;d.close();};});}
 
 /* ---------- criar / editar grupo ---------- */
 function waUsers(){return (state.users||[]).filter(function(u){return u&&u.id&&u.name&&u.active!==false;}).slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});}
@@ -20337,7 +20348,8 @@ function waResumo(cb){if(!WA.tok){if(cb) cb();return;}
 function waNotify(gid,l){WA.notified[l.id]=1;if(WA.dlg&&WA.view==="chat"&&WA.cur===gid&&!document.hidden) return;
   var g=waGroup(gid),gn=g?g.nome:"WhatsAdalex",body=(l.tipo==="video"?"📹 ":"")+String(l.nome||"").split(" ")[0]+": "+(l.txt||"");
   if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
-    var opt={body:body,tag:"wa-"+gid,icon:"logo.png",badge:"logo.png",data:{wa:gid}};
+    var quem=String(l.nome||"Alguém").split(" ")[0],nb=(l.tipo==="video"?quem+" iniciou uma reunião por vídeo 📹":(g&&g.dm?"Enviou uma mensagem 🔒":quem+" enviou uma mensagem 🔒"))+" — entre no app para ver.";
+    var opt={body:nb,renotify:true,vibrate:[200,100,200],tag:"wa-"+gid,icon:"logo.png",badge:"logo.png",data:{wa:gid}};
     try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){navigator.serviceWorker.getRegistration().then(function(reg){if(reg&&reg.showNotification) reg.showNotification("💬 "+gn,opt);else new Notification("💬 "+gn,opt);}).catch(function(){try{new Notification("💬 "+gn,opt);}catch(e){}});}else new Notification("💬 "+gn,opt);}catch(e){}
     return;}
   if(!document.hidden&&!(WA.dlg&&WA.view==="list")) toast("💬 "+gn+" — "+body.slice(0,70));}
@@ -20614,7 +20626,7 @@ function waResumoDlg(g){
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.08rem;padding-right:3rem">🤖 Resumo da reunião com IA — '+esc(g.nome)+'</div>'+
     '<p style="margin:0;line-height:1.5;font-size:.9rem">A IA (Gemini) ouve a gravação e escreve o resumo: assuntos, decisões, tarefas e datas. O resumo aparece no grupo e fica guardado no Drive.</p>'+
     '<label class="wa-form" style="display:grid"><span style="font-weight:700;font-size:.9rem">Assunto da reunião (opcional)</span><input type="text" data-rs-tit maxlength="120" placeholder="Ex.: Planejamento do congresso"></label>'+
-    (desk?'<button type="button" class="wa-btn" data-rs-tab>🖥️ Gravar a reunião deste computador</button><small class="help" style="margin-top:-.3rem">Escolha a aba do Jitsi e marque “Compartilhar áudio da aba”. Grava as vozes de todos e o seu microfone.</small>':"")+
+    (desk?'<button type="button" class="wa-btn" data-rs-tab>🖥️ Gravar a reunião deste computador</button><small class="help" style="margin-top:-.3rem">Escolha a aba do Google Meet e marque “Compartilhar áudio da aba”. Grava as vozes de todos e o seu microfone.</small>':"")+
     '<button type="button" class="wa-btn'+(desk?" sec":"")+'" data-rs-mic>🎙️ Gravar pelo microfone deste aparelho</button><small class="help" style="margin-top:-.3rem">Bom para reunião presencial, ou com outro aparelho perto do som da chamada. No celular, deixe esta tela aberta enquanto grava.</small>'+
     '<button type="button" class="wa-btn sec" data-rs-file>📁 Enviar uma gravação (áudio ou vídeo, até '+WA_MAX_MB+' MB)</button><input type="file" data-rs-in accept="audio/*,video/*" hidden>'+
     '<div data-rs-msg class="help"></div></div>',function(d){
