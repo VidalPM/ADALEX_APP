@@ -16703,7 +16703,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="15.0";var APP_BUILD=1797212117351;
+var APP_VERSION="15.1";var APP_BUILD=1797212710035;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -20948,6 +20948,43 @@ render();
 initUpdateChecker();
 startRemoteSync();
 window.__adalexBooted=true;
+/* v15.1 — Simulador: clicar no próprio perfil volta ao acesso real (WhatsAdalex reaparece); Sair do administrador pergunta se quer o pendrive */
+(function(){
+  var _sim=A.simRole;
+  A.simRole=function(el){
+    try{
+      var r=el&&el.getAttribute?el.getAttribute("data-role"):"";
+      if(session&&!session.sim&&!session.simDg){session._realUid=session.userId;session._realAuth=session.authBy;}
+      if(session&&r&&r===session.realRole&&(session.sim||session.simDg)){
+        session.role=r;session.sim=false;session.simDg=false;
+        if("_realUid" in session) session.userId=session._realUid;
+        if(session._realAuth) session.authBy=session._realAuth;
+        ui.page="home";render();window.scrollTo(0,0);
+        toast("Simulador desligado: você voltou ao seu acesso de administrador.","success");return;
+      }
+    }catch(e){}
+    return _sim.apply(this,arguments);
+  };
+  var _ex=A.exitApp;
+  A.exitApp=function(){
+    var self=this,args=arguments,master=false;
+    try{master=!!(session&&session.identified&&isMasterSession());}catch(e){}
+    if(!master) return _ex.apply(self,args);
+    openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2.2rem">⏻</div><b style="font-size:1.1rem">Sair do app</b><p class="help" style="margin:0">Tudo o que você fez é salvo no servidor (e no backup diário do Drive). O pendrive é uma cópia extra, só se quiser.</p><button class="btn-main" data-xa="sair">🚪 Salvar e sair</button><button class="btn-soft" data-xa="pd">💾 Salvar, gravar no pendrive e sair</button><button class="btn-soft" data-xa="back">Voltar ao app</button></div>',function(d){
+      d.addEventListener("click",function(e){
+        var b=e.target.closest("[data-xa]");if(!b) return;var a=b.getAttribute("data-xa");d._allowClose=true;d.close();
+        if(a==="pd"){_ex.apply(self,args);return;}
+        if(a!=="sair") return;
+        var dirty=false;try{dirty=HAS_SERVER()&&syncDirty();}catch(e2){}
+        if(!dirty){A.lockApp();return;}
+        toast("Salvando no servidor…");
+        svPublish(function(){toast("Tudo salvo no servidor.","success");A.lockApp();},function(m){
+          openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">⚠️</div><b>Não foi possível salvar no servidor</b><p class="help" style="margin:0">'+esc(m||"sem conexão")+' As alterações continuam neste aparelho. Tente de novo com internet ou grave no pendrive.</p><button class="btn-main" data-y="pd">💾 Gravar no pendrive e sair</button><button class="btn-soft" data-y="back">Voltar ao app</button></div>',function(d2){d2.addEventListener("click",function(e3){var c=e3.target.closest("[data-y]");if(!c) return;d2._allowClose=true;d2.close();if(c.getAttribute("data-y")==="pd") _ex.apply(self,args);});});
+        });
+      });
+    });
+  };
+})();
 
 })();
 </script>
