@@ -585,18 +585,26 @@ function anivNascimentos_() {
   (p.ebdEnroll || []).forEach(function (e) { if (e && e.userId && e.birth && !B[e.userId]) B[e.userId] = String(e.birth); });
   return B;
 }
+/* v20.0 (Edson): na página da EBD só aparecem os aniversariantes matriculados como alunos (matrícula ativa) */
+function anivAlunosEbd_() {
+  let p = {};
+  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
+  const st1 = String(((p.ebdForm || {}).statuses) || 'Ativo').split(';')[0].trim() || 'Ativo', E = {};
+  (p.ebdEnroll || []).forEach(function (e) { if (e && e.userId && (!e.status || e.status === 'Ativo' || e.status === st1)) E[e.userId] = 1; });
+  return E;
+}
 function anivHoje_(st) {
-  const hoje = hojeSP_(), c = CacheService.getScriptCache(), ck = 'aniv_' + hoje;
+  const hoje = hojeSP_(), c = CacheService.getScriptCache(), ck = 'aniv2_' + hoje;
   try { const v = c.get(ck); if (v) return JSON.parse(v); } catch (err) {}
   const md = hoje.slice(5), ano = +hoje.slice(0, 4);
   const bis = (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0;
-  const B = anivNascimentos_(), out = [];
+  const B = anivNascimentos_(), out = [], E = anivAlunosEbd_();
   (st.users || []).forEach(function (u) {
     if (!u || !u.id || u.active === false) return;
     const m = String(B[u.id] || '').match(/^\d{4}-(\d{2})-(\d{2})/);
     if (!m) return;
     const d = m[1] + '-' + m[2];
-    if (d === md || (!bis && md === '02-28' && d === '02-29')) out.push({ id: u.id, nome: String(u.name || '') });
+    if (d === md || (!bis && md === '02-28' && d === '02-29')) out.push({ id: u.id, nome: String(u.name || ''), ebd: !!E[u.id] });
   });
   out.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
   try { c.put(ck, JSON.stringify(out), 3600); } catch (err) {}
@@ -1107,7 +1115,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '19.0';
+const CODIGO_VERSAO = '20.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];

@@ -50,8 +50,23 @@ const {openApp,finish,CLOSE}=require('./_lib.js');
   await sec('[4] Em todas as páginas, menos para visitantes (19.2)',async()=>{
     await E(CLOSE+'session={role:"admin_geral",realRole:"admin_geral",userId:"u1",identified:true,authBy:"master"};0');
     const pages=await E('["home","prayer","secretaria","tesouraria","ebd","diretoria","admin-panel"].concat((state.departments||[]).map(function(d){return "dep:"+d.id}))');
+    await E('priv().ebdEnroll.push({id:"enTB",userId:"u_t2",name:"Ana Teste da Silva",classId:"",status:"Ativo"});0');
     const sem=[];for(const pg of pages){const r=await E('ui.page='+JSON.stringify(pg)+';render();!!document.querySelector("#appRoot [data-bd-card]")');if(!r) sem.push(pg);}
     ok(sem.length===0,'cartão do aniversariante aparece nas '+pages.length+' páginas'+(sem.length?' (faltou: '+sem.join(', ')+')':''));
+  });
+  await sec('[5] Página da EBD: só alunos matriculados (20.0)',async()=>{
+    await E(CLOSE+'localStorage.setItem("adalex_aniv_v1",JSON.stringify({d:nfToday(),l:[{id:"u_t4",nome:"Carla Teste Lima",ebd:false}]}));session={role:"admin_geral",realRole:"admin_geral",userId:"u1",identified:true,authBy:"master"};0');
+    const txt=async pg=>E('ui.page='+JSON.stringify(pg)+';render();var c=document.querySelector("#appRoot [data-bd-card]");c?c.innerText:""');
+    let t=await txt('ebd');
+    ok(/Ana Teste da Silva/.test(t)&&!/Carla Teste Lima/.test(t),'na EBD aparece só a aluna matriculada (Ana), não a Carla');
+    t=await txt('home');
+    ok(/Ana Teste da Silva/.test(t)&&/Carla Teste Lima/.test(t),'no início aparecem os dois');
+    await E('priv().ebdEnroll=priv().ebdEnroll.filter(function(e){return e.id!=="enTB"});0');
+    t=await txt('ebd');
+    ok(t==="",'sem aluno aniversariante, a EBD não mostra o cartão');
+    await E('localStorage.setItem("adalex_aniv_v1",JSON.stringify({d:nfToday(),l:[{id:"u_t4",nome:"Carla Teste Lima",ebd:true}]}));0');
+    t=await txt('ebd');
+    ok(/Carla Teste Lima/.test(t)&&!/Ana Teste da Silva/.test(t),'aluno marcado pelo servidor aparece na EBD');
     await E(CLOSE+'session={role:"visitante",userId:null,realRole:"visitante",identified:true,visitorName:"Visitante De Teste"};ui.page="home";render();0');
     ok(await E('!document.querySelector("[data-bd-card]")'),'visitante não vê o cartão');
     ok(await E('todayItems().every(function(x){return x.kind!=="aniv"})'),'visitante não vê o aviso do aniversariante');
