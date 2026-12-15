@@ -16752,7 +16752,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="19.2";var APP_BUILD=1797375646984;
+var APP_VERSION="20.0";var APP_BUILD=1797376165893;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18614,7 +18614,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="19.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="20.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -21421,8 +21421,8 @@ function bdFirst(n){return String(n||"").trim().split(/\s+/)[0]||"";}
 function bdIsToday(iso){var m=String(iso||"").match(/^\d{4}-(\d{2})-(\d{2})/);if(!m) return false;var md=m[1]+"-"+m[2],t=nfToday(),tm=t.slice(5),y=+t.slice(0,4),bis=(y%4===0&&y%100!==0)||y%400===0;return md===tm||(!bis&&tm==="02-28"&&md==="02-29");}
 function bdCache(){try{var o=JSON.parse(localStorage.getItem(BD.k)||"null");if(o&&o.d===nfToday()&&Array.isArray(o.l)) return o;}catch(e){}return null;}
 function bdList(){var out=[],seen={};
-  function add(id,nome){if(!id||seen[id]) return;var u=null;try{u=findUser(id);}catch(e){}if(u&&isInactive(u)) return;seen[id]=1;out.push({id:id,nome:(u&&u.name)||nome||"Membro",u:u});}
-  var c=bdCache();if(c) c.l.forEach(function(x){if(x) add(x.id,x.nome);});
+  function add(id,nome,ebd){if(!id||seen[id]) return;var u=null;try{u=findUser(id);}catch(e){}if(u&&isInactive(u)) return;seen[id]=1;out.push({id:id,nome:(u&&u.name)||nome||"Membro",u:u,ebd:ebd===true});}
+  var c=bdCache();if(c) c.l.forEach(function(x){if(x) add(x.id,x.nome,x.ebd);});
   try{(state.users||[]).forEach(function(u){if(u&&u.id&&!isInactive(u)&&bdIsToday(memberBirth(u))) add(u.id,u.name);});}catch(e){}
   out.sort(function(a,b){return String(a.nome).localeCompare(String(b.nome),"pt-BR");});return out;}
 function bdFetch(cb){cb=cb||function(){};
@@ -21432,7 +21432,7 @@ function bdFetch(cb){cb=cb||function(){};
   function fin(){if(done) return;done=true;BD.busy=false;var W=BD.waits;BD.waits=[];W.forEach(function(f){try{f();}catch(e){}});}
   setTimeout(fin,6000);
   gasRun("aniversariantesHoje",[cred],function(r){
-    if(r&&r.ok&&Array.isArray(r.lista)){try{localStorage.setItem(BD.k,JSON.stringify({d:nfToday(),l:r.lista.map(function(x){return {id:x.id,nome:x.nome};})}));}catch(e){}}else BD.failAt=Date.now();
+    if(r&&r.ok&&Array.isArray(r.lista)){try{localStorage.setItem(BD.k,JSON.stringify({d:nfToday(),l:r.lista.map(function(x){return {id:x.id,nome:x.nome,ebd:!!x.ebd};})}));}catch(e){}}else BD.failAt=Date.now();
     fin();try{bdHomeRefresh();}catch(e){}},function(){BD.failAt=Date.now();fin();});}
 function bdMe(){var u=null;try{u=sessionUser();}catch(e){}if(!u) return null;
   if(bdList().some(function(x){return x.id===u.id;})) return u;try{if(bdIsToday(memberBirth(u))) return u;}catch(e){}return null;}
@@ -21488,10 +21488,12 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
   var uid=b.getAttribute("data-bd-zap"),u=findUser(uid),ph=bdPhone(uid);if(!ph){toast("Sem número de WhatsApp no cadastro.","error");return;}
   openWaHref(waBuild(ph,bdMsgTo(u?u.name:"")));});
 /* cartão no início, só nos dias com aniversariante */
-function bdCardHtml(){var me=null;try{me=sessionUser();}catch(e){}var L=bdList();if(!L.length) return "";
+/* v20.0 (Edson): na página da EBD, só os aniversariantes matriculados como alunos da EBD (marca do servidor ou matrícula ativa neste aparelho) */
+function bdAlunoEbd(x){if(x.ebd===true) return true;try{return !!(x.u&&memberEbd(x.u));}catch(e){return false;}}
+function bdCardHtml(){var me=null;try{me=sessionUser();}catch(e){}var L=bdList(),ebdPg=String(ui.page||"")==="ebd";if(ebdPg) L=L.filter(bdAlunoEbd);if(!L.length) return "";
   var mine=me&&L.some(function(x){return x.id===me.id;}),O=L.filter(function(x){return !me||x.id!==me.id;});
   var h='<div data-bd-card style="display:grid;gap:.55rem;border-radius:18px;padding:.85rem 1rem;margin-bottom:.7rem;background:linear-gradient(135deg,#fff1f6,#ffe4ef);border:1px solid #f9a8d4;box-shadow:0 6px 18px rgba(190,24,93,.12)">'+
-    '<b style="font-size:1.05rem;color:#9d174d">🎂 '+(O.length>1?"Aniversariantes do dia":"Aniversariante do dia")+'</b>';
+    '<b style="font-size:1.05rem;color:#9d174d">🎂 '+(O.length>1?"Aniversariantes do dia":"Aniversariante do dia")+(ebdPg?" — alunos da EBD":"")+'</b>';
   if(mine) h+='<div style="font-weight:800;color:#be185d">🎉 Hoje é o seu aniversário, '+esc(bdFirst(me.name))+'! Parabéns! A igreja lembrou de você.</div>';
   O.forEach(function(x){var u=x.u;h+='<div style="display:grid;gap:.35rem;background:#fff;border-radius:14px;padding:.6rem .7rem"><div style="display:flex;gap:.6rem;align-items:center">'+(typeof avatar==="function"?avatar(u&&u.photo,x.nome,42):"")+
     '<span style="display:grid;gap:.1rem"><b>'+esc(x.nome)+'</b><span class="help" style="margin:0">Hoje é aniversário dele(a)! Lembre-se de mandar os seus parabéns. 🎉</span></span></div>'+bdBtns(x.id)+"</div>";});
