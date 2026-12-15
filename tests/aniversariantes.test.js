@@ -47,5 +47,16 @@ const {openApp,finish,CLOSE}=require('./_lib.js');
     await E('session={role:"visitante",userId:null,realRole:"visitante",identified:false};render();0');
     ok(await E('!document.querySelector("[data-bd-card]")'),'sem cartão para quem não entrou');
   });
+  await sec('[4] Em todas as páginas, menos para visitantes (19.2)',async()=>{
+    await E(CLOSE+'session={role:"admin_geral",realRole:"admin_geral",userId:"u1",identified:true,authBy:"master"};0');
+    const pages=await E('["home","prayer","secretaria","tesouraria","ebd","diretoria","admin-panel"].concat((state.departments||[]).map(function(d){return "dep:"+d.id}))');
+    const sem=[];for(const pg of pages){const r=await E('ui.page='+JSON.stringify(pg)+';render();!!document.querySelector("#appRoot [data-bd-card]")');if(!r) sem.push(pg);}
+    ok(sem.length===0,'cartão do aniversariante aparece nas '+pages.length+' páginas'+(sem.length?' (faltou: '+sem.join(', ')+')':''));
+    await E(CLOSE+'session={role:"visitante",userId:null,realRole:"visitante",identified:true,visitorName:"Visitante De Teste"};ui.page="home";render();0');
+    ok(await E('!document.querySelector("[data-bd-card]")'),'visitante não vê o cartão');
+    ok(await E('todayItems().every(function(x){return x.kind!=="aniv"})'),'visitante não vê o aviso do aniversariante');
+    await E('ui.page="prayer";render();0');
+    ok(await E('!document.querySelector("[data-bd-card]")'),'visitante não vê o cartão em outras páginas');
+  });
   await finish(T,'aniversariantes');
 })();
