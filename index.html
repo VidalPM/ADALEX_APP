@@ -16752,7 +16752,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="19.1";var APP_BUILD=1797374942713;
+var APP_VERSION="19.2";var APP_BUILD=1797375646984;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21458,7 +21458,7 @@ function bdSelfDialog(u,after){try{localStorage.setItem(bdSeenK(u),nfToday());}c
     d.addEventListener("close",function(){if(after){var f=after;after=null;setTimeout(f,200);}});});}
 /* avisos de hoje: o aniversariante do dia vem primeiro (menos para ele mesmo, que recebe a mensagem própria) */
 (function(){var _ti=todayItems;todayItems=function(){var L=_ti.apply(this,arguments);
-  try{if(session&&session.identified){var me=sessionUser(),A2=bdList().filter(function(x){return !me||x.id!==me.id;});
+  try{if(bdNaoVisitante()){var me=sessionUser(),A2=bdList().filter(function(x){return !me||x.id!==me.id;});
     var add=A2.map(function(x){return {kind:"aniv",uid:x.id,title:"Aniversariante do dia: "+x.nome,catLabel:"Aniversariante do dia",
       text:"Hoje é aniversário de "+x.nome+"! 🎂 Mostre que você lembrou dele(a): mande os seus parabéns e uma palavra de bênção."};});
     if(add.length) L=add.concat(L);}}catch(e){}
@@ -21497,11 +21497,17 @@ function bdCardHtml(){var me=null;try{me=sessionUser();}catch(e){}var L=bdList()
     '<span style="display:grid;gap:.1rem"><b>'+esc(x.nome)+'</b><span class="help" style="margin:0">Hoje é aniversário dele(a)! Lembre-se de mandar os seus parabéns. 🎉</span></span></div>'+bdBtns(x.id)+"</div>";});
   return h+"</div>";}
 function bdHomeRefresh(){var root=document.getElementById("appRoot");if(!root) return;var old=root.querySelector("[data-bd-card]");
-  var ok=String(ui.page||"home")==="home"&&!ui.homeSec&&session&&session.identified&&!session.sim&&!ui.welcomePreview&&!ui.forceGate&&!document.querySelector("dialog[open] [data-lock-go]");
+  /* v19.2 (Edson): em todas as páginas do app, menos para visitantes */
+  var home=String(ui.page||"home")==="home";
+  var ok=bdNaoVisitante()&&!session.sim&&!ui.welcomePreview&&!ui.forceGate&&!document.querySelector("dialog[open] [data-lock-go]");
   var html=ok?bdCardHtml():"";if(old) old.remove();if(!html) return;var sec=root.querySelector("section");if(!sec) return;
-  var t=document.createElement("div");t.innerHTML=html;var wc=sec.querySelector("[data-wa-card]"),jf=sec.querySelector("[data-jfa-card]");
-  if(wc&&wc.parentNode===sec) sec.insertBefore(t.firstChild,wc.nextSibling);else sec.insertBefore(t.firstChild,jf||sec.children[1]||null);}
-(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{bdHomeRefresh();if(session&&session.identified&&!bdCache()) bdFetch();}catch(e){}return r;};})();
+  var t=document.createElement("div");t.innerHTML=html;var c=t.firstChild;
+  if(home){var wc=sec.querySelector("[data-wa-card]"),jf=sec.querySelector("[data-jfa-card]");
+    if(wc&&wc.parentNode===sec) sec.insertBefore(c,wc.nextSibling);else sec.insertBefore(c,(jf&&jf.parentNode===sec?jf:null)||sec.children[1]||null);return;}
+  var bb=sec.querySelector(":scope > .back-bar");c.style.marginTop=".6rem";
+  if(bb) sec.insertBefore(c,bb.nextSibling);else sec.insertBefore(c,sec.firstChild);}
+function bdNaoVisitante(){try{return !!(session&&session.identified&&session.userId&&session.role!=="visitante");}catch(e){return false;}}
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{bdHomeRefresh();if(bdNaoVisitante()&&!bdCache()) bdFetch();}catch(e){}return r;};})();
 
 
 /* ===================== v19.1 — EBD: PEDIDO DE REVISTAS (LIÇÕES) DO TRIMESTRE (Edson) =====================
