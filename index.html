@@ -10837,7 +10837,7 @@ function shareText(title,text){var ch=(state.church&&state.church.name)||"Igreja
 function waShareUrl(t){return "https://wa.me/?text="+encodeURIComponent(t);}
 function todayDialog(auto){var L=todayItems();if(!L.length){if(!auto) toast("Nenhum aviso para hoje.");return;}
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">📢 Avisos de hoje</div><div class="help" style="margin:0">'+esc(CC_WD[new Date().getDay()]+", "+fmtISO(nfToday()))+"</div>"+
-    L.map(function(x,i){return '<div class="card" style="display:grid;gap:.3rem;padding:.7rem;'+(x.kind==="cal"?"border-left:4px solid #2563eb":"border-left:4px solid #f59e0b")+'"><b class="'+(x.cls||"")+'">'+(x.kind==="cal"?"⛪ ":"📌 ")+esc(x.title)+"</b>"+(x.text?'<div style="font-size:.88rem;line-height:1.45">'+esc(x.text)+"</div>":"")+(x.files&&x.files.length?ntFilesHtml(x.files):"")+
+    L.map(function(x,i){return '<div class="card" style="display:grid;gap:.3rem;padding:.7rem;'+(x.kind==="aniv"?"border-left:4px solid #db2777":x.kind==="cal"?"border-left:4px solid #2563eb":"border-left:4px solid #f59e0b")+'"><b class="'+(x.cls||"")+'">'+(x.kind==="aniv"?"🎂 ":x.kind==="cal"?"⛪ ":"📌 ")+esc(x.title)+"</b>"+(x.text?'<div style="font-size:.88rem;line-height:1.45">'+esc(x.text)+"</div>":"")+(x.files&&x.files.length?ntFilesHtml(x.files):"")+
       '<a class="btn-soft btn-sm" href="'+esc(waShareUrl(shareText(x.title,x.text)))+'" target="_blank" rel="noopener" style="width:auto;justify-self:start;text-decoration:none">📤 Compartilhar no WhatsApp</a></div>';}).join("")+"</div>",function(){});}
 A.todayNotices=function(){todayDialog(false);};
 function todayAfterLogin(){if(!session||!session.identified) return;var key=(session.userId||session.visitorName||"v")+"_"+nfToday()+"_"+(session.since||"");if(window.__todayKey===key) return;window.__todayKey=key;var tries=0;
@@ -11193,8 +11193,8 @@ todayDialog=function(auto){var L=todayItems();if(!L.length){if(!auto) toast("Nen
   openDialog('<div data-td style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"></div>',function(d){d._guard=null;var box=d.querySelector("[data-td]");
     function draw(){var x=L[i],last=i===L.length-1;
       box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding-right:4.6rem"><b style="font-size:1.05rem">📢 '+esc(x.catLabel||"Avisos da Igreja")+' <span style="font-weight:600;font-size:.85rem;color:#57534e">'+(i+1)+" de "+L.length+'</span></b></div><div class="help" style="margin:0">'+esc(CC_WD[new Date().getDay()]+", "+fmtISO(nfToday()))+"</div>"+
-        '<div class="card" style="display:grid;gap:.35rem;padding:.8rem;'+(x.kind==="cal"?"border-left:4px solid #2563eb":"border-left:4px solid #f59e0b")+'"><b class="'+(x.cls||"")+'" style="font-size:1rem">'+(x.kind==="cal"?"⛪ ":"📌 ")+esc(x.title)+"</b>"+(x.text?'<div style="font-size:.92rem;line-height:1.5">'+esc(x.text)+"</div>":"")+(x.files&&x.files.length?ntFilesHtml(x.files):"")+
-        '<a class="btn-soft btn-sm" href="'+esc(waShareUrl(shareText(x.title,x.text)))+'" target="_blank" rel="noopener" style="width:auto;justify-self:start;text-decoration:none">📤 Compartilhar no WhatsApp</a></div>'+
+        '<div class="card" style="display:grid;gap:.35rem;padding:.8rem;'+(x.kind==="aniv"?"border-left:4px solid #db2777;background:#fff1f6":x.kind==="cal"?"border-left:4px solid #2563eb":"border-left:4px solid #f59e0b")+'"><b class="'+(x.cls||"")+'" style="font-size:1rem">'+(x.kind==="aniv"?"🎂 ":x.kind==="cal"?"⛪ ":"📌 ")+esc(x.title)+"</b>"+(x.text?'<div style="font-size:.92rem;line-height:1.5">'+esc(x.text)+"</div>":"")+(x.files&&x.files.length?ntFilesHtml(x.files):"")+
+        (x.kind==="aniv"?bdBtns(x.uid):'<a class="btn-soft btn-sm" href="'+esc(waShareUrl(shareText(x.title,x.text)))+'" target="_blank" rel="noopener" style="width:auto;justify-self:start;text-decoration:none">📤 Compartilhar no WhatsApp</a>')+'</div>'+
         '<div style="display:flex;gap:.3rem;justify-content:center">'+L.map(function(_,j){return '<span style="width:8px;height:8px;border-radius:50%;background:'+(j<=i?"#16a34a":"#d6d3d1")+'"></span>';}).join("")+"</div>"+
         '<button class="btn-main" data-td-ok>✅ Mensagem lida'+(last?"":" — próxima")+"</button>";}
     draw();
@@ -16752,7 +16752,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="18.4";var APP_BUILD=1797226662266;
+var APP_VERSION="19.0";var APP_BUILD=1797374679554;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18614,7 +18614,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="18.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="19.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -21407,6 +21407,101 @@ window.__adalexBooted=true;
     });
   };
 })();
+
+
+/* ===================== v19.0 — ANIVERSARIANTES DO DIA (Edson) =====================
+   • Quem faz aniversário hoje e entra no app recebe a mensagem "Feliz aniversário" (uma vez por dia).
+     Se ativou as notificações do WhatsAdalex, também recebe o aviso no celular (enviado pelo Codigo.gs, a partir das 8 h).
+   • Os demais veem, nos avisos de hoje e num cartão no início, o aniversariante do dia, com a mensagem
+     para lembrar dele(a) e o botão para mandar os parabéns (WhatsAdalex ou WhatsApp, se houver o número).
+   • A lista vem do servidor (aniversariantesHoje: só id e nome, sem ano nem idade) e fica no aparelho até o fim do dia.
+     Aparelhos que já têm as datas de nascimento (secretaria) também calculam aqui mesmo. Nada é apagado. */
+var BD={k:"adalex_aniv_v1",busy:false,waits:[],failAt:0};
+function bdFirst(n){return String(n||"").trim().split(/\s+/)[0]||"";}
+function bdIsToday(iso){var m=String(iso||"").match(/^\d{4}-(\d{2})-(\d{2})/);if(!m) return false;var md=m[1]+"-"+m[2],t=nfToday(),tm=t.slice(5),y=+t.slice(0,4),bis=(y%4===0&&y%100!==0)||y%400===0;return md===tm||(!bis&&tm==="02-28"&&md==="02-29");}
+function bdCache(){try{var o=JSON.parse(localStorage.getItem(BD.k)||"null");if(o&&o.d===nfToday()&&Array.isArray(o.l)) return o;}catch(e){}return null;}
+function bdList(){var out=[],seen={};
+  function add(id,nome){if(!id||seen[id]) return;var u=null;try{u=findUser(id);}catch(e){}if(u&&isInactive(u)) return;seen[id]=1;out.push({id:id,nome:(u&&u.name)||nome||"Membro",u:u});}
+  var c=bdCache();if(c) c.l.forEach(function(x){if(x) add(x.id,x.nome);});
+  try{(state.users||[]).forEach(function(u){if(u&&u.id&&!isInactive(u)&&bdIsToday(memberBirth(u))) add(u.id,u.name);});}catch(e){}
+  out.sort(function(a,b){return String(a.nome).localeCompare(String(b.nome),"pt-BR");});return out;}
+function bdFetch(cb){cb=cb||function(){};
+  if(bdCache()||!HAS_SERVER()||Date.now()-BD.failAt<30*60000){cb();return;}
+  var cred=null;try{cred=dadosCred();}catch(e){}if(!cred){cb();return;}
+  BD.waits.push(cb);if(BD.busy) return;BD.busy=true;var done=false;
+  function fin(){if(done) return;done=true;BD.busy=false;var W=BD.waits;BD.waits=[];W.forEach(function(f){try{f();}catch(e){}});}
+  setTimeout(fin,6000);
+  gasRun("aniversariantesHoje",[cred],function(r){
+    if(r&&r.ok&&Array.isArray(r.lista)){try{localStorage.setItem(BD.k,JSON.stringify({d:nfToday(),l:r.lista.map(function(x){return {id:x.id,nome:x.nome};})}));}catch(e){}}else BD.failAt=Date.now();
+    fin();try{bdHomeRefresh();}catch(e){}},function(){BD.failAt=Date.now();fin();});}
+function bdMe(){var u=null;try{u=sessionUser();}catch(e){}if(!u) return null;
+  if(bdList().some(function(x){return x.id===u.id;})) return u;try{if(bdIsToday(memberBirth(u))) return u;}catch(e){}return null;}
+function bdSeenK(u){return "adalex_aniv_eu_"+u.id;}
+function bdChurch(){return (state.church&&state.church.name)||"nossa igreja";}
+function bdMsgTo(nome){return "Feliz aniversário, "+(bdFirst(nome)||"irmão(ã)")+"! 🎂🎉\nLembrei de você hoje! Que o Senhor abençoe a sua vida com saúde, paz e muita alegria neste novo ano. Parabéns!";}
+function bdPhone(uid){try{return personPhone(uid,"","");}catch(e){return "";}}
+function bdBtns(uid){var h="";
+  if(HAS_SERVER()) h+='<button type="button" class="btn-main btn-sm" data-bd-dm="'+esc(uid)+'" style="width:auto;justify-self:start;background:linear-gradient(90deg,#1aa857,#0b6b38)">💬 Mandar meus parabéns no WhatsAdalex</button>';
+  if(bdPhone(uid)) h+='<button type="button" class="btn-soft btn-sm" data-bd-zap="'+esc(uid)+'" style="width:auto;justify-self:start">📲 Mandar meus parabéns pelo WhatsApp</button>';
+  return h;}
+function bdSelfDialog(u,after){try{localStorage.setItem(bdSeenK(u),nfToday());}catch(e){}
+  var nm=bdFirst(u.name);
+  openDialog('<div style="padding:1.5rem 1.1rem 1.3rem;display:grid;gap:.75rem;text-align:center;background:linear-gradient(180deg,#fff1f6,#fff 70%);border-radius:18px">'+
+    '<div style="font-size:3.2rem;line-height:1">🎂🎉</div>'+
+    '<div style="font-weight:900;font-size:1.35rem;color:#be185d">Feliz aniversário, '+esc(nm)+'!</div>'+
+    '<p style="margin:0;line-height:1.55;font-size:.98rem">Hoje é um dia muito especial e <b>nós lembramos de você</b>! A '+esc(bdChurch())+' agradece a Deus pela sua vida e deseja que este novo ano seja cheio de saúde, paz e alegria.</p>'+
+    '<p style="margin:0;font-style:italic;color:#57534e;font-size:.92rem;line-height:1.5">“O Senhor te abençoe e te guarde; o Senhor faça resplandecer o seu rosto sobre ti e tenha misericórdia de ti.”<br><b style="font-style:normal">Números 6:24-25</b></p>'+
+    '<p style="margin:0;font-weight:800;color:#be185d">Parabéns! Receba o nosso carinho e as nossas orações. 🙏</p>'+
+    '<button class="btn-main" data-bd-ok style="background:linear-gradient(90deg,#db2777,#be185d)">🙏 Amém! Obrigado(a)</button></div>',function(d){
+    d.setAttribute("data-bd-self","");
+    d.addEventListener("click",function(e){if(!e.target.closest("[data-bd-ok]")) return;d._allowClose=true;d.close();});
+    d.addEventListener("close",function(){if(after){var f=after;after=null;setTimeout(f,200);}});});}
+/* avisos de hoje: o aniversariante do dia vem primeiro (menos para ele mesmo, que recebe a mensagem própria) */
+(function(){var _ti=todayItems;todayItems=function(){var L=_ti.apply(this,arguments);
+  try{if(session&&session.identified){var me=sessionUser(),A2=bdList().filter(function(x){return !me||x.id!==me.id;});
+    var add=A2.map(function(x){return {kind:"aniv",uid:x.id,title:"Aniversariante do dia: "+x.nome,catLabel:"Aniversariante do dia",
+      text:"Hoje é aniversário de "+x.nome+"! 🎂 Mostre que você lembrou dele(a): mande os seus parabéns e uma palavra de bênção."};});
+    if(add.length) L=add.concat(L);}}catch(e){}
+  return L;};})();
+/* abertura: primeiro a mensagem do próprio aniversariante, depois os avisos (espera a lista do servidor por até 6 s) */
+(function(){var _td=todayDialog;todayDialog=function(auto){var self=this,args=arguments;
+  if(!auto) return _td.apply(self,args);
+  bdFetch(function(){var tries=0;(function go(){
+    if(!session||!session.identified) return;
+    if(document.querySelector("dialog[open]")&&++tries<40){setTimeout(go,1500);return;}
+    var me=bdMe(),seen="";try{seen=me?localStorage.getItem(bdSeenK(me)):"";}catch(e){}
+    if(me&&seen!==nfToday()){bdSelfDialog(me,function(){_td.apply(self,args);});return;}
+    _td.apply(self,args);})();});};})();
+/* parabéns: conversa direta no WhatsAdalex com a mensagem já escrita (a pessoa confere e envia) */
+function bdDm(uid){var u=findUser(uid),txt=bdMsgTo(u?u.name:"");
+  if(session&&session.userId===uid) return;
+  A.chatOpen();if(!WA.dlg) return;var n=0;
+  (function w(){if(!WA.dlg) return;
+    if(!WA.tok||WA.view!=="list"||!waRoot().querySelector(".wa-list")){if(++n<150) setTimeout(w,400);return;}
+    waCall("chatDireta",[uid],function(r){if(!r||!r.ok){toast((r&&r.msg)||"Não foi possível abrir a conversa.","error");return;}
+      waLoadGroups(function(){if(!waGroup(r.item.id)){waDrawList();return;}waOpenGroup(r.item.id);
+        setTimeout(function(){var inp=WA.dlg&&WA.dlg.querySelector("[data-wa-in]");if(inp&&!inp.value){inp.value=txt;try{inp.dispatchEvent(new Event("input",{bubbles:true}));}catch(e){}try{inp.focus();}catch(e){}}
+          toast("Sua mensagem de parabéns está pronta: confira e toque em enviar. 🎉","success");},300);});
+    },function(m){toast(m,"error");});})();}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-bd-dm],[data-bd-zap]");if(!b) return;e.preventDefault();
+  if(b.hasAttribute("data-bd-dm")){bdDm(b.getAttribute("data-bd-dm"));return;}
+  var uid=b.getAttribute("data-bd-zap"),u=findUser(uid),ph=bdPhone(uid);if(!ph){toast("Sem número de WhatsApp no cadastro.","error");return;}
+  openWaHref(waBuild(ph,bdMsgTo(u?u.name:"")));});
+/* cartão no início, só nos dias com aniversariante */
+function bdCardHtml(){var me=null;try{me=sessionUser();}catch(e){}var L=bdList();if(!L.length) return "";
+  var mine=me&&L.some(function(x){return x.id===me.id;}),O=L.filter(function(x){return !me||x.id!==me.id;});
+  var h='<div data-bd-card style="display:grid;gap:.55rem;border-radius:18px;padding:.85rem 1rem;margin-bottom:.7rem;background:linear-gradient(135deg,#fff1f6,#ffe4ef);border:1px solid #f9a8d4;box-shadow:0 6px 18px rgba(190,24,93,.12)">'+
+    '<b style="font-size:1.05rem;color:#9d174d">🎂 '+(O.length>1?"Aniversariantes do dia":"Aniversariante do dia")+'</b>';
+  if(mine) h+='<div style="font-weight:800;color:#be185d">🎉 Hoje é o seu aniversário, '+esc(bdFirst(me.name))+'! Parabéns! A igreja lembrou de você.</div>';
+  O.forEach(function(x){var u=x.u;h+='<div style="display:grid;gap:.35rem;background:#fff;border-radius:14px;padding:.6rem .7rem"><div style="display:flex;gap:.6rem;align-items:center">'+(typeof avatar==="function"?avatar(u&&u.photo,x.nome,42):"")+
+    '<span style="display:grid;gap:.1rem"><b>'+esc(x.nome)+'</b><span class="help" style="margin:0">Hoje é aniversário dele(a)! Lembre-se de mandar os seus parabéns. 🎉</span></span></div>'+bdBtns(x.id)+"</div>";});
+  return h+"</div>";}
+function bdHomeRefresh(){var root=document.getElementById("appRoot");if(!root) return;var old=root.querySelector("[data-bd-card]");
+  var ok=String(ui.page||"home")==="home"&&!ui.homeSec&&session&&session.identified&&!session.sim&&!ui.welcomePreview&&!ui.forceGate&&!document.querySelector("dialog[open] [data-lock-go]");
+  var html=ok?bdCardHtml():"";if(old) old.remove();if(!html) return;var sec=root.querySelector("section");if(!sec) return;
+  var t=document.createElement("div");t.innerHTML=html;var wc=sec.querySelector("[data-wa-card]"),jf=sec.querySelector("[data-jfa-card]");
+  if(wc&&wc.parentNode===sec) sec.insertBefore(t.firstChild,wc.nextSibling);else sec.insertBefore(t.firstChild,jf||sec.children[1]||null);}
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{bdHomeRefresh();if(session&&session.identified&&!bdCache()) bdFetch();}catch(e){}return r;};})();
 
 })();
 </script>

@@ -103,6 +103,7 @@ function paginaAviso_(titulo, linhas) {
 
 function doGet(e) {
   try { backupCompleto_(false); } catch (err) {}
+  try { anivPush_(); } catch (err) {}
   if (e && e.parameter && e.parameter.api) return apiGet_(e.parameter.api);
   try { sincronizarIndex_(false); } catch (err) {}
   const ix = lerIndex_();
@@ -570,6 +571,73 @@ function minhaCarteira(userId, cred) {
   const tither = (p.tithers || []).some(function (t) { return t.userId === u.id && t.status !== 'Inativo'; });
   return { ok: true, cfg: p.memberCard || {}, ficha: ficha, birth: birth, tither: tither, ebd: enr, ebdLogo: (p.ebdCard || {}).logo || '' };
 }
+
+/* ===== v19.0 — Aniversariantes do dia (Edson) =====
+   aniversariantesHoje(cred): só para quem já se identificou (mesma chave do aparelho dos dados completos).
+   Devolve apenas id e nome de quem faz aniversário HOJE (horário de Brasília). Não devolve ano nem idade.
+   Uma vez por dia, a partir das 8 h, o aniversariante que ativou as notificações do WhatsAdalex
+   recebe no celular o aviso "Feliz aniversário" (sem texto no envio, como as mensagens do chat). */
+function anivNascimentos_() {
+  let p = {};
+  try { p = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { p = {}; }
+  const B = {}, mb = p.memberBirth || {};
+  Object.keys(mb).forEach(function (k) { if (mb[k]) B[k] = String(mb[k]); });
+  (p.ebdEnroll || []).forEach(function (e) { if (e && e.userId && e.birth && !B[e.userId]) B[e.userId] = String(e.birth); });
+  return B;
+}
+function anivHoje_(st) {
+  const hoje = hojeSP_(), c = CacheService.getScriptCache(), ck = 'aniv_' + hoje;
+  try { const v = c.get(ck); if (v) return JSON.parse(v); } catch (err) {}
+  const md = hoje.slice(5), ano = +hoje.slice(0, 4);
+  const bis = (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0;
+  const B = anivNascimentos_(), out = [];
+  (st.users || []).forEach(function (u) {
+    if (!u || !u.id || u.active === false) return;
+    const m = String(B[u.id] || '').match(/^\d{4}-(\d{2})-(\d{2})/);
+    if (!m) return;
+    const d = m[1] + '-' + m[2];
+    if (d === md || (!bis && md === '02-28' && d === '02-29')) out.push({ id: u.id, nome: String(u.name || '') });
+  });
+  out.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
+  try { c.put(ck, JSON.stringify(out), 3600); } catch (err) {}
+  return out;
+}
+function aniversariantesHoje(cred) {
+  const st = lerJson_(ARQ_DADOS) || {};
+  const q = credDados_(st, cred);
+  if (!q) { Utilities.sleep(800); return { ok: false, senha: true, msg: '❌ Acesso não reconhecido.' }; }
+  return { ok: true, hoje: hojeSP_(), lista: anivHoje_(st) };
+}
+function anivPush_() {
+  const hoje = hojeSP_(), p = props_();
+  if (p.getProperty('ULT_ANIV_PUSH') === hoje) return 'já feito hoje';
+  if (+Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H') < 8) return 'cedo';
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(2000)) return 'ocupado';
+  try {
+    if (p.getProperty('ULT_ANIV_PUSH') === hoje) return 'já feito hoje';
+    p.setProperty('ULT_ANIV_PUSH', hoje); /* marca antes: um aviso por dia, mesmo se der erro */
+    const st = lerJson_(ARQ_DADOS) || {}, L = anivHoje_(st), P = pushLer_();
+    const quer = L.filter(function (x) { return (P[x.id] || []).length; });
+    if (!quer.length) return 'ninguém com notificações';
+    const c = CacheService.getScriptCache(), V = vapid_(), reqs = [];
+    quer.forEach(function (x) {
+      let I = []; try { I = JSON.parse(c.get('psh_' + x.id) || '[]'); } catch (err) {}
+      I.push({ g: '', gn: '', n: x.nome, t: '🎂', at: Date.now(), aniv: 1 }); while (I.length > 15) I.shift();
+      try { c.put('psh_' + x.id, JSON.stringify(I), 21600); } catch (err) {}
+      (P[x.id] || []).forEach(function (s) {
+        const aud = pushOrigem_(s.e); if (!aud || !pushPermitido_(s.e)) return;
+        let jwt; try { jwt = pushJwt_(aud); } catch (err) { return; }
+        reqs.push({ url: s.e, method: 'post', payload: '', contentType: 'application/octet-stream', muteHttpExceptions: true,
+          headers: { TTL: '43200', Urgency: 'normal', Authorization: 'vapid t=' + jwt + ', k=' + V.pub } });
+      });
+    });
+    if (reqs.length) { try { UrlFetchApp.fetchAll(reqs); } catch (err) {} }
+    return quer.length + ' aniversariante(s) avisado(s)';
+  } finally { lock.releaseLock(); }
+}
+/* > Execute pelo editor para conferir: mostra no registro quem faz aniversário hoje. */
+function testarAniversariantes() { Logger.log(JSON.stringify(anivHoje_(lerJson_(ARQ_DADOS) || {}))); }
 
 /* Boletim da EBD do proprio aluno: so as chamadas da classe dele, com a presenca e as justificativas DELE. */
 function meuBoletim(userId, cred) {
@@ -1039,7 +1107,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '18.0';
+const CODIGO_VERSAO = '19.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1785,9 +1853,10 @@ function livroCaixaStatus(cred, ym) {
   return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
 }
 
-function apiFns_() { return { dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatAnexoEnviar: chatAnexoEnviar, chamadaIniciar: chamadaIniciar, chamadaRecebida: chamadaRecebida, chamadaEstado: chamadaEstado, chamadaAtender: chamadaAtender, chamadaEncerrar: chamadaEncerrar, chatAnexoBaixar: chatAnexoBaixar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { aniversariantesHoje: aniversariantesHoje, dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatAnexoEnviar: chatAnexoEnviar, chamadaIniciar: chamadaIniciar, chamadaRecebida: chamadaRecebida, chamadaEstado: chamadaEstado, chamadaAtender: chamadaAtender, chamadaEncerrar: chamadaEncerrar, chatAnexoBaixar: chatAnexoBaixar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try { backupCompleto_(false); } catch (err) {}
+  try { anivPush_(); } catch (err) {}
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const fns = apiFns_();
