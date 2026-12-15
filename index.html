@@ -16752,7 +16752,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="19.0";var APP_BUILD=1797374679554;
+var APP_VERSION="19.1";var APP_BUILD=1797374942713;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21502,6 +21502,210 @@ function bdHomeRefresh(){var root=document.getElementById("appRoot");if(!root) r
   var t=document.createElement("div");t.innerHTML=html;var wc=sec.querySelector("[data-wa-card]"),jf=sec.querySelector("[data-jfa-card]");
   if(wc&&wc.parentNode===sec) sec.insertBefore(t.firstChild,wc.nextSibling);else sec.insertBefore(t.firstChild,jf||sec.children[1]||null);}
 (function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{bdHomeRefresh();if(session&&session.identified&&!bdCache()) bdFetch();}catch(e){}return r;};})();
+
+
+/* ===================== v19.1 — EBD: PEDIDO DE REVISTAS (LIÇÕES) DO TRIMESTRE (Edson) =====================
+   Configuração (pública, vai para todos): state.church.ebdRev = {trim, aberto, prazo (dias, padrão 30), conv (texto do convite),
+     itens:[{id, nome, capa (JPG pequeno), preco, amp (preço ampliada), dura (acréscimo capa dura)}]}.
+   Cada revista tem a sua capa: ao colocar uma nova, a anterior é apagada. "Novo trimestre" apaga todas as capas antigas.
+   Pedido do membro = registro "Pedido de revista EBD" no servidor (função registrar, já existente — não muda o Codigo.gs).
+   Pagamentos marcados ficam em priv().ebdRevPag {idPedido:{d,by}}; convites enviados em priv().ebdRevConv {trim:{uid:data}}. */
+(function(){
+var REV_TYPE="Pedido de revista EBD",REV_MEUS="adalex_rev_meus",REV_Q="adalex_rev_q";
+IMG_PROFILES.revcapa={max:440,square:false,target:30000};
+function rv(){var c=state.church||(state.church={});var r=c.ebdRev;if(!r||typeof r!=="object") r=c.ebdRev={trim:"",aberto:false,prazo:30,conv:"",itens:[]};if(!Array.isArray(r.itens)) r.itens=[];return r;}
+function rvR(){var r=(state.church||{}).ebdRev;return r&&typeof r==="object"?r:{itens:[]};}
+function rvItens(){return (rvR().itens||[]).filter(function(i){return i&&i.nome&&+i.preco>0;});}
+function rvOpen(){var r=rvR();return !!(r.aberto&&rvItens().length);}
+function rvPrazo(){var n=parseInt(rvR().prazo,10);return n>0?n:30;}
+function rvCan(){try{return !!(session&&session.identified&&!session.sim&&(canEbdTools()||pmGestor()||(session.userId&&eaUsers().indexOf(session.userId)>=0)));}catch(e){return false;}}
+function rvAddDays(iso,n){var m=String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/),d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date();d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function rvUnit(it,f,d){if(!it) return 0;var p=f==="A"&&+it.amp>0?+it.amp:+it.preco;return Math.round(((+p||0)+(d&&+it.dura>0?+it.dura:0))*100)/100;}
+function rvLink(){return appShareUrl()+"?rev=1";}
+function rvMoneyFld(v){return v===""||v==null||!(+v>0)?"":String((+v).toFixed(2)).replace(".",",");}
+function rvLineTxt(l){return l.q+"× "+l.c+(l.f==="A"?" (ampliada)":"")+(l.d?" (capa dura)":"")+(l.para?" — para "+l.para:"")+" = "+money(l.q*l.p);}
+function rvMeus(){try{return JSON.parse(localStorage.getItem(REV_MEUS)||"[]")||[];}catch(e){return [];}}
+function rvMeusSet(L){try{localStorage.setItem(REV_MEUS,JSON.stringify(L.slice(0,40)));}catch(e){}}
+/* pedido -> registro do servidor (cada item numa chave curta, porque o servidor guarda até 1000 letras por campo) */
+function rvToSub(o){var data={trim:o.trim,uid:o.uid||"",whats:o.whats||"",total:String(o.total),dataISO:o.dataISO,prazoISO:o.prazoISO,n:String(o.itens.length)};
+  o.itens.slice(0,30).forEach(function(l,k){data["i"+k]=JSON.stringify(l);});
+  return {id:o.id,type:REV_TYPE,name:o.name,message:o.itens.map(rvLineTxt).join("\n")+"\nTotal: "+money(o.total)+"\nPagar até "+fmtISO(o.prazoISO),date:new Date().toLocaleString("pt-BR"),data:data};}
+function rvFromSub(s){if(!s||s.type!==REV_TYPE||!s.data) return null;var D=s.data,n=parseInt(D.n,10)||0,it=[];
+  for(var k=0;k<Math.max(n,30);k++){if(D["i"+k]==null) continue;try{var l=JSON.parse(D["i"+k]);if(l&&l.c) it.push({c:String(l.c),f:l.f==="A"?"A":"N",d:l.d?1:0,q:Math.max(1,parseInt(l.q,10)||1),p:+l.p||0,para:String(l.para||"")});}catch(e){}}
+  return {id:s.id,name:s.name||"",trim:D.trim||"",uid:D.uid||"",whats:D.whats||"",total:+D.total||it.reduce(function(a,l){return a+l.q*l.p;},0),dataISO:D.dataISO||"",prazoISO:D.prazoISO||"",itens:it};}
+/* envio (com fila se estiver sem internet) */
+function rvSend(o,ok,fail){if(!HAS_SERVER()){fail&&fail("sem servidor");return;}gasRun("registrar",[JSON.stringify(rvToSub(o))],function(r){if(r&&r.ok) ok&&ok();else fail&&fail("servidor recusou");},function(e){fail&&fail((e&&e.message)||String(e||""));});}
+function rvFlush(){var L=rvMeus(),p=L.filter(function(o){return o.pend;});if(!p.length||!HAS_SERVER()) return;
+  p.forEach(function(o){rvSend(o,function(){var M=rvMeus();M.forEach(function(x){if(x.id===o.id) delete x.pend;});rvMeusSet(M);},function(){});});}
+setTimeout(rvFlush,6000);
+
+/* ---------- formulário do membro ---------- */
+A.revPedir=function(){
+  var R=rvR(),IT=rvItens();
+  if(!IT.length||!R.aberto){openDialog('<div style="padding:1.3rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2rem">📚</div><b>Pedidos de revista da EBD</b><p class="help" style="margin:0">Os pedidos de revista ainda não estão abertos. Aguarde o aviso da EBD.</p><button class="btn-main" data-close>Ok</button></div>');return;}
+  var me=session&&session.userId?findUser(session.userId):null,ph="";try{ph=me?personPhone(me.id):"";}catch(e){}
+  var lines=[{c:IT[0].id,f:"N",d:0,q:1,para:""}];
+  function itOf(id){return IT.filter(function(i){return i.id===id;})[0]||IT[0];}
+  function total(){return lines.reduce(function(a,l){return a+(Math.max(1,parseInt(l.q,10)||1))*rvUnit(itOf(l.c),l.f,l.d);},0);}
+  var cards=IT.map(function(i){return '<div style="display:grid;gap:.25rem;justify-items:center;text-align:center;padding:.45rem;border:1px solid #e5e7eb;border-radius:12px;background:#fff">'+(i.capa?'<img src="'+esc(i.capa)+'" alt="Capa da revista '+esc(i.nome)+'" style="width:100%;max-width:150px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18)">':'<div style="font-size:2.4rem">📘</div>')+
+    '<b style="font-size:.85rem">'+esc(i.nome)+'</b><span style="font-size:.78rem;line-height:1.35">Normal '+money(i.preco)+(+i.amp>0?'<br>Ampliada '+money(i.amp):"")+(+i.dura>0?'<br>Capa dura + '+money(i.dura):"")+"</span></div>";}).join("");
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.65rem"><div style="font-weight:900;font-size:1.1rem;padding-right:2.2rem">📚 Revista da EBD'+(R.trim?" — "+esc(R.trim):"")+'</div>'+
+    '<p style="margin:0;line-height:1.45">Você é nosso convidado para ser aluno(a) da <b>Escola Bíblica Dominical</b>'+(R.trim?" no <b>"+esc(R.trim)+"</b>":"")+'! Peça aqui a sua revista. Pode pedir mais de uma, tamanho ampliado, capa dura e também para outras classes (filhos, família).</p>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:.5rem">'+cards+'</div>'+
+    '<div data-rv-lines style="display:grid;gap:.5rem"></div><button type="button" class="btn-soft" data-rv-add>➕ Pedir outra revista (outra classe ou outra pessoa)</button>'+
+    '<div><label class="lbl" for="rv_nome">Seu nome</label><input class="fld" id="rv_nome" autocomplete="name" value="'+esc(me?me.name:"")+'"></div>'+
+    '<div><label class="lbl" for="rv_wh">Seu WhatsApp (com DDD)</label><input class="fld" id="rv_wh" inputmode="tel" placeholder="(41) 99999-9999" value="'+esc(ph||"")+'"></div>'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:.6rem .8rem;border-radius:12px;background:#ecfdf5;font-size:1.05rem"><span>Total</span><b data-rv-tot></b></div>'+
+    '<button class="btn-main" data-rv-fim>✅ Finalizar pedido</button></div>',function(d){
+    var box=d.querySelector("[data-rv-lines]");
+    function draw(){box.innerHTML=lines.map(function(l,k){var it=itOf(l.c);return '<div data-rv-l="'+k+'" style="display:grid;gap:.4rem;padding:.6rem;border:1px solid #d1d5db;border-radius:12px;background:#f9fafb">'+
+      '<div style="display:flex;gap:.4rem;align-items:center"><b style="flex:1">Revista '+(k+1)+'</b>'+(lines.length>1?'<button type="button" class="btn-soft btn-sm" data-rv-rm="'+k+'" style="width:auto">✕ Tirar</button>':"")+'</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 5.5rem;gap:.4rem"><div><label class="lbl">Classe</label><select class="fld" data-k="c">'+IT.map(function(i){return '<option value="'+esc(i.id)+'"'+(i.id===l.c?" selected":"")+">"+esc(i.nome)+"</option>";}).join("")+'</select></div>'+
+      '<div><label class="lbl">Quantidade</label><input class="fld" type="number" min="1" max="50" inputmode="numeric" data-k="q" value="'+esc(l.q)+'"></div></div>'+
+      (+it.amp>0?'<div><label class="lbl">Tamanho</label><select class="fld" data-k="f"><option value="N"'+(l.f!=="A"?" selected":"")+'>Normal — '+money(it.preco)+'</option><option value="A"'+(l.f==="A"?" selected":"")+'>Ampliada (letra grande) — '+money(it.amp)+"</option></select></div>":"")+
+      (+it.dura>0?'<label class="vp-chip'+(l.d?" on":"")+'" style="justify-content:flex-start"><input type="checkbox" data-k="d"'+(l.d?" checked":"")+'> Capa dura (+ '+money(it.dura)+")</label>":"")+
+      '<div><label class="lbl">Para quem</label><input class="fld" data-k="para" placeholder="Para mim (ou escreva o nome)" value="'+esc(l.para)+'"></div>'+
+      '<div class="help" style="margin:0;text-align:right">'+(Math.max(1,parseInt(l.q,10)||1))+" × "+money(rvUnit(it,l.f,l.d))+" = <b>"+money((Math.max(1,parseInt(l.q,10)||1))*rvUnit(it,l.f,l.d))+"</b></div></div>";}).join("");
+      d.querySelector("[data-rv-tot]").textContent=money(total());}
+    function upd(e){var w=e.target.closest("[data-rv-l]"),k=e.target.getAttribute("data-k");if(!w||!k) return;var l=lines[+w.getAttribute("data-rv-l")];
+      if(k==="d") l.d=e.target.checked?1:0;else if(k==="q") l.q=e.target.value;else l[k]=e.target.value;
+      if(k==="c"){var it=itOf(l.c);if(!(+it.amp>0)) l.f="N";if(!(+it.dura>0)) l.d=0;}
+      if(k==="c"||k==="f"||k==="d") draw();else{var t=w.querySelector(".help b");if(t) t.textContent=money((Math.max(1,parseInt(l.q,10)||1))*rvUnit(itOf(l.c),l.f,l.d));d.querySelector("[data-rv-tot]").textContent=money(total());}}
+    box.addEventListener("change",function(e){var k=e.target.getAttribute("data-k");if(k==="c"||k==="f"||k==="d") upd(e);});box.addEventListener("input",function(e){var k=e.target.getAttribute("data-k");if(k==="q"||k==="para") upd(e);});
+    d.addEventListener("click",function(e){var rm=e.target.closest("[data-rv-rm]");if(rm){lines.splice(+rm.getAttribute("data-rv-rm"),1);draw();return;}
+      if(e.target.closest("[data-rv-add]")){var last=lines[lines.length-1];lines.push({c:last?last.c:IT[0].id,f:"N",d:0,q:1,para:""});draw();return;}
+      if(!e.target.closest("[data-rv-fim]")) return;
+      var nome=personName?personName(d.querySelector("#rv_nome").value):d.querySelector("#rv_nome").value.trim(),wh=d.querySelector("#rv_wh").value.trim();
+      if(!String(nome||"").trim()){toast("Escreva o seu nome.","error");return;}
+      var hoje=nfToday(),o={id:"rv"+Date.now()+Math.floor(Math.random()*1000),name:String(nome).trim(),trim:R.trim||"",uid:me?me.id:"",whats:wh,dataISO:hoje,prazoISO:rvAddDays(hoje,rvPrazo()),
+        itens:lines.map(function(l){var it=itOf(l.c);return {c:it.nome,f:l.f==="A"&&+it.amp>0?"A":"N",d:l.d&&+it.dura>0?1:0,q:Math.min(50,Math.max(1,parseInt(l.q,10)||1)),p:rvUnit(it,l.f,l.d),para:String(l.para||"").trim()};})};
+      o.total=Math.round(o.itens.reduce(function(a,l){return a+l.q*l.p;},0)*100)/100;
+      rvConfirm(o,d);});
+    draw();});};
+function rvConfirm(o,formDlg){
+  openDialog('<div style="padding:1.15rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">Confira o seu pedido</div>'+
+    '<div style="display:grid;gap:.3rem">'+o.itens.map(function(l){return '<div style="padding:.45rem .6rem;border-radius:10px;background:#f3f4f6">'+esc(rvLineTxt(l))+"</div>";}).join("")+"</div>"+
+    '<div style="display:flex;justify-content:space-between;padding:.6rem .8rem;border-radius:12px;background:#ecfdf5;font-size:1.1rem"><span>Valor total</span><b>'+money(o.total)+"</b></div>"+
+    '<div style="padding:.6rem .8rem;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;line-height:1.45">📅 <b>Prazo para pagamento: até '+fmtISO(o.prazoISO)+"</b><br><span class=\"help\" style=\"margin:0\">"+rvPrazo()+" dias a partir da data do pedido ("+fmtISO(o.dataISO)+").</span></div>"+
+    '<button class="btn-main" data-rv-ok>📨 Confirmar e enviar pedido</button><button class="btn-soft" data-close>Voltar e mudar</button></div>',function(d){
+    d.querySelector("[data-rv-ok]").addEventListener("click",function(){var b=this;busy(b,true,"Enviando...");
+      function done(pend){var M=rvMeus();if(pend) o.pend=1;M.unshift(o);rvMeusSet(M);d._allowClose=true;d.close();try{formDlg._allowClose=true;formDlg.close();}catch(e){}
+        openDialog('<div style="padding:1.4rem 1.2rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2.3rem">📚✅</div><b style="font-size:1.1rem">'+(pend?"Pedido guardado!":"Pedido enviado!")+'</b>'+
+          '<p style="margin:0;line-height:1.5">Obrigado, '+esc(String(o.name).split(" ")[0])+'! Que Deus abençoe seus estudos na EBD.</p>'+
+          '<div style="font-size:1.15rem">Total: <b>'+money(o.total)+'</b></div><div>Pagar até <b>'+fmtISO(o.prazoISO)+'</b> ('+rvPrazo()+' dias)</div>'+
+          (pend?'<p class="help" style="margin:0">Sem internet agora: o pedido será enviado sozinho quando o app abrir com internet.</p>':"")+'<button class="btn-main" data-close>Amém</button></div>');}
+      rvSend(o,function(){done(false);},function(){done(true);});});});}
+/* meus pedidos (deste aparelho) */
+A.revMeus=function(){var L=rvMeus();
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📚 Meus pedidos de revista</div>'+
+    (L.length?L.map(function(o){return '<div style="padding:.55rem .7rem;border-radius:12px;border:1px solid #e5e7eb;display:grid;gap:.2rem"><b>'+esc(o.trim||"Pedido")+" — "+fmtISO(o.dataISO)+(o.pend?' <span style="color:#b45309">(aguardando internet)</span>':"")+'</b><span style="font-size:.85rem;white-space:pre-line">'+esc(o.itens.map(rvLineTxt).join("\n"))+'</span><span>Total <b>'+money(o.total)+"</b> · pagar até <b>"+fmtISO(o.prazoISO)+"</b></span></div>";}).join(""):'<p class="help" style="margin:0">Nenhum pedido feito neste aparelho.</p>')+
+    (rvOpen()?'<button class="btn-main" data-rv-novo>➕ Fazer um pedido</button>':"")+"</div>",function(d){var b=d.querySelector("[data-rv-novo]");if(b) b.addEventListener("click",function(){d._allowClose=true;d.close();A.revPedir();});});};
+
+/* ---------- painel da EBD ---------- */
+A.revPainel=function(){if(!rvCan()) return;var R=rvR(),IT=rvItens();
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.08rem;padding-right:2.2rem">📚 Pedidos de revista da EBD</div>'+
+    '<p class="help" style="margin:0">'+(R.trim?"<b>"+esc(R.trim)+"</b> · ":"")+(rvOpen()?"✅ Pedidos abertos":"⏸️ Pedidos fechados")+" · "+IT.length+" revista(s) com valor · prazo "+rvPrazo()+" dias</p>"+
+    '<button class="btn-main" data-rp="cfg">⚙️ Revistas, capas e valores</button>'+
+    '<button class="btn-soft" data-rp="conv">📨 Enviar convite aos membros</button>'+
+    '<button class="btn-soft" data-rp="ver">📋 Ver pedidos, pagamentos e relatório</button>'+
+    '<button class="btn-soft" data-rp="teste">👁️ Ver o formulário como o membro vê</button></div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-rp]");if(!b) return;var a=b.getAttribute("data-rp");d._allowClose=true;d.close();
+      if(a==="cfg") rvCfg();else if(a==="conv") rvConvites();else if(a==="ver") rvVer();else rvPreview();});});};
+function rvPreview(){var R=rvR();if(R.aberto){A.revPedir();return;}var was=R.aberto;R.aberto=true;try{A.revPedir();}finally{R.aberto=was;}}
+function rvCfg(){var R=rv(),work=JSON.parse(JSON.stringify(R));
+  if(!work.itens.length){try{(priv().ebdClasses||[]).forEach(function(c,k){if(c&&c.name) work.itens.push({id:"rv"+Date.now()+k,nome:String(c.name),capa:"",preco:"",amp:"",dura:""});});}catch(e){}}
+  if(!work.conv) work.conv="Olá, {primeironome}! A Escola Bíblica Dominical convida você para ser aluno(a) da EBD no {trimestre}. Peça já a sua revista (lição) pelo aplicativo — pode pedir mais de uma, tamanho ampliado, capa dura e para outras classes. Pagamento em até {prazo} dias após o pedido. {link}";
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⚙️ Revistas, capas e valores</div>'+
+    '<div style="display:grid;grid-template-columns:1fr 6rem;gap:.4rem"><div><label class="lbl" for="rv_tr">Trimestre / ano</label><input class="fld" id="rv_tr" placeholder="1º trimestre de 2027" value="'+esc(work.trim||"")+'"></div><div><label class="lbl" for="rv_pz">Prazo (dias)</label><input class="fld" id="rv_pz" type="number" min="1" value="'+esc(work.prazo||30)+'"></div></div>'+
+    '<label class="vp-chip'+(work.aberto?" on":"")+'" style="justify-content:flex-start"><input type="checkbox" id="rv_ab"'+(work.aberto?" checked":"")+'> Pedidos abertos (aparece para os membros na tela inicial)</label>'+
+    '<button type="button" class="btn-soft" data-rv-novotri>🔄 Começar novo trimestre (apaga as capas do trimestre anterior)</button>'+
+    '<div data-rv-its style="display:grid;gap:.5rem"></div><button type="button" class="btn-soft" data-rv-addit>➕ Acrescentar revista / classe</button>'+
+    '<div><label class="lbl" for="rv_cv">Texto do convite</label><textarea class="fld" id="rv_cv" rows="4">'+esc(work.conv)+'</textarea><p class="help" style="margin:.2rem 0 0">Use {primeironome}, {nome}, {trimestre}, {prazo} e {link}.</p></div>'+
+    '<button class="btn-main" data-rv-save>💾 Salvar</button><p class="help" style="margin:0">Depois de salvar, use “Publicar para todos” para os membros verem.</p></div>',function(d){
+    var box=d.querySelector("[data-rv-its]");
+    function draw(){box.innerHTML=work.itens.map(function(i,k){return '<div data-rv-i="'+k+'" style="display:grid;grid-template-columns:5.2rem 1fr;gap:.5rem;padding:.55rem;border:1px solid #d1d5db;border-radius:12px;background:#f9fafb">'+
+      '<div style="display:grid;gap:.3rem;align-content:start"><div style="width:5.2rem;height:7rem;border-radius:8px;background:#e5e7eb;display:flex;align-items:center;justify-content:center;overflow:hidden">'+(i.capa?'<img src="'+esc(i.capa)+'" alt="" style="width:100%;height:100%;object-fit:cover">':'<span style="font-size:.7rem;text-align:center;color:#6b7280">sem capa</span>')+'</div><button type="button" class="btn-soft btn-sm" data-rv-capa="'+k+'">📷 '+(i.capa?"Trocar":"Capa JPG")+'</button></div>'+
+      '<div style="display:grid;gap:.3rem"><input class="fld" data-k="nome" placeholder="Nome da classe / revista" value="'+esc(i.nome||"")+'">'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.3rem"><div><label class="lbl" style="font-size:.7rem">Normal R$</label><input class="fld" data-k="preco" inputmode="decimal" value="'+esc(rvMoneyFld(i.preco))+'"></div><div><label class="lbl" style="font-size:.7rem">Ampliada R$</label><input class="fld" data-k="amp" inputmode="decimal" placeholder="não tem" value="'+esc(rvMoneyFld(i.amp))+'"></div><div><label class="lbl" style="font-size:.7rem">Capa dura + R$</label><input class="fld" data-k="dura" inputmode="decimal" placeholder="não tem" value="'+esc(rvMoneyFld(i.dura))+'"></div></div>'+
+      '<button type="button" class="btn-soft btn-sm" data-rv-del="'+k+'" style="justify-self:end;width:auto">🗑️ Tirar</button></div></div>';}).join("")||'<p class="help" style="margin:0">Nenhuma revista ainda.</p>';}
+    box.addEventListener("input",function(e){var w=e.target.closest("[data-rv-i]"),k=e.target.getAttribute("data-k");if(!w||!k) return;var i=work.itens[+w.getAttribute("data-rv-i")];i[k]=k==="nome"?e.target.value:(String(e.target.value).trim()?parseMoneyIn(e.target.value):"");});
+    d.addEventListener("click",function(e){var t;
+      if((t=e.target.closest("[data-rv-capa]"))){var k=+t.getAttribute("data-rv-capa");var inp=document.createElement("input");inp.type="file";inp.accept="image/jpeg,image/*";
+        inp.onchange=function(){if(!inp.files[0]) return;compressFile(inp.files[0],"revcapa",function(data){work.itens[k].capa=data;draw();toast("Capa colocada. A anterior foi apagada.","success");});};inp.click();return;}
+      if((t=e.target.closest("[data-rv-del]"))){var k2=+t.getAttribute("data-rv-del");openConfirm("Tirar a revista “"+(work.itens[k2].nome||"")+"” da lista?",function(){work.itens.splice(k2,1);draw();});return;}
+      if(e.target.closest("[data-rv-addit]")){work.itens.push({id:"rv"+Date.now(),nome:"",capa:"",preco:"",amp:"",dura:""});draw();return;}
+      if(e.target.closest("[data-rv-novotri]")){openConfirm("Começar um novo trimestre? As capas do trimestre anterior serão apagadas (os valores ficam para você conferir). Os pedidos já feitos continuam guardados.",function(){work.itens.forEach(function(i){i.capa="";});var tr=d.querySelector("#rv_tr");tr.value="";tr.focus();draw();toast("Coloque o nome do novo trimestre e as novas capas.","success");});return;}
+      if(!e.target.closest("[data-rv-save]")) return;
+      work.trim=d.querySelector("#rv_tr").value.trim();work.prazo=Math.max(1,parseInt(d.querySelector("#rv_pz").value,10)||30);work.aberto=d.querySelector("#rv_ab").checked;work.conv=d.querySelector("#rv_cv").value.trim();
+      work.itens=work.itens.filter(function(i){return String(i.nome||"").trim();}).map(function(i){return {id:i.id||("rv"+Date.now()),nome:String(i.nome).trim(),capa:i.capa||"",preco:+i.preco>0?Math.round(+i.preco*100)/100:"",amp:+i.amp>0?Math.round(+i.amp*100)/100:"",dura:+i.dura>0?Math.round(+i.dura*100)/100:""};});
+      if(work.aberto&&!work.itens.some(function(i){return +i.preco>0;})){toast("Coloque o valor de pelo menos uma revista para abrir os pedidos.","error");return;}
+      state.church.ebdRev=work;save();d._allowClose=true;d.close();render();toast("✅ Revistas da EBD salvas.","success");});
+    d.querySelector("#rv_ab").addEventListener("change",function(){this.parentNode.classList.toggle("on",this.checked);});
+    draw();});}
+function rvConvText(u){var R=rvR(),t=String(R.conv||"Olá, {primeironome}! A EBD convida você para ser aluno(a) no {trimestre}. Peça sua revista pelo aplicativo: {link}").replace(/\{trimestre\}/g,R.trim||"próximo trimestre").replace(/\{prazo\}/g,String(rvPrazo())).replace(/\{link\}/g,rvLink());
+  if(!u||!u.name) return t.replace(/[ ,]*\{(nome|primeironome)\}/gi,"");var nm=String(u.name).trim();return t.replace(/\{primeironome\}/gi,nm.split(" ")[0]).replace(/\{nome\}/gi,nm);}
+function rvConvites(){var R=rvR(),P=priv(),C=(P.ebdRevConv=P.ebdRevConv||{}),key=R.trim||"-",S=C[key]=C[key]||{};
+  var L=(state.users||[]).filter(function(u){return u&&u.id&&!isInactive(u);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📨 Convite para a EBD'+(R.trim?" — "+esc(R.trim):"")+'</div>'+
+    (rvOpen()?"":'<p style="margin:0;padding:.5rem .7rem;border-radius:10px;background:#fef2f2;color:#991b1b">⚠️ Os pedidos estão fechados ou sem valores. Abra em “Revistas, capas e valores” antes de enviar.</p>')+
+    '<p class="help" style="margin:0">Toque em 📲 para abrir o WhatsApp de cada membro com o convite e o link do pedido. Quem já recebeu fica marcado.</p>'+
+    '<button type="button" class="btn-soft btn-sm" data-cv-copy>📋 Copiar convite para grupo</button><input class="fld" data-cv-q placeholder="Procurar pelo nome">'+
+    '<div class="help" data-cv-n style="margin:0"></div><div data-cv-list style="display:grid;gap:.3rem;max-height:52vh;overflow:auto">'+L.map(function(u){return '<div data-n="'+esc(plain(u.name||""))+'" style="display:flex;gap:.4rem;align-items:center;padding:.35rem .5rem;border-radius:10px;border:1px solid #e5e7eb"><span style="flex:1">'+esc(u.name||"")+'</span><span data-cv-ok="'+esc(u.id)+'" style="font-size:.75rem;color:#15803d">'+(S[u.id]?"✓ enviado "+fmtISO(S[u.id]):"")+'</span><button type="button" class="btn-main btn-sm" data-cv="'+esc(u.id)+'" style="width:auto">📲</button></div>';}).join("")+"</div></div>",function(d){
+    function cnt(){d.querySelector("[data-cv-n]").textContent=Object.keys(S).length+" de "+L.length+" já receberam.";}cnt();
+    d.querySelector("[data-cv-q]").addEventListener("input",function(){var q=plain(this.value||"");d.querySelectorAll("[data-cv-list] [data-n]").forEach(function(r){r.style.display=!q||r.getAttribute("data-n").indexOf(q)>=0?"":"none";});});
+    d.addEventListener("click",function(e){if(e.target.closest("[data-cv-copy]")){var t=rvConvText(null);try{navigator.clipboard.writeText(t).then(function(){toast("Convite copiado. Cole no grupo do WhatsApp.","success");},function(){toast(t);});}catch(err){toast(t);}return;}
+      var b=e.target.closest("[data-cv]");if(!b) return;var u=findUser(b.getAttribute("data-cv"));if(!u) return;
+      waSendTo({uid:u.id,name:u.name,text:rvConvText(u),what:"convite da EBD"});S[u.id]=nfToday();try{privTouch();}catch(err){save();}var ok=d.querySelector('[data-cv-ok="'+u.id+'"]');if(ok) ok.textContent="✓ enviado "+fmtISO(S[u.id]);cnt();});});}
+/* pedidos: servidor + os deste aparelho */
+function rvLoad(cb){var local=rvMeus().map(function(o){return JSON.parse(JSON.stringify(o));});
+  function merge(list){var M={};local.forEach(function(o){M[o.id]=o;});(list||[]).forEach(function(s){var o=rvFromSub(s);if(o){var pend=M[o.id]&&M[o.id].pend;M[o.id]=o;if(pend) o.pend=0;}});
+    var L=Object.keys(M).map(function(k){return M[k];}).sort(function(a,b){return String(b.dataISO+b.id).localeCompare(String(a.dataISO+a.id));});try{sessionStorage.setItem(REV_Q,JSON.stringify(L));}catch(e){}cb(L);}
+  if(!HAS_SERVER()){merge([]);return;}
+  function ask(){askPassword("📋 Pedidos de revista","Para ver os pedidos que os membros enviaram, confirme a senha.",function(pw,d,go){busy(go,true,"Carregando...");
+    gasRun("listarRegistros",[pw],function(r){busy(go,false,"Confirmar");if(!r||!r.ok){toast((r&&r.msg)||"Senha sem permissão.","error");return;}d._allowClose=true;d.close();merge(r.registros);},function(e){busy(go,false,"Confirmar");toast("Erro: "+((e&&e.message)||e),"error");});});}
+  var pw=syncCred();if(!pw){ask();return;}
+  toast("Carregando pedidos...");gasRun("listarRegistros",[pw],function(r){if(r&&r.ok) merge(r.registros);else ask();},function(){toast("Sem conexão: mostrando só os pedidos deste aparelho.","error");merge([]);});}
+function rvPag(){var P=priv();return P.ebdRevPag=P.ebdRevPag||{};}
+function rvStatus(o){var p=rvPag()[o.id];if(p) return {k:"pago",t:"✅ Pago em "+fmtISO(p.d),c:"#15803d"};if(o.prazoISO&&o.prazoISO<nfToday()) return {k:"venc",t:"⚠️ Vencido ("+fmtISO(o.prazoISO)+")",c:"#b91c1c"};return {k:"pend",t:"⏳ Pagar até "+fmtISO(o.prazoISO),c:"#b45309"};}
+function rvVer(){rvLoad(function(ALL){var R=rvR(),tris=[],seen={};ALL.forEach(function(o){var t=o.trim||"(sem trimestre)";if(!seen[t]){seen[t]=1;tris.push(t);}});var cur=seen[R.trim||"(sem trimestre)"]?(R.trim||"(sem trimestre)"):(tris[0]||"");
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📋 Pedidos de revista</div>'+
+    (tris.length>1?'<select class="fld" data-vr-tri>'+tris.map(function(t){return "<option"+(t===cur?" selected":"")+">"+esc(t)+"</option>";}).join("")+"</select>":"")+
+    '<div data-vr-sum></div><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-main btn-sm" data-vr-print style="width:auto">🖨️ Relatório para imprimir / PDF</button></div><div data-vr-list style="display:grid;gap:.4rem;max-height:55vh;overflow:auto"></div></div>',function(d){
+    function list(){return ALL.filter(function(o){return (o.trim||"(sem trimestre)")===cur;});}
+    function draw(){var L=list(),tot=0,pago=0;L.forEach(function(o){tot+=o.total;if(rvPag()[o.id]) pago+=o.total;});
+      d.querySelector("[data-vr-sum]").innerHTML='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem;text-align:center;font-size:.85rem"><div style="padding:.45rem;border-radius:10px;background:#eff6ff">'+L.length+' pedido(s)<br><b>'+money(tot)+'</b></div><div style="padding:.45rem;border-radius:10px;background:#ecfdf5">Pago<br><b>'+money(pago)+'</b></div><div style="padding:.45rem;border-radius:10px;background:#fffbeb">A receber<br><b>'+money(tot-pago)+"</b></div></div>";
+      d.querySelector("[data-vr-list]").innerHTML=L.length?L.map(function(o){var s=rvStatus(o);return '<div style="padding:.55rem .65rem;border-radius:12px;border:1px solid #e5e7eb;display:grid;gap:.25rem"><div style="display:flex;gap:.4rem"><b style="flex:1">'+esc(o.name)+'</b><span style="font-size:.78rem;color:#6b7280">'+fmtISO(o.dataISO)+(o.pend?" · neste aparelho":"")+'</span></div>'+
+        '<span style="font-size:.84rem;white-space:pre-line">'+esc(o.itens.map(rvLineTxt).join("\n"))+'</span><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><b>'+money(o.total)+'</b><span style="flex:1;font-size:.8rem;color:'+s.c+'">'+s.t+'</span>'+
+        (s.k==="pago"?'<button type="button" class="btn-soft btn-sm" data-vr-unpay="'+esc(o.id)+'" style="width:auto">↩️</button>':'<button type="button" class="btn-main btn-sm" data-vr-pay="'+esc(o.id)+'" style="width:auto">💵 Pago</button><button type="button" class="btn-soft btn-sm" data-vr-wa="'+esc(o.id)+'" style="width:auto">📲 Lembrar</button>')+"</div></div>";}).join(""):'<p class="help" style="margin:0">Nenhum pedido ainda.</p>';}
+    var tri=d.querySelector("[data-vr-tri]");if(tri) tri.addEventListener("change",function(){cur=this.value;draw();});
+    d.addEventListener("click",function(e){var b,o;
+      if((b=e.target.closest("[data-vr-pay]"))){o=b.getAttribute("data-vr-pay");rvPag()[o]={d:nfToday(),by:((findUser(session.userId)||{}).name||session.role||"")};try{privTouch();}catch(err){save();}draw();toast("Pagamento marcado.","success");return;}
+      if((b=e.target.closest("[data-vr-unpay]"))){o=b.getAttribute("data-vr-unpay");openConfirm("Desfazer a marcação de pago?",function(){delete rvPag()[o];try{privTouch();}catch(err){save();}draw();});return;}
+      if((b=e.target.closest("[data-vr-wa]"))){o=ALL.filter(function(x){return x.id===b.getAttribute("data-vr-wa");})[0];if(!o) return;
+        var t="Olá, "+String(o.name).split(" ")[0]+"! Lembrete da EBD: seu pedido de revista"+(o.trim?" ("+o.trim+")":"")+" de "+fmtISO(o.dataISO)+":\n"+o.itens.map(rvLineTxt).join("\n")+"\nTotal: "+money(o.total)+"\nPagamento até "+fmtISO(o.prazoISO)+". Deus abençoe!";
+        if(o.whats&&!o.uid){openWaHref(waBuild(o.whats,t));return;}waSendTo({uid:o.uid,name:o.name,text:t,what:"lembrete"});return;}
+      if(e.target.closest("[data-vr-print]")) rvReport(list(),cur);});
+    draw();});});}
+function rvReport(L,tri){var G={},tot=0,pago=0;L.forEach(function(o){tot+=o.total;if(rvPag()[o.id]) pago+=o.total;o.itens.forEach(function(l){var k=l.c+"|"+l.f+"|"+l.d;var g=G[k]=G[k]||{c:l.c,f:l.f,d:l.d,q:0,v:0};g.q+=l.q;g.v+=l.q*l.p;});});
+  var gs=Object.keys(G).map(function(k){return G[k];}).sort(function(a,b){return a.c.localeCompare(b.c,"pt-BR")||a.f.localeCompare(b.f)||a.d-b.d;}),qt=gs.reduce(function(a,g){return a+g.q;},0);
+  var inner='<h2>Resumo por revista</h2><table><tr><th>Classe / revista</th><th>Tamanho</th><th>Capa</th><th>Quantidade</th><th>Valor</th></tr>'+gs.map(function(g){return "<tr><td>"+esc(g.c)+"</td><td>"+(g.f==="A"?"Ampliada":"Normal")+"</td><td>"+(g.d?"Dura":"Comum")+'</td><td style="text-align:center">'+g.q+"</td><td>"+money(g.v)+"</td></tr>";}).join("")+'<tr><th colspan="3">Total</th><th>'+qt+"</th><th>"+money(tot)+"</th></tr></table>"+
+    '<h2>Pedidos por pessoa</h2><table><tr><th>Nome</th><th>Data</th><th>Revistas</th><th>Total</th><th>Pagar até</th><th>Situação</th></tr>'+L.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}).map(function(o){var s=rvStatus(o);return "<tr><td>"+esc(o.name)+"</td><td>"+fmtISO(o.dataISO)+"</td><td>"+o.itens.map(function(l){return esc(rvLineTxt(l));}).join("<br>")+"</td><td>"+money(o.total)+"</td><td>"+fmtISO(o.prazoISO)+"</td><td>"+(s.k==="pago"?"Pago":s.k==="venc"?"Vencido":"Pendente")+"</td></tr>";}).join("")+"</table>"+
+    "<p><b>Total pedido:</b> "+money(tot)+" · <b>Recebido:</b> "+money(pago)+" · <b>A receber:</b> "+money(tot-pago)+"</p>";
+  openReport("Pedidos de revista da EBD"+(tri?" — "+tri:""),inner,"ebd");}
+
+/* ---------- cartões: página da EBD (equipe) e tela inicial (membros) ---------- */
+function rvEbdCard(){var R=rvR();return '<div class="card" data-rv-card style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;padding:.75rem;border-left:5px solid #0ea5e9"><span style="font-size:1.6rem">📚</span><span style="flex:1;min-width:12rem"><b>Pedidos de revista</b><br><span class="help" style="margin:0">'+(R.trim?esc(R.trim)+" · ":"")+(rvOpen()?"pedidos abertos":"pedidos fechados")+'</span></span><button class="btn-main btn-sm" data-act="revPainel" style="width:auto">Abrir</button></div>';}
+function rvHomeCard(){var R=rvR(),n=rvMeus().filter(function(o){return o.trim===(R.trim||"");}).length;return '<button type="button" data-act="'+(n?"revMeus":"revPedir")+'" data-rv-home style="display:flex;gap:.8rem;align-items:center;width:100%;text-align:left;border:0;border-radius:18px;padding:.85rem 1rem;cursor:pointer;color:#fff;background:linear-gradient(135deg,#0ea5e9,#1e3a8a);box-shadow:0 8px 22px rgba(30,58,138,.25);margin-bottom:.7rem"><span style="font-size:2rem">📚</span><span style="display:grid;gap:.15rem;flex:1"><b style="font-size:1.05rem">Revista da EBD'+(R.trim?" — "+esc(R.trim):"")+'</b><span style="font-size:.82rem;opacity:.95">'+(n?"Pedido feito ✓ Toque para ver ou pedir mais":"Seja aluno da EBD! Toque para pedir a sua revista")+'</span></span><span style="font-size:1.4rem">›</span></button>';}
+(function(){var _r=render;render=function(){var r=_r.apply(this,arguments);try{var root=document.getElementById("appRoot");if(!root) return r;var ok=session&&session.identified&&!session.sim&&!ui.welcomePreview;
+  var ec=root.querySelector("[data-rv-card]");if(ui.page==="ebd"&&ok&&rvCan()){if(!ec){var bb=root.querySelector(".back-bar"),sec=(bb&&bb.parentElement)||root.querySelector("section");if(sec){var t=document.createElement("div");t.innerHTML=rvEbdCard();var ea=sec.querySelector("[data-ea-card]")||sec.querySelector("[data-nt-page]");sec.insertBefore(t.firstChild,ea?ea.nextSibling:(bb&&bb.parentElement===sec?bb.nextSibling:(sec.children[1]||null)));}}}else if(ec) ec.remove();
+  var hc=root.querySelector("[data-rv-home]"),hok=ok&&String(ui.page||"home")==="home"&&!ui.homeSec&&!ui.forceGate&&rvOpen();
+  if(!hok&&hc) hc.remove();if(hok&&!hc){var s2=root.querySelector("section");if(s2){var t2=document.createElement("div");t2.innerHTML=rvHomeCard();var wa=s2.querySelector("[data-wa-card]"),jf=s2.querySelector("[data-jfa-card]");s2.insertBefore(t2.firstChild,wa?wa.nextSibling:(jf||s2.children[1]||null));}}
+  if(ok&&rvPendLink()){try{sessionStorage.removeItem("adalex_rev_link");}catch(e){}setTimeout(function(){(function wait(n){if(document.querySelector("dialog[open]")&&n<40){setTimeout(function(){wait(n+1);},800);return;}A.revPedir();})(0);},500);}
+  }catch(e){}return r;};})();
+/* link do convite: ?rev=1 → depois de entrar, abre o formulário */
+function rvPendLink(){try{return sessionStorage.getItem("adalex_rev_link")==="1";}catch(e){return false;}}
+try{var q=new URLSearchParams(location.search);if(q.get("rev")!==null){sessionStorage.setItem("adalex_rev_link","1");q.delete("rev");var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);}}catch(e){}
+})();
 
 })();
 </script>
