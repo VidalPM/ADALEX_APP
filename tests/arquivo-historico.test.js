@@ -1,4 +1,4 @@
-/* Teste automático do arquivo histórico da tesouraria (v20.7):
+/* Teste automático do arquivo histórico da tesouraria (v20.7 e v20.8 — nota em cada lançamento e conferência):
      node tests/arquivo-historico.test.js
    - lê o índice (.csv e .xlsx) e guarda só a lista e os links nos dados privados;
    - filtros por ano, pasta, tipo e busca; soma só notas, comprovantes e recibos;
@@ -6,12 +6,12 @@
    Dados de mentira (nenhum dado real da igreja neste arquivo). */
 const fs=require('fs'),os=require('os'),path=require('path'),zlib=require('zlib');
 const {openApp,finish,CLOSE}=require('./_lib.js');
-const H=['Ano','Mês','Data','Pasta','Tipo','Nº documento','Valor (R$)','Descrição','Arquivo','Link'];
+const H=['Ano','Mês','Data','Pasta','Tipo','Nº documento','Valor (R$)','Descrição','Arquivo','Link','Linha da planilha antiga'];
 const U=i=>'https://drive.google.com/file/d/TESTE'+i+'/view';
 const R=[
   [2022,'Abril','','Livros caixa e relatórios','Livro caixa','','','Livro Caixa - Abril 2022','2022-04 Livro Caixa - Abril 2022','https://docs.google.com/spreadsheets/d/TESTE1'],
   [2025,'Outubro','01/10/2025','Notas, recibos e comprovantes','Nota fiscal','123','1.105,00','Bolo de teste','2025-10-01 NF nº 123 - R$ 1.105,00 - Bolo de teste.pdf',U(2)],
-  [2026,'Janeiro','19/01/2026','Notas, recibos e comprovantes','Nota fiscal','9043','200,00','Gás de teste','2026-01-19 NF nº 9043 - R$ 200,00 - Gás de teste.pdf',U(3)],
+  [2026,'Janeiro','19/01/2026','Notas, recibos e comprovantes','Nota fiscal','9043','200,00','Gás de teste','2026-01-19 NF nº 9043 - R$ 200,00 - Gás de teste.pdf',U(3),40],
   [2026,'Janeiro','20/01/2026','Notas, recibos e comprovantes','Comprovante','','58,37','Água de teste','2026-01-20 Comprovante - R$ 58,37 - Água de teste.jpeg',U(4)],
   [2026,'','','Notas, recibos e comprovantes','Para impressão (todas as notas do ano)','','','Notas fiscais 2026 - para impressão','00 - Notas fiscais 2026 - para impressão.pdf',U(5)],
   [2026,'Março','','Notas, recibos e comprovantes','Nota fiscal','','','sem link','x.pdf','']];
@@ -83,6 +83,29 @@ function xlsxOf(){const rows=[H].concat(R.map(r=>r.map((v,i)=>i===6&&v?Number(v.
     ok(D.prev&&D.prev.n===5,'guarda o registro da lista anterior');
     ok(/Pasta no Drive/.test(await txt()),'botão da pasta no Drive');
     ok(await E('contribs().length===1'),'lançamentos do app continuam iguais');
+  });
+  await sec('[7] Nota ligada ao lançamento (v20.8)',async()=>{
+    await E(CLOSE+'expenses().push({id:"exL",date:"2026-01-19",value:200,cat:"Outras despesas",desc:"Gás (importado)",impLine:40,impBatch:"pa1",anexos:["https://drive.google.com/open?id=ORIG1"]});'+
+      'expenses().push({id:"exV",date:"2026-01-20",value:58.37,cat:"Outras despesas",desc:"Água (lançada no app)"});'+
+      'expenses().push({id:"exS",date:"2026-02-02",value:33,cat:"Outras despesas",desc:"Sem nota",recibo:{num:1}});'+
+      'expenses().push({id:"exG",date:"2026-02-05",value:99,cat:"Repasses › Recolhimento ao Caixa Geral",gcYm:"2026-01",desc:"Recolhimento"});save();0');
+    const L=await J('return {l:__aqDocs(expenses().filter(function(x){return x.id==="exL";})[0]),v:__aqDocs(expenses().filter(function(x){return x.id==="exV";})[0]),s:__aqDocs(expenses().filter(function(x){return x.id==="exS";})[0]),ln:(priv().arqFin.items.filter(function(i){return i.n==="9043";})[0]||{}).ln};');
+    ok(L.ln===40,'coluna "Linha da planilha antiga" lida');
+    ok(L.l.length===2&&L.l[0].u.indexOf('TESTE3')>0&&/ORIG1/.test(L.l[1].u),'lançamento importado: nota pela linha + anexo original');
+    ok(L.v.length===1&&L.v[0].u.indexOf('TESTE4')>0,'lançamento feito no app: nota achada por data e valor');
+    ok(L.s.length===0,'lançamento sem nota fica sem documento');
+    await E(CLOSE+'A.lcExpReceipt({getAttribute:function(){return "exL";}});0');await p.waitForTimeout(500);
+    ok(await E('!!document.querySelector("dialog[open] [data-aq-docs] a[href*=TESTE3]")'),'comprovante da saída mostra o botão da nota');
+    await E(CLOSE+'0');
+  });
+  await sec('[8] Conferência desde nov/2024',async()=>{
+    await E(CLOSE+'A.tesArquivo();0');await p.waitForTimeout(300);
+    await E('document.querySelector("dialog[open] [data-aq-conf]").click();0');await p.waitForTimeout(400);
+    const t=await E('[].map.call(document.querySelectorAll("dialog[open]"),function(d){return d.innerText;}).join(" ")');
+    ok(/3 saídas/.test(t)&&/nota ou comprovante: 2/.test(t)&&/sem documento: 1/.test(t)&&/com recibo: 1/.test(t),'contagem: 3 saídas (sem o recolhimento), 2 com nota, 1 sem, 1 com recibo');
+    await E('document.querySelector("dialog[open] [data-aq-cr]").click();0');await p.waitForTimeout(800);
+    const h=await E('[].map.call(document.querySelectorAll("dialog[open] iframe[data-rp]"),function(f){return f.srcdoc||"";}).join(" ")');ok(/Conferência dos lançamentos/.test(h)&&/Sem nota/.test(h)&&!/Gás \(importado\)/.test(h),'relatório lista a saída sem nota');
+    await E(CLOSE+'0');
   });
   await finish(T,'arquivo-historico');
 })();
