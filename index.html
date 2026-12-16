@@ -16797,7 +16797,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="20.7";var APP_BUILD=1797422800000;
+var APP_VERSION="20.8";var APP_BUILD=1797426547627;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -22079,6 +22079,63 @@ A.tesArquivo=function(){if(!paCanUse()){toast("Somente a tesouraria ou o gestor 
     d.querySelector("[data-aq-imp]").addEventListener("click",function(){d._allowClose=true;d.close();setTimeout(function(){aqImportDlg(A.tesArquivo);},120);});
     draw();});};
 window.__aqParse=aqParse;
+/* ---------- v20.8 — nota/comprovante em cada lançamento + conferência (nov/2024 em diante) ---------- */
+AQ_COLS.ln=/^LINHA/;
+(function(){var _p=aqParse;aqParse=function(S){var R=_p(S);
+  /* relê a coluna "Linha da planilha antiga" (liga a nota ao lançamento importado) */
+  Object.keys(S).some(function(name){var rows=S[name]||[];for(var r=0;r<Math.min(rows.length,6);r++){var hd=(rows[r]||[]).map(paN),cl=-1,cu=-1;
+      hd.forEach(function(h,c){if(h&&/^LINHA/.test(h)&&cl<0) cl=c;if(h&&AQ_COLS.link.test(h)&&cu<0) cu=c;});
+      if(cl>=0&&cu>=0){var byU={};for(var i=r+1;i<rows.length;i++){var row=rows[i]||[],u=paTxt(row[cu]),l=parseInt(row[cl],10);if(u&&l>0) byU[u]=l;}
+        R.items.forEach(function(it){if(byU[it.u]) it.ln=byU[it.u];});return true;}}return false;});
+  return R;};})();
+function aqIsNota(it){return /^Notas/i.test(it.s)&&!/^Para impress/i.test(it.t);}
+function aqDocs(rec){var D=aqData(),out=[];if(!rec) return out;
+  if(D){var L=D.items.filter(function(it){return aqIsNota(it)&&it.ln&&rec.impLine&&it.ln===rec.impLine;});
+    if(!L.length&&rec.date&&rec.value) L=D.items.filter(function(it){return aqIsNota(it)&&!it.ln&&it.d===rec.date&&it.v!=null&&Math.abs(it.v-rec.value)<0.005;});
+    L.forEach(function(it){out.push({u:it.u,t:it.t+(it.n?" nº "+it.n:""),f:it.f});});}
+  (rec.anexos||[]).forEach(function(u,i){if(/^https:\/\/(drive|docs)\.google\.com\//.test(u)) out.push({u:u,t:"Anexo original do formulário"+((rec.anexos.length>1)?" "+(i+1):""),f:""});});
+  return out;}
+function aqDocsHtml(rec){var L=aqDocs(rec);if(!L.length) return "";
+  return '<div class="card" data-aq-docs style="padding:.5rem .65rem;display:grid;gap:.3rem"><b style="font-size:.9rem">📎 Nota fiscal e comprovantes</b>'+L.map(function(x){return '<a class="btn-soft" href="'+esc(x.u)+'" target="_blank" rel="noopener" style="justify-content:flex-start;text-align:left">'+esc(x.t)+(x.f?' <small style="opacity:.7">'+esc(x.f)+"</small>":"")+"</a>";}).join("")+"</div>";}
+function aqInject(rec,sel){try{var ds=document.querySelectorAll("dialog.adalex"),d=ds[ds.length-1],ex=d&&d.querySelector(sel);if(!ex||d.querySelector("[data-aq-docs]")) return;var h=aqDocsHtml(rec);if(!h) return;
+  var box=ex.parentNode;box.insertAdjacentHTML("beforebegin",h);}catch(e){}}
+try{if(typeof showExpenseReceipt==="function"){var _ser=showExpenseReceipt;showExpenseReceipt=function(x){var r=_ser.apply(this,arguments);aqInject(x,'[data-rx="exit"]');return r;};}}catch(e){}
+try{if(typeof showReceipt==="function"){var _shr=showReceipt;showReceipt=function(c){var r=_shr.apply(this,arguments);aqInject(c,'[data-rc="exit"]');return r;};}}catch(e){}
+var AQ_DESDE="2024-11-01";
+function aqConfData(from,to){var ex=expenses().filter(function(x){return x.date>=from&&x.date<=to;}),ct=contribs().filter(function(c){return c.date>=from&&c.date<=to;});
+  var gc=function(x){return !!x.gcYm||/Recolhimento ao Caixa Geral/.test(x.cat||"");};
+  var S=ex.filter(function(x){return !gc(x);}).map(function(x){var d=aqDocs(x);return {x:x,nd:d.length,nf:d.some(function(z){return !/^Anexo original/.test(z.t);})||!!x.nota,rec:!!x.recibo};});
+  var D=aqData(),used={};if(D) ex.concat(ct).forEach(function(x){if(x.impLine) used[x.impLine]=1;});
+  var orf=D?D.items.filter(function(it){return aqIsNota(it)&&it.d&&it.d>=from&&it.d<=to&&(it.ln?!used[it.ln]:!ex.some(function(x){return x.date===it.d&&it.v!=null&&Math.abs(x.value-it.v)<0.005;}));}):[];
+  return {ex:ex,ct:ct,S:S,gcN:ex.length-S.length,orf:orf,imp:ex.concat(ct).some(function(x){return x.impBatch;}),
+    semDoc:S.filter(function(s){return !s.nd&&!s.nf;}),semRec:S.filter(function(s){return !s.rec;}),ctRec:ct.filter(function(c){return c.recibo;}).length};}
+function aqConfReport(from,to){var C=aqConfData(from,to);
+  function tb(L,cols){return '<table style="width:100%;border-collapse:collapse;font-size:.8rem"><thead><tr style="text-align:left;border-bottom:1px solid #999">'+cols.map(function(c){return "<th>"+c+"</th>";}).join("")+"</tr></thead><tbody>"+L.join("")+"</tbody></table>";}
+  var sd=C.semDoc.map(function(s){var x=s.x;return '<tr style="border-bottom:1px solid #e5e7eb"><td>'+fmtISO(x.date)+"</td><td>"+esc(x.desc||"")+"</td><td>"+esc(catSub?(catSub(x.cat)||x.cat):x.cat)+'</td><td style="text-align:right">'+money(x.value)+"</td></tr>";});
+  var of=C.orf.map(function(it){return '<tr style="border-bottom:1px solid #e5e7eb"><td>'+fmtISO(it.d)+"</td><td>"+esc(aqLabel(it))+'</td><td style="text-align:right">'+(it.v!=null?money(it.v):"")+"</td></tr>";});
+  reportPreview("Conferência dos lançamentos com notas e recibos",'<p class="sub">Período: '+fmtISO(from)+" a "+fmtISO(to)+"</p>"+
+    (C.imp?"":'<p class="sub" style="color:#b45309"><b>Atenção:</b> neste aparelho a planilha antiga ainda não foi importada. Use Tesouraria → 📥 Importar planilha antiga e depois confira de novo.</p>')+
+    '<table style="font-size:.88rem;border-collapse:collapse"><tr><td>Entradas no app</td><td style="text-align:right;padding-left:1rem"><b>'+C.ct.length+"</b> ("+C.ctRec+" com recibo emitido)</td></tr>"+
+    "<tr><td>Saídas no app (sem os recolhimentos ao Caixa Geral)</td><td style=\"text-align:right;padding-left:1rem\"><b>"+C.S.length+"</b></td></tr>"+
+    "<tr><td>Saídas com nota fiscal ou comprovante ligado</td><td style=\"text-align:right;padding-left:1rem\"><b>"+(C.S.length-C.semDoc.length)+"</b></td></tr>"+
+    "<tr><td>Saídas sem nenhum documento</td><td style=\"text-align:right;padding-left:1rem\"><b>"+C.semDoc.length+"</b></td></tr>"+
+    "<tr><td>Saídas com recibo emitido pelo app</td><td style=\"text-align:right;padding-left:1rem\"><b>"+(C.S.length-C.semRec.length)+"</b></td></tr>"+
+    "<tr><td>Recolhimentos ao Caixa Geral</td><td style=\"text-align:right;padding-left:1rem\"><b>"+C.gcN+"</b></td></tr></table>"+
+    (sd.length?'<div style="font-weight:800;margin:.8rem 0 .25rem">Saídas sem nota ou comprovante ('+sd.length+")</div>"+tb(sd,["Data","Descrição","Categoria","Valor"]):"")+
+    (of.length?'<div style="font-weight:800;margin:.8rem 0 .25rem">Notas do arquivo que não acharam lançamento no app ('+of.length+")</div>"+tb(of,["Data","Documento","Valor"]):"")+
+    '<p class="sub" style="margin-top:.8rem">Para emitir o recibo de uma saída: Tesouraria → Saídas → abra o lançamento → 📝 Emitir recibo. Os documentos ficam no Google Drive, na pasta "TESOURARIA - LIVROS CAIXA E NOTAS FISCAIS".</p>',"tesouraria");}
+function aqConfDlg(){var to=(typeof todayISO==="function"?todayISO():new Date().toISOString().slice(0,10));
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.4rem">✅ Conferir lançamentos, notas e recibos</div>'+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="aq_f">De</label><input class="fld" type="date" id="aq_f" value="'+AQ_DESDE+'"></div><div><label class="lbl" for="aq_t">Até</label><input class="fld" type="date" id="aq_t" value="'+to+'"></div></div>'+
+    '<div data-aq-cs class="help" style="margin:0"></div><button type="button" class="btn-main" data-aq-cr>🖨️ Ver relatório da conferência</button></div>',function(d){
+    function draw(){var f=d.querySelector("#aq_f").value||AQ_DESDE,t=d.querySelector("#aq_t").value||to,C=aqConfData(f,t);
+      d.querySelector("[data-aq-cs]").innerHTML=(C.imp?"":'<b style="color:#b45309">A planilha antiga ainda não foi importada neste aparelho (Tesouraria → 📥 Importar planilha antiga).</b><br>')+
+        C.ct.length+" entradas e "+C.S.length+" saídas no período. Saídas com nota ou comprovante: <b>"+(C.S.length-C.semDoc.length)+"</b> • sem documento: <b>"+C.semDoc.length+"</b> • com recibo: <b>"+(C.S.length-C.semRec.length)+"</b>"+(C.orf.length?" • notas sem lançamento: <b>"+C.orf.length+"</b>":"")+".";}
+    ["#aq_f","#aq_t"].forEach(function(s){d.querySelector(s).addEventListener("change",draw);});draw();
+    d.querySelector("[data-aq-cr]").addEventListener("click",function(){aqConfReport(d.querySelector("#aq_f").value||AQ_DESDE,d.querySelector("#aq_t").value||to);});});}
+(function(){var _ta=A.tesArquivo;A.tesArquivo=function(){var r=_ta.apply(this,arguments);try{var ds=document.querySelectorAll("dialog.adalex"),d=ds[ds.length-1],b=d&&d.querySelector("[data-aq-rep]");
+    if(b&&!d.querySelector("[data-aq-conf]")){b.insertAdjacentHTML("afterend",'<button type="button" class="btn-soft" data-aq-conf style="width:auto">✅ Conferir lançamentos</button>');d.querySelector("[data-aq-conf]").addEventListener("click",function(){aqConfDlg();});}}catch(e){}return r;};})();
+window.__aqDocs=aqDocs;
 TOOL_CATALOG.push({k:"tesarquivo",g:"tesouraria",ic:"🗂️",t:"Arquivo histórico (livros caixa e notas)",s:"Livros caixa, relatórios e notas fiscais de 2022 em diante, com links do Drive",act:"tesArquivo",ok:paCanUse});
 try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,arguments);if(pg==="tesouraria"&&paCanUse()&&r.indexOf("tesarquivo")<0&&toolByK("tesarquivo")){r=r.slice();r.push("tesarquivo");}return r;};}catch(e){}
 })();
