@@ -16797,7 +16797,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="20.6";var APP_BUILD=1797393507050;
+var APP_VERSION="20.7";var APP_BUILD=1797422800000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -22008,6 +22008,79 @@ function paPreview(D){var dates=D.rows.map(function(o){return o.date;}).sort(),m
       });});});}
 TOOL_CATALOG.push({k:"tesimport",g:"tesouraria",ic:"📥",t:"Importar planilha antiga",s:"Traz os lançamentos da planilha do Google para o app",act:"tesImportOld",ok:paCanUse});
 try{var _pk2=pageToolKeys;pageToolKeys=function(pg){var r=_pk2.apply(this,arguments);if(pg==="tesouraria"&&paCanUse()&&r.indexOf("tesimport")<0&&toolByK("tesimport")){r=r.slice();r.push("tesimport");}return r;};}catch(e){}
+/* ---------- v20.7 — Arquivo histórico: livros caixa e notas fiscais (índice do Drive) ---------- */
+var AQ_COLS={ano:/^ANO$/,mes:/^MES$/,data:/^DATA$/,pasta:/^PASTA$/,tipo:/^TIPO$/,nd:/^N.? ?DOC|^NUMERO/,valor:/^VALOR/,desc:/^DESCRI/,nome:/^ARQUIVO|^NOME/,link:/^LINK|^URL/};
+var AQ_MES=["","Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+function aqMesNum(v){if(typeof v==="number") return v>=1&&v<=12?v:0;var k=paN(v);for(var i=1;i<13;i++) if(paN(AQ_MES[i])===k) return i;var n=parseInt(k,10);return n>=1&&n<=12?n:0;}
+function aqParse(S){var best=null;
+  Object.keys(S).forEach(function(name){var rows=S[name]||[];for(var r=0;r<Math.min(rows.length,6);r++){var hd=(rows[r]||[]).map(paN),map={},hits=0;
+      Object.keys(AQ_COLS).forEach(function(k){for(var c=0;c<hd.length;c++){if(hd[c]&&AQ_COLS[k].test(hd[c])&&map[k]==null){map[k]=c;hits++;break;}}});
+      if(map.link!=null&&(map.nome!=null||map.desc!=null)&&hits>=5&&(!best||hits>best.hits)){best={name:name,row:r,map:map,hits:hits};}}});
+  if(!best) throw new Error("Este arquivo não parece o índice do arquivo histórico. Use a planilha \"Índice - Livros Caixa e Notas Fiscais\".");
+  var rows=S[best.name],M=best.map,items=[],root="";
+  Object.keys(S).forEach(function(n){(S[n]||[]).forEach(function(r){(r||[]).forEach(function(v){var m=String(v==null?"":v).match(/https:\/\/drive\.google\.com\/drive\/folders\/[\w-]+/);if(m&&!root) root=m[0];});});});
+  for(var i=best.row+1;i<rows.length;i++){var r=rows[i]||[],g=function(k){return M[k]==null?"":r[M[k]];};
+    var link=paTxt(g("link"));if(!/^https:\/\/(drive|docs)\.google\.com\//.test(link)) continue;
+    var dt=paDate(g("data")),ano=parseInt(g("ano"),10)||(dt?+dt.slice(0,4):0),mes=aqMesNum(g("mes"))||(dt?+dt.slice(5,7):0);
+    var v=g("valor"),val=(v===""||v==null)?null:paMoney(v);
+    items.push({a:ano,m:mes,d:dt,s:paTxt(g("pasta"))||"Outros",t:paTxt(g("tipo"))||"Documento",n:paTxt(g("nd")),v:val,ds:paTxt(g("desc")),f:paTxt(g("nome")),u:link});}
+  if(!items.length) throw new Error("O índice não tem nenhuma linha com link do Drive.");
+  items.sort(function(x,y){return (x.a-y.a)||(x.s<y.s?-1:x.s>y.s?1:0)||(x.m-y.m)||((x.d||"")<(y.d||"")?-1:(x.d||"")>(y.d||"")?1:0)||(x.f<y.f?-1:1);});
+  return {items:items,root:root};}
+function aqData(){return priv().arqFin||null;}
+function aqIsDoc(it){return /^(Nota fiscal|Comprovante|Recibo)/i.test(it.t);}
+function aqFilter(st){var D=aqData();if(!D) return [];var q=paN(st.q||"");
+  return D.items.filter(function(it){if(st.a&&String(it.a)!==st.a) return false;if(st.s&&it.s!==st.s) return false;if(st.t&&it.t!==st.t) return false;
+    if(q&&paN([it.f,it.ds,it.n,it.t,it.d?fmtISO(it.d):""].join(" ")).indexOf(q)<0) return false;return true;});}
+function aqLabel(it){return it.ds||it.f||"Documento";}
+function aqTable(list,forPrint){var html="",ky="";var tot=0,n=0;
+  list.forEach(function(it){var k=it.a+" • "+it.s;if(k!==ky){if(ky) html+="</tbody></table>";ky=k;
+      html+='<div style="font-weight:800;margin:.7rem 0 .25rem">'+esc(it.a+" — "+it.s)+'</div><table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="text-align:left;border-bottom:1px solid #999"><th>Data</th><th>Tipo</th><th>Nº</th><th style="text-align:right">Valor</th><th>Descrição</th>'+(forPrint?"":"<th></th>")+"</tr></thead><tbody>";}
+    if(it.v!=null&&aqIsDoc(it)){tot+=it.v;n++;}
+    html+='<tr style="border-bottom:1px solid #e5e7eb"><td style="white-space:nowrap">'+(it.d?fmtISO(it.d):(it.m?esc(AQ_MES[it.m]):"—"))+"</td><td>"+esc(it.t)+"</td><td>"+esc(it.n||"")+'</td><td style="text-align:right;white-space:nowrap">'+(it.v!=null?money(it.v):"")+"</td><td>"+esc(aqLabel(it))+"</td>"+
+      (forPrint?"":'<td style="white-space:nowrap"><a class="btn-soft" style="width:auto;padding:.2rem .5rem" href="'+esc(it.u)+'" target="_blank" rel="noopener">Abrir</a></td>')+"</tr>";});
+  if(ky) html+="</tbody></table>";
+  return {html:html,tot:tot,n:n};}
+function aqReport(st){var list=aqFilter(st),T=aqTable(list,true);
+  var f=[st.a?"ano "+st.a:"todos os anos",st.s||"todas as pastas",st.t||"todos os tipos"].concat(st.q?['busca "'+st.q+'"']:[]).join(" • ");
+  reportPreview("Arquivo histórico — livros caixa e notas fiscais",'<p class="sub">'+esc(f)+" • "+list.length+" documento(s). Soma de notas, comprovantes e recibos com valor: <b>"+money(T.tot)+"</b> ("+T.n+").</p>"+T.html+
+    '<p class="sub" style="margin-top:.8rem">Os arquivos ficam no Google Drive da igreja, na pasta "TESOURARIA - LIVROS CAIXA E NOTAS FISCAIS". Quando há nota e comprovante do mesmo pagamento, a soma conta os dois. Para imprimir todas as notas de um ano, abra o arquivo "00 - Notas fiscais AAAA - para impressão".</p>',"tesouraria");}
+function aqImportDlg(after){openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.4rem">🗂️ Carregar o índice do arquivo histórico</div>'+
+    '<p class="help" style="margin:0">No Google Drive, abra a planilha <b>00 - Índice - Livros Caixa e Notas Fiscais 2022-2026</b> (pasta TESOURARIA - LIVROS CAIXA E NOTAS FISCAIS), clique em Arquivo → Fazer download → <b>Microsoft Excel (.xlsx)</b> e escolha o arquivo aqui. O app guarda só a lista e os links; os arquivos continuam no Drive.</p>'+
+    '<label class="btn-main" style="cursor:pointer;justify-content:center">📂 Escolher o índice (.xlsx ou .csv)<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-aq-file hidden></label><div data-aq-msg class="help" style="margin:0"></div></div>',function(d){
+    var msg=d.querySelector("[data-aq-msg]");
+    d.querySelector("[data-aq-file]").addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f) return;msg.textContent="Lendo "+f.name+"…";
+      var isX=/\.xlsx$/i.test(f.name)||/sheet/.test(f.type||"");
+      (isX?f.arrayBuffer().then(paXlsx):f.text().then(function(t){return {"Índice":paCsv(t)};})).then(function(S){var R=aqParse(S),old=aqData();
+        function apply(){var p=priv();if(old) p.arqFinPrev={at:old.at,file:old.file,n:old.items.length};p.arqFin={at:Date.now(),by:(typeof currentUserName==="function"?currentUserName():"")||"",file:f.name,root:R.root||(old&&old.root)||"",items:R.items};
+          privTouch();d._allowClose=true;d.close();toast("Arquivo histórico carregado: "+R.items.length+" documentos.","success");if(after) setTimeout(after,120);}
+        if(old) openConfirm("Trocar a lista atual ("+old.items.length+" documentos) pela deste arquivo ("+R.items.length+")? Os arquivos no Drive não mudam.",apply);else apply();
+      }).catch(function(err){msg.innerHTML='<b style="color:#b91c1c">'+esc(err&&err.message||String(err))+"</b>";});});});}
+A.tesArquivo=function(){if(!paCanUse()){toast("Somente a tesouraria ou o gestor podem abrir o arquivo histórico.","error");return;}
+  var D=aqData();if(!D){aqImportDlg(A.tesArquivo);return;}
+  var st=ui.aqSt||(ui.aqSt={a:"",s:"",t:"",q:""}),anos={},secs={},tipos={};D.items.forEach(function(it){anos[it.a]=(anos[it.a]||0)+1;secs[it.s]=1;tipos[it.t]=1;});
+  function opts(o,cur,all){return '<option value="">'+all+"</option>"+Object.keys(o).sort().map(function(k){return '<option'+(String(cur)===k?" selected":"")+' value="'+esc(k)+'">'+esc(k)+"</option>";}).join("");}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem" data-aq><div style="font-weight:900;font-size:1.05rem;padding-right:2.4rem">🗂️ Arquivo histórico — livros caixa e notas fiscais</div>'+
+    '<p class="help" style="margin:0">'+D.items.length+" documentos de "+Object.keys(anos).sort().join(", ")+". Lista carregada em "+new Date(D.at).toLocaleDateString("pt-BR")+(D.file?" ("+esc(D.file)+")":"")+".</p>"+
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap">'+
+      '<select class="fld" data-aq-k="a" style="width:auto">'+opts(anos,st.a,"Todos os anos")+"</select>"+
+      '<select class="fld" data-aq-k="s" style="width:auto">'+opts(secs,st.s,"Todas as pastas")+"</select>"+
+      '<select class="fld" data-aq-k="t" style="width:auto">'+opts(tipos,st.t,"Todos os tipos")+"</select>"+
+      '<input class="fld" data-aq-k="q" placeholder="🔎 Buscar (descrição, nº, data)" value="'+esc(st.q)+'" style="flex:1;min-width:10rem"></div>'+
+    '<div data-aq-sum class="help" style="margin:0"></div><div data-aq-list style="max-height:55vh;overflow:auto"></div>'+
+    '<div style="display:flex;gap:.45rem;flex-wrap:wrap"><button type="button" class="btn-main" data-aq-rep style="flex:1;min-width:10rem">🖨️ Relatório para imprimir</button>'+
+      (D.root?'<a class="btn-soft" style="width:auto" href="'+esc(D.root)+'" target="_blank" rel="noopener">📂 Pasta no Drive</a>':"")+
+      '<button type="button" class="btn-soft" data-aq-imp style="width:auto">🔄 Atualizar lista</button></div></div>',function(d){
+    var list=d.querySelector("[data-aq-list]"),sum=d.querySelector("[data-aq-sum]");
+    function draw(){var L=aqFilter(st),T=aqTable(L,false);list.innerHTML=L.length?T.html:'<p class="help">Nada encontrado com esses filtros.</p>';
+      sum.innerHTML=L.length+" documento(s) • notas, comprovantes e recibos com valor: <b>"+money(T.tot)+"</b> ("+T.n+")";}
+    [].forEach.call(d.querySelectorAll("[data-aq-k]"),function(el){el.addEventListener(el.tagName==="INPUT"?"input":"change",function(){st[el.getAttribute("data-aq-k")]=el.value;draw();});});
+    d.querySelector("[data-aq-rep]").addEventListener("click",function(){aqReport(st);});
+    d.querySelector("[data-aq-imp]").addEventListener("click",function(){d._allowClose=true;d.close();setTimeout(function(){aqImportDlg(A.tesArquivo);},120);});
+    draw();});};
+window.__aqParse=aqParse;
+TOOL_CATALOG.push({k:"tesarquivo",g:"tesouraria",ic:"🗂️",t:"Arquivo histórico (livros caixa e notas)",s:"Livros caixa, relatórios e notas fiscais de 2022 em diante, com links do Drive",act:"tesArquivo",ok:paCanUse});
+try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,arguments);if(pg==="tesouraria"&&paCanUse()&&r.indexOf("tesarquivo")<0&&toolByK("tesarquivo")){r=r.slice();r.push("tesarquivo");}return r;};}catch(e){}
 })();
 })();
 </script>
