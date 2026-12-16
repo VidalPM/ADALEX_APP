@@ -1115,7 +1115,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '20.0';
+const CODIGO_VERSAO = '21.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1861,7 +1861,56 @@ function livroCaixaStatus(cred, ym) {
   return { ok: true, itens: out, livro: lv ? lv.getUrl() : '', pasta: pasta };
 }
 
-function apiFns_() { return { aniversariantesHoje: aniversariantesHoje, dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatAnexoEnviar: chatAnexoEnviar, chamadaIniciar: chamadaIniciar, chamadaRecebida: chamadaRecebida, chamadaEstado: chamadaEstado, chamadaAtender: chamadaAtender, chamadaEncerrar: chamadaEncerrar, chatAnexoBaixar: chatAnexoBaixar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+/* ===================== v21.0: LER A PLANILHA ANTIGA DA TESOURARIA PELO LINK =====================
+   O app manda o link da planilha do Google; o servidor (que roda com a conta do Edson) baixa a aba
+   BANCO DE DADOS e o saldo do CONTROLE GERAL e devolve só os dados. A coluna SENHA DE ACESSO NUNCA sai daqui.
+   Usa o acesso ao Drive que o script já tem (sem pedir permissão nova). */
+function paNorm_(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); }
+function paNum_(s) { let t = String(s == null ? '' : s).replace(/R\$|\s/gi, ''); if (!t) return null; if (/,/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); const n = parseFloat(t); return isFinite(n) && /^-?[\d.]+$/.test(t) ? n : null; }
+function paCsv_(id, q) {
+  const r = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + id + q, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true, followRedirects: true });
+  const c = r.getResponseCode(), t = r.getContentText('UTF-8');
+  if (c !== 200 || /^\s*<(!doctype|html)/i.test(t)) throw new Error('Não consegui ler a planilha (código ' + c + '). Confira se o link está certo e se a planilha é da mesma conta do Google do app.');
+  return Utilities.parseCsv(t);
+}
+function planilhaAntigaLer(cred, url) {
+  if (!lcAuth_(cred)) return { ok: false, msg: '❌ Senha incorreta ou sem permissão da tesouraria.' };
+  const m = String(url || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/) || String(url || '').match(/^([a-zA-Z0-9_-]{30,})$/);
+  if (!m) return { ok: false, msg: 'Link inválido. Cole o endereço da planilha (docs.google.com/spreadsheets/d/...).' };
+  const id = m[1], gm = String(url).match(/[#&?]gid=(\d+)/);
+  let nome = '';
+  try { nome = DriveApp.getFileById(id).getName(); } catch (err) { return { ok: false, msg: 'A conta do Google do app não tem acesso a esta planilha. Compartilhe-a com essa conta ou use o arquivo .xlsx.' }; }
+  try {
+    /* aba BANCO DE DADOS: pelo gid do link (mais fiel) ou pelo nome da aba */
+    let rows = gm ? paCsv_(id, '/export?format=csv&gid=' + gm[1]) : [];
+    const temCab = function (R) { for (let i = 0; i < Math.min(R.length, 15); i++) { const H = R[i].map(paNorm_); if (H.indexOf('TIPO') >= 0 && H.indexOf('VALOR TOTAL') >= 0) return i; } return -1; };
+    let hi = temCab(rows);
+    if (hi < 0) { rows = paCsv_(id, '/gviz/tq?tqx=out:csv&headers=1&sheet=' + encodeURIComponent('BANCO DE DADOS')); hi = temCab(rows); }
+    if (hi < 0) return { ok: false, msg: 'Não encontrei a aba BANCO DE DADOS (colunas TIPO e VALOR TOTAL) nesta planilha.' };
+    const H = rows[hi].map(paNorm_), tira = [];
+    H.forEach(function (h, i) { if (/SENHA/.test(h)) tira.push(i); });
+    const banco = rows.slice(hi).map(function (r) { return r.filter(function (_, i) { return tira.indexOf(i) < 0; }); })
+      .filter(function (r, i) { return i === 0 || r.some(function (x) { return String(x).trim() !== ''; }); });
+    /* CONTROLE GERAL: saldo anterior (janeiro), saldo líquido e as categorias que o relatório somava */
+    let ctl = null;
+    try {
+      const C = paCsv_(id, '/gviz/tq?tqx=out:csv&headers=0&sheet=' + encodeURIComponent('CONTROLE GERAL'));
+      const lab = {}; let open = null, closing = null, year = paNum_((C[0] || [])[0]);
+      C.forEach(function (r) {
+        r.forEach(function (x, j) {
+          const k = paNorm_(x); if (!k) return; if (j <= 2) lab[k] = 1;
+          const nx = function () { for (let q = j + 1; q < r.length; q++) { const v = paNum_(r[q]); if (v != null) return v; } return null; };
+          if (k === 'SALDO ANTERIOR' && open == null) open = nx();
+          if (/^SALDO LIQUIDO EM CAIXA/.test(k) && closing == null) closing = nx();
+        });
+      });
+      if (open != null) ctl = { year: year && year > 2000 && year < 2100 ? year : null, open: open, closing: closing, labels: Object.keys(lab) };
+    } catch (err) {}
+    return { ok: true, nome: nome, banco: banco, ctl: ctl, linhas: banco.length - 1 };
+  } catch (err) { return { ok: false, msg: String(err && err.message || err) }; }
+}
+
+function apiFns_() { return { planilhaAntigaLer: planilhaAntigaLer, aniversariantesHoje: aniversariantesHoje, dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatAnexoEnviar: chatAnexoEnviar, chamadaIniciar: chamadaIniciar, chamadaRecebida: chamadaRecebida, chamadaEstado: chamadaEstado, chamadaAtender: chamadaAtender, chamadaEncerrar: chamadaEncerrar, chatAnexoBaixar: chatAnexoBaixar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try { backupCompleto_(false); } catch (err) {}
   try { anivPush_(); } catch (err) {}
