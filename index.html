@@ -3630,6 +3630,11 @@ function priv(){
   return p;
 }
 function privTouch(){priv().updatedAt=Date.now();save();}
+/* v20.3: nº interno de matrícula sempre único (antes, matrículas feitas em sequência no mesmo milissegundo ganhavam o mesmo id) */
+function newEnrollId(){var P=priv(),id;do{id="en"+Date.now()+Math.floor(Math.random()*1e6);}while(P.ebdEnroll.some(function(x){return x.id===id;}));return id;}
+/* conserta matrículas repetidas/sem id: a 1ª mantém o id; as outras ganham id_2, id_3… (sempre o mesmo resultado, nada é apagado) */
+function ebdFixEnrollIds(){var P=priv(),seen={},ch=false;P.ebdEnroll.forEach(function(e,i){if(!e) return;var id=e.id==null||e.id===""?"enfix"+i:String(e.id);
+  if(seen[id]){var k=2;while(seen[id+"_"+k]) k++;id=id+"_"+k;}if(id!==e.id){e.id=id;ch=true;}seen[id]=1;});return ch;}
 function ebdOf(uid){return uid?priv().ebdEnroll.filter(function(e){return e.userId===uid&&e.status!=="Inativo"&&e.status!=="Transferido";})[0]||null:null;}
 function titherOf(uid){return uid?priv().tithers.filter(function(t){return t.userId===uid&&t.status!=="Inativo";})[0]||null:null;}
 function ebdClassName(id){var c=priv().ebdClasses.filter(function(x){return x.id===id;})[0];return c?c.name:"Sem classe";}
@@ -3768,7 +3773,7 @@ function tabEbd(){
 }
 A.ebdAdd=function(){var e=readEnrollForm("enn_");if(!e.name){toast("Informe o nome do aluno.","error");return;}
   if(e.userId&&ebdOf(e.userId)){toast(e.name+" já está matriculado(a).","error");return;}
-  e.id="en"+Date.now();e.num=nextEnrollNum(e);priv().ebdEnroll.push(e);ui.ebdNewOpen=false;syncMinorFromEnroll(e);privTouch();render();
+  e.id=newEnrollId();e.num=nextEnrollNum(e);priv().ebdEnroll.push(e);ui.ebdNewOpen=false;syncMinorFromEnroll(e);privTouch();render();
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.75rem;text-align:center"><div style="font-size:2.2rem">✅</div><div style="font-weight:900;font-size:1.05rem">Matrícula nº '+esc(e.num)+' salva!</div><div class="help" style="margin:0">'+esc(e.name)+" • "+esc(ebdClassName(e.classId))+'</div>'+
     '<div style="display:grid;gap:.45rem;margin-top:.3rem"><button class="btn-main" data-en-more>➕ Cadastrar mais uma matrícula</button><button class="btn-soft" data-en-card>🪪 Gerar a carteira deste aluno</button><button class="btn-soft" data-en-exit>Sair</button></div></div>',function(d){
     d.querySelector("[data-en-more]").addEventListener("click",function(){d.close();ui.ebdNewOpen=true;ui.ebdLastClass=e.classId;render();
@@ -3789,7 +3794,7 @@ A.ebdBatch=function(){
     var p=l.split(/;|\t|\|/).map(function(x){return x.trim();});var u=findMemberByName(p[0]);
     var cl=p[1]?P.ebdClasses.filter(function(c){return c.name.toLowerCase().indexOf(p[1].toLowerCase())===0;})[0]:null;
     if(u&&ebdOf(u.id)){dup++;return;}
-    var ne={id:"en"+(Date.now()+i),name:u?u.name:p[0],userId:u?u.id:"",classId:cl?cl.id:"",date:todayISO(),status:"Ativo"};ne.num=nextEnrollNum(ne);P.ebdEnroll.push(ne);n++;
+    var ne={id:newEnrollId(),name:u?u.name:p[0],userId:u?u.id:"",classId:cl?cl.id:"",date:todayISO(),status:"Ativo"};ne.num=nextEnrollNum(ne);P.ebdEnroll.push(ne);n++;
   });
   privTouch();render();toast(n+" matriculado(s)"+(dup?", "+dup+" já estavam":"")+".","success");
 };
@@ -3805,11 +3810,13 @@ A.ebdClassAdd=function(){ebdCollectClasses();priv().ebdClasses.push({id:"cl"+Dat
 /* v20.2: “Alunos da classe” — marcar/desmarcar alunos matriculados (muda só e.classId; salva na hora) */
 function ebdClassStudentsHtml(c,P){
   if(!ui.ebdClsAl) ui.ebdClsAl={};
+  if(ebdFixEnrollIds()) privTouch();
   var all=(P.ebdEnroll||[]).filter(function(e){return ebdActive(e)||e.classId===c.id;});
-  var rk=function(e){return e.classId===c.id?0:(!e.classId?1:2);};
+  var ok={};P.ebdClasses.forEach(function(x){ok[x.id]=1;});
+  var rk=function(e){return e.classId===c.id?0:(!ok[e.classId]?1:2);};
   all.sort(function(a,b){return rk(a)-rk(b)||String(a.name||"").localeCompare(String(b.name||""),"pt-BR");});
   var n=all.filter(function(e){return e.classId===c.id;}).length;
-  var rows=all.map(function(e){var on=e.classId===c.id,taken=!on&&!!e.classId;
+  var rows=all.map(function(e){var on=e.classId===c.id,taken=!on&&!!ok[e.classId];
     return '<label data-cla-row'+(taken?' data-cla-taken="1"':"")+' style="display:'+(taken?"none":"flex")+';gap:.45rem;align-items:center;padding:.2rem .1rem;cursor:pointer;font-size:.88rem"><input type="checkbox" data-cla="'+esc(e.id)+'" data-cl-id="'+c.id+'"'+(on?" checked":"")+' style="width:1.1rem;height:1.1rem"><span style="flex:1;min-width:0">'+esc(e.name||"(sem nome)")+(e.num?' <span class="help" style="margin:0">nº '+esc(e.num)+'</span>':"")+'</span><span class="help" data-cla-where style="margin:0;font-size:.75rem">'+(on?"":"sem classe")+'</span></label>';}).join("");
   return '<details data-cls-al="'+c.id+'" style="margin-top:.2rem"'+(ui.ebdClsAl[c.id]?" open":"")+'><summary class="lbl" style="margin:0;cursor:pointer">👥 Alunos da classe <span class="help" style="font-weight:600">('+n+' aluno'+(n===1?"":"s")+')</span></summary>'+
     '<div style="display:grid;gap:.3rem;margin-top:.35rem">'+(all.length?'<p class="help" style="margin:0">Marque os alunos desta classe. Aparecem só os alunos desta classe e os que ainda estão sem classe; quem já está em outra classe não aparece aqui. Fica salvo na hora (o 💾 confirma).</p><input class="fld" data-cla-q placeholder="🔎 Procurar aluno" style="font-size:.85rem"><div style="max-height:16rem;overflow:auto;border:1px solid #e7e5e4;border-radius:.5rem;padding:.25rem .45rem">'+rows+'</div>':'<p class="help" style="margin:0">Nenhum aluno matriculado ainda. Use “➕ Nova matrícula” ou “📋 Matricular em lote”.</p>')+'</div></details>';
@@ -3817,9 +3824,10 @@ function ebdClassStudentsHtml(c,P){
 (function(){
   document.addEventListener("change",function(ev){var t=ev.target;if(!t||!t.hasAttribute||!t.hasAttribute("data-cla")) return;
     var id=t.getAttribute("data-cla"),cid=t.getAttribute("data-cl-id"),e=(priv().ebdEnroll||[]).filter(function(x){return x.id===id;})[0];if(!e) return;
-    if(t.checked){if(e.classId&&e.classId!==cid){t.checked=false;toast(e.name+" já está em "+ebdClassName(e.classId)+".","error");return;}e.classId=cid;}else if(e.classId===cid) e.classId="";
+    var real=function(k){return !!k&&priv().ebdClasses.some(function(x){return x.id===k;});};
+    if(t.checked){if(real(e.classId)&&e.classId!==cid){t.checked=false;toast(e.name+" já está em "+ebdClassName(e.classId)+".","error");return;}e.classId=cid;}else if(e.classId===cid) e.classId="";
     ui.ebdClassesOpen=true;privTouch();
-    document.querySelectorAll('[data-cla="'+id.replace(/"/g,'\\"')+'"]').forEach(function(b){var mine=b.getAttribute("data-cl-id")===e.classId,taken=!!e.classId&&!mine;b.checked=mine;var r=b.closest("[data-cla-row]");if(!r) return;
+    document.querySelectorAll('[data-cla="'+id.replace(/"/g,'\\"')+'"]').forEach(function(b){var mine=b.getAttribute("data-cl-id")===e.classId,taken=real(e.classId)&&!mine;b.checked=mine;var r=b.closest("[data-cla-row]");if(!r) return;
       if(taken){r.setAttribute("data-cla-taken","1");r.style.display="none";}else{r.removeAttribute("data-cla-taken");var q=r.closest("[data-cls-al]").querySelector("[data-cla-q]");q=q?q.value.trim().toLowerCase():"";r.style.display=!q||r.textContent.toLowerCase().indexOf(q)>=0?"flex":"none";}
       var w=r.querySelector("[data-cla-where]");if(w) w.textContent=mine?"":"sem classe";});
     document.querySelectorAll("[data-cls-al]").forEach(function(d){var k=d.getAttribute("data-cls-al"),q=(priv().ebdEnroll||[]).filter(function(x){return x.classId===k;}).length,sp=d.querySelector("summary .help");if(sp) sp.textContent="("+q+" aluno"+(q===1?"":"s")+")";});
@@ -3933,7 +3941,7 @@ function applyMemberFlags(u){
   var eb=document.getElementById("us_ebd"),dz=document.getElementById("us_diz");if(!eb&&!dz) return;
   var P=priv(),changed=false;
   if(eb){var e=ebdOf(u.id);
-    if(eb.checked&&!e){var old=P.ebdEnroll.filter(function(x){return x.userId===u.id;})[0];if(old) old.status="Ativo";else P.ebdEnroll.push({id:"en"+Date.now(),num:nextEnrollNum({userId:u.id}),name:u.name,userId:u.id,classId:"",date:todayISO(),status:"Ativo"});changed=true;}
+    if(eb.checked&&!e){var old=P.ebdEnroll.filter(function(x){return x.userId===u.id;})[0];if(old) old.status="Ativo";else P.ebdEnroll.push({id:newEnrollId(),num:nextEnrollNum({userId:u.id}),name:u.name,userId:u.id,classId:"",date:todayISO(),status:"Ativo"});changed=true;}
     if(!eb.checked&&e){e.status="Inativo";changed=true;}}
   if(dz){var t=titherOf(u.id);
     if(dz.checked&&!t){var o2=P.tithers.filter(function(x){return x.userId===u.id;})[0];if(o2) o2.status="Ativo";else P.tithers.push({id:"ti"+Date.now(),name:u.name,userId:u.id,envelope:envOwnFor(u.id),since:todayISO(),status:"Ativo"});changed=true;}
@@ -9314,7 +9322,7 @@ function qfSetDiz(u,on){var P=priv(),t=titherOf(u.id),F=fichas();
 function qfSetEbd(u,on,classId){var P=priv(),e=ebdOf(u.id);
   if(on&&!e){var old=P.ebdEnroll.filter(function(x){return x.userId===u.id;})[0];
     if(old){old.status="Ativo";old.name=u.name;if(classId!=null) old.classId=classId;}
-    else{var ne={id:"en"+Date.now(),name:u.name,userId:u.id,classId:classId||"",date:todayISO(),status:"Ativo"};ne.num=nextEnrollNum(ne);P.ebdEnroll.push(ne);}}
+    else{var ne={id:newEnrollId(),name:u.name,userId:u.id,classId:classId||"",date:todayISO(),status:"Ativo"};ne.num=nextEnrollNum(ne);P.ebdEnroll.push(ne);}}
   if(!on&&e) e.status="Inativo";
   privTouch();toast(on?u.name.split(" ")[0]+" matriculado(a) na EBD"+(classId?" — "+ebdClassName(classId):"")+".":"Matrícula de "+u.name.split(" ")[0]+" inativada (histórico mantido).","success");}
 function qfRefreshChip(cb,u){var lab=cb.closest(".qf-chip");if(!lab) return;var row=lab.parentNode;var tmp=document.createElement("div");tmp.innerHTML=quickFlagsHtml(u);if(tmp.firstChild) row.parentNode.replaceChild(tmp.firstChild,row);}
@@ -16787,7 +16795,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="20.2";var APP_BUILD=1797381261433;
+var APP_VERSION="20.3";var APP_BUILD=1797382201728;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";

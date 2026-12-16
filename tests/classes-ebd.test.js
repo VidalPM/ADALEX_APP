@@ -37,4 +37,12 @@ ok(await p.isVisible('[data-cls-al="'+c1+'"] [data-cla="enA"]'),'desmarcado volt
 ok(await E('JSON.parse(localStorage.getItem(KEY)).priv.ebdEnroll.filter(function(e){return e.id==="enA"})[0].classId===""'),'gravado no aparelho');
 await E('render();0');
 ok(await E('document.querySelector(\'[data-cls-al="'+c0+'"]\').open'),'lista continua aberta depois de redesenhar');
+
+/* v20.3: matrículas com id repetido (dados antigos) — cada uma salva separado */
+await E('var P=priv();P.ebdEnroll.push({id:"enDup",name:"Dup Um",classId:"",status:"Ativo"},{id:"enDup",name:"Dup Dois",classId:"",status:"Ativo"},{id:"enDup",name:"Dup Tres",classId:"clNaoExiste",status:"Ativo"});ui.ebdClsAl={};ui.ebdClsAl['+JSON.stringify(c0)+']=true;render();0');
+ok(await E('new Set(priv().ebdEnroll.map(function(e){return e.id})).size===priv().ebdEnroll.length'),'ids repetidos consertados (nenhuma matrícula apagada: '+await E('priv().ebdEnroll.length')+')');
+for(const nm of ['Dup Um','Dup Dois','Dup Tres']){await p.locator('[data-cls-al="'+c0+'"] [data-cla-row]',{hasText:nm}).locator('input').check();}
+ok(await E('priv().ebdEnroll.filter(function(e){return /^Dup/.test(e.name)&&e.classId==='+JSON.stringify(c0)+'}).length===3'),'as 3 matrículas repetidas foram salvas na classe');
+await p.click('[data-cls-al="'+c1+'"] summary').catch(()=>{});await E('ui.ebdClsAl['+JSON.stringify(c1)+']=true;render();0');
+ok(await E('[].filter.call(document.querySelectorAll(\'[data-cls-al="'+c1+'"] [data-cla-row]\'),function(r){return /Dup/.test(r.textContent)&&r.style.display!=="none"}).length===0'),'e não aparecem mais em outras classes');
 await finish(T,'classes');})();
