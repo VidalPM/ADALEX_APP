@@ -46,9 +46,11 @@ function xlsxOf(){const rows=[H].concat(R.map(r=>r.map((v,i)=>i===6&&v?Number(v.
   await sec('[1] Ferramenta aparece na Tesouraria',async()=>{
     ok(await E('!!toolByK("tesarquivo")'),'ferramenta 🗂️ no catálogo');
     ok(await E('pageToolKeys("tesouraria").indexOf("tesarquivo")>=0'),'ferramenta listada na página Tesouraria');
+    ok(await E('pageToolKeys("tesouraria").indexOf("tesconf")>=0&&!!toolByK("tesconf")'),'ferramenta ✅ Conferir lançamentos na página Tesouraria (v20.9)');
   });
   await sec('[2] Arquivo errado é recusado',async()=>{
     await E(CLOSE+'A.tesArquivo();0');await p.waitForTimeout(300);ok(/Carregar o índice/.test(await txt()),'sem lista, pede o índice');
+    ok(await E('!!document.querySelector("dialog[open] [data-aq-conf]")'),'mesmo sem índice, o botão Conferir lançamentos aparece');
     await pick(fBad);ok(/não parece o índice/.test(await txt()),'avisa que o arquivo não é o índice');ok(await E('!priv().arqFin'),'nada foi gravado');
   });
   await sec('[3] Carregar .csv',async()=>{

@@ -16797,7 +16797,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="20.8";var APP_BUILD=1797426547627;
+var APP_VERSION="20.9";var APP_BUILD=1797431525675;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -22136,6 +22136,12 @@ function aqConfDlg(){var to=(typeof todayISO==="function"?todayISO():new Date().
 (function(){var _ta=A.tesArquivo;A.tesArquivo=function(){var r=_ta.apply(this,arguments);try{var ds=document.querySelectorAll("dialog.adalex"),d=ds[ds.length-1],b=d&&d.querySelector("[data-aq-rep]");
     if(b&&!d.querySelector("[data-aq-conf]")){b.insertAdjacentHTML("afterend",'<button type="button" class="btn-soft" data-aq-conf style="width:auto">✅ Conferir lançamentos</button>');d.querySelector("[data-aq-conf]").addEventListener("click",function(){aqConfDlg();});}}catch(e){}return r;};})();
 window.__aqDocs=aqDocs;
+/* v20.9 — "Conferir lançamentos" também como ferramenta própria da Tesouraria e na tela de carregar o índice */
+A.tesConferir=function(){if(!paCanUse()){toast("Somente a tesouraria ou o gestor podem conferir.","error");return;}aqConfDlg();};
+TOOL_CATALOG.push({k:"tesconf",g:"tesouraria",ic:"✅",t:"Conferir lançamentos, notas e recibos",s:"Saídas com e sem nota fiscal e recibo, de nov/2024 até hoje",act:"tesConferir",ok:paCanUse});
+try{var _pk4=pageToolKeys;pageToolKeys=function(pg){var r=_pk4.apply(this,arguments);if(pg==="tesouraria"&&paCanUse()&&r.indexOf("tesconf")<0&&toolByK("tesconf")){r=r.slice();r.push("tesconf");}return r;};}catch(e){}
+(function(){var _id=aqImportDlg;aqImportDlg=function(){var r=_id.apply(this,arguments);try{var ds=document.querySelectorAll("dialog.adalex"),d=ds[ds.length-1],m=d&&d.querySelector("[data-aq-msg]");
+    if(m&&!d.querySelector("[data-aq-conf]")){m.insertAdjacentHTML("afterend",'<button type="button" class="btn-soft" data-aq-conf>✅ Conferir lançamentos (sem carregar o índice)</button>');d.querySelector("[data-aq-conf]").addEventListener("click",function(){aqConfDlg();});}}catch(e){}return r;};})();
 TOOL_CATALOG.push({k:"tesarquivo",g:"tesouraria",ic:"🗂️",t:"Arquivo histórico (livros caixa e notas)",s:"Livros caixa, relatórios e notas fiscais de 2022 em diante, com links do Drive",act:"tesArquivo",ok:paCanUse});
 try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,arguments);if(pg==="tesouraria"&&paCanUse()&&r.indexOf("tesarquivo")<0&&toolByK("tesarquivo")){r=r.slice();r.push("tesarquivo");}return r;};}catch(e){}
 })();
