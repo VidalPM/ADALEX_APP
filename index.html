@@ -3753,7 +3753,7 @@ function tabEbd(){
       '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><input class="fld" data-clf="name" value="'+esc(c.name)+'" placeholder="Nome da classe" style="font-weight:700;flex:1 1 100%;min-width:0"><select class="fld" data-clf="active" aria-label="Situação da classe" style="width:auto;flex:0 0 auto"><option value="1"'+(classActive(c)?" selected":"")+'>✅ Ativa</option><option value="0"'+(classActive(c)?"":" selected")+'>⏸ Desativada</option></select><select class="fld" data-clf="askQuestion" aria-label="Pergunta do professor no relatório" title="Pergunta do professor no relatório" style="width:auto;flex:0 0 auto">'+[["","❓ Pergunta: automático"],["1","❓ Pergunta: sim"],["0","❓ Pergunta: não"]].map(function(o){var cur=c.askQuestion===true?"1":(c.askQuestion===false?"0":String(c.askQuestion||""));return '<option value="'+o[0]+'"'+(cur===o[0]?" selected":"")+">"+o[1]+"</option>";}).join("")+'</select><span class="help" style="margin:0;white-space:nowrap">'+n+' aluno(s)</span><button class="btn-main btn-sm" data-act="ebdClassSaveOne" data-id="'+c.id+'" title="Salvar esta classe agora" aria-label="Salvar esta classe">💾</button><button class="btn-danger btn-sm" data-act="ebdClassDel" data-id="'+c.id+'" title="Excluir classe">✕</button></div>'+
       '<div class="lbl" style="margin:0">Professores desta classe</div>'+
       ts.map(function(t,i){return '<div style="display:flex;gap:.35rem;align-items:center"><span class="help" style="margin:0;min-width:1.2rem">'+(i+1)+'.</span><input class="fld" data-clt value="'+esc(t)+'" placeholder="Nome do professor(a)" list="cl_members"><button class="btn-soft btn-sm" data-act="ebdTeacherDel" data-id="'+c.id+'" data-i="'+i+'" title="Remover professor">✕</button></div>';}).join("")+
-      '<button class="btn-soft btn-sm" style="justify-self:start" data-act="ebdTeacherAdd" data-id="'+c.id+'">+ Professor</button></div>';
+      '<button class="btn-soft btn-sm" style="justify-self:start" data-act="ebdTeacherAdd" data-id="'+c.id+'">+ Professor</button>'+ebdClassStudentsHtml(c,P)+'</div>';
   }).join("");
   var clsFilter='<select class="fld" id="ebd_cf" data-act-change="ebdFilter"><option value="">Todas as classes</option>'+P.ebdClasses.map(function(c){return '<option value="'+c.id+'"'+(cf===c.id?" selected":"")+">"+esc(c.name)+"</option>";}).join("")+"</select>"+(cf?'<button type="button" class="btn-soft btn-sm" data-act="ebdClassBoletim" data-id="'+esc(cf)+'" style="width:auto;margin-top:.35rem">📋 Boletim da classe (trimestre atual)</button>':"");
   return hd("EBD — Matrículas","Matrículas da Escola Bíblica Dominical, ligadas à lista de membros. Quem está matriculado aparece como “Aluno(a) da EBD” na ficha do membro e nos documentos.")+
@@ -3802,6 +3802,32 @@ A.ebdTeacherAdd=function(el){ebdCollectClasses();var c=priv().ebdClasses.filter(
   setTimeout(function(){var r=document.querySelector('[data-cl="'+c.id+'"]');if(r){var ins=r.querySelectorAll("[data-clt]");if(ins.length) ins[ins.length-1].focus();}},40);};
 A.ebdTeacherDel=function(el){ebdCollectClasses();var c=priv().ebdClasses.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(!c) return;classTeachers(c).splice(+el.getAttribute("data-i"),1);c.teacher=c.teachers.filter(Boolean)[0]||"";ui.ebdClassesOpen=true;privTouch();render();};
 A.ebdClassAdd=function(){ebdCollectClasses();priv().ebdClasses.push({id:"cl"+Date.now(),name:"Nova classe",teacher:"",teachers:[]});ui.ebdClassesOpen=true;privTouch();render();};
+/* v20.2: “Alunos da classe” — marcar/desmarcar alunos matriculados (muda só e.classId; salva na hora) */
+function ebdClassStudentsHtml(c,P){
+  if(!ui.ebdClsAl) ui.ebdClsAl={};
+  var all=(P.ebdEnroll||[]).filter(function(e){return ebdActive(e)||e.classId===c.id;});
+  var rk=function(e){return e.classId===c.id?0:(!e.classId?1:2);};
+  all.sort(function(a,b){return rk(a)-rk(b)||String(a.name||"").localeCompare(String(b.name||""),"pt-BR");});
+  var n=all.filter(function(e){return e.classId===c.id;}).length;
+  var rows=all.map(function(e){var on=e.classId===c.id,taken=!on&&!!e.classId;
+    return '<label data-cla-row'+(taken?' data-cla-taken="1"':"")+' style="display:'+(taken?"none":"flex")+';gap:.45rem;align-items:center;padding:.2rem .1rem;cursor:pointer;font-size:.88rem"><input type="checkbox" data-cla="'+esc(e.id)+'" data-cl-id="'+c.id+'"'+(on?" checked":"")+' style="width:1.1rem;height:1.1rem"><span style="flex:1;min-width:0">'+esc(e.name||"(sem nome)")+(e.num?' <span class="help" style="margin:0">nº '+esc(e.num)+'</span>':"")+'</span><span class="help" data-cla-where style="margin:0;font-size:.75rem">'+(on?"":"sem classe")+'</span></label>';}).join("");
+  return '<details data-cls-al="'+c.id+'" style="margin-top:.2rem"'+(ui.ebdClsAl[c.id]?" open":"")+'><summary class="lbl" style="margin:0;cursor:pointer">👥 Alunos da classe <span class="help" style="font-weight:600">('+n+' aluno'+(n===1?"":"s")+')</span></summary>'+
+    '<div style="display:grid;gap:.3rem;margin-top:.35rem">'+(all.length?'<p class="help" style="margin:0">Marque os alunos desta classe. Aparecem só os alunos desta classe e os que ainda estão sem classe; quem já está em outra classe não aparece aqui. Fica salvo na hora (o 💾 confirma).</p><input class="fld" data-cla-q placeholder="🔎 Procurar aluno" style="font-size:.85rem"><div style="max-height:16rem;overflow:auto;border:1px solid #e7e5e4;border-radius:.5rem;padding:.25rem .45rem">'+rows+'</div>':'<p class="help" style="margin:0">Nenhum aluno matriculado ainda. Use “➕ Nova matrícula” ou “📋 Matricular em lote”.</p>')+'</div></details>';
+}
+(function(){
+  document.addEventListener("change",function(ev){var t=ev.target;if(!t||!t.hasAttribute||!t.hasAttribute("data-cla")) return;
+    var id=t.getAttribute("data-cla"),cid=t.getAttribute("data-cl-id"),e=(priv().ebdEnroll||[]).filter(function(x){return x.id===id;})[0];if(!e) return;
+    if(t.checked){if(e.classId&&e.classId!==cid){t.checked=false;toast(e.name+" já está em "+ebdClassName(e.classId)+".","error");return;}e.classId=cid;}else if(e.classId===cid) e.classId="";
+    ui.ebdClassesOpen=true;privTouch();
+    document.querySelectorAll('[data-cla="'+id.replace(/"/g,'\\"')+'"]').forEach(function(b){var mine=b.getAttribute("data-cl-id")===e.classId,taken=!!e.classId&&!mine;b.checked=mine;var r=b.closest("[data-cla-row]");if(!r) return;
+      if(taken){r.setAttribute("data-cla-taken","1");r.style.display="none";}else{r.removeAttribute("data-cla-taken");var q=r.closest("[data-cls-al]").querySelector("[data-cla-q]");q=q?q.value.trim().toLowerCase():"";r.style.display=!q||r.textContent.toLowerCase().indexOf(q)>=0?"flex":"none";}
+      var w=r.querySelector("[data-cla-where]");if(w) w.textContent=mine?"":"sem classe";});
+    document.querySelectorAll("[data-cls-al]").forEach(function(d){var k=d.getAttribute("data-cls-al"),q=(priv().ebdEnroll||[]).filter(function(x){return x.classId===k;}).length,sp=d.querySelector("summary .help");if(sp) sp.textContent="("+q+" aluno"+(q===1?"":"s")+")";});
+  });
+  document.addEventListener("input",function(ev){var t=ev.target;if(!t||!t.hasAttribute||!t.hasAttribute("data-cla-q")) return;var q=t.value.trim().toLowerCase(),box=t.closest("[data-cls-al]");
+    box.querySelectorAll("[data-cla-row]").forEach(function(r){r.style.display=!r.hasAttribute("data-cla-taken")&&(!q||r.textContent.toLowerCase().indexOf(q)>=0)?"flex":"none";});});
+  document.addEventListener("toggle",function(e){var t=e.target;if(t&&t.hasAttribute&&t.hasAttribute("data-cls-al")){if(!ui.ebdClsAl) ui.ebdClsAl={};ui.ebdClsAl[t.getAttribute("data-cls-al")]=t.open;}},true);
+})();
 A.ebdClassSaveOne=function(el){ebdCollectClasses();var c=priv().ebdClasses.filter(function(x){return x.id===el.getAttribute("data-id");})[0];if(!c) return;c.teachers=classTeachers(c).filter(Boolean);c.teacher=c.teachers[0]||"";ui.ebdClassesOpen=true;privTouch();render();toast("Classe “"+(c.name||"sem nome")+"” salva.","success");};
 /* v20.1: classes salvas na hora (cada letra digitada vai para os dados), e o quadro “Classes e professores” lembra que está aberto,
    para não fechar nem perder o que foi digitado ao tocar fora dele */
@@ -16761,7 +16787,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="20.1";var APP_BUILD=1797379979205;
+var APP_VERSION="20.2";var APP_BUILD=1797381261433;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
