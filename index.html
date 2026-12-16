@@ -16797,7 +16797,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="20.4";var APP_BUILD=1797383808574;
+var APP_VERSION="20.5";var APP_BUILD=1797385378122;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21760,6 +21760,236 @@ function rvPendLink(){try{return sessionStorage.getItem("adalex_rev_link")==="1"
 try{var q=new URLSearchParams(location.search);if(q.get("rev")!==null){sessionStorage.setItem("adalex_rev_link","1");q.delete("rev");var s=q.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash);}}catch(e){}
 })();
 
+
+/* ===================== v20.5: IMPORTAR A PLANILHA ANTIGA DA TESOURARIA =====================
+   Lê a planilha "LANÇAMENTOS FINANCEIROS" (Formulários Google → aba BANCO DE DADOS), em .xlsx ou .csv,
+   e transforma cada linha em lançamento do app (entradas = contribs, saídas = expenses), com as categorias
+   novas (FIN_ALIAS), contribuinte ligado ao rol de dizimistas/membros e o recolhimento mensal ao Caixa Geral.
+   Regras: só ACRESCENTA (nada do app é apagado ou alterado); linhas já importadas ou que já existem no app
+   são puladas; o saldo inicial só muda se a pessoa marcar; cada importação pode ser desfeita (priv().impHist). */
+(function(){
+var PA_BY="Planilha antiga (importação)";
+function paN(s){return String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/\s+/g," ").trim();}
+function paR2(v){return Math.round((+v||0)*100)/100;}
+function paPad(n){return String(n).padStart(2,"0");}
+/* ---------- leitura de arquivos ---------- */
+function paCsv(txt){txt=String(txt||"").replace(/^﻿/,"");var first=txt.split(/\r?\n/)[0]||"",sep=(first.split(";").length>first.split(",").length)?";":(first.split("\t").length>first.split(",").length?"\t":",");
+  var rows=[],row=[],f="",q=false;for(var i=0;i<txt.length;i++){var ch=txt[i];
+    if(q){if(ch==='"'){if(txt[i+1]==='"'){f+='"';i++;}else q=false;}else f+=ch;continue;}
+    if(ch==='"'){q=true;continue;}if(ch===sep){row.push(f);f="";continue;}
+    if(ch==="\n"||ch==="\r"){if(ch==="\r"&&txt[i+1]==="\n") i++;row.push(f);rows.push(row);row=[];f="";continue;}f+=ch;}
+  if(f!==""||row.length){row.push(f);rows.push(row);}return rows;}
+function paInflate(u8){if(typeof DecompressionStream==="undefined") return Promise.reject(new Error("Este navegador não abre .xlsx. Baixe a aba BANCO DE DADOS em .csv."));
+  return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer().then(function(b){return new Uint8Array(b);});}
+function paUnzip(buf){var u=new Uint8Array(buf),dv=new DataView(buf),e=-1;for(var i=u.length-22;i>=Math.max(0,u.length-70000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
+  if(e<0) return Promise.reject(new Error("Arquivo .xlsx inválido."));
+  var n=dv.getUint16(e+10,true),off=dv.getUint32(e+16,true),files={},jobs=[],td=new TextDecoder("utf-8");
+  for(var k=0;k<n;k++){if(dv.getUint32(off,true)!==0x02014b50) break;var meth=dv.getUint16(off+10,true),cs=dv.getUint32(off+20,true),nl=dv.getUint16(off+28,true),xl=dv.getUint16(off+30,true),cl=dv.getUint16(off+32,true),lo=dv.getUint32(off+42,true);
+    var name=td.decode(u.subarray(off+46,off+46+nl));off+=46+nl+xl+cl;
+    if(!/^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/.test(name)) continue;
+    (function(name,meth,cs,lo){var ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=u.subarray(ds,ds+cs);
+      jobs.push((meth===8?paInflate(raw):Promise.resolve(raw)).then(function(b){files[name]=td.decode(b);}));})(name,meth,cs,lo);}
+  return Promise.all(jobs).then(function(){return files;});}
+function paXml(s){return new DOMParser().parseFromString(s,"application/xml");}
+function paTags(node,tag){return [].slice.call(node.getElementsByTagNameNS("*",tag));}
+function paXlsx(buf){return paUnzip(buf).then(function(F){
+  var wb=paXml(F["xl/workbook.xml"]||""),rels={},ss=[],out={};
+  paTags(paXml(F["xl/_rels/workbook.xml.rels"]||"<a/>"),"Relationship").forEach(function(r){rels[r.getAttribute("Id")]=r.getAttribute("Target");});
+  if(F["xl/sharedStrings.xml"]) paTags(paXml(F["xl/sharedStrings.xml"]),"si").forEach(function(si){ss.push(paTags(si,"t").map(function(t){return t.textContent;}).join(""));});
+  paTags(wb,"sheet").forEach(function(sh){var rid=sh.getAttribute("r:id")||sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id"),t=String(rels[rid]||"").replace(/^\/?(xl\/)?/,"");
+    var x=F["xl/"+t];if(!x) return;var rows=[];
+    paTags(paXml(x),"row").forEach(function(r){var ri=(+r.getAttribute("r")||rows.length+1)-1,arr=[];
+      paTags(r,"c").forEach(function(c){var ref=c.getAttribute("r")||"",col=0,m=ref.match(/^[A-Z]+/);if(m) for(var j=0;j<m[0].length;j++) col=col*26+(m[0].charCodeAt(j)-64);col=col?col-1:arr.length;
+        var ty=c.getAttribute("t"),v=paTags(c,"v")[0],val=v?v.textContent:"";
+        if(ty==="s") val=ss[+val]||"";else if(ty==="inlineStr") val=paTags(c,"t").map(function(t){return t.textContent;}).join("");else if(ty==="b") val=val==="1";else if(ty!=="str"&&ty!=="e"&&val!=="") val=+val;
+        arr[col]=val;});rows[ri]=arr;});
+    for(var i=0;i<rows.length;i++) if(!rows[i]) rows[i]=[];out[sh.getAttribute("name")]=rows;});
+  return out;});}
+/* ---------- conversões ---------- */
+function paDate(v,withTime){if(v==null||v==="") return "";
+  if(typeof v==="number"&&v>20000&&v<80000){var ms=Math.round((v-25569)*86400000),d=new Date(ms);
+    var iso=d.getUTCFullYear()+"-"+paPad(d.getUTCMonth()+1)+"-"+paPad(d.getUTCDate());return withTime?iso+"T"+paPad(d.getUTCHours())+":"+paPad(d.getUTCMinutes())+":"+paPad(d.getUTCSeconds()):iso;}
+  var s=String(v).trim(),m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m){var y=+m[3];if(y<100) y+=2000;var iso2=y+"-"+paPad(m[2])+"-"+paPad(m[1]);return withTime?iso2+"T"+paPad(m[4]||12)+":"+paPad(m[5]||0)+":"+paPad(m[6]||0):iso2;}
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m) return withTime?m[1]+"-"+m[2]+"-"+m[3]+"T"+(m[4]||"12")+":"+(m[5]||"00")+":"+(m[6]||"00"):m[1]+"-"+m[2]+"-"+m[3];return "";}
+function paMoney(v){if(typeof v==="number") return paR2(v);var s=String(v==null?"":v).replace(/R\$|\s/gi,"");if(!s) return 0;
+  if(/,/.test(s)) s=s.replace(/\./g,"").replace(",",".");var n=parseFloat(s);return isFinite(n)?paR2(n):0;}
+function paTxt(v){var s=String(v==null?"":v).replace(/\s+/g," ").trim();return /^[-–—.]*$/.test(s)?"":s;}
+function paSentence(s){s=paTxt(s);if(!s) return "";s=s.replace(/^d[ií]zimo\b/i,"Dízimo").replace(/\bdizimo\b/gi,"dízimo");s=s.charAt(0).toUpperCase()+s.slice(1);return s.replace(/\s*\.$/,"");}
+var PA_PAY={"PIX":"Pix","DINHEIRO":"Dinheiro","CARTAO":"Cartão","DEBITO AUTOMATICO":"Débito automático","BOLETO":"Boleto","TRANSFERENCIA":"Transferência"};
+function paPay(v,kind){var k=paN(v);if(!k) return "Não informada";if(/DINHEIRO/.test(k)&&/PIX/.test(k)) return "Dinheiro e Pix";var p=PA_PAY[k]||paTxt(v);if(p==="Dinheiro"&&kind==="in") return "Dinheiro (envelope)";return p;}
+function paInCat(old,desc,obs){var k=paN(old);
+  if(k==="CAMPANHA") return /PINTURA|REFORMA|REPARO|CONSTRU/.test(paN(desc+" "+obs))?"Campanhas"+CAT_SEP+"Campanha de construção / reforma":"Campanhas"+CAT_SEP+"Outras campanhas";
+  return catNorm("in",String(old||"").trim())||"Outras entradas"+CAT_SEP+"Diversas";}
+function paOutCat(old){var s=String(old||"").trim();if(!s) return "Outras despesas";var c=catNorm("out",s);
+  if(c===s&&expenseCats().indexOf(c)<0){var k=paN(s);if(/TERCEIRO/.test(k)) return "Ação social e assistência"+CAT_SEP+"Assistência a membros";if(/PEDREIRO/.test(k)) return "Manutenção do templo"+CAT_SEP+"Serviços técnicos";if(/DIDATIC/.test(k)) return "Educação e capacitação"+CAT_SEP+"Material da EBD";}
+  return c;}
+var PA_NONAME=/^(OFERTA REGULAR|OFERTA|OFERTAS|ANONIMO|ANONIMA|NAO IDENTIFICADO|SEM NOME|ENTRADA COM VENDA EM CANTINA)$/;
+/* ---------- contribuinte: rol de dizimistas → membro → nome livre ---------- */
+var PA_STOP={DE:1,DA:1,DO:1,DAS:1,DOS:1,E:1};
+function paToks(s){return paN(s).replace(/[^A-Z ]/g," ").split(" ").filter(function(w){return w&&w.length>1&&!PA_STOP[w];});}
+function paMatcher(){var P=priv(),T=(P.tithers||[]).slice().sort(function(a,b){return (a.status==="Inativo")-(b.status==="Inativo");}),U=(state.users||[]).filter(function(u){return u&&u.name;}),cache={};
+  function exact(L,n){return L.filter(function(x){return paN(x.name)===n;});}
+  function fuzzy(L,tk){if(tk.length<2) return [];return L.filter(function(x){var o=paToks(x.name);if(o.length<2) return false;var a=tk.every(function(w){return o.indexOf(w)>=0;}),b=o.every(function(w){return tk.indexOf(w)>=0;});return (a||b)&&o[0]===tk[0];});}
+  return function(name){var n=paN(name);if(cache.hasOwnProperty(n)) return cache[n];var r=null,tk=paToks(name),L;
+    L=exact(T,n);if(L.length) r={t:L[0]};
+    if(!r){L=exact(U,n);if(L.length===1){var t1=T.filter(function(t){return t.userId===L[0].id;})[0];r=t1?{t:t1}:{m:L[0]};}}
+    if(!r){L=fuzzy(T,tk);if(L.length===1) r={t:L[0],fz:1};}
+    if(!r){L=fuzzy(U,tk);if(L.length===1){var t2=T.filter(function(t){return t.userId===L[0].id;})[0];r=t2?{t:t2,fz:1}:{m:L[0],fz:1};}}
+    cache[n]=r;return r;};}
+/* ---------- lê as linhas da aba BANCO DE DADOS ---------- */
+function paFindHead(rows){for(var i=0;i<Math.min(rows.length,15);i++){var H=(rows[i]||[]).map(function(h){return paN(h);});if(H.indexOf("TIPO")>=0&&H.indexOf("VALOR TOTAL")>=0) return i;}return -1;}
+function paParse(sheets){var name=null,hi=-1;
+  Object.keys(sheets).sort(function(a,b){return (paN(b)==="BANCO DE DADOS")-(paN(a)==="BANCO DE DADOS");}).some(function(k){var h=paFindHead(sheets[k]);if(h>=0){name=k;hi=h;return true;}return false;});
+  if(!name) throw new Error("Não encontrei a aba com as colunas TIPO e VALOR TOTAL (aba BANCO DE DADOS da planilha antiga).");
+  var rows=sheets[name],H=rows[hi].map(function(h){return paN(h);});
+  function col(lbl){return H.indexOf(lbl);}
+  var C={ts:col("CARIMBO DE DATA/HORA"),date:col("DATA"),tipo:col("TIPO"),catIn:col("CATEGORIA DE ENTRADA"),descIn:col("DESCRICAO"),catOut:col("CATEGORIA DE SAIDA"),descOut:col("DESCRICAO:"),val:col("VALOR TOTAL"),rep:col("REPASSE AO CAIXA GERAL"),ref:col("REFERENCIA:"),mod:col("MODALIDADE"),obs:col("OBSERVACAO:"),nf:col("ANEXAR DOCUMENTO FISCAL"),nfn:col("NO DOCUMENTO FISCAL"),cpv:col("ANEXAR COMPROVANTES?"),arq:col("ANEXAR ARQUIVO NAO FISCAL:")};
+  if(C.nfn<0) C.nfn=H.findIndex(function(h){return /^N.? DOCUMENTO FISCAL$/.test(h);});
+  if(C.date<0||C.val<0) throw new Error("A aba "+name+" não tem as colunas DATA e VALOR TOTAL.");
+  function g(r,k){return C[k]>=0?r[C[k]]:"";}
+  var out=[],bad=[];
+  for(var i=hi+1;i<rows.length;i++){var r=rows[i]||[];if(!r.some(function(x){return x!==""&&x!=null;})) continue;
+    var tipo=paN(g(r,"tipo")),kind=/^CRED/.test(tipo)?"in":(/^DEB/.test(tipo)?"out":""),date=paDate(g(r,"date")),val=paMoney(g(r,"val"));
+    if(!kind||!date||!(val>0)){bad.push(i+1);continue;}
+    var ts=paDate(g(r,"ts"),true),obs=paTxt(g(r,"obs")),links=[g(r,"nf"),g(r,"cpv"),g(r,"arq")].join(",").split(/[,\s]+/).filter(function(x){return /^https?:\/\//.test(x);});
+    var o={line:i+1,kind:kind,date:date,value:val,ts:ts,oldCat:paTxt(kind==="in"?g(r,"catIn"):g(r,"catOut"))||"(sem categoria)",pay:paPay(g(r,"mod"),kind),obs:obs,links:links};
+    if(kind==="in"){var ref=paTxt(g(r,"ref")),nn=paN(ref);o.desc=paSentence(g(r,"descIn"));o.cat=/SALDO (EM |DE |DO )?(CAIXA|FECHAMENTO)|SALDO FECHAMENTO/.test(paN(ref+" "+o.desc+" "+obs))?"Outras entradas"+CAT_SEP+"Saldo de caixa transferido":paInCat(o.oldCat,o.desc,obs);var rv=g(r,"rep");o.rep=typeof rv==="number"?rv:paMoney(rv);o.who=PA_NONAME.test(nn)?"":ref;}
+    else{o.desc=paTxt(g(r,"descOut"));o.cat=paOutCat(o.oldCat);var dn=g(r,"nfn");o.doc=(dn!==""&&dn!=null&&+dn!==0)?String(typeof dn==="number"?Math.round(dn):dn).trim():"";}
+    o.ik="pa:"+(ts||"")+"|"+date+"|"+kind+"|"+Math.round(val*100)+"|"+paN(o.who||o.desc||"").slice(0,40);
+    out.push(o);}
+  return {sheet:name,rows:out,bad:bad};}
+/* saldo anterior (janeiro) e categorias do relatório antigo, se o arquivo for o .xlsx completo */
+function paControle(sheets){var k=Object.keys(sheets).filter(function(n){return paN(n)==="CONTROLE GERAL";})[0];if(!k) return null;var R=sheets[k],y=+(R[0]||[])[0]||0,open=null,labels={},closing=null;
+  R.forEach(function(r){r=r||[];var b=paN(r[1]);if(b) labels[b]=1;if(b==="SALDO ANTERIOR"&&open==null&&typeof r[2]==="number") open=paR2(r[2]);if(/^SALDO LIQUIDO EM CAIXA/.test(b)&&typeof r[2]==="number") closing=paR2(r[2]);});
+  return y>2000&&open!=null?{year:y,open:open,labels:labels,closing:closing}:null;}
+/* ---------- plano de importação ---------- */
+function paMonthEnd(ym){return ym+"-"+paPad(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate());}
+function paPlan(D,from,to){var match=paMatcher(),C=contribs(),E=expenses(),done={},cnt={};
+  C.concat(E).forEach(function(x){if(x.ik) done[x.ik]=1;});
+  function k2(kind,date,val,who){return kind+"|"+date+"|"+Math.round(val*100)+"|"+who;}
+  C.forEach(function(c){if(c.ik) return;var w=c.titherId?"t:"+c.titherId:(c.userId?"u:"+c.userId:"n:"+paN(c.name));var k=k2("in",c.date,+c.value||0,w);cnt[k]=(cnt[k]||0)+1;var k0=k2("in",c.date,+c.value||0,"*");cnt[k0]=(cnt[k0]||0)+1;});
+  E.forEach(function(x){if(x.ik) return;var k=k2("out",x.date,+x.value||0,"*");cnt[k]=(cnt[k]||0)+1;});
+  var P={from:from,to:to,ins:[],outs:[],gc:[],skipDone:0,skipDup:[],months:{},cats:{},who:{t:0,m:0,fz:0,free:{},anon:0},repByYm:{}};
+  D.rows.forEach(function(o){if(o.date<from||o.date>to) return;var ym=o.date.slice(0,7),M=P.months[ym]=P.months[ym]||{i:0,o:0,r:0,n:0,d:0};
+    if(done[o.ik]){P.skipDone++;M.d++;return;}
+    if(o.kind==="in"){var m=o.who?match(o.who):null,w=m?(m.t?"t:"+m.t.id:"u:"+m.m.id):"n:"+paN(o.who?personName(o.who):"");
+      var ka=k2("in",o.date,o.value,w),kb=k2("in",o.date,o.value,"*");P.repByYm[ym]=(P.repByYm[ym]||0)+(o.rep||0);if(cnt[ka]>0&&cnt[kb]>0){cnt[ka]--;cnt[kb]--;P.skipDup.push(o);M.d++;return;}
+      o.m=m;if(m){if(m.t) P.who.t++;else P.who.m++;if(m.fz) P.who.fz++;}else if(o.who) P.who.free[personName(o.who)]=(P.who.free[personName(o.who)]||0)+1;else P.who.anon++;
+      P.ins.push(o);M.i+=o.value;M.n++;}
+    else{var kc=k2("out",o.date,o.value,"*");if(cnt[kc]>0){cnt[kc]--;P.skipDup.push(o);M.d++;return;}P.outs.push(o);M.o+=o.value;M.n++;}
+    var ck=(o.kind==="in"?"⬇️ ":"⬆️ ")+o.oldCat+"→"+o.cat;P.cats[ck]=P.cats[ck]||{kind:o.kind,old:o.oldCat,cat:o.cat,n:0,v:0};P.cats[ck].n++;P.cats[ck].v=paR2(P.cats[ck].v+o.value);});
+  /* recolhimento ao Caixa Geral: o valor que a planilha já calculava em cada mês (coluna REPASSE AO CAIXA GERAL) */
+  Object.keys(P.repByYm).sort().forEach(function(ym){var v=paR2(P.repByYm[ym]);if(!(v>0)) return;var ik="pa:gc:"+ym;if(done[ik]) return;
+    var ja=E.some(function(x){return !x.ik&&String(x.date).slice(0,7)===ym&&/caixa geral/i.test(String(x.cat||""));});if(ja){P.skipDup.push({kind:"out",date:ym,value:v,cat:"Recolhimento ao Caixa Geral (já lançado no app)"});return;}
+    var de=paMonthEnd(ym);if(de>to) de=to;P.gc.push({ym:ym,date:de,value:v,ik:ik});P.months[ym].r+=v;P.months[ym].n++;});
+  P.tin=paR2(P.ins.reduce(function(s,o){return s+o.value;},0));P.tout=paR2(P.outs.reduce(function(s,o){return s+o.value;},0));P.tgc=paR2(P.gc.reduce(function(s,o){return s+o.value;},0));
+  P.n=P.ins.length+P.outs.length+P.gc.length;
+  /* saldo: tudo o que já está no app antes do início do período */
+  P.before=paR2(C.filter(function(c){return c.date<from;}).reduce(function(s,c){return s+(+c.value||0);},0)-E.filter(function(x){return x.date<from;}).reduce(function(s,x){return s+(+x.value||0);},0));
+  P.inside=paR2(C.filter(function(c){return c.date>=from&&c.date<=to;}).reduce(function(s,c){return s+(+c.value||0);},0)-E.filter(function(x){return x.date>=from&&x.date<=to;}).reduce(function(s,x){return s+(+x.value||0);},0));
+  return P;}
+function paExec(D,P,file,conf,setOpen){var PP=priv(),bid="pa"+Date.now(),t0=Date.now(),i=0,ids=[];
+  var openOld=Number(PP.cashOpening)||0,openNew=setOpen?paR2(conf-P.before):openOld;
+  var L=P.ins.map(function(o){return {o:o,k:"in"};}).concat(P.outs.map(function(o){return {o:o,k:"out"};}),P.gc.map(function(o){return {o:o,k:"gc"};})).sort(function(a,b){return a.o.date<b.o.date?-1:a.o.date>b.o.date?1:(a.o.ts||"")<(b.o.ts||"")?-1:1;});
+  if(typeof gcEnsureCat==="function"&&P.gc.length) gcEnsureCat();
+  /* categorias usadas que ainda não estão no plano de contas do app: acrescenta (nunca tira nada) */
+  [["in",P.ins],["out",P.outs]].forEach(function(z){var have=catFlat(finTree(z[0]));z[1].forEach(function(o){if(have.indexOf(o.cat)>=0) return;var gname=catGroup(o.cat),sub=catSub(o.cat),T=finTree(z[0]),g=T.filter(function(x){return x.name===gname;})[0];if(!g){g={name:gname,subs:[]};T.push(g);}if(sub&&g.subs.indexOf(sub)<0) g.subs.push(sub);have=catFlat(T);});});
+  L.forEach(function(e){var o=e.o,at=o.ts?new Date(o.ts).toISOString():o.date+"T12:00:00.000Z";i++;
+    if(e.k==="in"){PP.contribSeq=Math.max(Number(PP.contribSeq)||0,contribs().reduce(function(m,x){return Math.max(m,Number(x.num)||0);},0))+1;
+      var c={id:"ct"+(t0+i),num:PP.contribSeq,at:at,by:PA_BY,date:o.date,value:o.value,type:o.cat,pay:o.pay,note:[o.desc,o.obs].filter(Boolean).join(" — "),titherId:"",name:"",envelope:"",ik:o.ik,impBatch:bid,impLine:o.line};
+      if(o.m&&o.m.t) Object.assign(c,{titherId:o.m.t.id,userId:o.m.t.userId||"",name:o.m.t.name,envelope:o.m.t.envelope||""});
+      else if(o.m&&o.m.m) Object.assign(c,{userId:o.m.m.id,name:o.m.m.name});
+      else if(o.who) c.name=personName(o.who);
+      else c.name=isDizimo(c)?"Não identificado":"";
+      if(o.links.length) c.anexos=o.links;contribs().push(c);ids.push(c.id);}
+    else{var x={id:"ex"+(t0+i),at:at,by:PA_BY,date:o.date,value:o.value,org:"",ik:o.ik,impBatch:bid};
+      if(e.k==="gc") Object.assign(x,{cat:typeof GC_CAT!=="undefined"?GC_CAT:"Repasses"+CAT_SEP+"Recolhimento ao Caixa Geral",desc:"Recolhimento ao Caixa Geral — dízimos e ofertas regulares de "+ymLabel(o.ym)+" (valor da planilha antiga)",pay:"Transferência",gcYm:o.ym});
+      else{Object.assign(x,{cat:o.cat,desc:[o.desc,o.obs?"Obs.: "+o.obs:""].filter(Boolean).join(" — "),pay:o.pay,doc:o.doc||"",impLine:o.line});if(o.links.length) x.anexos=o.links;}
+      if(typeof lcExpNum==="function") lcExpNum(x);expenses().push(x);ids.push(x.id);}});
+  var H={id:bid,at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||"",file:file||"",from:P.from,to:P.to,nIn:P.ins.length,nOut:P.outs.length,nGc:P.gc.length,tIn:P.tin,tOut:P.tout,tGc:P.tgc,openOld:openOld,openNew:openNew,setOpen:!!setOpen,conf:setOpen?conf:null,skipDone:P.skipDone,skipDup:P.skipDup.length};
+  if(setOpen) PP.cashOpening=openNew;(PP.impHist=PP.impHist||[]).push(H);privTouch();
+  /* confere se ficou gravado neste aparelho */
+  var ok=true;try{var st=JSON.parse(localStorage.getItem(KEY)||"{}"),sp=st.priv||{},have={};(sp.contribs||[]).concat(sp.expenses||[]).forEach(function(r){if(r.impBatch===bid) have[r.id]=1;});ok=ids.every(function(id){return have[id];});}catch(e){ok=false;}
+  if(!ok){paUndo(bid,true);return {ok:false};}
+  return {ok:true,h:H};}
+function paUndo(bid,silent){var PP=priv(),H=(PP.impHist||[]).filter(function(h){return h.id===bid;})[0];
+  var nc=contribs().length,ne=expenses().length;PP.contribs=contribs().filter(function(c){return c.impBatch!==bid;});PP.expenses=expenses().filter(function(x){return x.impBatch!==bid;});
+  var n=(nc-PP.contribs.length)+(ne-PP.expenses.length);
+  if(H){if(H.setOpen&&Number(PP.cashOpening)===H.openNew) PP.cashOpening=H.openOld;H.undoneAt=new Date().toISOString();H.undoneBy=(findUser(session.userId)||{}).name||"";H.undone=n;}
+  privTouch();if(!silent){render();toast("Importação desfeita: "+n+" lançamento(s) retirados.","success");}return n;}
+/* ---------- relatório da importação ---------- */
+function paReport(D,P,H){var ms=Object.keys(P.months).sort(),cats=Object.keys(P.cats).map(function(k){return P.cats[k];}).sort(function(a,b){return a.kind<b.kind?-1:a.kind>b.kind?1:b.v-a.v;});
+  var h='<p class=sub>Arquivo: '+esc(H&&H.file||"")+" • aba "+esc(D.sheet)+" • período "+fmtISO(P.from)+" a "+fmtISO(P.to)+(H?" • importado em "+new Date(H.at).toLocaleString("pt-BR")+(H.by?" por "+esc(H.by):""):"")+"</p>"+
+    '<div class="grid"><div class=box>Entradas<b>'+money(P.tin)+'</b></div><div class=box>Saídas<b>'+money(P.tout)+'</b></div><div class=box>Recolhimento ao Caixa Geral<b>'+money(P.tgc)+'</b></div><div class=box>Resultado do período<b>'+money(P.tin-P.tout-P.tgc)+"</b></div></div>"+
+    "<h2>Resumo mês a mês</h2><table><tr><th>Mês</th><th class=n>Entradas</th><th class=n>Saídas</th><th class=n>Caixa Geral</th><th class=n>Resultado</th><th class=n>Lançamentos</th><th class=n>Pulados</th></tr>"+
+    ms.map(function(ym){var M=P.months[ym];return "<tr><td>"+esc(ymLabel(ym))+"</td><td class=n>"+money(M.i)+"</td><td class=n>"+money(M.o)+"</td><td class=n>"+money(M.r)+"</td><td class=n>"+money(M.i-M.o-M.r)+"</td><td class=n>"+M.n+"</td><td class=n>"+(M.d||"")+"</td></tr>";}).join("")+
+    "<tr><th>Total</th><th class=n>"+money(P.tin)+"</th><th class=n>"+money(P.tout)+"</th><th class=n>"+money(P.tgc)+"</th><th class=n>"+money(P.tin-P.tout-P.tgc)+"</th><th class=n>"+P.n+"</th><th class=n>"+(P.skipDone+P.skipDup.length)+"</th></tr></table>"+
+    "<h2>Classificação: categoria da planilha → plano de contas do app</h2><table><tr><th></th><th>Planilha antiga</th><th>Categoria no app</th><th class=n>Qtd.</th><th class=n>Valor</th></tr>"+
+    cats.map(function(c){return "<tr><td>"+(c.kind==="in"?"Entrada":"Saída")+"</td><td>"+esc(c.old)+"</td><td>"+esc(String(c.cat).replace(CAT_SEP," › "))+"</td><td class=n>"+c.n+"</td><td class=n>"+money(c.v)+"</td></tr>";}).join("")+"</table>"+
+    "<p class=sub>Contribuintes: "+P.who.t+" lançamento(s) ligados ao rol de dizimistas, "+P.who.m+" a membros"+(P.who.fz?" ("+P.who.fz+" por semelhança de nome)":"")+", "+P.who.anon+" sem identificação (ofertas dos cultos e não identificados).</p>"+
+    (Object.keys(P.who.free).length?"<h2>Nomes da planilha que não estão no rol nem na lista de membros</h2><p class=sub>Foram lançados com o nome escrito na planilha. Se a pessoa estiver cadastrada com outro nome, corrija o cadastro e lance de novo, ou deixe como está.</p><table><tr><th>Nome</th><th class=n>Lançamentos</th></tr>"+Object.keys(P.who.free).sort(function(a,b){return a.localeCompare(b,"pt-BR");}).map(function(n){return "<tr><td>"+esc(n)+"</td><td class=n>"+P.who.free[n]+"</td></tr>";}).join("")+"</table>":"")+
+    (P.skipDup.length?"<h2>Pulados porque já existem no app</h2><table><tr><th>Data</th><th>Tipo</th><th>Categoria / nome</th><th class=n>Valor</th></tr>"+P.skipDup.map(function(o){return "<tr><td>"+esc(o.date.length===7?ymLabel(o.date):fmtISO(o.date))+"</td><td>"+(o.kind==="in"?"Entrada":"Saída")+"</td><td>"+esc(String(o.cat||"").replace(CAT_SEP," › ")+(o.who?" — "+personName(o.who):""))+"</td><td class=n>"+money(o.value)+"</td></tr>";}).join("")+"</table>":"")+
+    (H&&H.setOpen?"<p class=sub>Saldo inicial do caixa ajustado de "+money(H.openOld)+" para "+money(H.openNew)+", para que o saldo em "+fmtISO(P.from)+" seja o conferido: "+money(H.conf)+".</p>":"")+
+    "<p class=sub>Normas seguidas: regime de caixa, um lançamento para cada linha da planilha (com data, valor, forma de pagamento, nº do documento fiscal e links dos comprovantes), recolhimento ao Caixa Geral como saída mensal separada (50% dos dízimos e ofertas regulares, como a planilha já calculava) e numeração sequencial dos lançamentos. Nada que já estava no app foi alterado.</p>";
+  reportPreview("Importação da planilha antiga da tesouraria",h,"tesouraria");}
+/* ---------- tela ---------- */
+function paCanUse(){return typeof canCollect==="function"&&canCollect()&&!(typeof isReadOnly==="function"&&isReadOnly());}
+A.tesImportOld=function(){if(!paCanUse()){toast("Somente a tesouraria ou o gestor podem importar.","error");return;}
+  var hist=(priv().impHist||[]).filter(function(h){return !h.undoneAt;});
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem" data-pa><div style="font-weight:900;font-size:1.05rem;padding-right:2.4rem">📥 Importar planilha antiga da tesouraria</div>'+
+    '<p class="help" style="margin:0">Traz os lançamentos da planilha <b>LANÇAMENTOS FINANCEIROS</b> (aba <b>BANCO DE DADOS</b>) para o app, já nas categorias do app. Nada que já está no app é apagado ou alterado, e linhas repetidas são puladas.</p>'+
+    '<details class="card" style="padding:.5rem .7rem"><summary style="cursor:pointer;font-weight:700">Como baixar a planilha</summary><ol class="help" style="margin:.4rem 0 0;padding-left:1.1rem;line-height:1.6"><li>Abra a planilha no Google Planilhas.</li><li>Arquivo → Fazer download → <b>Microsoft Excel (.xlsx)</b>.</li><li>Volte aqui e escolha o arquivo baixado.</li></ol><p class="help" style="margin:.3rem 0 0">Também serve a aba BANCO DE DADOS em .csv. O .xlsx é melhor porque traz o saldo anterior do CONTROLE GERAL.</p></details>'+
+    '<label class="btn-main" style="cursor:pointer;justify-content:center">📂 Escolher arquivo (.xlsx ou .csv)<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-pa-file hidden></label>'+
+    '<div data-pa-msg class="help" style="margin:0"></div>'+
+    (hist.length?'<div class="card" style="padding:.55rem .7rem;display:grid;gap:.35rem"><b>Importações já feitas</b>'+hist.map(function(h){return '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><span class="help" style="margin:0;flex:1;min-width:12rem">'+new Date(h.at).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+" • "+(h.nIn+h.nOut+h.nGc)+" lançamentos ("+fmtISO(h.from)+" a "+fmtISO(h.to)+')</span><button type="button" class="btn-soft btn-sm" data-pa-undo="'+esc(h.id)+'" style="width:auto">↩️ Desfazer</button></div>';}).join("")+"</div>":"")+
+    '</div>',function(d){
+    var msg=d.querySelector("[data-pa-msg]");
+    d.addEventListener("click",function(e){var u=e.target.closest("[data-pa-undo]");if(!u) return;var id=u.getAttribute("data-pa-undo");
+      openConfirm("Desfazer esta importação? Saem do app só os lançamentos que vieram dela (e o saldo inicial volta ao anterior, se foi ajustado).",function(){paUndo(id);d._allowClose=true;d.close();});});
+    d.querySelector("[data-pa-file]").addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f) return;msg.textContent="Lendo "+f.name+"…";
+      var isX=/\.xlsx$/i.test(f.name)||/sheet/.test(f.type||"");
+      (isX?f.arrayBuffer().then(paXlsx):f.text().then(function(t){return {"BANCO DE DADOS":paCsv(t)};})).then(function(S){var D=paParse(S);D.ctl=paControle(S);D.file=f.name;
+        if(!D.rows.length) throw new Error("A planilha não tem lançamentos.");d._allowClose=true;d.close();setTimeout(function(){paPreview(D);},150);
+      }).catch(function(err){msg.innerHTML='<b style="color:#b91c1c">'+esc(err&&err.message||String(err))+"</b>";});});});};
+function paPreview(D){var dates=D.rows.map(function(o){return o.date;}).sort(),min=dates[0],max=dates[dates.length-1];
+  var yrs={};D.rows.forEach(function(o){var y=o.date.slice(0,4);yrs[y]=yrs[y]||{n:0,i:0,o:0,ms:{}};yrs[y].n++;yrs[y][o.kind==="in"?"i":"o"]+=o.value;yrs[y].ms[o.date.slice(5,7)]=1;});
+  var ctl=D.ctl,defFrom=ctl&&(ctl.year+"-01-01")>min&&(ctl.year+"-01-01")<=max?ctl.year+"-01-01":min;
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.4rem">📥 Conferir antes de importar</div>'+
+    '<p class="help" style="margin:0">'+esc(D.file)+" • aba <b>"+esc(D.sheet)+"</b> • "+D.rows.length+" linhas de "+fmtISO(min)+" a "+fmtISO(max)+(D.bad.length?" • "+D.bad.length+" linha(s) sem data, tipo ou valor foram ignoradas":"")+"</p>"+
+    '<div class="card" style="padding:.5rem .7rem"><table style="width:100%;font-size:.85rem;border-collapse:collapse"><tr><th style="text-align:left">Ano</th><th style="text-align:right">Linhas</th><th style="text-align:right">Entradas</th><th style="text-align:right">Saídas</th><th style="text-align:right">Meses</th></tr>'+
+    Object.keys(yrs).sort().map(function(y){var Y=yrs[y];return '<tr><td>'+y+'</td><td style="text-align:right">'+Y.n+'</td><td style="text-align:right">'+money(Y.i)+'</td><td style="text-align:right">'+money(Y.o)+'</td><td style="text-align:right">'+Object.keys(Y.ms).length+"/12</td></tr>";}).join("")+"</table></div>"+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="pa_from">Importar a partir de</label><input class="fld" type="date" id="pa_from" value="'+defFrom+'" min="'+min+'" max="'+max+'"></div><div><label class="lbl" for="pa_to">Até</label><input class="fld" type="date" id="pa_to" value="'+max+'" min="'+min+'" max="'+max+'"></div></div>'+
+    (ctl?'<p class="help" style="margin:0">O CONTROLE GERAL da planilha começa em <b>01/01/'+ctl.year+"</b> com saldo anterior de <b>"+money(ctl.open)+"</b>. Os anos com meses faltando ficam com o saldo incompleto; por isso a sugestão é importar a partir de 01/01/"+ctl.year+".</p>":"")+
+    '<div class="card" style="padding:.55rem .7rem;display:grid;gap:.35rem"><label class="vp-chip" style="justify-self:start"><input type="checkbox" id="pa_setopen"'+(ctl?" checked":"")+'> Ajustar o saldo inicial do caixa</label><div class="safe-grid-sm"><div><label class="lbl" for="pa_conf">Saldo conferido no início do período</label><input class="fld" id="pa_conf" inputmode="decimal" value="'+(ctl?numBR(ctl.open,2):"")+'" placeholder="0,00"></div></div><div data-pa-open class="help" style="margin:0"></div></div>'+
+    '<div data-pa-sum></div>'+
+    '<div style="display:flex;gap:.45rem;flex-wrap:wrap"><button type="button" class="btn-soft" data-pa-rep style="width:auto">📄 Ver relatório detalhado</button><button type="button" class="btn-main" data-pa-go style="flex:1;min-width:12rem">✅ Importar</button></div></div>',function(d){
+    var P=null,sumBox=d.querySelector("[data-pa-sum]"),go=d.querySelector("[data-pa-go]");
+    function conf(){return parseMoneyIn(d.querySelector("#pa_conf").value);}
+    function draw(){var f=d.querySelector("#pa_from").value||min,t=d.querySelector("#pa_to").value||max;if(t<f){var x=f;f=t;t=x;}P=paPlan(D,f,t);
+      var res=paR2(P.tin-P.tout-P.tgc+P.inside),cur=Number(priv().cashOpening)||0,setO=d.querySelector("#pa_setopen").checked,c=conf(),nv=paR2(c-P.before);
+      d.querySelector("[data-pa-open]").innerHTML=setO?"Saldo inicial atual: <b>"+money(cur)+"</b> → passa a ser <b>"+money(nv)+"</b>"+(P.before?" (já existem "+money(P.before)+" de saldo em lançamentos do app antes de "+fmtISO(f)+")":"")+". Saldo ao fim do período: <b>"+money(c+res)+"</b>.":"O saldo inicial atual ("+money(cur)+") fica como está.";
+      var ctlNote="";if(ctl&&ctl.closing!=null&&setO&&f===ctl.year+"-01-01"&&t===max){var miss={};P.outs.forEach(function(o){if(!ctl.labels[paN(o.oldCat)]) miss[o.oldCat]=paR2((miss[o.oldCat]||0)+o.value);});var df=paR2(ctl.closing-(c+res));
+        if(Math.abs(df)>0.004) ctlNote='<p class="help" style="margin:.3rem 0 0">A planilha antiga mostrava saldo de <b>'+money(ctl.closing)+"</b>; a soma das linhas dá <b>"+money(c+res)+"</b> (diferença de "+money(df)+")."+(Object.keys(miss).length?" O relatório antigo não somava estas categorias: "+Object.keys(miss).map(function(k){return esc(k)+" ("+money(miss[k])+")";}).join(", ")+". O app soma todas.":"")+"</p>";}
+      sumBox.innerHTML='<div class="card" style="padding:.6rem .7rem;display:grid;gap:.25rem;border-left:4px solid #15803d"><b>Vão entrar '+P.n+" lançamento(s)</b>"+
+        '<span class="help" style="margin:0">⬇️ '+P.ins.length+" entradas: "+money(P.tin)+" • ⬆️ "+P.outs.length+" saídas: "+money(P.tout)+" • 🏦 "+P.gc.length+" recolhimentos ao Caixa Geral: "+money(P.tgc)+"</span>"+
+        '<span class="help" style="margin:0">Contribuintes: '+P.who.t+" no rol de dizimistas, "+P.who.m+" membros, "+Object.keys(P.who.free).length+" nome(s) não encontrados (lançados com o nome da planilha), "+P.who.anon+" sem identificação.</span>"+
+        ((P.skipDone||P.skipDup.length)?'<span class="help" style="margin:0">Pulados: '+(P.skipDone?P.skipDone+" já importados antes":"")+(P.skipDone&&P.skipDup.length?" • ":"")+(P.skipDup.length?P.skipDup.length+" que já existem no app (mesma data, valor e pessoa)":"")+".</span>":"")+ctlNote+"</div>";
+      go.disabled=!P.n;go.textContent=P.n?"✅ Importar "+P.n+" lançamento(s)":"Nada novo para importar";}
+    ["#pa_from","#pa_to","#pa_conf","#pa_setopen"].forEach(function(s){var el=d.querySelector(s);el.addEventListener("input",draw);el.addEventListener("change",draw);});draw();
+    d.querySelector("[data-pa-rep]").addEventListener("click",function(){paReport(D,P,null);});
+    go.addEventListener("click",function(){if(!P||!P.n) return;var setO=d.querySelector("#pa_setopen").checked,c=conf();
+      openConfirm("Importar "+P.n+" lançamento(s) de "+fmtISO(P.from)+" a "+fmtISO(P.to)+"?"+(setO?" O saldo inicial do caixa passa a ser "+money(paR2(c-P.before))+".":""),function(){
+        var r=paExec(D,P,D.file,c,setO);
+        if(!r.ok){toast("Não coube na memória deste aparelho; nada foi importado. Tente um período menor.","error");return;}
+        d._allowClose=true;d.close();render();
+        openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">✅</div><div style="font-weight:900;font-size:1.08rem">Planilha importada</div><p class="help" style="margin:0">'+r.h.nIn+" entradas, "+r.h.nOut+" saídas e "+r.h.nGc+" recolhimentos ao Caixa Geral entraram no app"+(r.h.setOpen?". Saldo inicial do caixa: "+money(r.h.openNew):"")+'. Se algo não ficou certo, use "↩️ Desfazer" nesta mesma ferramenta.</p><button class="btn-main" data-pa-r>📄 Relatório da importação</button><button class="btn-soft" data-close>Fechar</button></div>',function(d2){
+          d2.querySelector("[data-pa-r]").addEventListener("click",function(){paReport(D,P,r.h);});});
+      });});});}
+TOOL_CATALOG.push({k:"tesimport",g:"tesouraria",ic:"📥",t:"Importar planilha antiga",s:"Traz os lançamentos da planilha do Google para o app",act:"tesImportOld",ok:paCanUse});
+try{var _pk2=pageToolKeys;pageToolKeys=function(pg){var r=_pk2.apply(this,arguments);if(pg==="tesouraria"&&paCanUse()&&r.indexOf("tesimport")<0&&toolByK("tesimport")){r=r.slice();r.push("tesimport");}return r;};}catch(e){}
+})();
 })();
 </script>
 
