@@ -56,17 +56,20 @@ function xlsxOf(rows){const banco=[HEAD].concat(rows.map(full).map(r=>r.map((v,i
     await p.waitForFunction(()=>!!document.querySelector('dialog[open] [data-pa-go]')||/inválid|Não encontrei|não tem/.test((document.querySelector('dialog[open]')||{}).innerText||''),null,{timeout:15000});};
   const go=async()=>{await E('document.querySelector("dialog[open] [data-pa-go]").click();0');await p.waitForTimeout(300);await E('document.querySelector("dialog[open] [data-act=cfYes]").click();0');await p.waitForTimeout(800);};
   /* app com dados que já existiam: rol de dizimistas, saldo inicial, um dízimo já lançado e uma saída depois */
-  await E('localStorage.setItem("adalex_upd_gs_seen","99");priv().tithers=[{id:"tiA",name:"Ana Teste da Silva",userId:"u_t2",envelope:"5",status:"Ativo"}];priv().cashOpening=777;'+
+  await E('localStorage.setItem("adalex_upd_gs_seen",UPD_GS_VER);priv().tithers=[{id:"tiA",name:"Ana Teste da Silva",userId:"u_t2",envelope:"5",status:"Ativo"}];priv().cashOpening=777;'+
     'contribs().push({id:"ctJa",date:"2026-01-04",value:200,type:"Dízimos",titherId:"",userId:"u_t3",name:"Bruno Teste Souza"});expenses().push({id:"exJa",date:"2026-02-01",value:10,cat:"Outras despesas",desc:"já no app"});save();'+
-    'session={role:"tesouraria",realRole:"tesouraria",userId:"u1",identified:true,since:Date.now()};ui.page="tesouraria";render();0');
+    'session={role:"tesouraria",realRole:"tesouraria",userId:"u1",identified:true,since:Date.now()};var _o=nvLs("adalex_terms_ok")||{};_o[termsKey()]={v:termsVer(),at:Date.now()};nvLs("adalex_terms_ok",_o);ui.page="tesouraria";render();0');
   await sec('[1] Ferramenta na Tesouraria',async()=>{
     ok(await E('!!toolByK("tesimport")&&pageToolKeys("tesouraria").indexOf("tesimport")>=0'),'"📥 Importar planilha antiga" aparece na Tesouraria');
   });
   await sec('[2] .xlsx: conferência antes de importar',async()=>{
-    await pick(fX);const t=await txt();
+    await pick(fX);let t=await txt();
     ok(/BANCO DE DADOS/.test(t)&&/9 linhas/.test(t),'acha a aba BANCO DE DADOS no meio das outras abas ('+(t.match(/\d+ linhas/)||[''])[0]+')');
-    ok(await E('document.querySelector("#pa_from").value')==='2026-01-01','sugere importar a partir de 01/01 do ano do CONTROLE GERAL');
-    ok(/R\$ 1\.000,00/.test(t)&&await E('document.querySelector("#pa_setopen").checked'),'traz o saldo anterior do CONTROLE GERAL (R$ 1.000,00)');
+    ok(await E('document.querySelector("#pa_from").value')==='2025-12-14','por padrão importa desde o primeiro lançamento da planilha');
+    ok(/ajuste de R\$ 950,00/.test(t)&&/Vão entrar 10 lançamento/.test(t)&&/Importar 11/.test(await E('document.querySelector("dialog[open] [data-pa-go]").textContent')),'período inteiro: oferece 1 ajuste de conciliação (R$ 950,00) para o saldo de 01/01/2026 bater com o CONTROLE GERAL');
+    await E('var d=document.querySelector("dialog[open]");d.querySelector("#pa_from").value="2026-01-01";d.querySelector("#pa_from").dispatchEvent(new Event("change"));0');t=await txt();
+    ok(await E('document.querySelector("#pa_conf").value')==='1000,00'&&await E('document.querySelector("#pa_setopen").checked'),'a partir de 01/01/2026 traz o saldo anterior do CONTROLE GERAL (R$ 1.000,00)');
+    ok(await E('document.querySelector("[data-pa-ajbox]").style.display==="none"'),'sem ajuste quando o período começa em 01/01/2026');
     ok(/Vão entrar 8 lançamento/.test(t),'8 lançamentos novos (7 linhas + 1 recolhimento ao Caixa Geral)');
     ok(/1 que já existem no app/.test(t),'pula o dízimo que já está no app (mesma data, valor e pessoa)');
     ok(/OUTRAS DESPESAS \(R\$ 40,00\)/.test(t),'avisa a categoria que o relatório antigo não somava');
@@ -92,7 +95,7 @@ function xlsxOf(rows){const banco=[HEAD].concat(rows.map(full).map(r=>r.map((v,i
     ok(!R.ci.some(c=>c.date<'2026-01-01'),'linha de 2025 ficou de fora (fora do período)');
   });
   await sec('[4] Reimportar não duplica',async()=>{
-    await pick(fX);ok(/Nada novo/.test(await E('document.querySelector("dialog[open] [data-pa-go]").textContent')),'segunda vez: nada novo para importar');
+    await pick(fX);await E('var d=document.querySelector("dialog[open]");d.querySelector("#pa_from").value="2026-01-01";d.querySelector("#pa_from").dispatchEvent(new Event("change"));0');ok(/Nada novo/.test(await E('document.querySelector("dialog[open] [data-pa-go]").textContent')),'segunda vez: nada novo para importar');
     await pick(fCsv);await E('var d=document.querySelector("dialog[open]");d.querySelector("#pa_from").value="2026-01-01";d.querySelector("#pa_from").dispatchEvent(new Event("change"));0');ok(/Nada novo/.test(await E('document.querySelector("dialog[open] [data-pa-go]").textContent')),'mesmos dados em .csv também são reconhecidos como já importados');
   });
   await sec('[5] Desfazer',async()=>{
@@ -104,12 +107,18 @@ function xlsxOf(rows){const banco=[HEAD].concat(rows.map(full).map(r=>r.map((v,i
     ok(R.h&&R.h.undoneAt,'histórico guarda que a importação foi desfeita');
   });
   await sec('[6] .csv com período inteiro e sem mexer no saldo',async()=>{
-    await pick(fCsv);
-    await E('var d=document.querySelector("dialog[open]");d.querySelector("#pa_setopen").checked=false;d.querySelector("#pa_from").value="2025-12-01";d.querySelector("#pa_from").dispatchEvent(new Event("change"));0');
+    await pick(fCsv);    await E('var d=document.querySelector("dialog[open]");d.querySelector("#pa_setopen").checked=false;d.querySelector("#pa_from").value="2025-12-01";d.querySelector("#pa_from").dispatchEvent(new Event("change"));0');
     ok(/Vão entrar 10 lançamento/.test(await txt()),'csv: 8 linhas novas + 2 recolhimentos (dez e jan)');
     await go();
     ok(await E('priv().cashOpening')===777,'saldo inicial não muda quando não marcado');
     ok(await E('contribs().some(function(c){return c.date==="2025-12-14"&&c.titherId==="tiA";})'),'dízimo de dezembro/2025 entrou');
+  });
+  await sec('[7] .xlsx com o período inteiro: ajuste de conciliação',async()=>{
+    await E('priv().contribs=contribs().filter(function(c){return !c.impBatch;});priv().expenses=expenses().filter(function(x){return !x.impBatch;});save();0');
+    await pick(fX);await go();
+    const R=await J('var a=contribs().filter(function(c){return c.ik==="pa:aj:2026";})[0]||{};var bal=(Number(priv().cashOpening)||0);contribs().concat([]).forEach(function(c){if(c.date<"2026-01-01"&&c.id!=="ctJa") bal+=c.value;});expenses().forEach(function(x){if(x.date<"2026-01-01") bal-=x.value;});return {a:a,bal:Math.round(bal*100)/100,open:priv().cashOpening};');
+    ok(R.a.value===950&&R.a.date==='2025-12-31'&&/Ajuste de conciliação/.test(R.a.type)&&/CONTROLE GERAL/.test(R.a.note),'entrada de ajuste de R$ 950,00 em 31/12/2025, explicada');
+    ok(R.open===0&&R.bal===1000,'saldo em 01/01/2026 = R$ 1.000,00, igual ao conferido');
   });
   await finish(T,'importar-planilha');
 })();
