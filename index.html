@@ -3827,6 +3827,8 @@ function ebdClassStudentsHtml(c,P){
     var real=function(k){return !!k&&priv().ebdClasses.some(function(x){return x.id===k;});};
     if(t.checked){if(real(e.classId)&&e.classId!==cid){t.checked=false;toast(e.name+" já está em "+ebdClassName(e.classId)+".","error");return;}e.classId=cid;}else if(e.classId===cid) e.classId="";
     ui.ebdClassesOpen=true;privTouch();
+    var ok2=priv().ebdEnroll.some(function(x){return x===e&&x.classId===(t.checked?cid:"");});
+    toast(ok2?(t.checked?"✅ "+e.name+" salvo(a) em "+ebdClassName(cid)+".":"✅ "+e.name+" retirado(a) da classe (salvo)."):"❌ Não consegui salvar "+e.name+". Feche e abra o app e tente de novo.",ok2?"success":"error");
     document.querySelectorAll('[data-cla="'+id.replace(/"/g,'\\"')+'"]').forEach(function(b){var mine=b.getAttribute("data-cl-id")===e.classId,taken=real(e.classId)&&!mine;b.checked=mine;var r=b.closest("[data-cla-row]");if(!r) return;
       if(taken){r.setAttribute("data-cla-taken","1");r.style.display="none";}else{r.removeAttribute("data-cla-taken");var q=r.closest("[data-cls-al]").querySelector("[data-cla-q]");q=q?q.value.trim().toLowerCase():"";r.style.display=!q||r.textContent.toLowerCase().indexOf(q)>=0?"flex":"none";}
       var w=r.querySelector("[data-cla-where]");if(w) w.textContent=mine?"":"sem classe";});
@@ -16795,7 +16797,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="20.3";var APP_BUILD=1797382201728;
+var APP_VERSION="20.4";var APP_BUILD=1797383808574;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";

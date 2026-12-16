@@ -45,4 +45,31 @@ for(const nm of ['Dup Um','Dup Dois','Dup Tres']){await p.locator('[data-cls-al=
 ok(await E('priv().ebdEnroll.filter(function(e){return /^Dup/.test(e.name)&&e.classId==='+JSON.stringify(c0)+'}).length===3'),'as 3 matrículas repetidas foram salvas na classe');
 await p.click('[data-cls-al="'+c1+'"] summary').catch(()=>{});await E('ui.ebdClsAl['+JSON.stringify(c1)+']=true;render();0');
 ok(await E('[].filter.call(document.querySelectorAll(\'[data-cls-al="'+c1+'"] [data-cla-row]\'),function(r){return /Dup/.test(r.textContent)&&r.style.display!=="none"}).length===0'),'e não aparecem mais em outras classes');
+
+/* v20.4: caminho real (tela por cima da página EBD) + sincronização com o Drive (servidor simulado) */
+await E(CLOSE+`var a=(state.users.filter(function(u){return isAdminUser(u)})[0]||{}).id;session={role:"admin_geral",realRole:"admin_geral",userId:a,identified:true,authBy:"master"};
+var P=priv();P.ebdEnroll=[];for(var i=0;i<6;i++)P.ebdEnroll.push({id:"enX",name:"Aluno "+i,classId:"",status:"Ativo"});P.updatedAt=1;
+window.__SRV=JSON.stringify(P);setBase(BASE_PRIV,JSON.parse(window.__SRV));localStorage.setItem(KEY,JSON.stringify(state));
+try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER)}catch(e){}HAS_SERVER=function(){return true};syncCred=function(){return "x"};publishNow=function(pw,a,cb){cb({ok:true})};pubDirty=function(){return false};
+gasRun=function(fn,args,ok,fail){setTimeout(function(){window.__LOG=(window.__LOG||[]).concat(fn);if(fn==="lerPrivado") ok({ok:true,txt:window.__SRV});else if(fn==="salvarPrivado"){window.__SRV=args[1];ok({ok:true});}else ok({ok:false});},50)};
+ui.page="ebd";render();openInline("ebd_mat");0`);
+
+await p.waitForTimeout(600);await E(CLOSE+'0');
+ok(await E('!!document.querySelector("[data-ie-ov] [data-ebd-classes]")'),'Matrículas abre por cima da página EBD');
+const s0=await E('priv().ebdClasses[0].id');
+if(!(await E('document.querySelector("[data-ie-ov] [data-ebd-classes]").open'))) await p.click('[data-ie-ov] [data-ebd-classes] summary');
+if(!(await E('document.querySelector(\'[data-ie-ov] [data-cls-al="'+s0+'"]\').open'))) await p.click('[data-ie-ov] [data-cls-al="'+s0+'"] summary');
+const popups=[];
+for(let i=0;i<4;i++){const dl=await E('[].map.call(document.querySelectorAll("dialog[open]"),function(d){return d.innerText.replace(/\\s+/g," ").slice(0,60)}).join(" | ")');if(dl) popups.push(dl);await E(CLOSE+'0');
+  await p.locator('[data-ie-ov] [data-cls-al="'+s0+'"] [data-cla-row]',{hasText:'Aluno '+i}).click();await p.waitForTimeout(120);}
+if(popups.length) console.log('    (janelas que apareceram no teste e foram fechadas: '+popups.join(' || ')+')');
+ok(await E('/salvo/.test(document.body.innerText)'),'aparece o aviso de salvo ao marcar');
+await E(CLOSE+'0'); /* fecha o aviso “O app foi atualizado!” que aparece no teste */
+await p.click('[data-ie-ov] [data-cl="'+s0+'"] [data-act=ebdClassSaveOne]');
+await p.waitForTimeout(4500);
+const want='["enX:'+s0+'","enX_2:'+s0+'","enX_3:'+s0+'","enX_4:'+s0+'","enX_5:","enX_6:"]';
+ok(await E('JSON.stringify(priv().ebdEnroll.map(function(e){return e.id+":"+e.classId}))')===want,'os 4 marcados ficam salvos no aparelho');
+ok(await E('JSON.stringify(JSON.parse(window.__SRV).ebdEnroll.map(function(e){return e.id+":"+e.classId}))')===want,'e vão para o Drive');
+await E('privSyncPull();0');await p.waitForTimeout(500);await E('state=load();0');
+ok(await E('JSON.stringify(priv().ebdEnroll.map(function(e){return e.id+":"+e.classId}))')===want,'continuam salvos depois de trazer do Drive e reabrir');
 await finish(T,'classes');})();
