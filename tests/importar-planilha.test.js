@@ -5,6 +5,7 @@
    - recolhimento mensal ao Caixa Geral como saída separada;
    - nada do app é apagado; linhas que já existem no app e reimportação são puladas;
    - saldo inicial só muda quando marcado; "Desfazer" tira só o que veio da importação.
+   - v21.0: busca pelo link da planilha (servidor de mentira) e aviso quando o Codigo.gs é antigo.
    Dados de mentira (nenhum dado real da igreja neste arquivo). */
 const fs=require('fs'),os=require('os'),path=require('path'),zlib=require('zlib');
 const {openApp,finish,CLOSE}=require('./_lib.js');
@@ -119,6 +120,29 @@ function xlsxOf(rows){const banco=[HEAD].concat(rows.map(full).map(r=>r.map((v,i
     const R=await J('var a=contribs().filter(function(c){return c.ik==="pa:aj:2026";})[0]||{};var bal=(Number(priv().cashOpening)||0);contribs().concat([]).forEach(function(c){if(c.date<"2026-01-01"&&c.id!=="ctJa") bal+=c.value;});expenses().forEach(function(x){if(x.date<"2026-01-01") bal-=x.value;});return {a:a,bal:Math.round(bal*100)/100,open:priv().cashOpening};');
     ok(R.a.value===950&&R.a.date==='2025-12-31'&&/Ajuste de conciliação/.test(R.a.type)&&/CONTROLE GERAL/.test(R.a.note),'entrada de ajuste de R$ 950,00 em 31/12/2025, explicada');
     ok(R.open===0&&R.bal===1000,'saldo em 01/01/2026 = R$ 1.000,00, igual ao conferido');
+  });
+  await sec('[8] Pelo link da planilha do Google (servidor)',async()=>{
+    await E('priv().contribs=contribs().filter(function(c){return !c.impBatch;});priv().expenses=expenses().filter(function(x){return !x.impBatch;});save();0');
+    /* servidor de mentira: devolve a aba sem a coluna de senhas, como o Codigo.gs 21.0 */
+    const rows=[HEAD.slice(0,-1)].concat(ROWS.map(full).map(r=>r.slice(0,-1).map(x=>typeof x==='number'?'R$ '+x.toFixed(2).replace('.',','):String(x))));
+    await E('HAS_SERVER=function(){return true};lcCred=function(){return "pw"};window.__PA_OLD=false;gasRun=function(fn,a,ok){setTimeout(function(){if(window.__PA_OLD||fn!=="planilhaAntigaLer") return ok({ok:false,msg:"Função não permitida."});window.__PA_ARGS=a;ok({ok:true,nome:"Planilha teste",banco:'+JSON.stringify(rows)+',ctl:{year:2026,open:1000,closing:2000,labels:["SALDO ANTERIOR","DIZIMOS","AGUA"]}});},30);};0');
+    const L='https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit#gid=123';
+    await E(CLOSE+'window.__PA_OLD=true;A.tesImportOld();0');await p.waitForTimeout(300);
+    await E('document.querySelector("dialog[open] #pa_link").value='+JSON.stringify(L)+';document.querySelector("dialog[open] [data-pa-link]").click();0');await p.waitForTimeout(400);
+    ok(/Codigo\.gs precisa ser atualizado para a versão 21\.0/.test(await txt()),'servidor antigo: avisa que o Codigo.gs precisa da versão 21.0');
+    await E('window.__PA_OLD=false;document.querySelector("dialog[open] [data-pa-link]").click();0');
+    await p.waitForFunction(()=>!!document.querySelector('dialog[open] [data-pa-go]'),null,{timeout:8000});
+    const t=await txt();
+    ok(/Planilha teste \(link\)/.test(t)&&/9 linhas/.test(t),'lê a planilha pelo link (9 linhas)');
+    ok(await E('window.__PA_ARGS[0]==="pw"&&window.__PA_ARGS[1]==='+JSON.stringify(L)),'manda a senha da tesouraria e o link ao servidor');
+    ok(/ajuste de R\$ 950,00/.test(t),'usa o saldo do CONTROLE GERAL que veio do servidor');
+    ok(await E('localStorage.getItem("adalex_pa_link")')===L,'guarda o link para a próxima vez');
+    await go();
+    ok(await E('contribs().filter(function(c){return c.impBatch;}).length')===6,'importou as entradas pelo link (5 linhas novas + ajuste)');
+    await E(CLOSE+'A.tesImportOld();0');await p.waitForTimeout(300);
+    ok(await E('document.querySelector("dialog[open] #pa_link").value')===L,'o link já aparece preenchido');
+    await E('document.querySelector("dialog[open] [data-pa-link]").click();0');await p.waitForFunction(()=>!!document.querySelector('dialog[open] [data-pa-go]'),null,{timeout:8000});
+    ok(/Nada novo/.test(await E('document.querySelector("dialog[open] [data-pa-go]").textContent')),'buscar de novo pelo link não duplica');
   });
   await finish(T,'importar-planilha');
 })();

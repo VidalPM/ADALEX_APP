@@ -16797,7 +16797,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="20.9";var APP_BUILD=1797431525675;
+var APP_VERSION="21.0";var APP_BUILD=1797432359126;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18659,7 +18659,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="20.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="21.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -21855,7 +21855,7 @@ function paParse(sheets){var name=null,hi=-1;
     if(!kind||!date||!(val>0)){bad.push(i+1);continue;}
     var ts=paDate(g(r,"ts"),true),obs=paTxt(g(r,"obs")),links=[g(r,"nf"),g(r,"cpv"),g(r,"arq")].join(",").split(/[,\s]+/).filter(function(x){return /^https?:\/\//.test(x);});
     var o={line:i+1,kind:kind,date:date,value:val,ts:ts,oldCat:paTxt(kind==="in"?g(r,"catIn"):g(r,"catOut"))||"(sem categoria)",pay:paPay(g(r,"mod"),kind),obs:obs,links:links};
-    if(kind==="in"){var ref=paTxt(g(r,"ref")),nn=paN(ref);o.desc=paSentence(g(r,"descIn"));o.cat=/SALDO (EM |DE |DO )?(CAIXA|FECHAMENTO)|SALDO FECHAMENTO/.test(paN(ref+" "+o.desc+" "+obs))?"Outras entradas"+CAT_SEP+"Saldo de caixa transferido":paInCat(o.oldCat,o.desc,obs);var rv=g(r,"rep");o.rep=typeof rv==="number"?rv:paMoney(rv);o.who=PA_NONAME.test(nn)?"":ref;}
+    if(kind==="in"){var ref=paTxt(g(r,"ref")),nn=paN(ref);o.desc=paSentence(g(r,"descIn"));o.cat=/SALDO (EM |DE |DO )?(CAIXA|FECHAMENTO)|SALDO FECHAMENTO/.test(paN(ref+" "+o.desc+" "+obs))?"Outras entradas"+CAT_SEP+"Saldo de caixa transferido":paInCat(o.oldCat,o.desc,obs);var rv=g(r,"rep");o.rep=typeof rv==="number"?rv:paMoney(rv);if(o.rep>0){var pr=Math.round(o.rep/val*100)/100;if(Math.abs(o.rep-val*pr)<0.006) o.rep=val*pr;}o.who=PA_NONAME.test(nn)?"":ref;}
     else{o.desc=paTxt(g(r,"descOut"));o.cat=paOutCat(o.oldCat);var dn=g(r,"nfn");o.doc=(dn!==""&&dn!=null&&+dn!==0)?String(typeof dn==="number"?Math.round(dn):dn).trim():"";}
     o.ik="pa:"+(ts||"")+"|"+date+"|"+kind+"|"+Math.round(val*100)+"|"+paN(o.who||o.desc||"").slice(0,40);
     out.push(o);}
@@ -21951,23 +21951,37 @@ function paReport(D,P,H){var ms=Object.keys(P.months).sort(),cats=Object.keys(P.
   reportPreview("Importação da planilha antiga da tesouraria",h,"tesouraria");}
 /* ---------- tela ---------- */
 function paCanUse(){return typeof canCollect==="function"&&canCollect()&&!(typeof isReadOnly==="function"&&isReadOnly());}
+var PA_LINK_K="adalex_pa_link";function paLinkGet(){try{return localStorage.getItem(PA_LINK_K)||"";}catch(e){return "";}}function paLinkSet(v){try{localStorage.setItem(PA_LINK_K,v);}catch(e){}}
 A.tesImportOld=function(){if(!paCanUse()){toast("Somente a tesouraria ou o gestor podem importar.","error");return;}
   var hist=(priv().impHist||[]).filter(function(h){return !h.undoneAt;});
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem" data-pa><div style="font-weight:900;font-size:1.05rem;padding-right:2.4rem">📥 Importar planilha antiga da tesouraria</div>'+
     '<p class="help" style="margin:0">Traz os lançamentos da planilha <b>LANÇAMENTOS FINANCEIROS</b> (aba <b>BANCO DE DADOS</b>) para o app, já nas categorias do app. Nada que já está no app é apagado ou alterado, e linhas repetidas são puladas.</p>'+
-    '<details class="card" style="padding:.5rem .7rem"><summary style="cursor:pointer;font-weight:700">Como baixar a planilha</summary><ol class="help" style="margin:.4rem 0 0;padding-left:1.1rem;line-height:1.6"><li>Abra a planilha no Google Planilhas.</li><li>Arquivo → Fazer download → <b>Microsoft Excel (.xlsx)</b>.</li><li>Volte aqui e escolha o arquivo baixado.</li></ol><p class="help" style="margin:.3rem 0 0">Também serve a aba BANCO DE DADOS em .csv. O .xlsx é melhor porque traz o saldo anterior do CONTROLE GERAL.</p></details>'+
-    '<label class="btn-main" style="cursor:pointer;justify-content:center">📂 Escolher arquivo (.xlsx ou .csv)<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-pa-file hidden></label>'+
+    '<div class="card" style="padding:.6rem .7rem;display:grid;gap:.4rem;border-left:4px solid #15803d"><label class="lbl" for="pa_link" style="margin:0">🔗 Link da planilha do Google</label><input class="fld" id="pa_link" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="'+esc(paLinkGet())+'"><button type="button" class="btn-main" data-pa-link>🔗 Buscar a planilha pelo link</button><span class="help" style="margin:0">Abra a planilha na aba BANCO DE DADOS e copie o endereço do navegador. O servidor do app lê a planilha com a conta do Google da igreja; a coluna de senhas não é trazida.</span></div>'+
+    '<div class="help" style="margin:0;text-align:center">ou</div>'+
+    '<label class="btn-soft" style="cursor:pointer;justify-content:center">📂 Escolher arquivo (.xlsx ou .csv)<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-pa-file hidden></label>'+
+    '<details class="card" style="padding:.5rem .7rem"><summary style="cursor:pointer;font-weight:700">Sem link? Como baixar a planilha em arquivo</summary><ol class="help" style="margin:.4rem 0 0;padding-left:1.1rem;line-height:1.6"><li>Abra a planilha no Google Planilhas.</li><li>Arquivo → Fazer download → <b>Microsoft Excel (.xlsx)</b>.</li><li>Volte aqui e escolha o arquivo baixado.</li></ol><p class="help" style="margin:.3rem 0 0">Também serve a aba BANCO DE DADOS em .csv. Mais fácil: cole o link da planilha acima.</p></details>'+
     '<div data-pa-msg class="help" style="margin:0"></div>'+
     (hist.length?'<div class="card" style="padding:.55rem .7rem;display:grid;gap:.35rem"><b>Importações já feitas</b>'+hist.map(function(h){return '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><span class="help" style="margin:0;flex:1;min-width:12rem">'+new Date(h.at).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+" • "+(h.nIn+h.nOut+h.nGc)+" lançamentos ("+fmtISO(h.from)+" a "+fmtISO(h.to)+')</span><button type="button" class="btn-soft btn-sm" data-pa-undo="'+esc(h.id)+'" style="width:auto">↩️ Desfazer</button></div>';}).join("")+"</div>":"")+
     '</div>',function(d){
     var msg=d.querySelector("[data-pa-msg]");
+    function fromSheets(S,file,ctl){var D=paParse(S);D.ctl=ctl!==undefined?ctl:paControle(S);D.file=file;
+      if(!D.rows.length) throw new Error("A planilha não tem lançamentos.");
+      if(D.ctl&&!D.ctl.year) D.ctl.year=+D.rows.map(function(o){return o.date;}).sort().pop().slice(0,4);
+      d._allowClose=true;d.close();setTimeout(function(){paPreview(D);},150);}
+    d.querySelector("[data-pa-link]").addEventListener("click",function(){var url=d.querySelector("#pa_link").value.trim(),b=this;
+      if(!/docs\.google\.com\/spreadsheets\/d\/[\w-]{20,}/.test(url)){msg.innerHTML='<b style="color:#b91c1c">Cole o link da planilha (começa com https://docs.google.com/spreadsheets/d/…).</b>';return;}
+      var cred=typeof lcCred==="function"?lcCred():"";if(!cred||!HAS_SERVER()){msg.innerHTML='<b style="color:#b91c1c">Para buscar pelo link, entre com a senha da tesouraria (ou master) conectada ao servidor. Ou use o arquivo .xlsx.</b>';return;}
+      paLinkSet(url);b.disabled=true;msg.textContent="Buscando a planilha no Google… (pode levar alguns segundos)";
+      gasRun("planilhaAntigaLer",[cred,url],function(r){b.disabled=false;
+        if(!r||!r.ok){var m=(r&&r.msg)||"Sem resposta do servidor.";if(/n[aã]o permitida/i.test(m)) m="O servidor ainda não tem esta função: o Codigo.gs precisa ser atualizado para a versão 21.0. Enquanto isso, use o arquivo .xlsx.";msg.innerHTML='<b style="color:#b91c1c">'+esc(m)+"</b>";return;}
+        try{var ctl=r.ctl?{year:r.ctl.year,open:+r.ctl.open,closing:r.ctl.closing==null?null:+r.ctl.closing,labels:(r.ctl.labels||[]).reduce(function(o,k){o[k]=1;return o;},{})}:null;
+          fromSheets({"BANCO DE DADOS":r.banco||[]},(r.nome||"Planilha do Google")+" (link)",ctl);}catch(err){msg.innerHTML='<b style="color:#b91c1c">'+esc(err.message||String(err))+"</b>";}
+      },function(e){b.disabled=false;msg.innerHTML='<b style="color:#b91c1c">Servidor indisponível: '+esc((e&&e.message)||String(e))+"</b>";});});
     d.addEventListener("click",function(e){var u=e.target.closest("[data-pa-undo]");if(!u) return;var id=u.getAttribute("data-pa-undo");
       openConfirm("Desfazer esta importação? Saem do app só os lançamentos que vieram dela (e o saldo inicial volta ao anterior, se foi ajustado).",function(){paUndo(id);d._allowClose=true;d.close();});});
     d.querySelector("[data-pa-file]").addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f) return;msg.textContent="Lendo "+f.name+"…";
       var isX=/\.xlsx$/i.test(f.name)||/sheet/.test(f.type||"");
-      (isX?f.arrayBuffer().then(paXlsx):f.text().then(function(t){return {"BANCO DE DADOS":paCsv(t)};})).then(function(S){var D=paParse(S);D.ctl=paControle(S);D.file=f.name;
-        if(!D.rows.length) throw new Error("A planilha não tem lançamentos.");d._allowClose=true;d.close();setTimeout(function(){paPreview(D);},150);
-      }).catch(function(err){msg.innerHTML='<b style="color:#b91c1c">'+esc(err&&err.message||String(err))+"</b>";});});});};
+      (isX?f.arrayBuffer().then(paXlsx):f.text().then(function(t){return {"BANCO DE DADOS":paCsv(t)};})).then(function(S){fromSheets(S,f.name);}).catch(function(err){msg.innerHTML='<b style="color:#b91c1c">'+esc(err&&err.message||String(err))+"</b>";});});});};
 function paPreview(D){var dates=D.rows.map(function(o){return o.date;}).sort(),min=dates[0],max=dates[dates.length-1];
   var yrs={};D.rows.forEach(function(o){var y=o.date.slice(0,4);yrs[y]=yrs[y]||{n:0,i:0,o:0,ms:{}};yrs[y].n++;yrs[y][o.kind==="in"?"i":"o"]+=o.value;yrs[y].ms[o.date.slice(5,7)]=1;});
   var ctl=D.ctl,defFrom=min;
