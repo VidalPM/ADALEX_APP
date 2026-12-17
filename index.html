@@ -6752,7 +6752,7 @@ function showReceipt(c,onExit){
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🧾 Comprovante</div>'+
     '<div style="background:#e7e5e4;border-radius:10px;padding:.7rem;display:flex;justify-content:center;max-height:55vh;overflow:auto"><img data-rc-img src="'+url+'" alt="Comprovante" style="width:'+(mm===80?260:210)+'px;height:auto;box-shadow:0 4px 14px rgba(0,0,0,.18);background:#fff"></div>'+
     '<div class="vp-chips" style="justify-content:center"><label class="vp-chip'+(mm===58?" on":"")+'"><input type="radio" name="rc_w" value="58"'+(mm===58?" checked":"")+'> Bobina 58 mm</label><label class="vp-chip'+(mm===80?" on":"")+'"><input type="radio" name="rc_w" value="80"'+(mm===80?" checked":"")+'> Bobina 80 mm</label></div>'+
-    '<div style="display:grid;gap:.45rem"><button class="btn-main" data-rc="print">🖨️ Imprimir</button>'+(c.name!=="Anônimo"?'<button class="btn-main" data-rc="wa" style="background:#16a34a;border-color:#16a34a">📲 Enviar pelo WhatsApp'+(receiptPhone(c)?" ("+esc(receiptPhone(c))+")":"")+'</button>':"")+(navigator.share?'<button class="btn-soft" data-rc="share">📤 Enviar para app da impressora</button>':"")+'<button class="btn-soft" data-rc="exit">Sair</button></div>'+
+    '<div style="display:grid;gap:.45rem"><button class="btn-main" data-rc="print">🖨️ Imprimir</button>'+(c.name&&c.name!=="Anônimo"?'<button class="btn-main" data-rc="wa" style="background:#16a34a;border-color:#16a34a">📲 Enviar pelo WhatsApp'+(receiptPhone(c)?" ("+esc(receiptPhone(c))+")":"")+'</button>':"")+(navigator.share?'<button class="btn-soft" data-rc="share">📤 Enviar para app da impressora</button>':"")+'<button class="btn-soft" data-rc="exit">Sair</button></div>'+
     '<p class="help" style="margin:0;text-align:center">Impressora térmica Bluetooth: escolha-a na tela de impressão do celular. Se ela usa um app próprio (ex.: RawBT), use “Enviar para app da impressora”.</p></div>',function(d){
     var done=false;function exit(){if(done) return;done=true;if(onExit) setTimeout(onExit,200);}
     d.addEventListener("close",exit);
@@ -6790,12 +6790,15 @@ A.tiCollect=function(){
       if(a==="qr") setTimeout(A.tiScan,150);else setTimeout(function(){openCollectManual();},150);});
   });
 };
+/* v21.2: categoria usada pela Oferta Regular: a de entrada que o Caixa Geral conta como oferta regular (prefere "regular", depois "dos cultos") */
+function cmRegCat(){var L=catFlat(finTree("in")).filter(gcIsReg);return L.filter(function(x){return /regular/i.test(catSub(x)||x);})[0]||L[0]||("Ofertas"+CAT_SEP+"Oferta regular");}
 function openCollectManual(){
   var P=priv(),act=tiSorted(P.tithers.filter(function(t){return t.status!=="Inativo";})),sel=null;
   function opts(){return act.map(function(t){return '<option value="'+esc(t.name)+'">Envelope '+esc(t.envelope||"—")+"</option>"+(t.envelope?'<option value="'+esc(t.envelope)+'">'+esc(t.name)+"</option>":"");}).join("")+state.users.filter(function(u){return u.name&&!act.some(function(t){return t.userId===u.id;});}).map(function(u){return '<option value="'+esc(u.name)+'">Membro (não dizimista)</option>';}).join("");}
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✍️ Lançar contribuição</div>'+
     '<div><label class="lbl" for="cm_who">Contribuinte (nome ou nº do envelope)</label><input class="fld" id="cm_who" list="cm_list" placeholder="Digite o nome ou o número do envelope" autocomplete="off"><datalist id="cm_list">'+opts()+'</datalist></div>'+
     '<label class="vp-chip"><input type="checkbox" id="cm_anon"> Contribuição anônima (sem identificar)</label>'+
+    '<label class="vp-chip"><input type="checkbox" id="cm_reg"> Oferta Regular (sem nome de contribuinte)</label>'+
     '<div data-cm-who class="card" style="padding:.55rem .7rem;display:none"></div>'+
     '<div class="safe-grid-sm"><div><label class="lbl" for="cm_date">Data</label><input class="fld" type="date" id="cm_date" value="'+todayISO()+'"></div>'+
     '<div><label class="lbl" for="cm_val">Valor (R$)</label><input class="fld" id="cm_val" inputmode="decimal" placeholder="0,00" style="font-size:1.2rem;font-weight:800"></div>'+
@@ -6805,9 +6808,12 @@ function openCollectManual(){
     '<div style="grid-column:1/-1"><label class="lbl" for="cm_note">Observação (opcional)</label><input class="fld" id="cm_note"></div></div>'+
     '<button class="btn-main" data-cm-save>Salvar e gerar comprovante</button></div>',function(d){
     d._guard=EDIT_GUARD_MSG;
-    var who=d.querySelector("#cm_who"),box=d.querySelector("[data-cm-who]"),anon=d.querySelector("#cm_anon");
+    var who=d.querySelector("#cm_who"),box=d.querySelector("[data-cm-who]"),anon=d.querySelector("#cm_anon"),reg=d.querySelector("#cm_reg"),typ=d.querySelector("#cm_type"),tEd=d.querySelector("[data-cm-edit]");
+    /* v21.2: Oferta Regular sem nome entra na base dos 50% do Caixa Geral pela categoria (gcIsReg), como a oferta dos cultos */
+    function regLock(){var on=reg.checked;if(on){var v=cmRegCat();if(![].some.call(typ.options,function(o){return o.value===v;})){var op=document.createElement("option");op.value=v;op.textContent=catSub(v)||v;typ.insertBefore(op,typ.firstChild);}typ.value=v;}typ.disabled=on;tEd.disabled=on;}
     function resolve(){
       var v=who.value.trim();sel=null;
+      if(reg.checked){box.style.display="";box.innerHTML='⛪ <b>Oferta Regular</b><div class="help" style="margin:0">Sem nome de contribuinte • entra na base do Caixa Geral ('+gcPct()+'%)</div>';who.disabled=true;return;}
       if(anon.checked){box.style.display="";box.innerHTML="🙈 <b>Anônimo</b>";who.disabled=true;return;}
       who.disabled=false;if(!v){box.style.display="none";return;}
       var t=act.filter(function(x){return x.name===v;})[0]||act.filter(function(x){return String(x.envelope)===v||(/^\d+$/.test(v)&&parseInt(x.envelope,10)===parseInt(v,10));})[0];
@@ -6816,17 +6822,18 @@ function openCollectManual(){
       if(m){sel={m:m};box.style.display="";box.innerHTML="👤 <b>"+esc(m.name)+'</b><div class="help" style="margin:0">Membro (não está no rol de dizimistas)</div>';return;}
       sel={free:v};box.style.display="";box.innerHTML="✍️ <b>"+esc(v)+'</b><div class="help" style="margin:0">Contribuinte avulso (não cadastrado)</div>';
     }
-    who.addEventListener("input",resolve);who.addEventListener("change",resolve);anon.addEventListener("change",resolve);
+    who.addEventListener("input",resolve);who.addEventListener("change",resolve);anon.addEventListener("change",function(){if(anon.checked&&reg.checked){reg.checked=false;regLock();}resolve();});reg.addEventListener("change",function(){if(reg.checked) anon.checked=false;regLock();resolve();});
     setTimeout(function(){try{who.focus();}catch(e){}},150);
     d.querySelector("[data-cm-edit]").addEventListener("click",function(){var sl=d.querySelector("#cm_type");finCatsEditor("in",function(){sl.innerHTML=catOptionsHtml("in",sl.value);});});
     d.querySelector("[data-cm-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cm_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cm_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cm-ed]").style.display="none";toast("Tipos salvos.","success");});
     d.querySelector("[data-cm-save]").addEventListener("click",function(){
       resolve();
-      if(!anon.checked&&!sel){toast("Informe o contribuinte ou marque anônimo.","error");return;}
+      if(!anon.checked&&!reg.checked&&!sel){toast("Informe o contribuinte, marque anônimo ou Oferta Regular.","error");return;}
       var raw=d.querySelector("#cm_val").value.trim().replace(/^R\$\s*/i,""),n=/,/.test(raw)?offNum(raw):(parseFloat(raw)||0),dt=d.querySelector("#cm_date").value;
       if(!dt){toast("Informe a data.","error");return;}if(!(n>0)){toast("Informe o valor.","error");return;}
-      var base={date:dt,value:Math.round(n*100)/100,type:d.querySelector("#cm_type").value,pay:d.querySelector("#cm_pay").value,note:d.querySelector("#cm_note").value.trim()};
-      if(anon.checked) Object.assign(base,{titherId:"",name:"Anônimo",envelope:""});
+      var base={date:dt,value:Math.round(n*100)/100,type:reg.checked?cmRegCat():typ.value,pay:d.querySelector("#cm_pay").value,note:d.querySelector("#cm_note").value.trim()};
+      if(reg.checked) Object.assign(base,{titherId:"",name:"",envelope:""});
+      else if(anon.checked) Object.assign(base,{titherId:"",name:"Anônimo",envelope:""});
       else if(sel.t) Object.assign(base,{titherId:sel.t.id,name:sel.t.name,envelope:sel.t.envelope||""});
       else if(sel.m) Object.assign(base,{titherId:"",userId:sel.m.id,name:sel.m.name,envelope:""});
       else Object.assign(base,{titherId:"",name:sel.free,envelope:""});
@@ -16804,7 +16811,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.1";var APP_BUILD=1797443139277;
+var APP_VERSION="21.2";var APP_BUILD=1797480245023;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18666,7 +18673,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="21.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="21.2",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -19873,9 +19880,12 @@ function lcMonthDriveHtml(ym){var ch=state.church||{};
     lcMonthInner(ym,true)+'<p style="font-size:7pt;color:#666;margin-top:14px">Gerado pelo ADALEX DIGITAL em '+new Date().toLocaleString("pt-BR")+". Comprovantes, recibos e notas fiscais estão nas pastas deste mês.</p></body></html>";}
 function lcMonthIds(ym){return contribs().concat(expenses()).filter(function(r){return String(r.date).slice(0,7)===ym;}).map(function(r){return r.id;});}
 function lcMonthSig(ym){return dzFp(JSON.stringify(contribs().concat(expenses()).filter(function(r){return String(r.date).slice(0,7)===ym;}).map(function(r){return [r.id,r.value,r.date,r.type||r.cat,r.name||r.desc,r.num,r.recibo?r.recibo.num:0,!!r.nota];})));}
-function lcMonthSoon(ym,quiet){clearTimeout(LC.mt[ym]);LC.mt[ym]=setTimeout(function(){
-  if(!lcOn()) return;if(LC.q.some(function(j){return j.ym===ym;})||LC.busy){lcMonthSoon(ym,quiet);return;}
-  var sig=lcMonthSig(ym);lcCall("livroCaixaMes",[lcCred(),ym,lcMonthDriveHtml(ym),lcMonthIds(ym)]).then(function(r){lcSetDone("ym:"+ym,sig);LC.lastUrl=r.url;if(!quiet) toast("📒 Livro caixa de "+ymLabel(ym)+" atualizado no Drive.","success");},function(e){if(!LC.off&&!quiet) toast("Livro caixa do mês não atualizado no Drive: "+e.message,"error");});},6000);}
+/* v21.2: o livro caixa do mês só é refeito quando este aparelho tem lançamentos do mês. Sem eles (importação desfeita,
+   aparelho sem os dados), não gera PDF vazio nem manda comprovantes para "Cancelados". force = pessoa confirmou na ferramenta. */
+function lcMonthSoon(ym,quiet,force){clearTimeout(LC.mt[ym]);LC.mt[ym]=setTimeout(function(){
+  if(!lcOn()) return;if(LC.q.some(function(j){return j.ym===ym;})||LC.busy){lcMonthSoon(ym,quiet,force);return;}
+  var ids=lcMonthIds(ym);if(!ids.length&&!force){LC.skipped=LC.skipped||{};LC.skipped[ym]=Date.now();if(!quiet) toast("📒 Livro caixa de "+ymLabel(ym)+" não foi refeito: este aparelho não tem lançamentos deste mês. Nada foi mexido no Drive.","info");return;}
+  var sig=lcMonthSig(ym);lcCall("livroCaixaMes",[lcCred(),ym,lcMonthDriveHtml(ym),ids,!!force]).then(function(r){lcSetDone("ym:"+ym,sig);LC.lastUrl=r.url;if(!quiet) toast("📒 Livro caixa de "+ymLabel(ym)+" atualizado no Drive.","success");},function(e){if(!LC.off&&!quiet) toast("Livro caixa do mês não atualizado no Drive: "+e.message,"error");});},6000);}
 /* procura lançamentos novos ou alterados (a partir desta versão, neste aparelho) */
 function lcScan(){if(!lcOn()) return;var st=lcStart(),done=lcDoneMap(),months={};
   contribs().forEach(function(c){if((c.at||"")<st&&!done["in:"+c.id]) return;months[String(c.date).slice(0,7)]=1;if(done["in:"+c.id]!==lcHash("in",c)||(c.recibo&&done["rec:"+c.id]!==lcHash("rec",c))) lcQueue("in",c);});
@@ -19900,11 +19910,16 @@ A.lcTool=function(){if(!canCollect()){toast("Sem permissão.","error");return;}
       if(a==="view"){openReport("Livro caixa — "+ymLabel(ym),lcMonthInner(ym,false),"tesouraria");return;}
       if(a==="open"){needCred(function(){var w=window.open("about:blank","_blank");lcCall("livroCaixaStatus",[lcCred(),ym]).then(function(r){if(w) w.location.href=r.pasta;else openWaHref(r.pasta);},function(er){try{w&&w.close();}catch(x){}toast(er.message,"error");});});return;}
       if(a==="arch"){needCred(function(){toast("Conferindo o que já está no Drive…");lcCall("livroCaixaStatus",[lcCred(),ym]).then(function(r){var have=r.itens||{},n=0;
+        var ids=lcMonthIds(ym),vivo={},sobra=0;ids.forEach(function(i){vivo[i]=1;});Object.keys(have).forEach(function(k){if(/^(in|out):/.test(k)&&!vivo[k.slice(k.indexOf(":")+1)]) sobra++;});
+        if(!ids.length&&!sobra){toast("Este aparelho não tem lançamentos de "+ymLabel(ym)+" e o Drive também não. Nada a guardar.","info");return;}
+        function go(force){n=0;
         contribs().concat(expenses()).filter(function(x){return String(x.date).slice(0,7)===ym;}).forEach(function(x){var k=expenses().indexOf(x)>=0?"out":"in";if(k==="out") lcExpNum(x);
           var miss=have[k+":"+x.id]!==lcHash(k,x)||(x.recibo&&have["rec:"+x.id]!==lcHash("rec",x));if(miss){n++;LC.keys[k+":"+x.id]=null;LC.keys["rec:"+x.id]=null;
             lcPush(k,x,function(){var cv=k==="out"?drawExpenseReceipt(x,80):drawReceipt(x,80);return Promise.resolve({blob:lcCanvasPdf(cv,226.77),mime:"application/pdf"});},lcHash(k,x),true);
             if(x.recibo) lcPush("rec",x,function(){return lcReciboCanvas(k,x).then(function(cv){return {blob:lcCanvasPdf(cv,595.28),mime:"application/pdf"};});},lcHash("rec",x),true);}});
-        privTouch();lcMonthSoon(ym);toast(n?n+" comprovante(s) sendo guardado(s) no Drive. O livro caixa do mês é refeito no fim.":"Comprovantes do mês já estavam no Drive. Refazendo o livro caixa…","success");},function(er){toast(er.message,"error");});});}
+        privTouch();lcMonthSoon(ym,false,force);toast(n?n+" comprovante(s) sendo guardado(s) no Drive. O livro caixa do mês é refeito no fim.":"Comprovantes do mês já estavam no Drive. Refazendo o livro caixa…","success");}
+        if(sobra) openConfirm("O Drive tem "+sobra+" comprovante(s) de "+ymLabel(ym)+" que não existem neste aparelho"+(ids.length?"":" (este aparelho não tem nenhum lançamento do mês)")+". Se continuar, eles vão para a pasta Cancelados do mês (nada é apagado, e eles voltam se os lançamentos reaparecerem). Continuar?",function(){go(true);});else go(false);
+        },function(er){toast(er.message,"error");});});}
     });
   });
 };

@@ -1115,7 +1115,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '21.0';
+const CODIGO_VERSAO = '21.2';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1820,16 +1820,23 @@ function livroCaixaArquivar(cred, o) {
 }
 
 /* monta (ou refaz) o PDF do livro caixa do mês. O app manda o HTML; {{LINK:chave}} vira o link do comprovante.
-   ids = todos os lançamentos do mês que existem no app: comprovantes de lançamentos excluídos vão para "Cancelados". */
-function livroCaixaMes(cred, ym, html, ids) {
+   ids = todos os lançamentos do mês que existem no app: comprovantes de lançamentos excluídos vão para "Cancelados".
+   v21.2: se o app manda o mês SEM nenhum lançamento e o Drive tem comprovantes do mês, não faz nada (evita PDF vazio
+   e comprovantes indo para "Cancelados" por um aparelho sem os dados). forcar = a pessoa confirmou no app. */
+function livroCaixaMes(cred, ym, html, ids, forcar) {
   if (!lcAuth_(cred)) return { ok: false, msg: '❌ Senha incorreta ou sem permissão para o livro caixa.' };
   ym = lcYm_(ym);
   html = String(html || '');
   if (!html || html.length > 4000000) return { ok: false, msg: 'Livro caixa inválido.' };
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
-    const idx = lcLer_(), mes = lcMesPasta_(ym), vivos = {};
+    const idx = lcLer_(), vivos = {};
     (ids || []).forEach(function (k) { vivos[String(k)] = 1; });
+    if (!forcar && !Object.keys(vivos).length) {
+      const n = Object.keys(idx).filter(function (k) { const e = idx[k]; return e && e.ym === ym && !e.cancel && /^(in|out):/.test(k); }).length;
+      if (n) return { ok: false, vazio: true, msg: 'Livro caixa de ' + lcMesNome_(ym) + ' não refeito: o aparelho mandou o mês sem lançamentos e o Drive tem ' + n + ' comprovante(s) dele. Nada foi movido.' };
+    }
+    const mes = lcMesPasta_(ym);
     Object.keys(idx).forEach(function (k) {
       const e = idx[k];
       if (!e || e.ym !== ym || !/^(in|out|rec|nota):/.test(k)) return;
