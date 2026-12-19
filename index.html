@@ -16811,7 +16811,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.2";var APP_BUILD=1797480245023;
+var APP_VERSION="21.3";var APP_BUILD=1797689099685;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21900,13 +21900,14 @@ function paPlan(D,from,to){var match=paMatcher(),C=contribs(),E=expenses(),done=
       var ka=k2("in",o.date,o.value,w),kb=k2("in",o.date,o.value,"*");P.repByYm[ym]=(P.repByYm[ym]||0)+(o.rep||0);if(cnt[ka]>0&&cnt[kb]>0){cnt[ka]--;cnt[kb]--;P.skipDup.push(o);M.d++;return;}
       o.m=m;if(m){if(m.t) P.who.t++;else P.who.m++;if(m.fz) P.who.fz++;}else if(o.who) P.who.free[personName(o.who)]=(P.who.free[personName(o.who)]||0)+1;else P.who.anon++;
       P.ins.push(o);M.i+=o.value;M.n++;}
-    else{var kc=k2("out",o.date,o.value,"*");if(cnt[kc]>0){cnt[kc]--;P.skipDup.push(o);M.d++;return;}P.outs.push(o);M.o+=o.value;M.n++;}
+    else{var kc=k2("out",o.date,o.value,"*");if(cnt[kc]>0){cnt[kc]--;P.skipDup.push(o);M.d++;return;}P.outs.push(o);if(/caixa geral/i.test(o.cat)){M.r+=o.value;P.gcOut=(P.gcOut||0)+1;}else M.o+=o.value;M.n++;}
     var ck=(o.kind==="in"?"⬇️ ":"⬆️ ")+o.oldCat+"→"+o.cat;P.cats[ck]=P.cats[ck]||{kind:o.kind,old:o.oldCat,cat:o.cat,n:0,v:0};P.cats[ck].n++;P.cats[ck].v=paR2(P.cats[ck].v+o.value);});
   /* recolhimento ao Caixa Geral: o valor que a planilha já calculava em cada mês (coluna REPASSE AO CAIXA GERAL) */
   Object.keys(P.repByYm).sort().forEach(function(ym){var v=paR2(P.repByYm[ym]);if(!(v>0)) return;var ik="pa:gc:"+ym;if(done[ik]) return;
     var ja=E.some(function(x){return !x.ik&&String(x.date).slice(0,7)===ym&&/caixa geral/i.test(String(x.cat||""));});if(ja){P.skipDup.push({kind:"out",date:ym,value:v,cat:"Recolhimento ao Caixa Geral (já lançado no app)"});return;}
     var de=paMonthEnd(ym);if(de>to) de=to;P.gc.push({ym:ym,date:de,value:v,ik:ik});P.months[ym].r+=v;P.months[ym].n++;});
-  P.tin=paR2(P.ins.reduce(function(s,o){return s+o.value;},0));P.tout=paR2(P.outs.reduce(function(s,o){return s+o.value;},0));P.tgc=paR2(P.gc.reduce(function(s,o){return s+o.value;},0));
+  P.tin=paR2(P.ins.reduce(function(s,o){return s+o.value;},0));/* v21.2: saídas da planilha já classificadas como Recolhimento ao Caixa Geral contam no total do Caixa Geral, não em Saídas */
+  var gcx=function(o){return /caixa geral/i.test(String(o.cat||""));};P.tout=paR2(P.outs.filter(function(o){return !gcx(o);}).reduce(function(s,o){return s+o.value;},0));P.tgc=paR2(P.gc.reduce(function(s,o){return s+o.value;},0)+P.outs.filter(gcx).reduce(function(s,o){return s+o.value;},0));
   P.n=P.ins.length+P.outs.length+P.gc.length;
   /* saldo: tudo o que já está no app antes do início do período */
   P.before=paR2(C.filter(function(c){return c.date<from;}).reduce(function(s,c){return s+(+c.value||0);},0)-E.filter(function(x){return x.date<from;}).reduce(function(s,x){return s+(+x.value||0);},0));
@@ -22027,7 +22028,7 @@ function paPreview(D){var dates=D.rows.map(function(o){return o.date;}).sort(),m
       var ctlNote="";if(ctl&&ctl.closing!=null&&(setO||P.aj)&&(f===ctl.year+"-01-01"||P.aj)&&t===max){var miss={};P.outs.forEach(function(o){if(o.date>=ctl.year+"-01-01"&&!ctl.labels[paN(o.oldCat)]) miss[o.oldCat]=paR2((miss[o.oldCat]||0)+o.value);});var df=paR2(ctl.closing-(c+res));
         if(Math.abs(df)>0.004) ctlNote='<p class="help" style="margin:.3rem 0 0">A planilha antiga mostrava saldo de <b>'+money(ctl.closing)+"</b>; a soma das linhas dá <b>"+money(c+res)+"</b> (diferença de "+money(df)+")."+(Object.keys(miss).length?" O relatório antigo não somava estas categorias: "+Object.keys(miss).map(function(k){return esc(k)+" ("+money(miss[k])+")";}).join(", ")+". O app soma todas.":"")+"</p>";}
       sumBox.innerHTML='<div class="card" style="padding:.6rem .7rem;display:grid;gap:.25rem;border-left:4px solid #15803d"><b>Vão entrar '+P.n+" lançamento(s)</b>"+
-        '<span class="help" style="margin:0">⬇️ '+P.ins.length+" entradas: "+money(P.tin)+" • ⬆️ "+P.outs.length+" saídas: "+money(P.tout)+" • 🏦 "+P.gc.length+" recolhimentos ao Caixa Geral: "+money(P.tgc)+"</span>"+
+        '<span class="help" style="margin:0">⬇️ '+P.ins.length+" entradas: "+money(P.tin)+" • ⬆️ "+(P.outs.length-(P.gcOut||0))+" saídas: "+money(P.tout)+" • 🏦 "+(P.gc.length+(P.gcOut||0))+" recolhimentos ao Caixa Geral: "+money(P.tgc)+"</span>"+
         '<span class="help" style="margin:0">Contribuintes: '+P.who.t+" no rol de dizimistas, "+P.who.m+" membros, "+Object.keys(P.who.free).length+" nome(s) não encontrados (lançados com o nome da planilha), "+P.who.anon+" sem identificação.</span>"+
         ((P.skipDone||P.skipDup.length)?'<span class="help" style="margin:0">Pulados: '+(P.skipDone?P.skipDone+" já importados antes":"")+(P.skipDone&&P.skipDup.length?" • ":"")+(P.skipDup.length?P.skipDup.length+" que já existem no app (mesma data, valor e pessoa)":"")+".</span>":"")+ctlNote+"</div>";
       var nn=P.n+(P.aj?1:0);go.disabled=!nn;go.textContent=nn?"✅ Importar "+nn+" lançamento(s)":"Nada novo para importar";}
