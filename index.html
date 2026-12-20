@@ -10392,10 +10392,12 @@ function gcCalc(inM){var d=0,o=0;inM.forEach(function(c){var v=+c.value||0;if(gc
 function gcPaid(outM){return outM.filter(function(x){return /caixa geral/i.test(String(x.cat||""));});}
 function gcCardHtml(ym,inM,outM){var g=gcCalc(inM),pd=gcPaid(outM),paid=pd.reduce(function(s,x){return s+(+x.value||0);},0),rest=Math.round((g.val-paid)*100)/100;
   var st=!g.base?'<span class="help" style="margin:0">Sem dízimos ou ofertas regulares neste mês.</span>':(rest<=0.004?'<b style="color:'+DV.good+'">✔ Recolhido: '+money(paid)+'</b>'+(pd[0]?' <span class="help" style="margin:0">em '+fmtISO(pd[0].date).slice(0,5)+"</span>":""):(paid?'<b style="color:#a16207">Recolhido '+money(paid)+' • falta '+money(rest)+"</b>":'<b style="color:'+DV.bad+'">⏳ A recolher: '+money(g.val)+"</b>"));
-  return dashCard("🏦 Recolhimento ao Caixa Geral ("+g.pct+"%)",'<table class="gc-t"><tr><td>Dízimos do mês</td><td>'+money(g.diz)+'</td></tr><tr><td>Ofertas regulares (cultos)</td><td>'+money(g.ofr)+'</td></tr><tr><td>Base de cálculo</td><td>'+money(g.base)+'</td></tr><tr class="gc-tot"><td>'+g.pct+'% para o Caixa Geral</td><td>'+money(g.val)+'</td></tr></table>'+
+  return dashCard("🏦 Repasse ao Caixa Geral ("+g.pct+"%)",'<table class="gc-t"><tr><td>Dízimos do mês</td><td>'+money(g.diz)+'</td></tr><tr><td>Ofertas regulares (cultos)</td><td>'+money(g.ofr)+'</td></tr><tr><td>Base de cálculo</td><td>'+money(g.base)+'</td></tr><tr class="gc-tot"><td>'+g.pct+'% para o Caixa Geral</td><td>'+money(g.val)+'</td></tr></table>'+
+    (function(){if(typeof gcIsAutoYm!=="function"||!gcIsAutoYm(ym)||!g.base) return "";var cl=gcClosedInfo(ym);
+      st=cl?'<b style="color:'+DV.good+'">✔ Valor repassado ao Caixa Geral: '+money(paid)+'</b> <span class="help" style="margin:0">caixa do mês fechado em '+fmtISO(String(cl.at).slice(0,10)).slice(0,5)+"</span>"+(rest>0.004?' <b style="color:#a16207">• falta '+money(rest)+"</b>":""):'<b style="color:#a16207">⏳ Valor a repassar ao Caixa Geral: '+money(g.val)+"</b>";return "";})()+
     '<div style="margin-top:.45rem;display:flex;gap:.45rem;align-items:center;flex-wrap:wrap">'+st+'</div>'+
-    (typeof gcAutoOn==="function"&&gcAutoOn()&&ym>=GC_AUTO_FROM?'<p class="help" style="margin:.35rem 0 0">🤖 Recolhimento automático ligado: a saída para o Caixa Geral é lançada e ajustada sozinha a cada dízimo ou oferta regular.</p>':"")+
-    (canCollect()&&!isReadOnly()?'<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">'+(g.base&&rest>0.004?'<button type="button" class="btn-main btn-sm" data-gc-pay="'+ym+'" style="width:auto">🏦 Registrar recolhimento de '+money(rest)+'</button>':"")+'<button type="button" class="btn-soft btn-sm" data-gc-cfg style="width:auto">⚙️ Percentual</button><button type="button" class="btn-soft btn-sm" data-gc-rep="'+ym+'" style="width:auto">📄 Demonstrativo</button></div>':"")+
+    (typeof gcAutoOn==="function"&&gcAutoOn()&&ym>=GC_AUTO_FROM?'<p class="help" style="margin:.35rem 0 0">🤖 Automático: a cada dízimo ou oferta regular, o valor a repassar ao Caixa Geral é lançado e ajustado sozinho. Ao fechar o caixa do mês, ele passa a constar como valor repassado.</p>':"")+
+    (canCollect()&&!isReadOnly()?'<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">'+(typeof gcIsAutoYm==="function"&&gcIsAutoYm(ym)&&g.base?(gcClosedInfo(ym)?'<button type="button" class="btn-soft btn-sm" data-gc-open="'+ym+'" style="width:auto">🔓 Reabrir o caixa do mês</button>':'<button type="button" class="btn-main btn-sm" data-gc-close="'+ym+'" style="width:auto">🔒 Fechar o caixa do mês</button>'):"")+(g.base&&rest>0.004&&!(typeof gcIsAutoYm==="function"&&gcIsAutoYm(ym)&&!gcClosedInfo(ym))?'<button type="button" class="btn-main btn-sm" data-gc-pay="'+ym+'" style="width:auto">🏦 Registrar recolhimento de '+money(rest)+'</button>':"")+'<button type="button" class="btn-soft btn-sm" data-gc-cfg style="width:auto">⚙️ Percentual</button><button type="button" class="btn-soft btn-sm" data-gc-rep="'+ym+'" style="width:auto">📄 Demonstrativo</button></div>':"")+
     '<p class="help" style="margin:.4rem 0 0">Entram os dízimos e as ofertas dos cultos. Ofertas especiais, missionárias, da EBD, campanhas e doações não entram.</p>',true);}
 function gcEnsureCat(){try{var T=finTree("out"),g=T.filter(function(x){return x.name==="Repasses";})[0];if(!g){g={name:"Repasses",subs:[]};T.push(g);}if(g.subs.indexOf("Recolhimento ao Caixa Geral")<0){g.subs.push("Recolhimento ao Caixa Geral");}}catch(e){}}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-gc-pay],[data-gc-cfg],[data-gc-rep]");if(!b) return;
@@ -10414,6 +10416,23 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
    que cobre só o que falta além dos recolhimentos manuais. Meses anteriores a GC_AUTO_FROM não são mexidos.
    Desligável em ⚙️ Percentual (priv().gcAutoOff). ===== */
 var GC_AUTO_FROM="2026-12";
+/* v21.6 (Edson): durante o mês a saída automática é "Valor a repassar ao Caixa Geral"; ao fechar o caixa do mês
+   (🔒 no cartão do Caixa Geral) vira "Valor repassado ao Caixa Geral" e não é mais ajustada (priv().gcClosed[ym]={at,by}). */
+function gcIsAutoYm(ym){return gcAutoOn()&&String(ym||"")>=GC_AUTO_FROM;}
+function gcClosedInfo(ym){var m=priv().gcClosed;return m&&m[ym]||null;}
+function gcAutoDesc(ym,pct,done){return (done?"Valor repassado ao Caixa Geral":"Valor a repassar ao Caixa Geral")+" — "+pct+"% dos dízimos e ofertas regulares de "+ymLbl(ym,true);}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-gc-close],[data-gc-open]");if(!b) return;
+  if(!canCollect()||isReadOnly()){toast("Sem permissão para fechar o caixa.","error");return;}
+  var ym=b.getAttribute("data-gc-close")||b.getAttribute("data-gc-open"),P=priv();
+  if(b.hasAttribute("data-gc-open")){openConfirm("Reabrir o caixa de "+ymLbl(ym,true)+"? O valor volta a constar como \"a repassar\" e passa a ser ajustado a cada lançamento.",function(){if(P.gcClosed) delete P.gcClosed[ym];privTouch();render();toast("Caixa do mês reaberto.","success");});return;}
+  gcAutoSync();
+  var E=expenses(),a=E.filter(function(x){return x.gcAuto&&x.gcYm===ym;})[0],g=gcCalc(contribs().filter(function(c){return ymOf(c.date)===ym;}));
+  openConfirm("Fechar o caixa de "+ymLbl(ym,true)+"? "+(a?money(a.value)+" passa a constar como valor repassado ao Caixa Geral.":"Não há valor a repassar neste mês."),function(){
+    var last=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0");
+    if(a){a.desc=gcAutoDesc(ym,g.pct,true);a.date=todayISO()<last?todayISO():last;a.gcDone=new Date().toISOString();a.upd=a.gcDone;}
+    P.gcClosed=P.gcClosed||{};P.gcClosed[ym]={at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};
+    privTouch();render();toast("Caixa de "+ymLbl(ym,true)+" fechado.","success");});
+});
 function gcAutoOn(){return !priv().gcAutoOff;}
 function gcAutoSync(){try{
   if(!gcAutoOn()||typeof session==="undefined"||!session||!canCollect()||(typeof isReadOnly==="function"&&isReadOnly())) return false;
@@ -10421,6 +10440,7 @@ function gcAutoSync(){try{
   C.forEach(function(c){var ym=ymOf(c.date);if(ym&&ym>=GC_AUTO_FROM) M[ym]=1;});
   E.forEach(function(x){if(x.gcAuto&&x.gcYm) M[x.gcYm]=1;});
   Object.keys(M).forEach(function(ym){
+    if(gcClosedInfo(ym)) return;/* v21.6: caixa do mês fechado — o valor repassado não muda mais sozinho */
     var inM=C.filter(function(c){return ymOf(c.date)===ym;}),g=gcCalc(inM),
         auto=E.filter(function(x){return x.gcAuto&&x.gcYm===ym;}),
         man=gcPaid(E.filter(function(x){return !x.gcAuto&&ymOf(x.date)===ym;})).reduce(function(s,x){return s+(+x.value||0);},0),
@@ -10433,8 +10453,9 @@ function gcAutoSync(){try{
         dts=inM.filter(function(c){return gcIsDiz(c.type)||gcIsReg(c.type);}).map(function(c){return String(c.date).slice(0,10);}).sort(),
         dt=dts.length?dts[dts.length-1]:(todayISO()<last?todayISO():last);
     if(dt>last) dt=last;
-    var desc="Recolhimento automático "+g.pct+"% dízimos e ofertas regulares — "+ymLbl(ym,true);
+    var desc=gcAutoDesc(ym,g.pct,false);
     if(!a){gcEnsureCat();E.push({id:"exgc"+ym.replace("-","")+Date.now(),date:dt,value:need,cat:GC_CAT,desc:desc,pay:"Transferência",at:new Date().toISOString(),by:"Automático",gcYm:ym,gcAuto:true});ch=true;return;}
+    if(a.gcDone){delete a.gcDone;ch=true;}
     if(Math.abs((+a.value||0)-need)>0.004||a.date!==dt||a.desc!==desc){a.value=need;a.date=dt;a.desc=desc;a.upd=new Date().toISOString();ch=true;}
   });
   return ch;}catch(e){return false;}}
@@ -11329,7 +11350,7 @@ function dgMonthReport(ym){var inM=contribs().filter(function(c){return String(c
   var cg={};camp.forEach(function(c){var k=c.campaign?("Campanha: "+((campaigns().filter(function(x){return x.id===c.campaign;})[0]||{}).name||catSub(c.type))):(catSub(c.type)?catGroup(c.type)+" › "+catSub(c.type):catGroup(c.type));cg[k]=(cg[k]||0)+(+c.value||0);});
   var h='<div class="grid"><div class=box>Entradas<b>'+money(TI)+'</b></div><div class=box>Repasses<b>'+money(TR)+'</b></div><div class=box>Saídas<b>'+money(TO)+'</b></div><div class=box>Saldo final<b style="color:'+(SALDO<0?"#b91c1c":"#15803d")+'">'+money(SALDO)+"</b></div></div>"+
     "<h2>⬇️ Entradas</h2><table><tr><th>Categoria</th><th class=n>Valor</th></tr>"+Object.keys(grp).sort().map(function(k){var G=grp[k],subs=Object.keys(G.s).filter(function(s){return s!=="—";});return "<tr><td><b>"+esc(k)+"</b></td><td class=n><b>"+money(G.t)+"</b></td></tr>"+subs.map(function(s){return '<tr><td style="padding-left:6mm">'+esc(s)+"</td><td class=n>"+money(G.s[s])+"</td></tr>";}).join("");}).join("")+"<tr><th>Total de entradas</th><th class=n>"+money(TI)+"</th></tr></table>"+
-    "<h2>🏦 Repasses ao Caixa Geral e outros repasses</h2><p class=sub>Recolhimento previsto ao Caixa Geral: "+g.pct+"% de "+money(g.base)+" (dízimos "+money(g.diz)+" + ofertas regulares "+money(g.ofr)+") = <b>"+money(g.val)+"</b> • recolhido no mês: <b>"+money(sum(gcL))+"</b></p>"+(rep.length?"<table><tr><th>Data</th><th>Repasse</th><th>Descrição</th><th class=n>Valor</th></tr>"+rep.sort(function(a,b){return a.date<b.date?-1:1;}).map(function(x){return "<tr><td>"+fmtISO(x.date).slice(0,5)+"</td><td>"+esc(catSub(x.cat)||x.cat)+"</td><td>"+esc(x.desc||"")+"</td><td class=n>"+money(x.value)+"</td></tr>";}).join("")+"<tr><th colspan=3>Total de repasses</th><th class=n>"+money(TR)+"</th></tr></table>":'<p class=sub>Nenhum repasse lançado no mês.</p>')+
+    "<h2>🏦 Repasses ao Caixa Geral e outros repasses</h2><p class=sub>Valor a repassar ao Caixa Geral: "+g.pct+"% de "+money(g.base)+" (dízimos "+money(g.diz)+" + ofertas regulares "+money(g.ofr)+") = <b>"+money(g.val)+"</b> • "+(typeof gcClosedInfo==="function"&&gcClosedInfo(ym)?"repassado (caixa do mês fechado)":"lançado no mês")+": <b>"+money(sum(gcL))+"</b></p>"+(rep.length?"<table><tr><th>Data</th><th>Repasse</th><th>Descrição</th><th class=n>Valor</th></tr>"+rep.sort(function(a,b){return a.date<b.date?-1:1;}).map(function(x){return "<tr><td>"+fmtISO(x.date).slice(0,5)+"</td><td>"+esc(catSub(x.cat)||x.cat)+"</td><td>"+esc(x.desc||"")+"</td><td class=n>"+money(x.value)+"</td></tr>";}).join("")+"<tr><th colspan=3>Total de repasses</th><th class=n>"+money(TR)+"</th></tr></table>":'<p class=sub>Nenhum repasse lançado no mês.</p>')+
     "<h2>⬆️ Saídas detalhadas</h2>"+(oth.length?"<table><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class=n>Valor</th></tr>"+oth.sort(function(a,b){return a.date<b.date?-1:1;}).map(function(x){return "<tr><td>"+fmtISO(x.date).slice(0,5)+"</td><td>"+esc(String(x.cat||"").replace(CAT_SEP," › "))+"</td><td>"+esc(x.desc||"")+"</td><td class=n>"+money(x.value)+"</td></tr>";}).join("")+"<tr><th colspan=3>Total de saídas</th><th class=n>"+money(TO)+"</th></tr></table>":'<p class=sub>Nenhuma saída lançada no mês.</p>')+
     '<table style="margin-top:3mm"><tr><td>Entradas</td><td class=n>'+money(TI)+"</td></tr><tr><td>(−) Repasses</td><td class=n>"+money(TR)+"</td></tr><tr><td>(−) Saídas</td><td class=n>"+money(TO)+'</td></tr><tr><th>Saldo final do mês</th><th class=n>'+money(SALDO)+"</th></tr><tr><td>(−) Ofertas especiais e campanhas do mês (não dedutíveis)</td><td class=n>"+money(oeSum(oeEnd(ym),ym+"-01"))+"</td></tr><tr><th>Saldo do mês SEM ofertas especiais</th><th class=n>"+money(Math.round((SALDO-oeSum(oeEnd(ym),ym+"-01"))*100)/100)+"</th></tr></table>"+(function(){var to=oeEnd(ym),cx=Math.round(((Number(priv().cashOpening)||0)+contribs().filter(function(c){return c.date<=to;}).reduce(function(s,c){return s+(+c.value||0);},0)-expenses().filter(function(x){return x.date<=to;}).reduce(function(s,x){return s+(+x.value||0);},0))*100)/100;return "<h2>💰 Saldo em caixa no fim do mês</h2>"+oeBox(cx,to);})()+
     "<h2>🎁 Ofertas especiais</h2>"+(esp.length?"<table><tr><th>Data</th><th>Quem ofertou</th><th class=n>Valor</th></tr>"+esp.sort(function(a,b){return a.date<b.date?-1:1;}).map(function(c){return "<tr><td>"+fmtISO(c.date).slice(0,5)+"</td><td>"+esc(c.name||"Anônimo")+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")+"<tr><th colspan=2>Total de ofertas especiais</th><th class=n>"+money(sum(esp))+"</th></tr></table>":'<p class=sub>Nenhuma oferta especial no mês.</p>')+
@@ -16842,7 +16863,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.5";var APP_BUILD=1797809294097;
+var APP_VERSION="21.6";var APP_BUILD=1797810133473;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
