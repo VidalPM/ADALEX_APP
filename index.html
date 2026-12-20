@@ -16811,7 +16811,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.3";var APP_BUILD=1797689099685;
+var APP_VERSION="21.4";var APP_BUILD=1797775901339;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21683,9 +21683,11 @@ A.revPainel=function(){if(!rvCan()) return;var R=rvR(),IT=rvItens();
     '<button class="btn-main" data-rp="cfg">⚙️ Revistas, capas e valores</button>'+
     '<button class="btn-soft" data-rp="conv">📨 Enviar convite aos membros</button>'+
     '<button class="btn-soft" data-rp="ver">📋 Ver pedidos, pagamentos e relatório</button>'+
+    '<button class="btn-soft" data-rp="caixa">💰 Caixa das lições: custo, lucro e entregas</button>'+
+    '<button class="btn-soft" data-rp="precos">💲 Preços: custo, repasse e lucro</button>'+
     '<button class="btn-soft" data-rp="teste">👁️ Ver o formulário como o membro vê</button></div>',function(d){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-rp]");if(!b) return;var a=b.getAttribute("data-rp");d._allowClose=true;d.close();
-      if(a==="cfg") rvCfg();else if(a==="conv") rvConvites();else if(a==="ver") rvVer();else rvPreview();});});};
+      if(a==="cfg") rvCfg();else if(a==="conv") rvConvites();else if(a==="ver") rvVer();else if(a==="caixa") A.revCaixa();else if(a==="precos") cxPrecos();else rvPreview();});});};
 function rvPreview(){var R=rvR();if(R.aberto){A.revPedir();return;}var was=R.aberto;R.aberto=true;try{A.revPedir();}finally{R.aberto=was;}}
 function rvCfg(){var R=rv(),work=JSON.parse(JSON.stringify(R));
   if(!work.itens.length){try{(priv().ebdClasses||[]).forEach(function(c,k){if(c&&c.name) work.itens.push({id:"rv"+Date.now()+k,nome:String(c.name),capa:"",preco:"",amp:"",dura:""});});}catch(e){}}
@@ -21767,6 +21769,83 @@ function rvReport(L,tri){var G={},tot=0,pago=0;L.forEach(function(o){tot+=o.tota
     '<h2>Pedidos por pessoa</h2><table><tr><th>Nome</th><th>Data</th><th>Revistas</th><th>Total</th><th>Pagar até</th><th>Situação</th></tr>'+L.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}).map(function(o){var s=rvStatus(o);return "<tr><td>"+esc(o.name)+"</td><td>"+fmtISO(o.dataISO)+"</td><td>"+o.itens.map(function(l){return esc(rvLineTxt(l));}).join("<br>")+"</td><td>"+money(o.total)+"</td><td>"+fmtISO(o.prazoISO)+"</td><td>"+(s.k==="pago"?"Pago":s.k==="venc"?"Vencido":"Pendente")+"</td></tr>";}).join("")+"</table>"+
     "<p><b>Total pedido:</b> "+money(tot)+" · <b>Recebido:</b> "+money(pago)+" · <b>A receber:</b> "+money(tot-pago)+"</p>";
   openReport("Pedidos de revista da EBD"+(tri?" — "+tri:""),inner,"ebd");}
+
+/* ---------- v21.4 — CAIXA DAS LIÇÕES (Edson): custo, repasse e lucro por tipo; checklist de entregas; caixa separado; relatório final ----------
+   Privado (não vai para o público): priv().ebdCx = {custo:{itemId:{n,a,d}}, movs:[{id,date,tipo:"e"|"s",desc,valor,trim,by}], entregas:{idPedido:{d,by}}}.
+   Repasse aos alunos = os valores públicos das revistas (state.church.ebdRev.itens: preco / amp / dura). */
+function cx(){var P=priv(),X=P.ebdCx;if(!X||typeof X!=="object") X=P.ebdCx={};if(!X.custo||typeof X.custo!=="object") X.custo={};if(!Array.isArray(X.movs)) X.movs=[];if(!X.entregas||typeof X.entregas!=="object") X.entregas={};return X;}
+function cxSave(){try{privTouch();}catch(e){save();}}
+function cxBy(){try{return (findUser(session.userId)||{}).name||session.role||"";}catch(e){return "";}}
+function cxItemByName(n){var p=plain(n);return (rvR().itens||[]).filter(function(i){return i&&plain(i.nome)===p;})[0]||null;}
+function cxLineCost(l){var it=cxItemByName(l.c);if(!it) return 0;var C=cx().custo[it.id]||{};return Math.round(((l.f==="A"&&+C.a>0?+C.a:(+C.n||0))+(l.d?(+C.d||0):0))*100)/100;}
+function cxTipo(l){return l.c+(l.f==="A"?" — ampliada":" — normal")+(l.d?" + capa dura":"");}
+function cxR2(v){return Math.round((+v||0)*100)/100;}
+/* preços por tipo */
+function cxPrecos(){var R=rv(),C=cx().custo,IT=R.itens.filter(function(i){return i&&i.nome;});
+  if(!IT.length){toast("Cadastre as revistas primeiro em “Revistas, capas e valores”.","error");rvCfg();return;}
+  var W=IT.map(function(i){var c=C[i.id]||{};return {id:i.id,nome:i.nome,rn:i.preco,ra:i.amp,rd:i.dura,cn:c.n,ca:c.a,cd:c.d};});
+  function f(v){return rvMoneyFld(v);}
+  function row(k,lbl,ck,rk,ph){var w=W[k],lu=(+w[rk]||0)-(+w[ck]||0);return '<tr><td style="padding:.25rem .3rem;font-size:.8rem">'+lbl+'</td><td><input class="fld" style="padding:.35rem .4rem" inputmode="decimal" data-cx="'+k+'" data-f="'+ck+'" placeholder="0,00" value="'+esc(f(w[ck]))+'"></td><td><input class="fld" style="padding:.35rem .4rem" inputmode="decimal" data-cx="'+k+'" data-f="'+rk+'" placeholder="'+(ph||"0,00")+'" value="'+esc(f(w[rk]))+'"></td><td data-lu="'+k+rk+'" style="white-space:nowrap;text-align:right;font-weight:800;font-size:.85rem;color:'+(lu<0?"#b91c1c":"#15803d")+'">'+money(lu)+"</td></tr>";}
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">💲 Preços das lições: custo, repasse e lucro</div><p class="help" style="margin:0"><b>Custo</b> = quanto a igreja paga por revista. <b>Repasse</b> = quanto o aluno paga (aparece no pedido). <b>Lucro</b> = repasse − custo. Capa dura é o acréscimo sobre a revista.</p>'+
+    W.map(function(w,k){return '<div style="border:1px solid #d1d5db;border-radius:12px;padding:.5rem;background:#f9fafb"><b>'+esc(w.nome)+'</b><table style="width:100%;border-collapse:collapse;margin-top:.3rem"><tr style="font-size:.72rem;color:#6b7280"><th style="text-align:left">Tipo</th><th>Custo R$</th><th>Repasse R$</th><th style="text-align:right">Lucro</th></tr>'+row(k,"Normal","cn","rn")+row(k,"Ampliada","ca","ra","não tem")+row(k,"Capa dura (+)","cd","rd","não tem")+"</table></div>";}).join("")+
+    '<button class="btn-main" data-cx-save>💾 Salvar preços</button><p class="help" style="margin:0">O repasse muda o valor que os membros veem: depois use “Publicar para todos”. O custo e o lucro ficam só com a equipe.</p></div>',function(d){
+    d.addEventListener("input",function(e){var t=e.target,k=t.getAttribute("data-cx");if(k==null) return;var w=W[+k],fl=t.getAttribute("data-f");w[fl]=String(t.value).trim()?parseMoneyIn(t.value):"";
+      [["cn","rn"],["ca","ra"],["cd","rd"]].forEach(function(p){var c=d.querySelector('[data-lu="'+k+p[1]+'"]');if(c){var lu=(+w[p[1]]||0)-(+w[p[0]]||0);c.textContent=money(lu);c.style.color=lu<0?"#b91c1c":"#15803d";}});});
+    d.querySelector("[data-cx-save]").addEventListener("click",function(){var X=cx();
+      W.forEach(function(w){var it=R.itens.filter(function(i){return i.id===w.id;})[0];if(it){it.preco=+w.rn>0?cxR2(w.rn):"";it.amp=+w.ra>0?cxR2(w.ra):"";it.dura=+w.rd>0?cxR2(w.rd):"";}
+        X.custo[w.id]={n:+w.cn>0?cxR2(w.cn):0,a:+w.ca>0?cxR2(w.ca):0,d:+w.cd>0?cxR2(w.cd):0};});
+      if(R.aberto&&!R.itens.some(function(i){return +i.preco>0;})) R.aberto=false;
+      cxSave();save();d._allowClose=true;d.close();render();toast("✅ Preços salvos.","success");});});}
+/* números do caixa de um trimestre */
+function cxCalc(L,tri){var X=cx(),Pg=rvPag(),T={},vend=0,cus=0,rec=0,ent=0,qt=0;
+  L.forEach(function(o){o.itens.forEach(function(l){var k=cxTipo(l),c=cxLineCost(l),g=T[k]=T[k]||{t:k,q:0,rep:0,cus:0};g.q+=l.q;g.rep+=l.q*l.p;g.cus+=l.q*c;vend+=l.q*l.p;cus+=l.q*c;qt+=l.q;});if(Pg[o.id]) rec+=o.total;if(X.entregas[o.id]) ent++;});
+  var mv=X.movs.filter(function(m){return (m.trim||"")===(tri==="(sem trimestre)"?"":tri);}),me=0,ms=0;mv.forEach(function(m){if(m.tipo==="s") ms+=+m.valor||0;else me+=+m.valor||0;});
+  return {tipos:Object.keys(T).sort(function(a,b){return a.localeCompare(b,"pt-BR");}).map(function(k){return T[k];}),vend:cxR2(vend),cus:cxR2(cus),lucro:cxR2(vend-cus),rec:cxR2(rec),areceber:cxR2(vend-rec),qt:qt,ent:ent,mv:mv,me:cxR2(me),ms:cxR2(ms),saldo:cxR2(rec+me-ms)};}
+/* extrato: pagamentos dos alunos + entradas/saídas lançadas, por data */
+function cxExtrato(L,K){var Pg=rvPag(),E=[];L.forEach(function(o){var p=Pg[o.id];if(p) E.push({date:p.d||o.dataISO,h:"Pagamento de "+o.name+" ("+o.itens.reduce(function(a,l){return a+l.q;},0)+" revista(s))",e:o.total,s:0});});
+  K.mv.forEach(function(m){E.push({date:m.date,h:m.desc||(m.tipo==="s"?"Saída":"Entrada"),e:m.tipo==="s"?0:+m.valor||0,s:m.tipo==="s"?+m.valor||0:0,id:m.id});});
+  E.sort(function(a,b){return String(a.date).localeCompare(String(b.date));});var sd=0;E.forEach(function(x){sd+=x.e-x.s;x.sd=cxR2(sd);});return E;}
+A.revCaixa=function(){if(!rvCan()) return;rvLoad(function(ALL){var R=rvR(),tris=[],seen={};
+  function add(t){t=t||"(sem trimestre)";if(!seen[t]){seen[t]=1;tris.push(t);}}add(R.trim);ALL.forEach(function(o){add(o.trim);});cx().movs.forEach(function(m){add(m.trim);});
+  var cur=R.trim||tris[0]||"(sem trimestre)",tab="ent";
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.5rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">💰 Caixa das lições da EBD</div>'+
+    (tris.length>1?'<select class="fld" data-cx-tri>'+tris.map(function(t){return "<option"+(t===cur?" selected":"")+">"+esc(t)+"</option>";}).join("")+"</select>":'<div class="help" style="margin:0"><b>'+esc(cur)+"</b></div>")+
+    '<div data-cx-sum></div><div style="display:flex;gap:.3rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-cx-tab="ent" style="width:auto">✅ Entregas</button><button class="btn-soft btn-sm" data-cx-tab="mov" style="width:auto">📒 Caixa</button><button class="btn-soft btn-sm" data-cx-tab="tip" style="width:auto">💲 Por tipo</button><button class="btn-main btn-sm" data-cx-rel style="width:auto">🖨️ Relatório final</button></div><div data-cx-body style="display:grid;gap:.4rem;max-height:52vh;overflow:auto"></div></div>',function(d){
+    function list(){return ALL.filter(function(o){return (o.trim||"(sem trimestre)")===cur;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});}
+    function box(bg,l,v){return '<div style="padding:.4rem;border-radius:10px;background:'+bg+'">'+l+"<br><b>"+v+"</b></div>";}
+    function draw(){var L=list(),K=cxCalc(L,cur),X=cx(),Pg=rvPag();
+      d.querySelector("[data-cx-sum]").innerHTML='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;text-align:center;font-size:.78rem">'+box("#eff6ff","Vendido ("+K.qt+")",money(K.vend))+box("#fef2f2","Custo",money(K.cus))+box("#ecfdf5","Lucro",money(K.lucro))+box("#ecfdf5","Recebido",money(K.rec))+box("#fffbeb","A receber",money(K.areceber))+box("#f3e8ff","Saldo do caixa",money(K.saldo))+"</div>";
+      d.querySelectorAll("[data-cx-tab]").forEach(function(b){b.className=(b.getAttribute("data-cx-tab")===tab?"btn-main":"btn-soft")+" btn-sm";});
+      var B=d.querySelector("[data-cx-body]");
+      if(tab==="ent"){B.innerHTML='<div class="help" style="margin:0">'+K.ent+" de "+L.length+" entregue(s). Marque a entrega e o pagamento de cada pedido.</div>"+(L.length?L.map(function(o){var en=X.entregas[o.id],pg=Pg[o.id],st=pg?'<span style="color:#15803d;font-weight:800">✅ Confirmado (pago)</span>':'<span style="color:'+(o.prazoISO&&o.prazoISO<nfToday()?"#b91c1c":"#b45309")+';font-weight:800">⏳ Pendente de pagamento'+(o.prazoISO?" · até "+fmtISO(o.prazoISO):"")+"</span>";
+        return '<div style="padding:.5rem .6rem;border-radius:12px;border:1px solid '+(en&&pg?"#86efac":"#e5e7eb")+';display:grid;gap:.25rem"><div style="display:flex;gap:.4rem"><b style="flex:1">'+esc(o.name)+"</b><b>"+money(o.total)+'</b></div><span style="font-size:.8rem;white-space:pre-line">'+esc(o.itens.map(rvLineTxt).join("\n"))+'</span><div style="display:flex;gap:.35rem;flex-wrap:wrap;align-items:center"><label class="vp-chip'+(en?" on":"")+'" style="width:auto"><input type="checkbox" data-cx-ent="'+esc(o.id)+'"'+(en?" checked":"")+"> Entregue"+(en?" "+fmtISO(en.d):"")+'</label><label class="vp-chip'+(pg?" on":"")+'" style="width:auto"><input type="checkbox" data-cx-pag="'+esc(o.id)+'"'+(pg?" checked":"")+"> Pago"+(pg?" "+fmtISO(pg.d):"")+"</label>"+st+"</div></div>";}).join(""):'<p class="help" style="margin:0">Nenhum pedido neste trimestre.</p>');}
+      else if(tab==="mov"){var Ex=cxExtrato(L,K);B.innerHTML='<div style="display:flex;gap:.35rem"><button class="btn-main btn-sm" data-cx-add="e" style="flex:1">➕ Entrada</button><button class="btn-soft btn-sm" data-cx-add="s" style="flex:1">➖ Saída (compra, frete…)</button></div><p class="help" style="margin:0">Os pagamentos dos alunos entram sozinhos. Lance aqui a compra das revistas e outras entradas ou saídas.</p>'+
+        (Ex.length?Ex.map(function(x){return '<div style="display:flex;gap:.4rem;align-items:center;padding:.4rem .5rem;border-radius:10px;border:1px solid #e5e7eb;font-size:.84rem"><span style="width:4.6rem;color:#6b7280">'+fmtISO(x.date)+'</span><span style="flex:1">'+esc(x.h)+'</span><b style="color:'+(x.s?"#b91c1c":"#15803d")+'">'+(x.s?"− "+money(x.s):"+ "+money(x.e))+"</b>"+(x.id?'<button type="button" class="btn-soft btn-sm" data-cx-del="'+esc(x.id)+'" style="width:auto" aria-label="Excluir">🗑️</button>':"")+"</div>";}).join("")+'<div style="text-align:right;font-weight:900">Saldo: '+money(K.saldo)+"</div>":'<p class="help" style="margin:0">Nenhuma movimentação ainda.</p>');}
+      else{B.innerHTML=K.tipos.length?'<table style="width:100%;border-collapse:collapse;font-size:.8rem"><tr style="color:#6b7280"><th style="text-align:left">Tipo</th><th>Qtd</th><th>Repasse</th><th>Custo</th><th>Lucro</th></tr>'+K.tipos.map(function(g){return '<tr style="border-top:1px solid #e5e7eb"><td>'+esc(g.t)+'</td><td style="text-align:center">'+g.q+"</td><td>"+money(g.rep)+"</td><td>"+money(g.cus)+'</td><td style="font-weight:800">'+money(g.rep-g.cus)+"</td></tr>";}).join("")+'<tr style="border-top:2px solid #111;font-weight:900"><td>Total</td><td style="text-align:center">'+K.qt+"</td><td>"+money(K.vend)+"</td><td>"+money(K.cus)+"</td><td>"+money(K.lucro)+'</td></tr></table><button class="btn-soft btn-sm" data-cx-precos>💲 Mudar custo e repasse</button>':'<p class="help" style="margin:0">Nenhuma revista pedida neste trimestre.</p><button class="btn-soft btn-sm" data-cx-precos>💲 Cadastrar custo e repasse</button>';}}
+    var ts=d.querySelector("[data-cx-tri]");if(ts) ts.addEventListener("change",function(){cur=this.value;draw();});
+    d.addEventListener("change",function(e){var t=e.target,id;
+      if((id=t.getAttribute("data-cx-ent"))){if(t.checked) cx().entregas[id]={d:nfToday(),by:cxBy()};else delete cx().entregas[id];cxSave();draw();return;}
+      if((id=t.getAttribute("data-cx-pag"))){if(t.checked){rvPag()[id]={d:nfToday(),by:cxBy()};cxSave();draw();}else{t.checked=true;openConfirm("Desfazer a marcação de pago?",function(){delete rvPag()[id];cxSave();draw();});}}});
+    d.addEventListener("click",function(e){var b;
+      if((b=e.target.closest("[data-cx-tab]"))){tab=b.getAttribute("data-cx-tab");draw();return;}
+      if(e.target.closest("[data-cx-precos]")){d._allowClose=true;d.close();cxPrecos();return;}
+      if(e.target.closest("[data-cx-rel]")){cxRelatorio(list(),cur);return;}
+      if((b=e.target.closest("[data-cx-del]"))){var mid=b.getAttribute("data-cx-del");openConfirm("Excluir esta movimentação do caixa?",function(){var X=cx();X.movs=X.movs.filter(function(m){return m.id!==mid;});cxSave();draw();});return;}
+      if((b=e.target.closest("[data-cx-add]"))){var tp=b.getAttribute("data-cx-add");cxMov(tp,cur,draw);}});
+    draw();});});};
+function cxMov(tp,tri,done){openDialog('<div style="padding:1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">'+(tp==="s"?"➖ Saída do caixa das lições":"➕ Entrada no caixa das lições")+'</div>'+
+  '<div><label class="lbl" for="cx_d">Data</label><input class="fld" id="cx_d" type="date" value="'+nfToday()+'"></div>'+
+  '<div><label class="lbl" for="cx_h">Histórico</label><input class="fld" id="cx_h" placeholder="'+(tp==="s"?"Ex.: compra das revistas na editora":"Ex.: venda avulsa de revista")+'"></div>'+
+  '<div><label class="lbl" for="cx_v">Valor R$</label><input class="fld" id="cx_v" inputmode="decimal" placeholder="0,00"></div><button class="btn-main" data-cx-ok>💾 Lançar</button></div>',function(d){
+  d.querySelector("[data-cx-ok]").addEventListener("click",function(){var v=parseMoneyIn(d.querySelector("#cx_v").value),h=d.querySelector("#cx_h").value.trim(),dt=d.querySelector("#cx_d").value||nfToday();
+    if(!(v>0)){toast("Digite o valor.","error");return;}if(!h){toast("Escreva o histórico.","error");return;}
+    cx().movs.push({id:"cx"+Date.now(),date:dt,tipo:tp==="s"?"s":"e",desc:h,valor:cxR2(v),trim:tri==="(sem trimestre)"?"":tri,by:cxBy()});cxSave();d._allowClose=true;d.close();toast("Lançado no caixa das lições.","success");done&&done();});});}
+function cxRelatorio(L,tri){var K=cxCalc(L,tri),Ex=cxExtrato(L,K),X=cx(),Pg=rvPag();
+  var inner='<h2>Resumo</h2><table><tr><th>Revistas vendidas</th><td>'+K.qt+'</td><th>Valor de repasse (vendido)</th><td>'+money(K.vend)+'</td></tr><tr><th>Custo das revistas</th><td>'+money(K.cus)+'</td><th>Lucro da venda</th><td><b>'+money(K.lucro)+'</b></td></tr><tr><th>Recebido dos alunos</th><td>'+money(K.rec)+'</td><th>A receber</th><td>'+money(K.areceber)+'</td></tr><tr><th>Outras entradas</th><td>'+money(K.me)+'</td><th>Saídas</th><td>'+money(K.ms)+'</td></tr><tr><th colspan="3">Saldo final do caixa das lições</th><td><b>'+money(K.saldo)+"</b></td></tr></table>"+
+    '<h2>Preço por tipo de lição</h2><table><tr><th>Tipo</th><th>Qtd</th><th>Repasse</th><th>Custo</th><th>Lucro</th></tr>'+K.tipos.map(function(g){return "<tr><td>"+esc(g.t)+'</td><td style="text-align:center">'+g.q+"</td><td>"+money(g.rep)+"</td><td>"+money(g.cus)+"</td><td>"+money(g.rep-g.cus)+"</td></tr>";}).join("")+'<tr><th>Total</th><th>'+K.qt+"</th><th>"+money(K.vend)+"</th><th>"+money(K.cus)+"</th><th>"+money(K.lucro)+"</th></tr></table>"+
+    '<h2>Entregas</h2><table><tr><th>Aluno</th><th>Revistas</th><th>Total</th><th>Entregue</th><th>Pagamento</th></tr>'+L.map(function(o){var en=X.entregas[o.id],pg=Pg[o.id];return "<tr><td>"+esc(o.name)+"</td><td>"+o.itens.map(function(l){return esc(rvLineTxt(l));}).join("<br>")+"</td><td>"+money(o.total)+"</td><td>"+(en?"Sim, "+fmtISO(en.d):"Não")+"</td><td>"+(pg?"Confirmado "+fmtISO(pg.d):"Pendente (até "+fmtISO(o.prazoISO)+")")+"</td></tr>";}).join("")+"</table>"+
+    '<h2>Movimentação do caixa</h2><table><tr><th>Data</th><th>Histórico</th><th>Entrada</th><th>Saída</th><th>Saldo</th></tr>'+Ex.map(function(x){return "<tr><td>"+fmtISO(x.date)+"</td><td>"+esc(x.h)+"</td><td>"+(x.e?money(x.e):"")+"</td><td>"+(x.s?money(x.s):"")+"</td><td>"+money(x.sd)+"</td></tr>";}).join("")+'<tr><th colspan="2">Totais</th><th>'+money(K.rec+K.me)+"</th><th>"+money(K.ms)+"</th><th>"+money(K.saldo)+"</th></tr></table>";
+  openReport("Caixa das lições da EBD"+(tri?" — "+tri:""),inner,"ebd");}
 
 /* ---------- cartões: página da EBD (equipe) e tela inicial (membros) ---------- */
 function rvEbdCard(){var R=rvR();return '<div class="card" data-rv-card style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;padding:.75rem;border-left:5px solid #0ea5e9"><span style="font-size:1.6rem">📚</span><span style="flex:1;min-width:12rem"><b>Pedidos de revista</b><br><span class="help" style="margin:0">'+(R.trim?esc(R.trim)+" · ":"")+(rvOpen()?"pedidos abertos":"pedidos fechados")+'</span></span><button class="btn-main btn-sm" data-act="revPainel" style="width:auto">Abrir</button></div>';}

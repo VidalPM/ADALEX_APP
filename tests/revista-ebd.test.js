@@ -91,5 +91,33 @@ const {openApp,finish,CLOSE}=require('./_lib.js');
     ok(await E('!!(priv().ebdRevConv&&priv().ebdRevConv["1º trimestre de 2027"]["u_t3"])'),'convite marcado como enviado');
     await E(CLOSE+'0');
   });
+  await sec('[7] Caixa das lições',async()=>{
+    await E(gestor+'A.revPainel();0');await p.click('[data-rp="precos"]');await p.waitForTimeout(200);
+    const setv=async(k,f,v)=>{await p.fill('[data-cx="'+k+'"][data-f="'+f+'"]',v);};
+    await setv(0,'cn','10,00');await setv(0,'ca','14,00');await setv(0,'cd','5,00');await setv(1,'cn','9,00');
+    const lu=await E('document.querySelector("[data-lu=\\"0rn\\"]").textContent');
+    ok(/5,00/.test(lu),'lucro ao vivo da revista normal = 15 − 10 = R$ 5,00 ('+lu+')');
+    await p.click('[data-cx-save]');await p.waitForTimeout(200);
+    ok(await E('var c=priv().ebdCx.custo[state.church.ebdRev.itens[0].id];c.n===10&&c.a===14&&c.d===5'),'custos salvos no caixa privado');
+    ok(await E('!JSON.stringify(state.church).includes("ebdCx")'),'custo não vai para os dados públicos');
+    await E(CLOSE+'A.revCaixa();0');await p.waitForTimeout(400);
+    let t=await E('[].slice.call(document.querySelectorAll("dialog[open]")).pop().innerText');
+    /* pedido: 2× Adultos ampliada capa dura (28 → custo 19) + 1× Juniores (12,50 → custo 9) = vendido 68,50, custo 47, lucro 21,50 */
+    ok(/68,50/.test(t)&&/47,00/.test(t)&&/21,50/.test(t),'resumo: vendido R$ 68,50, custo R$ 47,00, lucro R$ 21,50');
+    await p.click('[data-cx-ent]');await p.waitForTimeout(150);
+    ok(await E('Object.keys(priv().ebdCx.entregas).length===1'),'entrega marcada no checklist');
+    t=await E('[].slice.call(document.querySelectorAll("dialog[open]")).pop().innerText');
+    ok(/Confirmado \(pago\)/.test(t),'pedido pago aparece como confirmado');
+    await p.click('[data-cx-tab="mov"]');await p.waitForTimeout(100);
+    await p.click('[data-cx-add="s"]');await p.waitForTimeout(150);
+    await p.fill('#cx_h','Compra das revistas na editora');await p.fill('#cx_v','47,00');await p.click('[data-cx-ok]');await p.waitForTimeout(200);
+    t=await E('[].slice.call(document.querySelectorAll("dialog[open]")).pop().innerText');
+    ok(/Compra das revistas/.test(t)&&/Saldo: R\$\s*21,50/.test(t),'saída lançada e saldo do caixa = 68,50 − 47,00 = R$ 21,50');
+    await p.click('[data-cx-rel]');await p.waitForTimeout(150);
+    const rep=await J('return window.__REP||{}');
+    ok(/Caixa das lições/.test(rep.t||'')&&/Movimentação do caixa/.test(rep.inner||'')&&/Entregas/.test(rep.inner)&&/Preço por tipo/.test(rep.inner)&&/Pagamento de Ana/.test(rep.inner),'relatório final com tipos, entregas e movimentação');
+    await E(CLOSE+'0');
+  });
+  if(process.env.SHOT){await E('A.revCaixa();0');await p.waitForTimeout(400);await p.screenshot({path:'/tmp/cx.png'});await E(CLOSE+'A.revPainel();0');await p.click('[data-rp="precos"]');await p.waitForTimeout(200);await p.screenshot({path:'/tmp/pr.png'});await E(CLOSE+'0');}
   await finish(T,'revista-ebd');
 })();
