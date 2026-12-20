@@ -10394,11 +10394,12 @@ function gcCardHtml(ym,inM,outM){var g=gcCalc(inM),pd=gcPaid(outM),paid=pd.reduc
   var st=!g.base?'<span class="help" style="margin:0">Sem dízimos ou ofertas regulares neste mês.</span>':(rest<=0.004?'<b style="color:'+DV.good+'">✔ Recolhido: '+money(paid)+'</b>'+(pd[0]?' <span class="help" style="margin:0">em '+fmtISO(pd[0].date).slice(0,5)+"</span>":""):(paid?'<b style="color:#a16207">Recolhido '+money(paid)+' • falta '+money(rest)+"</b>":'<b style="color:'+DV.bad+'">⏳ A recolher: '+money(g.val)+"</b>"));
   return dashCard("🏦 Recolhimento ao Caixa Geral ("+g.pct+"%)",'<table class="gc-t"><tr><td>Dízimos do mês</td><td>'+money(g.diz)+'</td></tr><tr><td>Ofertas regulares (cultos)</td><td>'+money(g.ofr)+'</td></tr><tr><td>Base de cálculo</td><td>'+money(g.base)+'</td></tr><tr class="gc-tot"><td>'+g.pct+'% para o Caixa Geral</td><td>'+money(g.val)+'</td></tr></table>'+
     '<div style="margin-top:.45rem;display:flex;gap:.45rem;align-items:center;flex-wrap:wrap">'+st+'</div>'+
+    (typeof gcAutoOn==="function"&&gcAutoOn()&&ym>=GC_AUTO_FROM?'<p class="help" style="margin:.35rem 0 0">🤖 Recolhimento automático ligado: a saída para o Caixa Geral é lançada e ajustada sozinha a cada dízimo ou oferta regular.</p>':"")+
     (canCollect()&&!isReadOnly()?'<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">'+(g.base&&rest>0.004?'<button type="button" class="btn-main btn-sm" data-gc-pay="'+ym+'" style="width:auto">🏦 Registrar recolhimento de '+money(rest)+'</button>':"")+'<button type="button" class="btn-soft btn-sm" data-gc-cfg style="width:auto">⚙️ Percentual</button><button type="button" class="btn-soft btn-sm" data-gc-rep="'+ym+'" style="width:auto">📄 Demonstrativo</button></div>':"")+
     '<p class="help" style="margin:.4rem 0 0">Entram os dízimos e as ofertas dos cultos. Ofertas especiais, missionárias, da EBD, campanhas e doações não entram.</p>',true);}
 function gcEnsureCat(){try{var T=finTree("out"),g=T.filter(function(x){return x.name==="Repasses";})[0];if(!g){g={name:"Repasses",subs:[]};T.push(g);}if(g.subs.indexOf("Recolhimento ao Caixa Geral")<0){g.subs.push("Recolhimento ao Caixa Geral");}}catch(e){}}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-gc-pay],[data-gc-cfg],[data-gc-rep]");if(!b) return;
-  if(b.hasAttribute("data-gc-cfg")){openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem"><div style="font-weight:900">🏦 Percentual do Caixa Geral</div><label class="lbl" for="gc_p">Percentual recolhido dos dízimos e ofertas regulares</label><input class="fld" id="gc_p" type="number" min="1" max="100" step="0.5" value="'+gcPct()+'"><button class="btn-main" id="gc_ok">Salvar</button></div>',function(d){d.querySelector("#gc_ok").addEventListener("click",function(){var v=Number(d.querySelector("#gc_p").value);if(!(v>0&&v<=100)){toast("Informe de 1 a 100.","error");return;}priv().gcPct=v;privTouch();d._allowClose=true;d.close();render();toast("Percentual salvo: "+v+"%.","success");});});return;}
+  if(b.hasAttribute("data-gc-cfg")){openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem"><div style="font-weight:900">🏦 Percentual do Caixa Geral</div><label class="lbl" for="gc_p">Percentual recolhido dos dízimos e ofertas regulares</label><input class="fld" id="gc_p" type="number" min="1" max="100" step="0.5" value="'+gcPct()+'"><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="gc_auto"'+(priv().gcAutoOff?"":" checked")+'> Recolher automaticamente ao lançar dízimos e ofertas regulares</label><button class="btn-main" id="gc_ok">Salvar</button></div>',function(d){d.querySelector("#gc_ok").addEventListener("click",function(){var v=Number(d.querySelector("#gc_p").value);if(!(v>0&&v<=100)){toast("Informe de 1 a 100.","error");return;}priv().gcPct=v;var _ga=d.querySelector("#gc_auto");if(_ga){if(_ga.checked) delete priv().gcAutoOff;else priv().gcAutoOff=true;}privTouch();d._allowClose=true;d.close();render();toast("Percentual salvo: "+v+"%.","success");});});return;}
   var ym=b.getAttribute("data-gc-pay")||b.getAttribute("data-gc-rep"),C=contribs(),E=expenses(),inM=C.filter(function(c){return ymOf(c.date)===ym;}),outM=E.filter(function(x){return ymOf(x.date)===ym;}),g=gcCalc(inM),paid=gcPaid(outM).reduce(function(s,x){return s+(+x.value||0);},0);
   if(b.hasAttribute("data-gc-rep")){var rows=function(f){var o={};inM.filter(function(c){return f(c.type);}).forEach(function(c){var k=c.type||"—";o[k]=(o[k]||0)+(+c.value||0);});return Object.keys(o).map(function(k){return "<tr><td>"+esc(k)+"</td><td class=n>"+money(o[k])+"</td></tr>";}).join("");};
     openReport("Recolhimento ao Caixa Geral — "+ymLbl(ym,true),'<table><tr><th colspan=2 style="background:#1e3a5f;color:#fff">DEMONSTRATIVO DE RECOLHIMENTO AO CAIXA GERAL — '+esc(ymLbl(ym,true).toUpperCase())+'</th></tr>'+rows(gcIsDiz)+rows(gcIsReg)+'<tr><th>Base de cálculo (dízimos + ofertas regulares)</th><th class=n>'+money(g.base)+'</th></tr><tr><th>'+g.pct+'% para o Caixa Geral</th><th class=n>'+money(g.val)+'</th></tr><tr><td>Já recolhido no mês</td><td class=n>'+money(paid)+'</td></tr><tr><th>Saldo a recolher</th><th class=n>'+money(Math.max(0,g.val-paid))+'</th></tr></table><p class="sub" style="margin-top:8px">Não entram: ofertas especiais, missionárias, da EBD, campanhas, votos e doações.</p><table style="margin-top:30px;border:0"><tr><td style="border:0;text-align:center;padding-top:30px">______________________________<br>Tesoureiro(a)</td><td style="border:0;text-align:center;padding-top:30px">______________________________<br>Dirigente</td></tr></table>',"tesouraria");return;}
@@ -10408,6 +10409,36 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
     expenses().push({id:"ex"+Date.now(),date:dt,value:rest,cat:GC_CAT,desc:"Recolhimento "+g.pct+"% dízimos e ofertas regulares — "+ymLbl(ym,true),pay:"Transferência",at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||"",gcYm:ym});
     privTouch();render();toast("Recolhimento registrado nas saídas.","success");});
 });
+/* ===== v21.5 — recolhimento AUTOMÁTICO ao Caixa Geral: ao lançar (ou corrigir/excluir) dízimos e ofertas regulares,
+   a saída "Recolhimento ao Caixa Geral" do mês é criada/ajustada sozinha. Uma única saída automática por mês (gcAuto:true),
+   que cobre só o que falta além dos recolhimentos manuais. Meses anteriores a GC_AUTO_FROM não são mexidos.
+   Desligável em ⚙️ Percentual (priv().gcAutoOff). ===== */
+var GC_AUTO_FROM="2026-12";
+function gcAutoOn(){return !priv().gcAutoOff;}
+function gcAutoSync(){try{
+  if(!gcAutoOn()||typeof session==="undefined"||!session||!canCollect()||(typeof isReadOnly==="function"&&isReadOnly())) return false;
+  var C=contribs(),E=expenses(),M={},ch=false;
+  C.forEach(function(c){var ym=ymOf(c.date);if(ym&&ym>=GC_AUTO_FROM) M[ym]=1;});
+  E.forEach(function(x){if(x.gcAuto&&x.gcYm) M[x.gcYm]=1;});
+  Object.keys(M).forEach(function(ym){
+    var inM=C.filter(function(c){return ymOf(c.date)===ym;}),g=gcCalc(inM),
+        auto=E.filter(function(x){return x.gcAuto&&x.gcYm===ym;}),
+        man=gcPaid(E.filter(function(x){return !x.gcAuto&&ymOf(x.date)===ym;})).reduce(function(s,x){return s+(+x.value||0);},0),
+        need=Math.round((g.val-man)*100)/100;
+    /* só uma saída automática por mês: se houver duplicadas (2 aparelhos), fica a primeira */
+    for(var i=auto.length-1;i>0;i--){E.splice(E.indexOf(auto[i]),1);ch=true;}
+    var a=auto[0];
+    if(need<=0.004){if(a){E.splice(E.indexOf(a),1);ch=true;}return;}
+    var last=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0"),
+        dts=inM.filter(function(c){return gcIsDiz(c.type)||gcIsReg(c.type);}).map(function(c){return String(c.date).slice(0,10);}).sort(),
+        dt=dts.length?dts[dts.length-1]:(todayISO()<last?todayISO():last);
+    if(dt>last) dt=last;
+    var desc="Recolhimento automático "+g.pct+"% dízimos e ofertas regulares — "+ymLbl(ym,true);
+    if(!a){gcEnsureCat();E.push({id:"exgc"+ym.replace("-","")+Date.now(),date:dt,value:need,cat:GC_CAT,desc:desc,pay:"Transferência",at:new Date().toISOString(),by:"Automático",gcYm:ym,gcAuto:true});ch=true;return;}
+    if(Math.abs((+a.value||0)-need)>0.004||a.date!==dt||a.desc!==desc){a.value=need;a.date=dt;a.desc=desc;a.upd=new Date().toISOString();ch=true;}
+  });
+  return ch;}catch(e){return false;}}
+(function(){var _pt=privTouch;privTouch=function(){gcAutoSync();return _pt.apply(this,arguments);};})();
 /* ===== v4.43 ===== */
 /* ---------- 1. barra verde "SALVANDO DADOS" ---------- */
 var SBAR=null;
@@ -16811,7 +16842,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.4";var APP_BUILD=1797775901339;
+var APP_VERSION="21.5";var APP_BUILD=1797809294097;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
