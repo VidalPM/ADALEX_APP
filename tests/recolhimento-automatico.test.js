@@ -29,4 +29,17 @@ const {openApp,finish,CLOSE}=require('./_lib.js');
   ok((await auto('2026-12'))[0].value===60,'religado, ajusta o mês');
   await E('session={role:"membro",realRole:"membro",userId:"u_t2",identified:true};newContrib({date:"2026-12-21",value:100,type:"Dízimos",name:"X"});session={role:"admin_geral",realRole:"admin_geral",userId:"u1",identified:true,authBy:"master"};0');
   ok((await auto('2026-12'))[0].value===60,'quem não pode lançar no caixa não dispara o recolhimento');
+  ok(/^Valor a repassar ao Caixa Geral/.test((await auto('2026-12'))[0].desc),'durante o mês consta como "Valor a repassar ao Caixa Geral"');
+  /* v21.6: fechar o caixa do mês */
+  await E('ui.page="tesouraria";render();0');
+  ok(await E('gcCardHtml("2026-12",contribs().filter(function(c){return ymOf(c.date)==="2026-12";}),expenses().filter(function(x){return ymOf(x.date)==="2026-12";})).indexOf("data-gc-close")>=0'),'cartão mostra 🔒 Fechar o caixa do mês');
+  await E('var b=document.createElement("button");b.setAttribute("data-gc-close","2026-12");document.body.appendChild(b);openConfirm=function(m,f){f();};b.click();b.remove();0');
+  let c=(await auto('2026-12'))[0];
+  ok(/^Valor repassado ao Caixa Geral/.test(c.desc)&&c.value===110&&!!c.gcDone,'ao fechar, passa a "Valor repassado ao Caixa Geral"');
+  await E('newContrib({date:"2026-12-22",value:100,type:"Dízimos",name:"Ana"});0');
+  ok((await auto('2026-12'))[0].value===110,'mês fechado não é mais ajustado sozinho');
+  ok(await E('gcCardHtml("2026-12",contribs().filter(function(c){return ymOf(c.date)==="2026-12";}),expenses().filter(function(x){return ymOf(x.date)==="2026-12";})).indexOf("Valor repassado ao Caixa Geral")>=0'),'cartão mostra valor repassado');
+  await E('var b=document.createElement("button");b.setAttribute("data-gc-open","2026-12");document.body.appendChild(b);b.click();b.remove();0');
+  c=(await auto('2026-12'))[0];
+  ok(/^Valor a repassar/.test(c.desc)&&c.value===160&&!c.gcDone,'reabrir volta a "a repassar" e ajusta');
   await finish(T,'recolhimento-automatico');})();
