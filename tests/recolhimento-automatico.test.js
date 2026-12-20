@@ -1,0 +1,32 @@
+/* v21.5: recolhimento AUTOMÁTICO dos 50% ao Caixa Geral ao lançar dízimos e ofertas regulares.
+     node tests/recolhimento-automatico.test.js   (dados de mentira, sem servidor) */
+const {openApp,finish,CLOSE}=require('./_lib.js');
+(async()=>{const T=await openApp();const {E,ok}=T;
+  await E(CLOSE+'session={role:"admin_geral",realRole:"admin_geral",userId:"u1",identified:true,authBy:"master"};var P=priv();P.contribs=[];P.expenses=[];delete P.gcAutoOff;P.gcPct=50;0');
+  const auto=ym=>E('JSON.stringify(expenses().filter(function(x){return x.gcAuto&&x.gcYm==="'+ym+'";}))').then(JSON.parse);
+  const reg='cmRegCat()';
+  await E('newContrib({date:"2026-12-06",value:200,type:"Dízimos",name:"Ana"});0');
+  let a=await auto('2026-12');
+  ok(a.length===1&&a[0].value===100&&/Caixa Geral/.test(a[0].cat),'dízimo de 200 gera saída automática de 100 ao Caixa Geral');
+  await E('newContrib({date:"2026-12-13",value:60,type:'+reg+',name:""});0');
+  a=await auto('2026-12');
+  ok(a.length===1&&a[0].value===130&&a[0].date==="2026-12-13",'oferta regular de 60 ajusta a mesma saída para 130 (uma só por mês)');
+  await E('newContrib({date:"2026-12-13",value:500,type:"Ofertas › Oferta missionária",name:""});0');
+  a=await auto('2026-12');
+  ok(a[0].value===130,'oferta missionária não entra na base');
+  await E('var C=contribs();C.splice(0,1);privTouch();0');
+  a=await auto('2026-12');
+  ok(a.length===1&&a[0].value===30,'excluir o dízimo reduz a saída automática');
+  await E('expenses().push({id:"exman",date:"2026-12-14",value:20,cat:GC_CAT,desc:"manual"});privTouch();0');
+  a=await auto('2026-12');
+  ok(a.length===1&&a[0].value===10,'recolhimento manual já lançado é descontado');
+  ok(await E('expenses().some(function(x){return x.id==="exman";})'),'recolhimento manual é mantido');
+  await E('newContrib({date:"2026-11-20",value:300,type:"Dízimos",name:"Bia"});0');
+  ok((await auto('2026-11')).length===0,'meses anteriores a dezembro/2026 não são mexidos');
+  await E('priv().gcAutoOff=true;newContrib({date:"2026-12-20",value:100,type:"Dízimos",name:"Ana"});0');
+  ok((await auto('2026-12'))[0].value===10,'desligado no ⚙️ Percentual, não recolhe sozinho');
+  await E('delete priv().gcAutoOff;privTouch();0');
+  ok((await auto('2026-12'))[0].value===60,'religado, ajusta o mês');
+  await E('session={role:"membro",realRole:"membro",userId:"u_t2",identified:true};newContrib({date:"2026-12-21",value:100,type:"Dízimos",name:"X"});session={role:"admin_geral",realRole:"admin_geral",userId:"u1",identified:true,authBy:"master"};0');
+  ok((await auto('2026-12'))[0].value===60,'quem não pode lançar no caixa não dispara o recolhimento');
+  await finish(T,'recolhimento-automatico');})();
