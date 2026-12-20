@@ -16863,7 +16863,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.6";var APP_BUILD=1797810133473;
+var APP_VERSION="21.7";var APP_BUILD=1797810706538;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -19073,10 +19073,14 @@ function envBuild(tpl,list,opt,cb){
   function step(){if(--left>0) return;envBuild2(tpl,list,opt,cb);}
   srcs.forEach(function(s){envPhotoGet(s,step);});step();
 }
+/* envelope próprio de um dizimista (ajustes só dele, sem mexer no modelo) */
+var ENV_OV_KEYS=["fields","bgFree","bgX","bgY","bgW","bgH","bgRot","offX","offY"];
+function envOvPick(o){var r={};ENV_OV_KEYS.forEach(function(k){if(o[k]!==undefined) r[k]=JSON.parse(JSON.stringify(o[k]));});return r;}
+function envTplFor(tpl,t){var ov=t&&t.id&&tpl.perTither&&tpl.perTither[t.id];if(!ov) return tpl;var c=Object.assign({},tpl);ENV_OV_KEYS.forEach(function(k){if(ov[k]!==undefined) c[k]=ov[k];});return c;}
 function envBuild2(tpl,list,opt,cb){
   envLoadImg(opt.bg?tpl.bg:"",function(img){
     var k=300/25.4,pw=Math.round(tpl.w*k),ph=Math.round(tpl.h*k),pages=[];
-    list.forEach(function(t){var cv=document.createElement("canvas");cv.width=pw;cv.height=ph;envDraw(cv.getContext("2d"),k,tpl,t,img,{bg:!!opt.bg,qr:opt.qr!==false,photo:opt.photo!==false,print:true});pages.push({url:cv.toDataURL("image/jpeg",.92),w:pw,h:ph});});
+    list.forEach(function(t){var cv=document.createElement("canvas");cv.width=pw;cv.height=ph;envDraw(cv.getContext("2d"),k,envTplFor(tpl,t),t,img,{bg:!!opt.bg,qr:opt.qr!==false,photo:opt.photo!==false,print:true});pages.push({url:cv.toDataURL("image/jpeg",.92),w:pw,h:ph});});
     cb(envPdf(pages,tpl.w,tpl.h),pages);
   });
 }
@@ -19092,6 +19096,7 @@ A.envEditor=function(){if(!canCollect()) return;
   function tplOpts(){var arr=envTpls().slice();if(!arr.some(function(x){return x.id===cur.id;})) arr.push(cur);return arr.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===cur.id?" selected":"")+">"+esc(x.id===cur.id?cur.name:x.name)+"</option>";}).join("");}
   var html='<div style="padding:1rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.08rem;padding-right:2.2rem">✉️ Editor de envelope</div>'+
     '<p class="help" style="margin:0">Coloque a arte do envelope, informe as medidas e arraste os campos sobre a arte. O PDF sai no tamanho exato do envelope, só com os dados (para imprimir sobre o envelope que você já tem) ou com a arte de fundo.</p>'+
+    '<div data-ev-ov style="display:none;background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:.55rem;gap:.4rem"></div>'+
     '<div data-ev-retry style="display:none;background:#fef2f2;border:2px solid #fca5a5;border-radius:12px;padding:.6rem;gap:.45rem"></div>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.8rem;align-items:start">'+
       '<div style="display:grid;gap:.4rem;justify-items:center;position:sticky;top:0;z-index:2;background:#fafaf9;padding:.3rem 0"><div class="help" style="margin:0">Toque num campo para editar e arraste para posicionar.</div><canvas data-ev-cv style="touch-action:none;box-shadow:0 4px 16px rgba(0,0,0,.2);border-radius:4px;background:#fff;max-width:100%;cursor:move"></canvas><label class="vp-chip" style="width:auto"><input type="checkbox" data-ev-showbg checked> Mostrar a arte no editor</label></div>'+
@@ -19117,7 +19122,7 @@ A.envEditor=function(){if(!canCollect()) return;
         '<details><summary class="lbl" style="cursor:pointer">🖨️ Ajuste da impressora</summary><p class="help" style="margin:.2rem 0">Se a impressão sair deslocada no envelope, mova tudo aqui (mm). Positivo = direita / para baixo.</p><div class="safe-grid-sm"><div><label class="lbl" for="ev_ox">Horizontal</label><input class="fld" id="ev_ox" type="number" step="0.5" data-ev-in="offX"></div><div><label class="lbl" for="ev_oy">Vertical</label><input class="fld" id="ev_oy" type="number" step="0.5" data-ev-in="offY"></div></div></details>'+
       '</div>'+
     '</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.45rem"><button class="btn-soft" data-ev="save">💾 Salvar modelo</button><button class="btn-main" data-ev="pdf1">⬇️ PDF deste envelope</button><button class="btn-soft" data-ev="pdfn">📚 PDF de vários nomes</button><button class="btn-soft" data-ev="deliv">📋 Entrega dos envelopes</button></div></div>';
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.45rem"><button class="btn-soft" data-ev="save">💾 Salvar modelo</button><button class="btn-soft" data-ev="ovsave" style="display:none">👤 Salvar envelope deste dizimista</button><button class="btn-main" data-ev="pdf1">⬇️ PDF deste envelope</button><button class="btn-soft" data-ev="pdfn">📚 PDF de vários nomes</button><button class="btn-soft" data-ev="deliv">📋 Entrega dos envelopes</button></div></div>';
   openDialog(html,function(d){
     d.classList.add("dz-dialog");ENV_ED=d;d.addEventListener("close",function(){if(ENV_ED===d) ENV_ED=null;});
     var cv=d.querySelector("[data-ev-cv]"),fbox=d.querySelector("[data-ev-fbox]"),showBg=d.querySelector("[data-ev-showbg]");
@@ -19163,13 +19168,23 @@ A.envEditor=function(){if(!canCollect()) return;
         '<div class="safe-grid-sm"><div><label class="lbl">X (mm)</label><input class="fld" type="number" step="0.5" data-evf-in="x" value="'+(+f.x.toFixed(1))+'"></div><div><label class="lbl">Y (mm)</label><input class="fld" type="number" step="0.5" data-evf-in="y" value="'+(+f.y.toFixed(1))+'"></div></div>'+
         '<div style="display:flex;gap:.3rem;align-items:end;flex-wrap:wrap"><div style="flex:1;min-width:110px"><label class="lbl">Girar (graus)</label><input class="fld" type="number" step="1" data-evf-in="rot" value="'+(Number(f.rot)||0)+'"></div><button type="button" class="btn-soft btn-sm" data-evf="rotl" style="width:auto">⟲ 90°</button><button type="button" class="btn-soft btn-sm" data-evf="rotr" style="width:auto">⟳ 90°</button></div>'+'<div style="display:flex;gap:.3rem;justify-content:center"><button type="button" class="btn-soft btn-sm" data-evf-mv="-1,0" style="width:auto">◀</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,-1" style="width:auto">▲</button><button type="button" class="btn-soft btn-sm" data-evf-mv="0,1" style="width:auto">▼</button><button type="button" class="btn-soft btn-sm" data-evf-mv="1,0" style="width:auto">▶</button>'+(isQ?"":'<button type="button" class="btn-soft btn-sm" data-evf="hc" style="width:auto" title="Centralizar na largura">↔ centro</button>')+'</div><div class="help" style="margin:0;text-align:center">As setas movem 0,5 mm.</div>';}
     function syncXY(){var f=sel&&fld(sel);if(!f) return;var x=fbox.querySelector('[data-evf-in="x"]'),y=fbox.querySelector('[data-evf-in="y"]');if(x) x.value=+f.x.toFixed(1);if(y) y.value=+f.y.toFixed(1);}
-    function pickTpl(t){cur=JSON.parse(JSON.stringify(t));try{localStorage.setItem("adalex_env_last",cur.id);}catch(e){}sel=null;clean();fillTop();fieldBox();loadBg();}
+    var ovFor=null,baseSnap=null;
+    function ovRender(){var b=q("[data-ev-ov]"),sb=q('[data-ev="ovsave"]'),svb=q('[data-ev="save"]');if(sb) sb.style.display=person&&person.id?"":"none";
+      if(sb) sb.textContent=ovFor?"👤 Salvar envelope de "+(person?String(person.name||"").split(" ")[0]:"")+"":"👤 Salvar envelope deste dizimista";
+      if(svb) svb.textContent=ovFor?"💾 Salvar (só este dizimista)":"💾 Salvar modelo";
+      if(!ovFor){b.style.display="none";b.innerHTML="";return;}var nm=person&&person.id===ovFor?person.name:"";b.style.display="grid";
+      b.innerHTML='<b>👤 Envelope próprio de '+esc(nm)+'</b><div class="help" style="margin:0">O que você mudar agora (posição, tamanho, campos, arte) vale <b>só para este dizimista</b>. O modelo dos outros não muda.</div><div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-evo="base" style="width:auto">↩️ Editar o modelo de todos</button><button type="button" class="btn-danger btn-sm" data-evo="del" style="width:auto">🗑 Voltar a usar o modelo</button></div>';}
+    function ovLeave(){if(!ovFor) return;cur.perTither=cur.perTither||{};cur.perTither[ovFor]=Object.assign(envOvPick(cur),{at:Date.now()});Object.assign(cur,JSON.parse(JSON.stringify(baseSnap)));ovFor=null;baseSnap=null;sel=null;}
+    function ovEnter(t){var ov=cur.perTither&&cur.perTither[t.id];if(!ov) return;baseSnap=envOvPick(cur);ENV_OV_KEYS.forEach(function(k){if(ov[k]!==undefined) cur[k]=JSON.parse(JSON.stringify(ov[k]));});ovFor=t.id;sel=null;}
+    function setPerson(p){var was=dirty;if(ovFor&&(!p||p.id!==ovFor)) ovLeave();person=p;if(p&&p.id&&!ovFor&&cur.perTither&&cur.perTither[p.id]) ovEnter(p);dirty=was;try{fieldBox();bgSync();}catch(e){}ovRender();}
+    function pickTpl(t){ovFor=null;baseSnap=null;cur=JSON.parse(JSON.stringify(t));try{localStorage.setItem("adalex_env_last",cur.id);}catch(e){}sel=null;clean();fillTop();fieldBox();loadBg();try{ovRender();}catch(e){}}
     function addField(f){f.id="f"+Date.now()+Math.floor(Math.random()*99);cur.fields=cur.fields||[];cur.fields.push(f);sel=f.id;touch();fieldBox();draw();}
     function addQr(){var ex=(cur.fields||[]).filter(function(f){return f.kind==="qr";})[0];if(ex){sel=ex.id;fieldBox();draw();toast("O QR já está no envelope. Arraste para o lugar que preferir.","info");return;}
       var s=Math.max(14,Math.min(30,Math.round(Math.min(cur.w,cur.h)*.2)));addField({kind:"qr",x:Math.max(0,cur.w-s-8),y:Math.max(0,cur.h-s-8),size:s});toast("QR colocado. Arraste para o lugar escolhido.","success");}
     function findPerson(v){v=plain(v);if(!v) return null;return people.filter(function(t){return plain(t.name)===v;})[0]||people.filter(function(t){return plain(t.envelope)===v;})[0]||null;}
-    function saveTpl(silent){cur.name=String(cur.name||"").trim()||"Envelope";var arr=envTpls(),i=-1;arr.forEach(function(x,j){if(x.id===cur.id) i=j;});var copy=JSON.parse(JSON.stringify(cur));if(i>=0) arr[i]=copy;else arr.push(copy);try{localStorage.setItem("adalex_env_last",cur.id);}catch(e){}
-      privTouch();clean();isNew=false;fillTop();if(!silent) toast("Modelo “"+cur.name+"” salvo.","success");}
+    function saveTpl(silent){cur.name=String(cur.name||"").trim()||"Envelope";var arr=envTpls(),i=-1;arr.forEach(function(x,j){if(x.id===cur.id) i=j;});var copy=JSON.parse(JSON.stringify(cur));if(ovFor){copy.perTither=copy.perTither||{};copy.perTither[ovFor]=Object.assign(envOvPick(cur),{at:Date.now()});cur.perTither=JSON.parse(JSON.stringify(copy.perTither));Object.assign(copy,JSON.parse(JSON.stringify(baseSnap)));}if(i>=0) arr[i]=copy;else arr.push(copy);try{localStorage.setItem("adalex_env_last",cur.id);}catch(e){}
+      privTouch();clean();isNew=false;fillTop();if(!silent) toast(ovFor?"Envelope de "+((person&&person.name)||"")+" salvo (só para ele).":"Modelo “"+cur.name+"” salvo.","success");}
+    function genTpl(){if(dirty) saveTpl(true);return envTpls().filter(function(x){return x.id===cur.id;})[0]||cur;}
     fillTop();loadBg();
     /* reimpressão dos envelopes que saíram com falha */
     var retry=[],rbox=q("[data-ev-retry]");
@@ -19178,14 +19193,17 @@ A.envEditor=function(){if(!canCollect()) return;
         '<div class="help" style="margin:0">Toque no nome para ver no desenho. Ajuste a posição, o tamanho ou o ajuste da impressora; se o erro foi no nome, telefone ou nº do envelope, toque em ✏️ para corrigir o cadastro. Depois toque em Reimprimir.</div>'+
         '<div style="display:grid;gap:.3rem">'+retry.map(function(t){return '<div style="display:flex;gap:.35rem;align-items:center;background:#fff;border-radius:10px;padding:.3rem .45rem"><button type="button" class="m-more-row" data-evr-see="'+esc(t.id)+'" style="flex:1;text-align:left;padding:.25rem .35rem'+(person&&person.id===t.id?";font-weight:800;color:#b91c1c":"")+'">'+(person&&person.id===t.id?"👁 ":"")+esc(t.envelope?"Env. "+t.envelope+" — ":"")+esc(t.name||"")+'</button><button type="button" class="btn-soft btn-sm" data-evr-edit="'+esc(t.id)+'" style="width:auto" title="Corrigir o cadastro">✏️</button><button type="button" class="btn-soft btn-sm" data-evr-ok="'+esc(t.id)+'" style="width:auto" title="Tirar da lista">✓</button></div>';}).join("")+'</div>'+
         '<button type="button" class="btn-main" data-evr="print" style="background:linear-gradient(90deg,#dc2626,#b91c1c)">🖨️ Reimprimir '+(retry.length>1?"estes "+retry.length+" envelopes":"este envelope")+'</button>';}
-    function retrySee(t){person=t;var pi=q("[data-ev-person]");if(pi) pi.value=t.name||"";var info=q("[data-ev-pinfo]"),bq=q('[data-ev="addqr"]');if(info) info.textContent="Envelope nº "+(t.envelope||"—")+(t.phone?" • "+t.phone:"");if(bq) bq.style.display="";draw();retryRender();}
+    function retrySee(t){setPerson(t);var pi=q("[data-ev-person]");if(pi) pi.value=t.name||"";var info=q("[data-ev-pinfo]"),bq=q('[data-ev="addqr"]');if(info) info.textContent="Envelope nº "+(t.envelope||"—")+(t.phone?" • "+t.phone:"");if(bq) bq.style.display="";draw();retryRender();}
     d._retry=function(list){retry=list.slice();if(retry.length) retrySee(retry[0]);retryRender();try{rbox.scrollIntoView({behavior:"smooth",block:"start"});}catch(e){}};
+    q("[data-ev-ov]").addEventListener("click",function(e){var b=e.target.closest("[data-evo]");if(!b||!ovFor) return;var a=b.getAttribute("data-evo"),id=ovFor;
+      if(a==="base"){ovLeave();var pi=q("[data-ev-person]");person=null;if(pi) pi.value="";q("[data-ev-pinfo]").textContent="";fieldBox();bgSync();ovRender();draw();toast("Editando o modelo de todos.","info");return;}
+      if(a==="del"){openConfirm("Apagar o envelope próprio deste dizimista? Ele volta a usar o modelo de todos.",function(){Object.assign(cur,JSON.parse(JSON.stringify(baseSnap)));ovFor=null;baseSnap=null;if(cur.perTither) delete cur.perTither[id];sel=null;saveTpl(true);fieldBox();bgSync();ovRender();draw();toast("Pronto: este dizimista usa o modelo de todos.","success");});}});
     rbox.addEventListener("click",function(e){var b;
       if((b=e.target.closest("[data-evr-see]"))){var t=retry.filter(function(x){return x.id===b.getAttribute("data-evr-see");})[0];if(t) retrySee(t);return;}
       if((b=e.target.closest("[data-evr-edit]"))){var t2=retry.filter(function(x){return x.id===b.getAttribute("data-evr-edit");})[0];if(t2){openTitherForm(t2);var iv=setInterval(function(){if(!document.querySelector("dialog[open] [data-tf-save]")){clearInterval(iv);retrySee(t2);}},500);}return;}
       if((b=e.target.closest("[data-evr-ok]"))){var id=b.getAttribute("data-evr-ok");retry=retry.filter(function(x){return x.id!==id;});retryRender();return;}
       if((b=e.target.closest("[data-evr]"))){var a=b.getAttribute("data-evr");if(a==="cancel"){retry=[];retryRender();return;}
-        if(a==="print"&&retry.length){if(dirty) saveTpl(true);envGenDialog(cur,retry.slice(),null,true);}}
+        if(a==="print"&&retry.length){envGenDialog(genTpl(),retry.slice(),null,true);}}
     });
     window.addEventListener("resize",draw);d.addEventListener("close",function(){window.removeEventListener("resize",draw);});
     showBg.addEventListener("change",draw);
@@ -19206,7 +19224,7 @@ A.envEditor=function(){if(!canCollect()) return;
         if(q("[data-ev-bgratio]").checked){var r=bgRatio();if(bk==="bgW") cur.bgH=+(bv*r).toFixed(1);if(bk==="bgH") cur.bgW=+(bv/r).toFixed(1);}touch();draw();bgSync();return;}
       if(k){if(k==="name") cur.name=t.value;else{var v=parseFloat(String(t.value).replace(",","."));if(isNaN(v)) return;if((k==="w"||k==="h")&&(v<40||v>500)) return;if(k==="w"||k==="h") lockArt();cur[k]=v;if(k==="w"||k==="h"){q("[data-ev-size]").innerHTML=sizeOpts();q("[data-ev-orient]").innerHTML=orientOpts();bgSync();}}touch();draw();return;}
       var fk=t.getAttribute("data-evf-in"),f=sel&&fld(sel);if(fk&&f){if(fk==="text"||fk==="color"||fk==="font"||fk==="align"||fk==="key"||fk==="ktype"||fk==="city"||fk==="pname"||fk==="label"||fk==="desc"){f[fk]=t.value;if(f.kind==="pix"){try{localStorage.setItem("adalex_env_pix",JSON.stringify({key:f.key||"",ktype:f.ktype||"auto",pname:f.pname||"",city:f.city||""}));}catch(e){}var st=fbox.querySelector("[data-pix-st]");if(st) st.textContent=pixPayload(f)?"✅ QR do PIX pronto. Faça um teste: leia o QR com o app do banco antes de imprimir muitos envelopes.":"Digite a chave PIX para gerar o QR.";}}else if(fk==="bold"||fk==="italic"||fk==="round"||fk==="border") f[fk]=t.checked;else{var n=parseFloat(String(t.value).replace(",","."));if(isNaN(n)) return;if(fk==="rot") n=((n%360)+360)%360;f[fk]=n;}touch();draw();return;}
-      if(t.matches("[data-ev-person]")){person=findPerson(t.value);var info=q("[data-ev-pinfo]"),bq=q('[data-ev="addqr"]');
+      if(t.matches("[data-ev-person]")){setPerson(findPerson(t.value));var info=q("[data-ev-pinfo]"),bq=q('[data-ev="addqr"]');
         if(person){info.textContent="Envelope nº "+(person.envelope||"—")+(person.phone?" • "+person.phone:"");bq.style.display="";}else{info.textContent=t.value?"Escolha um nome da lista (rol de dizimistas).":"";bq.style.display="none";}draw();}
     });
     d.addEventListener("change",function(e){var t=e.target;
@@ -19241,9 +19259,10 @@ A.envEditor=function(){if(!canCollect()) return;
       if(a==="bgcenter"){cur.bgX=+((cur.w-(Number(cur.bgW)||cur.w))/2).toFixed(1);cur.bgY=+((cur.h-(Number(cur.bgH)||cur.h))/2).toFixed(1);touch();bgSync();draw();return;}
       if(a==="bgrotl"||a==="bgrotr"){cur.bgRot=((((Number(cur.bgRot)||0)+(a==="bgrotr"?90:-90))%360)+360)%360;touch();bgSync();draw();return;}
       if(a==="bgfitw"||a==="bgfith"){bgFit(a==="bgfitw"?"w":"h");touch();bgSync();draw();return;}
-      if(a==="pdf1"){if(!person){toast("Escolha primeiro o nome que vai no envelope.","error");q("[data-ev-person]").focus();return;}if(dirty) saveTpl(true);envGenDialog(cur,[person]);return;}
+      if(a==="pdf1"){if(!person){toast("Escolha primeiro o nome que vai no envelope.","error");q("[data-ev-person]").focus();return;}envGenDialog(genTpl(),[person]);return;}
       if(a==="deliv"){envDelivDialog();return;}
-      if(a==="pdfn"){if(!people.length){toast("Nenhum dizimista ativo no rol.","error");return;}if(dirty) saveTpl(true);envPickMany(cur);return;}
+      if(a==="ovsave"){if(!person||!person.id){toast("Escolha primeiro o dizimista.","error");return;}if(!ovFor){cur.perTither=cur.perTither||{};baseSnap=envOvPick(cur);cur.perTither[person.id]=Object.assign(envOvPick(cur),{at:Date.now()});ovFor=person.id;}saveTpl(true);ovRender();toast("Envelope de "+person.name+" salvo. As mudanças daqui para frente valem só para ele.","success");return;}
+      if(a==="pdfn"){if(!people.length){toast("Nenhum dizimista ativo no rol.","error");return;}envPickMany(genTpl());return;}
     });
   });
 };
