@@ -5,8 +5,10 @@ await E(CLOSE+'var a=(state.users.filter(function(u){return isAdminUser(u)})[0]|
 let has=await E('!!document.querySelector("[data-ebd-classes]")');
 if(!has){const tabs=await E('ADMIN_TABS.map(function(t){return t[0]}).join(",")');console.log(tabs);}
 ok(has,'quadro de classes aparece');
-await p.click('[data-ebd-classes] summary');
-ok(await E('ui.ebdClassesOpen===true'),'abrir o quadro fica lembrado');
+/* espera até 3 s (no GitHub a máquina é mais lenta e o evento de abrir chega depois) */
+const waitE=async(c,ms)=>{const t=Date.now();while(Date.now()-t<(ms||3000)){if(await E(c)) return true;await p.waitForTimeout(100);}return !!(await E(c));};
+await E(CLOSE+'0');await p.click('[data-ebd-classes] summary');
+ok(await waitE('ui.ebdClassesOpen===true'),'abrir o quadro fica lembrado');
 const id=await E('document.querySelector("[data-cl]").getAttribute("data-cl")');
 ok(await E('!!document.querySelector("[data-cl] [data-act=ebdClassSaveOne]")'),'botão 💾 em cada classe');
 await p.fill('[data-cl="'+id+'"] [data-clf=name]','Classe Digitada X');
@@ -64,8 +66,8 @@ for(let i=0;i<4;i++){const dl=await E('[].map.call(document.querySelectorAll("di
   await p.locator('[data-ie-ov] [data-cls-al="'+s0+'"] [data-cla-row]',{hasText:'Aluno '+i}).click();await p.waitForTimeout(120);}
 if(popups.length) console.log('    (janelas que apareceram no teste e foram fechadas: '+popups.join(' || ')+')');
 ok(await E('/salvo/.test(document.body.innerText)'),'aparece o aviso de salvo ao marcar');
-await E(CLOSE+'0'); /* fecha o aviso “O app foi atualizado!” que aparece no teste */
-await p.click('[data-ie-ov] [data-cl="'+s0+'"] [data-act=ebdClassSaveOne]');
+/* fecha o aviso “O app foi atualizado!” que aparece no teste; ele pode surgir com atraso e cobrir o botão, então tenta de novo */
+for(let t=0;t<6;t++){await E(CLOSE+'0');try{await p.click('[data-ie-ov] [data-cl="'+s0+'"] [data-act=ebdClassSaveOne]',{timeout:4000});break;}catch(e){if(t===5) throw e;await p.waitForTimeout(500);}}
 await p.waitForTimeout(4500);
 const want='["enX:'+s0+'","enX_2:'+s0+'","enX_3:'+s0+'","enX_4:'+s0+'","enX_5:","enX_6:"]';
 ok(await E('JSON.stringify(priv().ebdEnroll.map(function(e){return e.id+":"+e.classId}))')===want,'os 4 marcados ficam salvos no aparelho');

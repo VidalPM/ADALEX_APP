@@ -55,6 +55,13 @@ const PW='Teste#9876';
   ok(badT.length===0,'abre as '+tabs.length+' abas do Painel Gestor sem erro'+(badT.length?': '+badT.join(' | '):''));
   await E(CLOSE+'ui.page="home";render();0');
   });
+  await sec('[3b] Velocidade das telas',async()=>{
+  /* v21.10: noticeVisible chamava a si mesma até estourar a pilha — milhares de chamadas por tela */
+  const nv=await J('var n=0,a=noticeVisible;noticeVisible=function(){n++;return a.apply(this,arguments)};try{a({id:"x",title:"t",content:"c"});}finally{noticeVisible=a;}return {n:n}');
+  ok(nv.n<=2,'conferir um aviso não entra em repetição sem fim ('+nv.n+' chamadas extras)');
+  const ms=await J('ui.page="home";render();var t=performance.now();for(var i=0;i<5;i++) render();return {ms:Math.round((performance.now()-t)/5)}');
+  ok(ms.ms<400,'tela inicial monta em '+ms.ms+' ms (limite 400 ms)');
+  });
   await sec('[4] Contribuições',async()=>{
   const uid=await E('(state.users.filter(function(u){return !isInactive(u)&&!isUnder12(u)})[0]||{}).id');
   await E('priv().tithers.push({id:"tiTESTE",name:findUser('+JSON.stringify(uid)+').name,userId:'+JSON.stringify(uid)+',envelope:"999",since:todayISO(),status:"Ativo"});0');
