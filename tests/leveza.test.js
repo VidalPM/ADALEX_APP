@@ -21,6 +21,8 @@ ok(dup.length===0,'nenhuma imagem grande repetida no código'+(dup.length?': '+d
 const cfu=html.match(/function checkForUpdate\(force\)\{[\s\S]*?\n\}/);
 ok(cfu&&/cache:"no-cache"/.test(cfu[0])&&!/no-store/.test(cfu[0]),'checagem automática de atualização revalida (no-cache) em vez de baixar tudo');
 ok(/fetch\(req, \{ cache: "no-cache" \}\)/.test(sw)&&!/no-store/.test(sw),'sw.js revalida a página (no-cache)');
+ok(/req\.mode === "navigate"/.test(sw)&&/cachedPage\(req\)/.test(sw),'sw.js abre o app pela cópia do aparelho e confere a versão nova em segundo plano');
+ok(/media="print" onload="this\.media='all'"/.test(html),'fonte do Google carrega sem travar a abertura');
 const v=(html.match(/var APP_VERSION="([^"]+)"/)||[])[1];
 ok(!!v&&sw.indexOf('adalex-digital-v'+v+'"')>=0,'sw.js usa a mesma versão do app ('+v+')');
 console.log(fails?('\n'+fails+' FALHA(S) em Leveza — NÃO fazer merge.'):'\nLeveza: tudo OK.');process.exit(fails?1:0);

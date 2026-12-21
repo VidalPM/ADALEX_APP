@@ -12,7 +12,10 @@
 <link id="appleTouchIcon" rel="apple-touch-icon">
 <title>ADALEX DIGITAL - Igreja Conectada</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- a fonte Inter carrega sem travar a abertura (até chegar, usa a fonte do aparelho) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap"></noscript>
 <style>
 :root {
   color-scheme: light;
@@ -7467,6 +7470,12 @@ function applyRemotePub(o,localDirty){
   return localDirty&&hval(pubSnap())!==hval(stripVol(o));
 }
 function userBusyEditing(){var a=document.activeElement;return !!(document.querySelector("dialog[open]")||ui.userModal||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!a.closest("#syncFab")));}
+/* v21.10: o botão de sincronizar é redesenhado a cada tela; comparar o app inteiro (cópia + assinatura de 1 MB) toda vez deixava as telas lentas.
+   Para o botão, a resposta vale por 3 s ou até a próxima alteração salva. As outras conferências continuam usando pubDirty() direto. */
+var _pdFab={t:0,v:false,le:null,b:null};
+function pubDirtyFab(){var le=state.lastEditAt,bk=null;try{bk=localStorage.getItem(BASE_PUB);}catch(e){}bk=bk?bk.length+":"+bk.slice(0,40):"";
+  if(Date.now()-_pdFab.t<3000&&_pdFab.le===le&&_pdFab.b===bk) return _pdFab.v;
+  _pdFab={t:Date.now(),v:pubDirty(),le:le,b:bk};return _pdFab.v;}
 function pubDirty(){var b=getBase(BASE_PUB);if(!b) return (Number(state.lastEditAt)||0)>(Number(state.publishedAt)||0)+2000;return hval(pubSnap())!==b.h;}
 /* ---- puxar do servidor (todos os aparelhos) ---- */
 remoteSync=function(force){
@@ -7564,7 +7573,7 @@ updateSyncFab=function(){
   if(!b){b=document.createElement("button");b.type="button";b.id="syncFab";b.setAttribute("data-act","syncAll");document.body.appendChild(b);}
   if(isReadOnly()&&!ui.welcomePreview){b.setAttribute("data-act","roSwitch");b.classList.add("show");b.classList.remove("busy");b.style.background="#57534e";b.style.animation="none";b.innerHTML='👁 <span>Diretoria — só visualização · entrar como ADM</span>';b.title="Toque para entrar com a senha de ADM e poder editar";return;}
   b.setAttribute("data-act","syncAll");
-  var can=syncCanSee()&&HAS_SERVER()&&!ui.welcomePreview,st=AS.state,need=can&&!syncCred()&&pubDirty();
+  var can=syncCanSee()&&HAS_SERVER()&&!ui.welcomePreview,st=AS.state,need=can&&!syncCred()&&pubDirtyFab();
   var show=can&&(st==="busy"||st==="ok"||st==="err"||need);
   b.classList.toggle("show",show);b.classList.toggle("busy",st==="busy");
   b.style.background=st==="ok"?"#15803d":(st==="err"?"#b45309":"");b.style.animation=st==="busy"||st==="ok"?"none":"";
@@ -11027,7 +11036,8 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
 
 /* ===== v4.50 ===== */
 /* ---------- 1. avisos da secretaria (único lugar para cadastrar avisos) ---------- */
-function noticeVisible(n){if(!n) return false;if(n.vis) return ccVis({vis:n.vis});try{return noticeVisible(n);}catch(e){return true;}}
+/* v21.10: antes chamava a si mesma até estourar a pilha do navegador (e então devolvia true) — milhares de chamadas a cada tela com avisos. O resultado é o mesmo, sem a recursão. */
+function noticeVisible(n){if(!n) return false;if(n.vis) return ccVis({vis:n.vis});return true;}
 function ntVisCompat(v){return v.k==="visitantes"?"visitantes":(v.k==="todos"?"todos":"membros_acima");}
 function noticesEditor(focusId){if(!canSecretaria()&&!isMasterSession()){toast("Somente a secretaria cadastra avisos.","error");return;}
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.1rem;padding-right:4.6rem">📢 Avisos da secretaria</div><p class="help" style="margin:0">Os avisos aparecem no mural, na lista <b>Avisos de hoje</b> e nos lembretes (8h e 18h) do dia do evento — só para quem você escolher.</p><div data-nl></div><button class="btn-main" data-nt-new>➕ Novo aviso</button></div>',function(d){
@@ -14799,7 +14809,8 @@ function applyChromeStyles(){
 function appUpdatedAt(){return Math.max(Number(APP_BUILD)||0,Number(state.publishedAt)||0,Number(LOADED_PUBLISHED)||0);}
 function fmtDateTime(ms){
   if(!ms) return "";
-  try{return new Date(ms).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).replace(",","");}catch(e){return "";}
+  /* v21.10: montado à mão (mesmo resultado "dd/mm/aaaa hh:mm"); o toLocaleString atrasava a abertura do app */
+  try{var d=new Date(ms);if(isNaN(d.getTime())) return "";var z=function(x){return String(x).padStart(2,"0");};return z(d.getDate())+"/"+z(d.getMonth()+1)+"/"+d.getFullYear()+" "+z(d.getHours())+":"+z(d.getMinutes());}catch(e){return "";}
 }
 function appVersionLabel(){return "Versão "+APP_VERSION+" • "+fmtDateTime(appUpdatedAt());}
 function stripOldVersion(t){
@@ -16863,7 +16874,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.9";var APP_BUILD=1797822865843;
+var APP_VERSION="21.10";var APP_BUILD=1797889000000;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21502,7 +21513,9 @@ function waArquivarSet(gid,on){var o=waArquivadas();if(on) o[gid]=Date.now();els
   return r;};})();
 
 
-setupPwa();
+/* v21.10: cor da barra já na abertura; os ícones do app (desenhados na hora) ficam para logo depois, para a tela abrir antes */
+try{var _mtc=document.getElementById("metaThemeColor");if(_mtc) _mtc.setAttribute("content",isSkinP4()?p4Palette().card:theme().hex);}catch(e){}
+setTimeout(function(){try{setupPwa();}catch(e){}},1500);
 registerInlineServiceWorker();
 updateOnlineStatus();
 applyHashRoute();

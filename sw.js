@@ -1,4 +1,4 @@
-const CACHE_NAME = "adalex-digital-v21.9";
+const CACHE_NAME = "adalex-digital-v21.10";
 const ASSETS = ["./", "./index.html", "./logo.png"];
 
 self.addEventListener("install", (event) => {
@@ -17,22 +17,42 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+function pageKey(req) { const u = new URL(req.url); u.search = ""; u.hash = ""; return u.href; }
+function cachedPage(req) {
+  return caches.open(CACHE_NAME).then((cache) =>
+    cache.match(pageKey(req)).then((c) => c || cache.match("./index.html")).then((c) => c || cache.match("./"))
+  ).catch(() => undefined);
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const req = event.request;
   const isNav = req.mode === "navigate" || (req.headers.get("accept") || "").includes("text/html") || req.url.endsWith("index.html");
   if (isNav) {
-    event.respondWith(
-      fetch(req, { cache: "no-cache" })
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return response;
+    /* v21.10: abrir o app (navegação) mostra na hora a cópia guardada no aparelho e confere a versão nova
+       em segundo plano. O app procura atualização logo depois de abrir (essa conferência vai sempre à rede)
+       e recarrega sozinho quando sai versão nova. Sem cópia guardada (1ª vez), busca na rede. */
+    const isOpen = req.mode === "navigate";
+    const net = fetch(req, { cache: "no-cache" }).then((response) => {
+      if (response && response.status === 200 && response.type === "basic") {
+        const a = response.clone(), b = response.clone();
+        return caches.open(CACHE_NAME).then((cache) => Promise.all([
+          cache.put(pageKey(req), a),
+          cache.put("./index.html", b)
+        ])).catch(() => {}).then(() => response);
+      }
+      return response;
+    });
+    if (isOpen) {
+      event.respondWith(
+        cachedPage(req).then((cached) => {
+          if (cached) { event.waitUntil(net.catch(() => {})); return cached; }
+          return net.catch(() => cachedPage(req));
         })
-        .catch(() => caches.match(req).then((c) => c || caches.match("./index.html")))
-    );
+      );
+    } else {
+      event.respondWith(net.catch(() => cachedPage(req)));
+    }
     return;
   }
   event.respondWith(
