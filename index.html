@@ -16863,7 +16863,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.8";var APP_BUILD=1797811539910;
+var APP_VERSION="21.9";var APP_BUILD=1797822865843;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -22334,6 +22334,44 @@ try{var _pk4=pageToolKeys;pageToolKeys=function(pg){var r=_pk4.apply(this,argume
 TOOL_CATALOG.push({k:"tesarquivo",g:"tesouraria",ic:"🗂️",t:"Arquivo histórico (livros caixa e notas)",s:"Livros caixa, relatórios e notas fiscais de 2022 em diante, com links do Drive",act:"tesArquivo",ok:paCanUse});
 try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,arguments);if(pg==="tesouraria"&&paCanUse()&&r.indexOf("tesarquivo")<0&&toolByK("tesarquivo")){r=r.slice();r.push("tesarquivo");}return r;};}catch(e){}
 })();
+/* ===== 21.9 — Tesouraria: ferramentas separadas por categoria + atalho "Extrato" ===== */
+(function(){try{
+  TOOL_CATALOG.forEach(function(t){
+    if(t.k==="collect"){t.t="Lançar entradas";t.s="Dízimos e ofertas — QR do envelope ou manual";}
+    if(t.k==="expense"){t.t="Lançar saídas";}
+  });
+  TOOL_CATALOG.push({k:"tesextrato",g:"tesouraria",ic:"📃",t:"Extrato",s:"Entradas, saídas e saldo do período",act:"tesExtrato",ok:canCollect});
+  var _pkx=pageToolKeys;pageToolKeys=function(pg){var r=_pkx.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("tesextrato")<0&&toolByK("tesextrato")){r=r.slice();var i=r.indexOf("expense");r.splice(i>=0?i+1:r.length,0,"tesextrato");}return r;};
+  A.tesExtrato=function(){
+    var first=todayISO().slice(0,7)+"-01";
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📒 Extrato de entradas e saídas</div><span class="help" style="margin:0">Movimentação com saldo, resumo por categoria de entrada e de saída.</span>'+
+      '<div class="safe-grid-sm"><div><label class="lbl" for="tx_from">De</label><input class="fld" type="date" id="tx_from" value="'+first+'"></div><div><label class="lbl" for="tx_to">Até</label><input class="fld" type="date" id="tx_to" value="'+todayISO()+'"></div></div>'+
+      '<div><label class="lbl" for="tx_open">Saldo inicial do caixa (antes do 1º lançamento)</label><input class="fld" id="tx_open" inputmode="decimal" value="'+numBR(Number(priv().cashOpening)||0,2)+'"></div><button class="btn-main" data-tx-go>Gerar extrato</button></div>',function(d){
+      d.querySelector("[data-tx-go]").addEventListener("click",function(){var ov=parseMoneyIn(d.querySelector("#tx_open").value);if(ov!==(Number(priv().cashOpening)||0)&&!isReadOnly()){priv().cashOpening=ov;privTouch();}rptExtrato(d.querySelector("#tx_from").value,d.querySelector("#tx_to").value);});
+    });
+  };
+  var TES_CATS=[
+    ["caixa","💵 Movimento de Caixa",["collect","tiscan","expense","tesextrato"]],
+    ["env","✉️ Envelopes",["envqr","envedit","envdeliv"]],
+    ["diz","🙋 Dizimistas e contribuições",["tithers","rptdizimista","mine"]],
+    ["contas","📅 Contas, contratos e campanhas",["payables","contracts","campaigns"]],
+    ["rel","📊 Relatórios e conferência",["reports","livrocx","tesconf"]],
+    ["cfg","🗂️ Arquivo e configurações",["fincats","tesimport","tesarquivo"]]
+  ];
+  function tileHtml(x){return '<button type="button" class="tool-tile" data-act="'+x.act+'"'+(x.attrs||"")+'><span class="tool-ic">'+x.ic+'</span><span class="tool-t">'+esc(x.t)+"</span>"+(x.s?'<span class="tool-s">'+esc(x.s)+"</span>":"")+"</button>";}
+  var _tgh=toolsGridHtml;toolsGridHtml=function(pg,title,tiles,accent){
+    if(pg!=="tesouraria"||!tiles||!tiles.length) return _tgh.apply(this,arguments);
+    var ord=toolsOrder(pg,tiles.map(function(x){return x.k;})),hid=toolsHidden(pg),by={};tiles.forEach(function(x){by[x.k]=x;});
+    var list=ord.map(function(k){return by[k];}).filter(function(x){return x&&hid.indexOf(x.k)<0;});if(!list.length) return "";
+    var groups=TES_CATS.map(function(c){return {t:c[1],it:list.filter(function(x){return c[2].indexOf(x.k)>=0;})};});
+    var known=[].concat.apply([],TES_CATS.map(function(c){return c[2];}));
+    groups.push({t:"🧰 Outras ferramentas",it:list.filter(function(x){return known.indexOf(x.k)<0;})});
+    groups=groups.filter(function(g){return g.it.length;});
+    if(groups.length<2) return _tgh.apply(this,arguments);
+    return '<div class="card tools-card"'+(accent?' style="border:2px solid '+accent+'"':"")+'>'+(title?'<div style="font-weight:800;margin-bottom:.6rem">'+esc(title)+"</div>":"")+
+      groups.map(function(g,i){return '<div class="tes-cat"'+(i?' style="margin-top:.85rem"':"")+'><div style="font-weight:800;font-size:.9rem;margin-bottom:.4rem;padding-bottom:.2rem;border-bottom:1px solid rgba(134,239,172,.6)">'+esc(g.t)+'</div><div class="tools-grid">'+g.it.map(tileHtml).join("")+"</div></div>";}).join("")+"</div>";
+  };
+}catch(e){}})();
 })();
 </script>
 
