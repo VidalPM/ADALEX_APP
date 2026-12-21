@@ -5,8 +5,10 @@ await E(CLOSE+'var a=(state.users.filter(function(u){return isAdminUser(u)})[0]|
 let has=await E('!!document.querySelector("[data-ebd-classes]")');
 if(!has){const tabs=await E('ADMIN_TABS.map(function(t){return t[0]}).join(",")');console.log(tabs);}
 ok(has,'quadro de classes aparece');
-await p.click('[data-ebd-classes] summary');
-ok(await E('ui.ebdClassesOpen===true'),'abrir o quadro fica lembrado');
+/* espera até 3 s (no GitHub a máquina é mais lenta e o evento de abrir chega depois) */
+const waitE=async(c,ms)=>{const t=Date.now();while(Date.now()-t<(ms||3000)){if(await E(c)) return true;await p.waitForTimeout(100);}return !!(await E(c));};
+await E(CLOSE+'0');await p.click('[data-ebd-classes] summary');
+ok(await waitE('ui.ebdClassesOpen===true'),'abrir o quadro fica lembrado');
 const id=await E('document.querySelector("[data-cl]").getAttribute("data-cl")');
 ok(await E('!!document.querySelector("[data-cl] [data-act=ebdClassSaveOne]")'),'botão 💾 em cada classe');
 await p.fill('[data-cl="'+id+'"] [data-clf=name]','Classe Digitada X');
