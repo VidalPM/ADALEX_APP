@@ -64,8 +64,8 @@ for(let i=0;i<4;i++){const dl=await E('[].map.call(document.querySelectorAll("di
   await p.locator('[data-ie-ov] [data-cls-al="'+s0+'"] [data-cla-row]',{hasText:'Aluno '+i}).click();await p.waitForTimeout(120);}
 if(popups.length) console.log('    (janelas que apareceram no teste e foram fechadas: '+popups.join(' || ')+')');
 ok(await E('/salvo/.test(document.body.innerText)'),'aparece o aviso de salvo ao marcar');
-await E(CLOSE+'0'); /* fecha o aviso “O app foi atualizado!” que aparece no teste */
-await p.click('[data-ie-ov] [data-cl="'+s0+'"] [data-act=ebdClassSaveOne]');
+/* fecha o aviso “O app foi atualizado!” que aparece no teste; ele pode surgir com atraso e cobrir o botão, então tenta de novo */
+for(let t=0;t<6;t++){await E(CLOSE+'0');try{await p.click('[data-ie-ov] [data-cl="'+s0+'"] [data-act=ebdClassSaveOne]',{timeout:4000});break;}catch(e){if(t===5) throw e;await p.waitForTimeout(500);}}
 await p.waitForTimeout(4500);
 const want='["enX:'+s0+'","enX_2:'+s0+'","enX_3:'+s0+'","enX_4:'+s0+'","enX_5:","enX_6:"]';
 ok(await E('JSON.stringify(priv().ebdEnroll.map(function(e){return e.id+":"+e.classId}))')===want,'os 4 marcados ficam salvos no aparelho');
