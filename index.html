@@ -16863,7 +16863,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.7";var APP_BUILD=1797810706538;
+var APP_VERSION="21.8";var APP_BUILD=1797811539910;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -19329,10 +19329,10 @@ function envDelivDialog(){if(!canCollect()) return;
   openDialog('<div style="padding:1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📋 Entrega dos envelopes</div>'+
     '<p class="help" style="margin:0">Marque <b>🖨️ Pronto</b> quando o envelope estiver impresso e <b>📦 Entregue</b> quando chegar ao dizimista. A data entra sozinha e pode ser mudada. Os que faltam ficam embaixo. Ao imprimir pelo editor, o envelope já fica marcado como pronto.</p>'+
     '<div data-ed-sum style="display:flex;gap:.35rem;flex-wrap:wrap"></div><input class="fld" data-ed-q placeholder="Procurar pelo nome ou envelope"><div data-ed-list style="display:grid;gap:.55rem;max-height:56vh;overflow:auto"></div>'+
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.4rem"><button class="btn-soft" data-ed="print">🖨️ Imprimir os que faltam</button><button class="btn-soft" data-ed="report">📄 Relatório</button><button class="btn-soft" data-ed="new">🔄 Começar nova entrega</button></div></div>',function(d){
-    d.classList.add("dz-dialog");var D=envDeliv(),box=d.querySelector("[data-ed-list]");
-    function st(t){var it=D.items[t.id]||{};return it.d?2:(it.p?1:0);}
-    function row(t){var it=D.items[t.id]||{};
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.4rem"><button class="btn-main" data-ed="save">💾 Salvar prontos e entregas</button><button class="btn-soft" data-ed="print">🖨️ Imprimir os que faltam</button><button class="btn-soft" data-ed="report">📄 Relatório</button><button class="btn-soft" data-ed="new">🔄 Começar nova entrega</button></div></div>',function(d){
+    d.classList.add("dz-dialog");var box=d.querySelector("[data-ed-list]");
+    function st(t){var it=envDeliv().items[t.id]||{};return it.d?2:(it.p?1:0);}
+    function row(t){var it=envDeliv().items[t.id]||{};
       return '<div style="display:grid;gap:.3rem;background:'+(it.d?"#f0fdf4":(it.p?"#fffbeb":"#fff"))+';border:1px solid #e7e5e4;border-radius:12px;padding:.45rem .55rem"><b style="font-size:.9rem">'+esc(t.envelope?"Env. "+t.envelope+" — ":"")+esc(t.name||"")+'</b>'+
         '<div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center">'+
         '<label class="vp-chip'+(it.p?" on":"")+'" style="width:auto"><input type="checkbox" data-ed-p="'+esc(t.id)+'"'+(it.p?" checked":"")+'> 🖨️ Pronto</label>'+(it.p?'<input type="date" class="fld" data-ed-pd="'+esc(t.id)+'" value="'+esc(it.p)+'" style="width:auto;padding:.3rem .45rem;min-height:34px">':"")+
@@ -19346,18 +19346,20 @@ function envDelivDialog(){if(!canCollect()) return;
     draw();
     d.querySelector("[data-ed-q]").addEventListener("input",function(){q=plain(this.value||"");draw();});
     box.addEventListener("change",function(e){var t=e.target,id,it;
-      if((id=t.getAttribute("data-ed-p"))){it=D.items[id]||(D.items[id]={});if(t.checked) it.p=it.p||todayISO();else{delete it.p;delete it.d;}}
-      else if((id=t.getAttribute("data-ed-d"))){it=D.items[id]||(D.items[id]={});if(t.checked){it.d=todayISO();it.p=it.p||it.d;it.by=(session&&session.name)||"";}else delete it.d;}
-      else if((id=t.getAttribute("data-ed-pd"))){it=D.items[id]||(D.items[id]={});if(t.value) it.p=t.value;}
-      else if((id=t.getAttribute("data-ed-dd"))){it=D.items[id]||(D.items[id]={});if(t.value) it.d=t.value;}
+      if((id=t.getAttribute("data-ed-p"))){it=envDeliv().items[id]||(envDeliv().items[id]={});if(t.checked) it.p=it.p||todayISO();else{delete it.p;delete it.d;}}
+      else if((id=t.getAttribute("data-ed-d"))){it=envDeliv().items[id]||(envDeliv().items[id]={});if(t.checked){it.d=todayISO();it.p=it.p||it.d;it.by=(session&&session.name)||"";}else delete it.d;}
+      else if((id=t.getAttribute("data-ed-pd"))){it=envDeliv().items[id]||(envDeliv().items[id]={});if(t.value) it.p=t.value;}
+      else if((id=t.getAttribute("data-ed-dd"))){it=envDeliv().items[id]||(envDeliv().items[id]={});if(t.value) it.d=t.value;}
       else return;
-      privTouch();var sc=box.scrollTop;draw();box.scrollTop=sc;});
+      persist();var sc=box.scrollTop;draw();box.scrollTop=sc;});
+    function persist(){privTouch();try{if(typeof scheduleAutoSync==="function") scheduleAutoSync(300);}catch(e){}}
+    d.querySelector("[data-ed=save]").addEventListener("click",function(){persist();var n=0,m=0,I=envDeliv().items;Object.keys(I).forEach(function(k){if(I[k].d) n++;else if(I[k].p) m++;});toast("Salvo: "+m+" pronto(s) para entregar e "+n+" entregue(s).","success");});
     d.querySelector("[data-ed=print]").addEventListener("click",function(){var miss=people.filter(function(t){return st(t)===0;});if(!miss.length){toast("Todos os envelopes já estão prontos. 🙏","success");return;}
       var L2=envTpls(),lid="";try{lid=localStorage.getItem("adalex_env_last")||"";}catch(e){}var tpl=L2.filter(function(x){return x.id===lid;})[0]||L2[0];if(!tpl){toast("Crie primeiro um modelo no Editor de envelope.","error");return;}
       d._allowClose=true;d.close();setTimeout(function(){envGenDialog(tpl,miss,function(){envDelivDialog();});},150);});
-    d.querySelector("[data-ed=report]").addEventListener("click",function(){var rows=people.map(function(t){var it=D.items[t.id]||{};return "<tr><td>"+esc(t.envelope||"")+"</td><td>"+esc(t.name||"")+"</td><td>"+(it.p?fmtISO(it.p):"—")+"</td><td>"+(it.d?fmtISO(it.d):"—")+"</td><td>"+(it.d?"Entregue":(it.p?"Pronto":"Falta imprimir"))+"</td></tr>";}).join("");
+    d.querySelector("[data-ed=report]").addEventListener("click",function(){var rows=people.map(function(t){var it=envDeliv().items[t.id]||{};return "<tr><td>"+esc(t.envelope||"")+"</td><td>"+esc(t.name||"")+"</td><td>"+(it.p?fmtISO(it.p):"—")+"</td><td>"+(it.d?fmtISO(it.d):"—")+"</td><td>"+(it.d?"Entregue":(it.p?"Pronto":"Falta imprimir"))+"</td></tr>";}).join("");
       openReport("Entrega dos envelopes",'<h1>Entrega dos envelopes</h1><p>'+esc(fmtISO(todayISO()))+'</p><table><tr><th>Env.</th><th>Dizimista</th><th>Pronto em</th><th>Entregue em</th><th>Situação</th></tr>'+rows+"</table>","tesouraria");});
-    d.querySelector("[data-ed=new]").addEventListener("click",function(){openConfirm("Começar uma nova entrega? As marcações atuais vão para o histórico e a lista volta a ficar toda pendente.",function(){D.hist.push({at:Date.now(),items:D.items});if(D.hist.length>10) D.hist=D.hist.slice(-10);D.items={};privTouch();draw();toast("Nova entrega começada. A anterior ficou guardada no histórico.","success");});});
+    d.querySelector("[data-ed=new]").addEventListener("click",function(){openConfirm("Começar uma nova entrega? As marcações atuais vão para o histórico e a lista volta a ficar toda pendente.",function(){envDeliv().hist.push({at:Date.now(),items:envDeliv().items});if(envDeliv().hist.length>10) envDeliv().hist=envDeliv().hist.slice(-10);envDeliv().items={};privTouch();draw();toast("Nova entrega começada. A anterior ficou guardada no histórico.","success");});});
   });}
 A.envDeliv=function(){envDelivDialog();};
 TOOL_CATALOG.push({k:"envdeliv",g:"tesouraria",ic:"📋",t:"Entrega dos envelopes",s:"Prontos, entregues e os que faltam",act:"envDeliv",ok:canCollect});
