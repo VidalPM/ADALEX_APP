@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ADALEX Digital">
 <meta name="mobile-web-app-capable" content="yes">
-<link id="pwaManifest" rel="manifest">
-<link id="appleTouchIcon" rel="apple-touch-icon">
+<link id="pwaManifest" rel="manifest" href="./manifest.webmanifest">
+<link id="appleTouchIcon" rel="apple-touch-icon" href="./icon-180.png">
 <title>ADALEX DIGITAL - Igreja Conectada</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1079,9 +1079,106 @@ html.fs-1 .m-lb,html.fs-2 .m-lb{font-size:13px}
 .cc-silver{color:#8a8f98!important;font-weight:900!important;text-shadow:0 0 1px rgba(120,120,130,.35)}
 
 .exit-btn{display:inline-flex;align-items:center;gap:.3rem;background:#16a34a;color:#fff;border:0;border-radius:999px;padding:.45rem .8rem;font-weight:900;font-size:.85rem;min-height:38px;cursor:pointer;margin-left:.35rem;box-shadow:0 2px 8px rgba(22,163,74,.35)}.exit-btn:hover{background:#15803d}@media(max-width:420px){.exit-btn span{display:none}.exit-btn{padding:.45rem .65rem}}
+
+/* ===== v21.12 — "modo aplicativo" do membro no celular (body.mapp). Gestão e computador não usam nada daqui ===== */
+#mSplash,#mBar{display:none}
+@media(max-width:760px){
+  #mSplash{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;background:#2b2f36;color:#fff;animation:mmOut .3s 9s forwards}
+  #mSplash img{width:112px;height:112px;object-fit:contain;margin-bottom:.6rem}
+  #mSplash b{letter-spacing:.14em;font-size:1.05rem}#mSplash span{opacity:.75;font-size:.88rem}
+  html.adx-on #mSplash{animation:mmOut .28s forwards;pointer-events:none}
+  html:has(body.mapp){overscroll-behavior-y:none;overflow-x:clip}
+  body.mapp{overscroll-behavior-y:none;overflow-x:clip;scrollbar-width:none;padding-bottom:calc(76px + var(--safe-bottom))}
+  body.mapp::-webkit-scrollbar{display:none}
+  body.mapp button,body.mapp nav,body.mapp #mBar{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body.mapp #topNav,body.mapp #buildBanner,body.mapp #adxFoot,body.mapp .p4-banner,body.mapp #appRoot>header,body.mapp .back-bar,body.mapp .hl-back-bar{display:none!important}
+  /* barra do aplicativo */
+  body.mapp #mBar{display:flex;align-items:center;gap:.6rem;position:sticky;top:0;z-index:30;background:var(--mm);color:#fff;padding:calc(.45rem + var(--safe-top)) .7rem .45rem;min-height:calc(58px + var(--safe-top))}
+  body.mapp #mBar.sub{box-shadow:0 2px 10px rgba(15,23,42,.18)}
+  #mBar .mb-logo{width:38px;height:38px;border-radius:12px;background:#fff;object-fit:contain;padding:3px;flex:0 0 auto}
+  #mBar .mb-t{flex:1;min-width:0;font-weight:800;font-size:1.08rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #mBar .mb-t small{display:block;font-weight:500;font-size:.74rem;opacity:.85}
+  #mBar .mb-b{position:relative;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#fff;cursor:pointer}
+  #mBar .mb-b:active{background:rgba(255,255,255,.18)}
+  #mBar .mb-n{position:absolute;top:3px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font-size:.68rem;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px}
+  #mBar .mb-off{font-size:.68rem;font-weight:800;background:rgba(0,0,0,.3);border-radius:99px;padding:.2rem .55rem;display:none}
+  body.mapp:has(#offlineChip:not([hidden])) #mBar .mb-off{display:block}
+  .mm-av{border-radius:50%;object-fit:cover;background:rgba(255,255,255,.22);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:0 0 auto}
+  /* páginas internas */
+  body.mapp #appRoot>section{margin-top:.85rem!important}
+  body.mapp .card{border-radius:18px}
+  /* seção aberta: só o conteúdo dela, sem os cartões do início */
+  body.mapp .hl-wrap:not([data-mhome])>:is([data-my-area],[data-offer-btn],[data-today-btn],[data-util-home],[data-lib-home],[data-nf-ask]){display:none!important}
+  /* início */
+  body.mapp #appRoot>section[data-mhome]{margin-top:0!important;gap:.95rem}
+  [data-mhome]>.mm-hero{order:-9}[data-mhome]>[data-bd-card]{order:-8;margin:0!important}[data-mhome]>.mm-inst{order:-6}[data-mhome]>.mm-q{order:-7}[data-mhome]>.mm-today{order:-5}
+  [data-mhome]>.mm-s1{order:2}[data-mhome]>.mm-s2{order:3}[data-mhome]>.mm-s3{order:4}[data-mhome]>.mm-s4{order:5}
+  [data-mhome]>[data-rv-home]{margin:0!important}
+  [data-mhome]>[data-wa-card],[data-mhome]>[data-jfa-card],[data-mhome]>[data-offer-btn],[data-mhome]>[data-today-btn],[data-mhome]>[data-util-home],[data-mhome]>[data-lib-home]{display:none!important}
+  .mm-hero{background:var(--mm);color:#fff;margin:0 -.85rem;padding:.35rem 1.1rem 1.35rem;border-radius:0 0 26px 26px}
+  .mm-hero b{display:block;font-size:1.42rem;line-height:1.2;font-weight:800;letter-spacing:-.01em}.mm-hero span{display:block;font-size:.9rem;opacity:.88;margin-top:.2rem}
+  .mm-card{background:var(--mm-card,#fff);border-radius:20px;box-shadow:0 1px 3px rgba(15,23,42,.07),0 4px 14px rgba(15,23,42,.05);overflow:hidden}
+  .mm-h{font-weight:800;font-size:1.02rem;margin:.2rem .2rem .55rem}
+  .mm-q{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem .3rem;padding:1rem .4rem .9rem}
+  html.fs-2 .mm-q{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mm-qi{display:flex;flex-direction:column;align-items:center;gap:.4rem;min-width:0;cursor:pointer;color:inherit;position:relative;transition:transform .12s}
+  .mm-qi:active,.mm-pi:active{transform:scale(.93)}
+  .mm-ic{width:54px;height:54px;border-radius:18px;display:flex;align-items:center;justify-content:center;color:#fff;flex:0 0 auto}
+  .mm-qi b{font-size:.76rem;font-weight:600;line-height:1.2;text-align:center;overflow-wrap:break-word;max-width:100%}
+  .mm-qi [data-wa-badge]{position:absolute;top:-6px;right:calc(50% - 36px);margin:0;font-size:.7rem;font-weight:800;background:#dc2626;color:#fff;border-radius:99px;padding:.1rem .42rem}
+  .mm-row{display:flex;align-items:center;gap:.8rem;width:100%;text-align:left;padding:.7rem .95rem;min-height:60px;cursor:pointer;color:inherit;position:relative}
+  .mm-row:active{background:rgba(120,120,130,.12)}
+  .mm-row+.mm-row::before{content:"";position:absolute;top:0;left:4.1rem;right:0;height:1px;background:rgba(120,120,130,.18)}
+  .mm-row .mm-ri{width:40px;height:40px;border-radius:13px;background:var(--p4-tint,rgba(74,93,120,.1));color:var(--mm-on,var(--accent));display:flex;align-items:center;justify-content:center;font-size:1.25rem;line-height:1;flex:0 0 auto}
+  .mm-row .mm-rt{flex:1;min-width:0}.mm-row .mm-rt b{display:block;font-size:.97rem;font-weight:700;line-height:1.25}.mm-row .mm-rt small{display:block;font-size:.8rem;opacity:.7;margin-top:.1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mm-row .mm-go{opacity:.35;font-size:1.3rem;font-weight:600}
+  .mm-row.danger,.mm-row.danger .mm-ri{color:#b91c1c}
+  .mm-time{min-width:52px;height:40px;border-radius:13px;background:var(--mm);color:#fff;font-weight:800;font-size:.85rem;display:flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0 .4rem}
+  .mm-row .mm-time+.mm-rt small{white-space:normal}
+  .mm-pages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+  .mm-pi{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;min-height:98px;padding:.75rem .3rem;cursor:pointer;color:inherit;transition:transform .12s}
+  .mm-pi b{font-size:.82rem;font-weight:700;line-height:1.2;text-align:center;overflow-wrap:break-word;max-width:100%}
+  .mm-pi .mm-ri{height:34px;display:flex;align-items:center;justify-content:center;color:var(--mm-on,var(--accent));font-size:1.6rem}
+  .mm-pi .mm-ri img{width:36px!important;height:36px!important;border-radius:11px!important}.mm-pi .mm-ri svg{width:28px;height:28px}
+  .mm-christ{display:flex;align-items:center;gap:.8rem;width:100%;text-align:left;border-radius:20px;padding:1rem;background:linear-gradient(120deg,#8a3b54,#9a6a3d);color:#fff;cursor:pointer}
+  .mm-christ span{font-size:1.6rem}.mm-christ div{flex:1;min-width:0}.mm-christ b{display:block;line-height:1.25}.mm-christ small{opacity:.92;font-size:.8rem}
+  /* barra de baixo */
+  body.mapp .m-tabs{background:var(--mm-card,#fff);border-top:0;box-shadow:0 -1px 0 rgba(15,23,42,.08),0 -6px 18px rgba(15,23,42,.05);padding:6px 4px calc(6px + var(--safe-bottom))}
+  body.mapp .m-tab{background:none;opacity:1;gap:3px;border-radius:0;color:inherit}
+  body.mapp .m-tab .m-ic{width:58px;height:30px;border-radius:99px;opacity:.68;transition:background-color .2s}
+  body.mapp .m-tab .m-lb{font-weight:600;opacity:.75}
+  body.mapp .m-tab.on{background:none;color:var(--mm-on,var(--accent))}
+  body.mapp .m-tab.on .m-ic{opacity:1;background:var(--p4-tint,rgba(74,93,120,.14))}body.mapp .m-tab.on .m-lb{opacity:1;font-weight:800}
+  body.mapp .m-tab:active .m-ic{background:rgba(120,120,130,.18)}
+  /* janelas sobem de baixo e vão até a borda da tela */
+  body.mapp dialog.adalex{height:100dvh;max-height:100dvh}
+  body.mapp dialog.adalex>.adalex-panel{animation:mmUp .26s cubic-bezier(.2,.8,.2,1) both}
+  body.mapp dialog.mm-sheet .dialog-home-btn{display:none}
+  .mm-sh{padding:1.1rem 1rem calc(1.2rem + var(--safe-bottom));display:grid;gap:.9rem}
+  .mm-sh .mm-card{box-shadow:none;border:1px solid rgba(120,120,130,.2)}
+  .mm-me{display:flex;align-items:center;gap:.85rem;padding-right:2.6rem}.mm-me .mm-av{background:var(--mm)}
+  .mm-me b{display:block;font-size:1.1rem;line-height:1.25}.mm-me small{opacity:.7}
+  .mm-foot{text-align:center;font-size:.76rem;opacity:.7;line-height:1.5}
+  /* lembretes: um por vez, pequeno, acima da barra de baixo (em cima cobriria a seta de voltar) */
+  body.mapp #nfBanner{top:auto;bottom:calc(84px + var(--safe-bottom))}
+  body.mapp #nfBanner .nf-it{padding:.7rem 2.9rem .7rem .95rem;border-radius:18px;animation:mmDown .3s both}
+  body.mapp #nfBanner .nf-it~.nf-it{display:none}
+  body.mapp #nfBanner .nf-t{font-size:.92rem;line-height:1.3}
+  body.mapp #nfBanner .nf-it:not(.open) .nf-b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  /* troca de tela */
+  #appRoot.mm-fwd{animation:mmFwd .22s ease-out}#appRoot.mm-bwd{animation:mmBwd .22s ease-out}
+}
+@media(max-width:350px){.mm-q{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@keyframes mmOut{to{opacity:0;visibility:hidden}}
+@keyframes mmUp{from{transform:translateY(60%);opacity:.4}to{transform:none;opacity:1}}
+@keyframes mmDown{from{transform:translateY(60%);opacity:0}to{transform:none;opacity:1}}
+@keyframes mmFwd{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
+@keyframes mmBwd{from{transform:translateX(-36px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){body.mapp *,#mSplash{animation-duration:.01s!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div id="mSplash" aria-hidden="true"><img src="./logo.png" alt="" onerror="this.remove()"><b>ADALEX DIGITAL</b><span>Igreja Conectada</span></div>
 <div class="build-banner" id="buildBanner">
   <span id="buildBannerText">ADALEX DIGITAL - Igreja Conectada</span>
   <span class="offline-chip" id="offlineChip" hidden="">MODO OFFLINE</span>
@@ -1778,6 +1875,12 @@ function setupPwa(){
   var t=theme();
   var meta=document.getElementById("metaThemeColor");
   if(meta) meta.setAttribute("content",isSkinP4()?p4Palette().card:t.hex);
+  /* v21.12: no site, o manifesto e os ícones são arquivos de verdade; com eles o celular instala como aplicativo */
+  if(!IS_GAS&&/^https?:$/.test(location.protocol)){
+    [["pwaManifest","./manifest.webmanifest"],["appleTouchIcon","./icon-180.png"]].forEach(function(x){
+      var l=document.getElementById(x[0]);if(l&&l.getAttribute("href")!==x[1]) l.setAttribute("href",x[1]);});
+    return;
+  }
 
   var icon192=buildAppIconPng(192,t.hex);
   var icon512=buildAppIconPng(512,t.hex);
@@ -2039,7 +2142,7 @@ function publishableState(){
 /* HTML limpo para publicar: remove o que o navegador/extensões colocaram na página */
 function cleanCloneForExport(){
   var clone=document.documentElement.cloneNode(true);
-  clone.removeAttribute("style");
+  clone.removeAttribute("style");clone.classList.remove("adx-on");
   var head=clone.querySelector("head"),body=clone.querySelector("body");
   if(head){
     Array.prototype.slice.call(head.children).forEach(function(el){
@@ -2057,7 +2160,7 @@ function cleanCloneForExport(){
   }
   if(body){
     body.removeAttribute("style");
-    var keepIds={buildBanner:1,toastContainer:1,topNav:1,appRoot:1,adxFoot:1,"adalex-sw-code":1};
+    var keepIds={mSplash:1,buildBanner:1,toastContainer:1,topNav:1,appRoot:1,adxFoot:1,"adalex-sw-code":1};
     Array.prototype.slice.call(body.children).forEach(function(el){
       var tag=el.tagName.toLowerCase();
       if(keepIds[el.id]) return;
@@ -16874,7 +16977,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.11";var APP_BUILD=1797884188408;
+var APP_VERSION="21.12";var APP_BUILD=1797976825420;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -22385,6 +22488,177 @@ try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,argume
       groups.map(function(g,i){return '<div class="tes-cat"'+(i?' style="margin-top:.85rem"':"")+'><div style="font-weight:800;font-size:.9rem;margin-bottom:.4rem;padding-bottom:.2rem;border-bottom:1px solid rgba(134,239,172,.6)">'+esc(g.t)+'</div><div class="tools-grid">'+g.it.map(tileHtml).join("")+"</div></div>";}).join("")+"</div>";
   };
 }catch(e){}})();
+/* ===== v21.12 — MODO APLICATIVO DO MEMBRO NO CELULAR (Edson) =====
+   Só para membro e visitante, em tela de celular. Quem entra como gestão (senha master, conta de equipe, secretaria…)
+   e quem usa o computador continua com as telas de sempre. Nada novo é gravado nos dados do app. */
+(function(){
+var MQ=window.matchMedia("(max-width:760px)");
+function memberApp(){try{return !!(MQ.matches&&session&&session.identified&&!ui.welcomePreview&&!session.acct&&!isMasterSession()&&ui.page!=="admin-panel"&&!ui.inlineTab&&roleLevel(session.role)<=1);}catch(e){return false;}}
+var P={
+  bible:'<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M13 6v7"/><path d="M10.5 8.5h5"/>',
+  gift:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.500 5.500 0 0 0 2 8.500c0 2.300 1.500 4 3 5.500l7 7Z"/>',
+  cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  books:'<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
+  scroll:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h6"/><path d="M8 13h8M8 17h5"/>',
+  tools:'<rect x="3" y="3" width="7" height="7" rx="1.500"/><rect x="14" y="3" width="7" height="7" rx="1.500"/><rect x="3" y="14" width="7" height="7" rx="1.500"/><rect x="14" y="14" width="7" height="7" rx="1.500"/>',
+  back:'<path d="m15 18-6-6 6-6"/>',
+  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  user:'<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+  star:'<path d="m12 2 3.100 6.300 6.900 1-5 4.900 1.200 6.800L12 17.800 5.800 21 7 14.200 2 9.300l6.900-1Z"/>',
+  bulb:'<path d="M9 18h6M10 22h4"/><path d="M15 14c.2-1 .7-1.700 1.500-2.500A6 6 0 1 0 6 8c0 1.300.5 2.600 1.500 3.500.8.800 1.300 1.500 1.500 2.500"/>',
+  grad:'<path d="M22 10 12 5 2 10l10 5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>'
+};
+function ic(n,s){return P[n]?'<svg width="'+(s||22)+'" height="'+(s||22)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+"</svg>":ico(n,s||22);}
+function me(){return session.userId?(findUser(session.userId)||null):null;}
+function av(sz){var u=me(),n=(u&&u.name)||session.visitorName||"Visitante",st='style="width:'+sz+'px;height:'+sz+'px;font-size:'+Math.round(sz*.38)+'px"';
+  return u&&u.photo?'<img class="mm-av" src="'+esc(imgSrc(u.photo))+'" alt="" '+st+">":'<span class="mm-av" '+st+">"+esc(initials(n))+"</span>";}
+function row(icon,t,s,attrs,cls){return '<button type="button" class="mm-row'+(cls?" "+cls:"")+'" '+attrs+'><span class="mm-ri">'+icon+'</span><span class="mm-rt"><b>'+esc(t)+"</b>"+(s?"<small>"+esc(s)+"</small>":"")+'</span><span class="mm-go" aria-hidden="true">›</span></button>';}
+function pageTile(x){return '<button type="button" class="mm-card mm-pi" data-act="go" data-page="'+esc(x.page)+'"><span class="mm-ri">'+(x.icon||"📄")+"</span><b>"+esc(nvLabel(x))+"</b></button>";}
+function group(title,rows){return rows?'<div>'+(title?'<div class="mm-h">'+esc(title)+"</div>":"")+'<div class="mm-card">'+rows+"</div></div>":"";}
+
+/* ---------- barra de cima ---------- */
+function barTitle(){
+  if(String(ui.page||"home")==="home"){var it=null;((L().pages||{}).home||defaultLayout("home")).forEach(function(x){if(x.id===ui.homeSec) it=x;});return it?tileLabel(it):"Início";}
+  var f=nvArrangeAll().filter(function(x){return x.page===ui.page;})[0];return f?nvLabel(f):"ADALEX";}
+function drawBar(){
+  var b=document.getElementById("mBar"),root=document.getElementById("appRoot");
+  if(!b){b=document.createElement("header");b.id="mBar";root.parentNode.insertBefore(b,root);}
+  var sub=isSub(),n=0;try{n=todayItems().length;}catch(e){}
+  b.className=sub?"sub":"";
+  var logo=state.church.logoUrl?'<img class="mb-logo" src="'+esc(imgSrc(state.church.logoUrl))+'" alt="">':"";
+  b.innerHTML=(sub?'<button type="button" class="mb-b" data-act="mappBack" aria-label="Voltar">'+ic("back",26)+'</button><div class="mb-t">'+esc(barTitle())+"</div>"
+      :logo+'<div class="mb-t">ADALEX DIGITAL<small>Igreja Conectada</small></div>')+
+    '<span class="mb-off">sem internet</span>'+
+    '<button type="button" class="mb-b" data-act="todayNotices" aria-label="Avisos de hoje: '+n+'">'+ico("bell",23)+(n?'<span class="mb-n">'+n+"</span>":"")+"</button>"+
+    '<button type="button" class="mb-b" data-act="mappMe" aria-label="Meu perfil">'+av(36)+"</button>";
+}
+
+/* ---------- tela inicial ---------- */
+function isoAdd(iso,d){var p=iso.split("-"),x=new Date(+p[0],+p[1]-1,+p[2]+d);return x.getFullYear()+"-"+("0"+(x.getMonth()+1)).slice(-2)+"-"+("0"+x.getDate()).slice(-2);}
+function agendaHtml(svcId){
+  var t=nfToday(),d=0,E=[];for(;d<8;d++){E=ccEvents(isoAdd(t,d),false);if(E.length) break;}
+  if(!E.length) return "";
+  var p=isoAdd(t,d).split("-"),dt=new Date(+p[0],+p[1]-1,+p[2]);
+  var title=d===0?"Hoje na igreja":(d===1?"Amanhã na igreja":"Próximo culto: "+dt.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}));
+  var act=svcId?'data-act="homeOpen" data-id="'+esc(svcId)+'"':'data-act="todayNotices"';
+  return '<div class="mm-today"><div class="mm-h">'+esc(title)+'</div><div class="mm-card">'+E.map(function(e){
+    return '<button type="button" class="mm-row" '+act+'>'+(e.time?'<span class="mm-time">'+esc(e.time)+"</span>":'<span class="mm-ri">'+ic("cal")+"</span>")+'<span class="mm-rt"><b>'+esc(e.title)+"</b>"+(e.place?"<small>"+esc(e.place)+"</small>":"")+'</span><span class="mm-go" aria-hidden="true">›</span></button>';}).join("")+"</div></div>";}
+function mHomeHtml(){
+  var c=state.church,data=launcherItems(),by={};data.list.forEach(function(x){by[x.it.key]=x.it;});
+  var hoje="";try{hoje=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});hoje=hoje.charAt(0).toUpperCase()+hoje.slice(1);}catch(e){}
+  var greet=by.welcome?(c.welcomeGreeting||"Paz do Senhor, {nome}!").replace("{nome}",currentName()):"Olá, "+currentName()+"!";
+  /* data-src: o atalho só aparece quando o cartão original daquela função também apareceria */
+  function q(icon,label,col,act,src,extra){return '<button type="button" class="mm-qi" '+act+(src?' data-src="'+src+'" hidden':"")+'><span class="mm-ic" style="background:'+col+'">'+icon+"</span><b>"+esc(label)+"</b>"+(extra||"")+"</button>";}
+  var quick=q(waLogo(54),"WhatsAdalex","linear-gradient(135deg,#1aa857,#0b6b38)",'data-act="chatOpen"',"[data-wa-card]",'<span data-wa-badge style="display:none"></span>')+
+    q(ic("bible",26),"Bíblia","#a14a12",'data-act="jfaOpen"',"[data-jfa-card]")+
+    q(ic("gift",26),"Ofertar","#be185d",'data-act="wantOffer"',"[data-offer-btn]")+
+    (by.services?q(ic("cal",26),"Cultos","#1d4ed8",'data-act="homeOpen" data-id="'+esc(by.services.id)+'"'):"")+
+    (session.userId&&c.showMyContribs!==false?q(ic("wallet",26),"Contribuições","#047857",'data-act="myContribs"'):"")+
+    q(ic("books",26),"Biblioteca","#6d28d9",'data-act="library"',"[data-lib-home]")+
+    q(ic("scroll",26),"Declaração de Fé","#0e7490",'data-act="declFe"',"[data-lib-home]")+
+    q(ic("tools",26),"Utilitários","#475569",'data-act="utilities"',"[data-util-home]");
+  var rows="",christ="";
+  data.list.forEach(function(x){var it=x.it;if(it.key==="welcome"||it.key==="services") return;
+    if(it.key==="christ"){christ='<button type="button" class="mm-christ mm-s1" data-act="christDecision"><span>'+tileIcon(it)+"</span><div><b>"+esc(tileLabel(it))+"</b><small>"+esc(it.tileSub||c.christButtonSubtitle||"Toque aqui")+"</small></div></button>";return;}
+    rows+=row(tileIcon(it),tileLabel(it),tileSub(it),'data-act="homeOpen" data-id="'+esc(it.id)+'"');});
+  var pages=c.homePageTiles===false?[]:nvArrangeAll().filter(function(x){return x.page!=="home"&&x.page!=="admin-panel";});
+  var inst=!isStandalone()&&!IS_GAS&&(L().nav||{}).showInstall!==false?'<div class="mm-card mm-inst">'+row(ico("download",22),"Instalar no celular","Abre em tela cheia, sem a barra do navegador",'data-act="mappInstall"')+"</div>":"";
+  return '<section class="hl-wrap" data-mhome><div class="mm-hero"><b>'+esc(greet)+"</b><span>"+esc(hoje)+"</span></div>"+
+    '<div class="mm-card mm-q">'+quick+"</div>"+inst+agendaHtml(by.services&&by.services.id)+christ+
+    (rows?'<div class="mm-s2">'+group("Nossa igreja",rows)+"</div>":"")+
+    (pages.length?'<div class="mm-s3"><div class="mm-h">'+esc(c.homePagesTitle||"Departamentos e páginas")+'</div><div class="mm-pages">'+pages.map(pageTile).join("")+"</div></div>":"")+
+    (data.free?'<div class="card mm-s4"><div class="cp-blocks">'+data.free+"</div></div>":"")+"</section>";}
+var _lh=launcherHomeHtml;
+launcherHomeHtml=function(){
+  if(memberApp()&&!ui.homeSec){try{return mHomeHtml();}catch(e){}}
+  return _lh.apply(this,arguments);};
+
+/* ---------- perfil e menu "Mais" ---------- */
+function sheet(html){
+  openDialog('<div class="mm-sh">'+html+"</div>",function(d){d.classList.add("mm-sheet");
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-act]");if(b){d._allowClose=true;try{d.close();}catch(x){}}});});}
+function simHtml(){if(session.realRole!=="admin_geral") return "";
+  return '<div><div class="mm-h">Simular visão de</div><div style="display:flex;flex-wrap:wrap;gap:.4rem">'+allRoles().map(function(r){
+    return (r.id==="membro"?'<button type="button" class="btn-soft btn-sm" data-act="simRole" data-role="__dirigente">Dirigente</button>':"")+'<button type="button" class="btn-soft btn-sm" data-act="simRole" data-role="'+esc(r.id)+'">'+esc(r.label)+"</button>";}).join("")+"</div></div>";}
+A.mappMe=function(){
+  var u=me(),acc=document.querySelector('#navRight [data-act="accSwitch"]'),r="";
+  if(u){r+=row(ic("card"),"Minha carteira","Carteira de membro",'data-act="myCard"');
+    if(state.church.showMyContribs!==false) r+=row(ic("wallet"),T("my_contribs","Minhas contribuições"),T("my_contribs_sub","Dízimos e ofertas em seu nome"),'data-act="myContribs"');
+    if(myIsEbd()) r+=row(ic("grad"),"Meu boletim da EBD","",'data-act="myBoletim"');
+    if(isPinSession()) r+=row(ic("lock"),(session.pinHas===false?"Criar":"Trocar")+" senha pessoal","",'data-act="myPin"');}
+  var s=acc?row(ico("users",22),"Meus outros acessos","Gestão, equipes e departamentos",'data-act="accSwitch"'):"";
+  s+=row(ic("user"),T("m_change","Trocar acesso"),"Entrar com outra pessoa",'data-act="changeAccess"');
+  s+=row(ic("out"),"Sair do app","",'data-act="exitApp"',"danger");
+  sheet('<div class="mm-me">'+av(60)+"<div><b>"+esc((u&&u.name)||session.visitorName||"Visitante")+"</b><small>"+esc(roleObj(session.role).label)+(u&&u.memberCode?" • código "+esc(u.memberCode):"")+"</small></div></div>"+
+    group("",r)+group("",s)+simHtml());};
+A.mappInstall=function(){appInstallFlow();};
+var _more=A.mobileMore;
+A.mobileMore=function(){
+  if(!memberApp()) return _more.apply(this,arguments);
+  var it=mobileNavItems(),bar=(it.length<=5?it:it.slice(0,4)).map(function(x){return x.page;});
+  var rest=nvArrangeAll().filter(function(x){return bar.indexOf(x.page)<0&&x.page!=="admin-panel";});
+  function shown(id){var e=document.getElementById(id);return !!e&&!e.hidden&&(L().footer||{}).show!==false;}
+  var ap="";
+  if(!isStandalone()&&!IS_GAS) ap+=row(ico("download",22),"Instalar no celular","",'data-act="mappInstall"');
+  ap+=row(ic("share"),T("m_share","Compartilhar o app"),"",'data-act="shareApp"');
+  ap+=row(ico("refresh",22),T("upd_btn","Procurar atualização"),"",'data-act="checkUpdateNow"');
+  if(shown("footNavOffer")) ap+=row(ic("gift"),"Ofertar para o app","",'data-act="appOffer"');
+  if(shown("footNavSub")) ap+=row(ic("star"),"Assinar","",'data-act="appSubscribe"');
+  var aj=row(ico("menu",22),"Personalizar o meu menu","",'data-act="nvMine"')+row(ic("book-open"),"Manual do app","",'data-act="appManual"')+
+    (shown("footNavSug")?row(ic("bulb"),"Enviar sugestão","",'data-act="appSuggest"'):"")+row(ic("lock"),"Termo de uso e privacidade","",'data-act="appTerms"');
+  var c=state.church;
+  sheet('<div style="font-weight:800;font-size:1.2rem">'+esc(T("m_menu","Menu"))+"</div>"+
+    (rest.length?'<div class="mm-pages">'+rest.map(pageTile).join("")+"</div>":"")+
+    group("Aplicativo",ap)+group("Ajuda",aj)+
+    '<div class="mm-card" style="padding:.8rem">'+fsHtml()+"</div>"+
+    group("",row(ic("lock"),"Tela de entrada","Pede a senha de novo",'data-act="lockApp"')+row(ic("out"),"Sair do app","",'data-act="exitApp"',"danger"))+simHtml()+
+    '<div class="mm-foot"><b>'+esc(c.name)+"</b><br>"+esc(c.address||"")+(can("verCnpj")&&c.cnpj?'<br><button type="button" data-act="copyCnpj" style="min-height:36px;text-decoration:underline;cursor:pointer">CNPJ '+esc(c.cnpj)+" (copiar)</button>":"")+"<br>"+esc(appVersionLabel())+"</div>");};
+
+/* ---------- troca de telas: animação, botão voltar do celular e posição da rolagem ---------- */
+var last=null,homeY=0,backing=false;
+function isSub(){return String(ui.page||"home")!=="home"||!!ui.homeSec;}
+function key(){return String(ui.page||"home")+"|"+(ui.homeSec||"");}
+function hst(){var s=history.state;return !!(s&&(s.adxPage||s.adxSec));}
+/* o "voltar" do celular sai da tela aberta e volta ao Início, em vez de fechar o app */
+A.mappBack=function(){if(hst()){try{history.back();return;}catch(e){}}goHome();};
+function goHome(){backing=true;ui.homeSec=null;ui.page="home";render();}
+window.addEventListener("popstate",function(){if(memberApp()&&String(ui.page||"home")!=="home") goHome();});
+(function(){var _oh=A.homeOpen;A.homeOpen=function(){if(memberApp()&&!isSub()) homeY=window.scrollY;return _oh.apply(this,arguments);};
+  var _go=A.go;A.go=function(){if(memberApp()&&!isSub()) homeY=window.scrollY;return _go.apply(this,arguments);};})();
+function syncQuick(){var s=document.querySelector("#appRoot [data-mhome]");if(!s) return;
+  s.querySelectorAll("[data-src]").forEach(function(b){b.hidden=!s.querySelector(b.getAttribute("data-src"));});try{waBadge();}catch(e){}}
+var _r=render;
+render=function(){
+  var out=_r.apply(this,arguments);
+  try{
+    var on=memberApp(),b=document.body,was=b.classList.contains("mapp");b.classList.toggle("mapp",on);
+    if(!on){last=null;return out;}
+    var col=isSkinP4()?(p4Palette().primary||theme().hex):theme().hex;b.style.setProperty("--mm",col);
+    /* cartões e ícones legíveis em qualquer tema: claro, escuro ou clássico */
+    var dark=isSkinP4()&&!isP4Light();b.style.setProperty("--mm-card",isSkinP4()?(p4Palette().card||"#fff"):"#fff");b.style.setProperty("--mm-on",dark?"#f3d27a":col);
+    var meta=document.getElementById("metaThemeColor");if(meta) meta.setAttribute("content",col);
+    drawBar();syncQuick();
+    var k=key(),root=document.getElementById("appRoot");
+    if(was&&last!==null&&k!==last){
+      var sub=isSub(),wasSub=last!=="home|";
+      if(sub){if(!hst()) history.pushState({adxPage:1},"");}
+      else{if(wasSub){var y=homeY;setTimeout(function(){if(!isSub()) window.scrollTo(0,y);},0);if(hst()&&!backing) history.back();}}
+      root.classList.remove("mm-fwd","mm-bwd");void root.offsetWidth;root.classList.add(sub?"mm-fwd":"mm-bwd");
+      setTimeout(function(){root.classList.remove("mm-fwd","mm-bwd");},260);
+    }
+    backing=false;last=k;
+  }catch(e){}
+  return out;};
+/* a lista do dia conta os avisos: toque no lembrete abre o texto inteiro */
+document.addEventListener("click",function(e){var n=e.target.closest&&e.target.closest("#nfBanner .nf-it");if(n&&!e.target.closest(".nf-x")) n.classList.toggle("open");});
+try{MQ.addEventListener("change",function(){render();});}catch(e){}
+if(memberApp()) render();
+document.documentElement.classList.add("adx-on");
+window.__memberApp=memberApp;
+})();
 })();
 </script>
 
