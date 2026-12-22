@@ -9,6 +9,7 @@ através de um **Google Apps Script** que funciona como servidor.
 | Peça | Onde fica | O que faz |
 | ----- | ----- | ----- |
 | `index.html`, `sw.js`, `logo.png` | GitHub → Vercel | O aplicativo que as pessoas abrem no celular ou no computador. |
+| `manifest.webmanifest`, `icon-*.png` | GitHub → Vercel | Nome e ícones usados quando o app é instalado no celular. |
 | `Codigo.gs` | Google Apps Script | O servidor: lê e grava os dados no Google Drive e confere as senhas. |
 | `vercel.json` | GitHub → Vercel | Faz o `sw.js` e o `index.html` sempre chegarem atualizados (sem cache velho). |
 | `.vercelignore` | GitHub → Vercel | Não publica o `Codigo.gs` nem este README no site. |
