@@ -18,6 +18,7 @@ const {openApp,finish,CLOSE}=require('./_lib.js');
   await enter('membro','u_t2',',authBy:"cpf",pinOk:true');await shot('1-inicio');
   let s=await st();
   ok(s.mapp&&s.bar&&s.home&&s.tabs,'tela de aplicativo: barra em cima, início novo e abas embaixo');
+  ok(await E('!document.querySelector("[data-mhome] [data-act=go]")'),'início limpo, sem os botões de departamentos e páginas');
   ok(!s.top&&!s.foot,'faixa, menu e rodapé de site não aparecem');
   ok(s.larg<=390,'nada passa da largura da tela');
   await p.evaluate(()=>window.scrollTo(0,500));await p.waitForTimeout(200);

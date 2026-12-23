@@ -1112,7 +1112,7 @@ html.fs-1 .m-lb,html.fs-2 .m-lb{font-size:13px}
   /* início */
   body.mapp #appRoot>section[data-mhome]{margin-top:0!important;gap:.95rem}
   [data-mhome]>.mm-hero{order:-9}[data-mhome]>[data-bd-card]{order:-8;margin:0!important}[data-mhome]>.mm-inst{order:-6}[data-mhome]>.mm-q{order:-7}[data-mhome]>.mm-today{order:-5}
-  [data-mhome]>.mm-s1{order:2}[data-mhome]>.mm-s2{order:3}[data-mhome]>.mm-s3{order:4}[data-mhome]>.mm-s4{order:5}
+  [data-mhome]>.mm-s1{order:2}[data-mhome]>.mm-s2{order:3}[data-mhome]>.mm-s4{order:4}
   [data-mhome]>[data-rv-home]{margin:0!important}
   [data-mhome]>[data-wa-card],[data-mhome]>[data-jfa-card],[data-mhome]>[data-offer-btn],[data-mhome]>[data-today-btn],[data-mhome]>[data-util-home],[data-mhome]>[data-lib-home]{display:none!important}
   .mm-hero{background:var(--mm);color:#fff;margin:0 -.85rem;padding:.35rem 1.1rem 1.35rem;border-radius:0 0 26px 26px}
@@ -16977,7 +16977,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.12";var APP_BUILD=1797976825420;
+var APP_VERSION="21.13";var APP_BUILD=1797988058501;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -22564,12 +22564,11 @@ function mHomeHtml(){
   data.list.forEach(function(x){var it=x.it;if(it.key==="welcome"||it.key==="services") return;
     if(it.key==="christ"){christ='<button type="button" class="mm-christ mm-s1" data-act="christDecision"><span>'+tileIcon(it)+"</span><div><b>"+esc(tileLabel(it))+"</b><small>"+esc(it.tileSub||c.christButtonSubtitle||"Toque aqui")+"</small></div></button>";return;}
     rows+=row(tileIcon(it),tileLabel(it),tileSub(it),'data-act="homeOpen" data-id="'+esc(it.id)+'"');});
-  var pages=c.homePageTiles===false?[]:nvArrangeAll().filter(function(x){return x.page!=="home"&&x.page!=="admin-panel";});
+  /* v21.13 (Edson): os botões das páginas saíram do Início do membro; elas ficam na barra de baixo e em "Mais" */
   var inst=!isStandalone()&&!IS_GAS&&(L().nav||{}).showInstall!==false?'<div class="mm-card mm-inst">'+row(ico("download",22),"Instalar no celular","Abre em tela cheia, sem a barra do navegador",'data-act="mappInstall"')+"</div>":"";
   return '<section class="hl-wrap" data-mhome><div class="mm-hero"><b>'+esc(greet)+"</b><span>"+esc(hoje)+"</span></div>"+
     '<div class="mm-card mm-q">'+quick+"</div>"+inst+agendaHtml(by.services&&by.services.id)+christ+
     (rows?'<div class="mm-s2">'+group("Nossa igreja",rows)+"</div>":"")+
-    (pages.length?'<div class="mm-s3"><div class="mm-h">'+esc(c.homePagesTitle||"Departamentos e páginas")+'</div><div class="mm-pages">'+pages.map(pageTile).join("")+"</div></div>":"")+
     (data.free?'<div class="card mm-s4"><div class="cp-blocks">'+data.free+"</div></div>":"")+"</section>";}
 var _lh=launcherHomeHtml;
 launcherHomeHtml=function(){
