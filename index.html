@@ -7044,6 +7044,37 @@ function rptExtrato(from,to){
     '<div style="margin-top:22px;display:flex;justify-content:space-around;text-align:center"><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Tesoureiro(a)</div><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Pastor / Dirigente</div></div>';
   openReport("Extrato de entradas e saídas — "+fmtISO(from)+" a "+fmtISO(to),h,"tesouraria");
 }
+/* v22.1 — Relatório para lançar no SIGLOC: dízimos e ofertas regulares (entradas dedutíveis) do período, por data,
+   com a matrícula do Sigloc de cada dizimista, para o tesoureiro digitar no SIGLOC e marcar o que já lançou.
+   O SIGLOC não recebe lançamentos de outro sistema (sem API nem importação), por isso sai em papel/PDF. */
+function siglocMatOf(c){var u=null,P=priv();
+  if(c.titherId){var t=(P.tithers||[]).filter(function(x){return x.id===c.titherId;})[0];if(t&&t.userId) u=findUser(t.userId);}
+  if(!u&&c.userId) u=findUser(c.userId);
+  return u&&u.memberCode?String(u.memberCode):"";}
+function siglocRows(from,to){
+  return contribs().filter(function(c){return c.date>=from&&c.date<=to&&c.pay!=="Ajuste"&&(gcIsDiz(c.type)||gcIsReg(c.type));})
+    .map(function(c){var dz=gcIsDiz(c.type);return {c:c,d:c.date,dz:dz,tipo:dz?"Dízimo":"Oferta regular",sub:String(c.type||"").split(CAT_SEP).pop().trim(),
+      mat:siglocMatOf(c),nome:c.name||(dz?"Não identificado":"Oferta dos cultos (sem nome)"),pay:c.pay||"Sem forma informada",v:+c.value||0};})
+    .sort(function(a,b){return a.d<b.d?-1:(a.d>b.d?1:(a.dz!==b.dz?(a.dz?-1:1):a.nome.localeCompare(b.nome,"pt-BR")));});}
+function rptSigloc(from,to){
+  if(!from||!to||from>to){toast("Escolha o período.","error");return;}
+  var R=siglocRows(from,to);
+  if(!R.length){toast("Nenhum dízimo ou oferta regular neste período.","error");return;}
+  var TD=0,TO=0,semMat=0,pf={},days={};
+  R.forEach(function(r){if(r.dz) TD+=r.v;else TO+=r.v;if(r.dz&&!r.mat&&r.nome!=="Não identificado") semMat++;pf[r.pay]=(pf[r.pay]||0)+r.v;(days[r.d]=days[r.d]||[]).push(r);});
+  var chk='<td style="width:22px;text-align:center">☐</td>';
+  var body=Object.keys(days).sort().map(function(d){var L=days[d],sd=0,so=0;
+    var rows=L.map(function(r){if(r.dz) sd+=r.v;else so+=r.v;
+      return "<tr>"+chk+"<td><b>"+(r.mat?esc(r.mat):(r.dz&&r.nome!=="Não identificado"?'<span style="color:#b91c1c">sem matrícula</span>':"—"))+"</b></td><td>"+esc(r.nome)+(r.c.envelope?" <small>(env. "+esc(r.c.envelope)+")</small>":"")+"</td><td>"+esc(r.tipo)+(r.sub&&r.sub!==r.tipo&&!/^d[ií]zimos?$/i.test(r.sub)?" <small>"+esc(r.sub)+"</small>":"")+"</td><td>"+esc(r.pay)+'</td><td class=n>'+money(r.v)+"</td></tr>";}).join("");
+    return '<h2>📅 '+fmtISO(d)+' — '+L.length+' lançamento(s)</h2><table><tr><th>✔</th><th>Matrícula SIGLOC</th><th>Nome</th><th>Tipo</th><th>Forma</th><th class=n>Valor</th></tr>'+rows+
+      '<tr><th colspan=5>Total do dia'+(sd&&so?' (dízimos '+money(sd)+' • ofertas regulares '+money(so)+')':'')+'</th><th class=n>'+money(sd+so)+'</th></tr></table>';}).join("");
+  var K=Object.keys(pf).sort(function(a,b){return pf[b]-pf[a];});
+  var h='<div class="grid"><div class=box>Dízimos<b style="color:#15803d">'+money(TD)+'</b></div><div class=box>Ofertas regulares<b style="color:#15803d">'+money(TO)+'</b></div><div class=box>Total a lançar<b>'+money(TD+TO)+'</b></div><div class=box>Lançamentos<b>'+R.length+'</b></div></div>'+
+    '<p class="sub" style="margin:6px 0">Marque ☐ cada linha depois de digitar no SIGLOC. Só entram dízimos e ofertas regulares (entradas dedutíveis); ofertas especiais e campanhas ficam de fora.'+(semMat?' <b style="color:#b91c1c">'+semMat+' dízimo(s) sem matrícula do Sigloc:</b> confira o cadastro do membro antes de lançar.':'')+'</p>'+
+    '<h2>💳 Por forma de pagamento</h2><table><tr><th>Forma</th><th class=n>Valor</th></tr>'+K.map(function(k){return "<tr><td>"+esc(k)+"</td><td class=n>"+money(pf[k])+"</td></tr>";}).join("")+'<tr><th>Total</th><th class=n>'+money(TD+TO)+'</th></tr></table>'+body+
+    '<div style="margin-top:22px;display:flex;justify-content:space-around;text-align:center"><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Lançado no SIGLOC por</div><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Data</div></div>';
+  openReport("Para lançar no SIGLOC — "+fmtISO(from)+" a "+fmtISO(to),h,"tesouraria");
+}
 function indivReportHtml(info,list,year){
   list=list.filter(function(c){return !year||String(c.date).slice(0,4)===String(year);}).sort(function(a,b){return a.date<b.date?-1:1;});
   var byT={},tot=0,mon=[];for(var i=0;i<12;i++) mon.push({dz:0,ot:0});
@@ -7065,10 +7096,12 @@ A.tesReports=function(){
     '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>👥 Dizimistas do mês</b><span class="help" style="margin:0">Quem devolveu o dízimo, valores e quem ainda não lançou.</span><input class="fld" type="month" data-tr-ym value="'+ym+'"><button class="btn-main btn-sm" data-tr="diz">Gerar lista</button></div>'+
     '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>📒 Extrato de entradas e saídas</b><span class="help" style="margin:0">Movimentação com saldo, resumo por categoria de entrada e de saída.</span><div class="safe-grid-sm"><input class="fld" type="date" data-tr-from value="'+first+'"><input class="fld" type="date" data-tr-to value="'+todayISO()+'"></div>'+
       '<div><label class="lbl" for="tr_open">Saldo inicial do caixa (antes do 1º lançamento)</label><input class="fld" id="tr_open" inputmode="decimal" value="'+numBR(Number(priv().cashOpening)||0,2)+'"></div><button class="btn-main btn-sm" data-tr="ext">Gerar extrato</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>🧾 Para lançar no SIGLOC</b><span class="help" style="margin:0">Dízimos e ofertas regulares do período, por data, com a matrícula do Sigloc, para digitar no SIGLOC.</span><div class="safe-grid-sm"><input class="fld" type="date" data-tr-sfrom value="'+first+'"><input class="fld" type="date" data-tr-sto value="'+todayISO()+'"></div><button class="btn-main btn-sm" data-tr="sig">Gerar lista para o SIGLOC</button></div>'+
     '<div class="card" style="display:grid;gap:.4rem;padding:.75rem"><b>🙋 Relatório individual do dizimista</b><span class="help" style="margin:0">Dízimos e ofertas especiais lançados em nome da pessoa.</span><select class="fld" data-tr-who>'+(people.map(function(p){return '<option value="'+esc(p.k)+'">'+esc(p.l)+"</option>";}).join("")||"<option value=''>Nenhum dizimista</option>")+'</select><select class="fld" data-tr-y>'+[y,y-1,y-2].map(function(v){return "<option>"+v+"</option>";}).join("")+'<option value="">Todos os anos</option></select><button class="btn-main btn-sm" data-tr="ind">Gerar relatório individual</button></div>'+
     '<div class="card" style="display:flex;gap:.45rem;flex-wrap:wrap;padding:.75rem"><button class="btn-soft btn-sm" data-tr="out">📤 Lançar saída</button><button class="btn-soft btn-sm" data-tr="col">💰 Lançar entrada</button></div></div>',function(d){
     d.addEventListener("click",function(e){var b=e.target.closest("[data-tr]");if(!b) return;var a=b.getAttribute("data-tr");
       if(a==="diz") dizAskType(d.querySelector("[data-tr-ym]").value||ym);
+      if(a==="sig") rptSigloc(d.querySelector("[data-tr-sfrom]").value,d.querySelector("[data-tr-sto]").value);
       if(a==="ext"){var ov=parseMoneyIn(d.querySelector("#tr_open").value);if(ov!==(Number(priv().cashOpening)||0)){priv().cashOpening=ov;privTouch();}rptExtrato(d.querySelector("[data-tr-from]").value,d.querySelector("[data-tr-to]").value);}
       if(a==="ind"){var k=d.querySelector("[data-tr-who]").value,yr=d.querySelector("[data-tr-y]").value;if(!k) return;var list,info;
         if(k.indexOf("t:")===0){var t=priv().tithers.filter(function(x){return x.id===k.slice(2);})[0];list=contribs().filter(function(c){return c.titherId===t.id||(t.userId&&c.userId===t.userId);});var u=t.userId?findUser(t.userId):null;info={name:t.name,envelope:t.envelope,memberCode:u&&u.memberCode,since:t.since};}
@@ -16979,7 +17012,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="22.0";var APP_BUILD=1798007405929;
+var APP_VERSION="22.1";var APP_BUILD=1798081595906;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
