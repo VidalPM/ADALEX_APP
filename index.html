@@ -6729,7 +6729,10 @@ A.tiScan=function(){
   var found=null,foundCq=null;ui.qrContinuous=false;
   var sd=openQrScanner(function(code){
     var cqm=String(code||"").match(/[?&]cq=([^&#\s]+)/);if(cqm){var cx=cqFind(decodeURIComponent(cqm[1]));if(!cx) return {ok:false,msg:"Parcela de campanha não encontrada neste aparelho."};foundCq=decodeURIComponent(cqm[1]);return {ok:true,name:cx.p.name,photo:"",msg:"Campanha "+cx.c.name+" — parcela "+cx.k+"/"+cx.c.parcelas+" — toque OK"};}
-    var q=parseTitherQr(code);if(!q) return {ok:false,msg:"Este QR não é de um envelope de dízimo."};
+    var q=parseTitherQr(code);
+    /* v21.14: envelope do Editor AD Paranaguá traz só o código de membro */
+    if(!q&&/^\d{1,8}$/.test(String(code||"").trim())){var mc=memberFromCode(code);if(!mc) return {ok:false,msg:"Código de membro "+String(code).trim()+" não encontrado."};var mt=priv().tithers.filter(function(x){return x.userId===mc.id&&x.status!=="Inativo";})[0];if(!mt) return {ok:false,msg:mc.name+" ainda não está no rol de dizimistas."};q={id:mt.id,env:"",name:""};}
+    if(!q) return {ok:false,msg:"Este QR não é de um envelope de dízimo."};
     var t=findTitherFromQr(q);if(!t) return {ok:false,msg:"Dizimista não encontrado neste aparelho"+(q.name?" ("+q.name+")":"")+"."};
     found=t;var u=t.userId?findUser(t.userId):null;
     return {ok:true,name:t.name,photo:u&&u.photo?imgSrc(u.photo):"",msg:"Envelope nº "+(t.envelope||"—")+" — toque OK para lançar"};
@@ -16977,7 +16980,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.13";var APP_BUILD=1797988058501;
+var APP_VERSION="21.14";var APP_BUILD=1798415618959;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -19478,6 +19481,78 @@ function envDelivDialog(){if(!canCollect()) return;
 A.envDeliv=function(){envDelivDialog();};
 TOOL_CATALOG.push({k:"envdeliv",g:"tesouraria",ic:"📋",t:"Entrega dos envelopes",s:"Prontos, entregues e os que faltam",act:"envDeliv",ok:canCollect});
 (function(){try{var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("envdeliv")<0&&toolByK("envdeliv")){r=r.slice();var i=r.indexOf("envedit");r.splice(i>=0?i+1:r.length,0,"envdeliv");}return r;};}catch(e){}})();
+
+/* ===================== v21.14 — 📇 LISTA E MODELO PARA O EDITOR DE ENVELOPES AD PARANAGUÁ (aplicativo separado) =====================
+   Gera o PDF com foto, nome e código dos membros e o arquivo do modelo de envelope (arte e posições), que vai sem chave PIX. */
+/* PDF da lista de membros (foto, nome e código).
+   O PDF é normal (abre e imprime em qualquer lugar) e leva dentro dele, depois das fotos, um bloco de dados
+   "%LISTA-MEMBROS-1 {json} %FIM-LISTA" para o aplicativo ler a lista de volta sem erro de leitura. */
+var LP_COLS=2,LP_ROWS=8;
+function lpFoto(src,cb){if(!src){cb(null);return;}var im=new Image(),fim=false;function out(v){if(!fim){fim=true;cb(v);}}
+  if(!/^data:/i.test(src)){im.crossOrigin="anonymous";im.referrerPolicy="no-referrer";}
+  im.onload=function(){try{var s=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));
+    var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality="high";x.drawImage(im,0,0,c.width,c.height);
+    var b=atob(c.toDataURL("image/jpeg",.92).split(",")[1]),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i);out({u:u,w:c.width,h:c.height});}catch(e){out(null);}};
+  im.onerror=function(){out(null);};setTimeout(function(){out(null);},15000);im.src=src;}
+/* texto do PDF em WinAnsi (acentos do português) */
+function lpTxt(s){return "("+String(s||"").replace(/[–—]/g,"-").replace(/[^\x20-\x7e\xa0-\xff]/g,"?").replace(/([\\()])/g,"\\$1")+")";}
+function lpBytes(s){var u=new Uint8Array(s.length);for(var i=0;i<s.length;i++) u[i]=s.charCodeAt(i)&255;return u;}
+function lpLinhas(ctx,txt,max){var w=String(txt||"").split(/\s+/),L=[],l="";w.forEach(function(p){var t=l?l+" "+p:p;if(l&&ctx.measureText(t).width>max){L.push(l);l=p;}else l=t;});if(l) L.push(l);return L;}
+/* lista: [{id,name,code,phone,photo}] ; cb(blob, quantos com foto) */
+function listaPdf(igreja,lista,cb,prog){
+  var fotos=[],i=0;
+  (function prox(){if(i>=lista.length){cb(lpMontar(igreja,lista,fotos),fotos.filter(Boolean).length);return;}
+    lpFoto(lista[i].photo,function(f){fotos.push(f);i++;if(prog) prog(i,lista.length);if(i%20) prox();else setTimeout(prox,0);});})();
+}
+function lpMontar(igreja,lista,fotos){
+  var parts=[],len=0,offs=[],n=0;function add(x){var u=typeof x==="string"?lpBytes(x):x;parts.push(u);len+=u.length;}
+  function obj(id,body,bin){offs[id]=len;add(id+" 0 obj\n"+body);var at=0;if(bin){add("\nstream\n");at=len;add(bin);add("\nendstream");}add("\nendobj\n");return at;}
+  var porPg=LP_COLS*LP_ROWS,np=Math.max(1,Math.ceil(lista.length/porPg)),W=595,H=842,mx=28,top=70,cw=(W-2*mx)/LP_COLS,ch=(H-top-34)/LP_ROWS;
+  var ctx=document.createElement("canvas").getContext("2d");
+  add("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");n=4+np*2; /* 1 catálogo, 2 páginas, 3-4 fontes, depois páginas+conteúdo, fotos e dados */
+  obj(3,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");obj(4,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  var img=[];fotos.forEach(function(f,k){if(!f) return;n++;var at=obj(n,"<< /Type /XObject /Subtype /Image /Width "+f.w+" /Height "+f.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+f.u.length+" >>",f.u);img[k]={id:n,at:at,len:f.u.length};});
+  for(var p=0;p<np;p++){
+    var c="",xo="";function t(font,size,x,y,s,cor){c+="BT /"+font+" "+size+" Tf "+(cor||"0 0 0")+" rg "+x.toFixed(2)+" "+(H-y).toFixed(2)+" Td "+lpTxt(s)+" Tj ET\n";}
+    t("B",14,mx,34,"Lista de membros");t("R",10,mx,50,(igreja||"Igreja")+" - "+lista.length+(lista.length===1?" membro":" membros"),".35 .35 .35");t("R",9,W-mx-60,34,"Folha "+(p+1)+" de "+np,".35 .35 .35");
+    for(var q=0;q<porPg;q++){var k=p*porPg+q,m=lista[k];if(!m) break;
+      var x=mx+(q%LP_COLS)*cw,y=top+Math.floor(q/LP_COLS)*ch,fw=57,fh=76,fx=x+6,fy=y+(ch-fh)/2,tx=fx+fw+10;
+      c+=".85 .85 .85 RG .7 w "+x.toFixed(2)+" "+(H-y-ch+4).toFixed(2)+" "+(cw-6).toFixed(2)+" "+(ch-4).toFixed(2)+" re S\n";
+      if(img[k]){var f=fotos[k],s=Math.max(fw/f.w,fh/f.h),dw=f.w*s,dh=f.h*s;xo+=" /F"+k+" "+img[k].id+" 0 R";
+        c+="q "+fx.toFixed(2)+" "+(H-fy-fh).toFixed(2)+" "+fw+" "+fh+" re W n "+dw.toFixed(2)+" 0 0 "+dh.toFixed(2)+" "+(fx-(dw-fw)/2).toFixed(2)+" "+(H-fy-fh-(dh-fh)/2).toFixed(2)+" cm /F"+k+" Do Q\n";}
+      else{c+=".94 g "+fx.toFixed(2)+" "+(H-fy-fh).toFixed(2)+" "+fw+" "+fh+" re f\n";t("R",7,fx+11,fy+fh/2+2,"SEM FOTO",".5 .5 .5");}
+      ctx.font="bold 11px Arial, Helvetica, sans-serif";var L=lpLinhas(ctx,m.name,cw-fw-30).slice(0,3);L.forEach(function(l,z){t("B",11,tx,fy+18+z*13,l);});
+      t("R",10,tx,fy+18+L.length*13+4,"Código de membro: "+(m.code||"-"),".2 .2 .2");}
+    var pid=5+p*2;obj(pid+1,"<< /Length "+c.length+" >>",lpBytes(c));
+    obj(pid,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /Font << /B 3 0 R /R 4 0 R >> /XObject <<"+xo+" >> >> /Contents "+(pid+1)+" 0 R >>");
+  }
+  var dados={v:1,igreja:igreja||"",membros:lista.map(function(m,k){var o={id:m.id||"",n:m.name||"",c:String(m.code||""),t:m.phone||""};if(img[k]) o.f=[img[k].at,img[k].len];return o;})};
+  var js="%LISTA-MEMBROS-1 "+JSON.stringify(dados).replace(/[\u007f-\uffff]/g,function(z){return "\\u"+("0000"+z.charCodeAt(0).toString(16)).slice(-4);})+" %FIM-LISTA";
+  n++;obj(n,"<< /Type /EmbeddedFile /Length "+js.length+" >>",lpBytes(js));var ef=n;n++;obj(n,"<< /Type /Filespec /F (lista-membros.txt) /EF << /F "+ef+" 0 R >> >>");
+  obj(1,"<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(lista-membros.txt) "+n+" 0 R] >> >> >>");
+  var kids="";for(p=0;p<np;p++) kids+=(5+p*2)+" 0 R ";obj(2,"<< /Type /Pages /Kids ["+kids+"] /Count "+np+" >>");
+  var xr=len,x2="xref\n0 "+(n+1)+"\n0000000000 65535 f \n";for(var z=1;z<=n;z++) x2+=("0000000000"+offs[z]).slice(-10)+" 00000 n \n";
+  add(x2+"trailer\n<< /Size "+(n+1)+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF\n");
+  return new Blob(parts,{type:"application/pdf"});
+}
+function envListaPessoas(soDiz){var T=envPeople();
+  function de(u,t){return {id:u?u.id:t.id,name:(u&&u.name)||t.name||"",code:(u&&u.memberCode)||"",photo:u&&u.photo?imgSrc(u.photo):""};}
+  if(soDiz) return T.map(function(t){return de(t.userId?findUser(t.userId):findMemberByName(t.name),t);});
+  return state.users.filter(function(u){return u.name&&u.role!=="visitante";}).map(function(u){return de(u,null);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR",{sensitivity:"base"});});}
+function envModeloLimpo(t){var c=JSON.parse(JSON.stringify(t));delete c.perTither;(c.fields||[]).forEach(function(f){if(f.kind==="pix") ["key","ktype","pname","city","desc"].forEach(function(k){delete f[k];});});return c;}
+A.envLista=function(){if(!canCollect()) return;var L=envTpls(),last="";try{last=localStorage.getItem("adalex_env_last")||"";}catch(e){}
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📇 Para o Editor de Envelopes AD Paranaguá</div>'+
+    '<b>1. Lista de membros</b><div class="help" style="margin:0">PDF com a foto, o nome completo e o código de cada um. No outro aplicativo: Lista de membros → Importar PDF.</div>'+
+    '<label class="vp-chip" style="justify-content:flex-start"><input type="radio" name="el_q" value="m" checked> Todos os membros ('+envListaPessoas(false).length+')</label><label class="vp-chip" style="justify-content:flex-start"><input type="radio" name="el_q" value="d"> Só os dizimistas ('+envListaPessoas(true).length+')</label>'+
+    '<button class="btn-main" data-el="pdf">⬇️ Gerar PDF dos membros</button><div class="help" data-el-st role="status" style="margin:0"></div>'+
+    '<b>2. Arte e posições do envelope</b>'+(L.length?'<div class="help" style="margin:0">Leva a arte, as medidas e a posição do nome, da foto e do QR do PIX. A chave PIX não vai junto: cada igreja coloca a sua.</div><select class="fld" data-el-t aria-label="Modelo">'+L.map(function(t){return '<option value="'+esc(t.id)+'"'+(t.id===last?" selected":"")+">"+esc(t.name)+"</option>";}).join("")+'</select><button class="btn-soft" data-el="mod">⬇️ Baixar o modelo do envelope</button>':'<div class="help" style="margin:0">Nenhum modelo salvo no Editor de envelope.</div>')+'</div>',function(d){
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-el]");if(!b) return;
+      if(b.getAttribute("data-el")==="mod"){var t=envTpls().filter(function(x){return x.id===d.querySelector("[data-el-t]").value;})[0];if(!t) return;envDownload(new Blob([JSON.stringify({tipo:"modelo-envelope",v:1,modelos:[envModeloLimpo(t)]})],{type:"application/json"}),"modelo-envelope-"+envSlug(t.name)+".json");toast("Modelo baixado, sem a chave PIX.","success");return;}
+      var P=envListaPessoas(d.querySelector('input[name="el_q"]:checked').value==="d"),st=d.querySelector("[data-el-st]");if(!P.length){toast("Nenhum nome na lista.","error");return;}
+      b.disabled=true;listaPdf((state.church&&state.church.name)||"",P,function(blob,n){b.disabled=false;st.textContent=P.length+" nomes no PDF: "+n+" com foto e "+(P.length-n)+" sem foto."+(function(k){return k?" Sem código de membro: "+k+".":"";})(P.filter(function(x){return !x.code;}).length);envDownload(blob,"lista-de-membros.pdf");toast("PDF dos membros pronto.","success");},function(i,n){if(i%10===0||i===n) st.textContent="Preparando "+i+" de "+n+"…";});});
+  });};
+TOOL_CATALOG.push({k:"envlista",g:"tesouraria",ic:"📇",t:"Lista e modelo para outro app",s:"PDF com foto, nome e código; arte do envelope",act:"envLista",ok:canCollect});
+(function(){try{var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("envlista")<0&&toolByK("envlista")){r=r.slice();var i=r.indexOf("envdeliv");r.splice(i>=0?i+1:r.length,0,"envlista");}return r;};}catch(e){}})();
 
 
 /* ===================== v10.62 — PÁGINAS COM LISTA (Avisos e Visitantes, Recepção, Dirigente): GRUPOS + ATIVAR/DESATIVAR CADA PESSOA ===================== */
@@ -22468,7 +22543,7 @@ try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,argume
   };
   var TES_CATS=[
     ["caixa","💵 Movimento de Caixa",["collect","tiscan","expense","tesextrato"]],
-    ["env","✉️ Envelopes",["envqr","envedit","envdeliv"]],
+    ["env","✉️ Envelopes",["envqr","envedit","envdeliv","envlista"]],
     ["diz","🙋 Dizimistas e contribuições",["tithers","rptdizimista","mine"]],
     ["contas","📅 Contas, contratos e campanhas",["payables","contracts","campaigns"]],
     ["rel","📊 Relatórios e conferência",["reports","livrocx","tesconf"]],
