@@ -975,7 +975,7 @@ const AREA_ESC_ = {
   secretaria: { pub: ['users', 'notices', 'docTemplates', 'church.cultCal', 'church.escala', 'church.library'],
                 priv: ['fichas', 'fichaOpts', 'memberBirth', 'memberCard', 'letters', 'letterCfg', 'letterPhotos', 'letterSeq', 'meetings', 'siglocCodesV', 'contracts', 'contractDefaults', 'contractSeq'] },
   tesouraria: { pub: [],
-                priv: ['tithers', 'contribs', 'contribSeq', 'contribTypes', 'expenses', 'expenseCats', 'finCats', 'cashOpening', 'payables', 'payablePays', 'campaigns', 'campSeq', 'receiptW', 'receiptMsg', 'gcPct'] },
+                priv: ['tithers', 'contribs', 'contribSeq', 'contribTypes', 'expenses', 'expenseCats', 'finCats', 'cashOpening', 'payables', 'payablePays', 'campaigns', 'campSeq', 'receiptW', 'receiptMsg', 'gcPct', 'gcClosed', 'gcAutoOff'] },  // v22.0: caixa do mês fechado e liga/desliga do repasse automático também valem para a senha da Tesouraria
   ebd:        { pub: ['church.ebdEscala'],
                 priv: ['ebdClasses', 'ebdEnroll', 'ebdCalls', 'ebdCard', 'ebdCert', 'ebdForm', 'ebdJustifs', 'ebdLessonPdfs', 'ebdLessonsQ', 'ebdMagCfg', 'ebdMagazines', 'ebdFolders', 'ebdFolderBase', 'ebdFolderBaseId'] },
   diretoria:  { pub: [], priv: [], lerTudo: true }
@@ -1115,7 +1115,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '21.2';
+const CODIGO_VERSAO = '22.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
