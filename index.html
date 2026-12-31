@@ -4063,15 +4063,15 @@ function privNoteHtml(){
   return '<div class="card" style="background:#fefce8;border:1px solid #fde68a;margin-bottom:.7rem;display:grid;gap:.45rem"><p class="help" style="margin:0;color:#713f12">🔒 Dados privados: não aparecem no link público do app.'+(HAS_SERVER()?" Ficam guardados num arquivo protegido no seu Google Drive, junto com o “Publicar para todos”.":" Nesta versão (GitHub) ficam só neste aparelho; use o Backup (.json) para levar a outro aparelho.")+'</p>'+
     (HAS_SERVER()?'<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn-soft btn-sm" data-act="privPush">☁️ Salvar no Drive agora</button><button class="btn-soft btn-sm" data-act="privPull">⬇️ Trazer do Drive</button></div>':"")+"</div>";
 }
-function privPush(pw,cb){gasRun("salvarPrivado",[pw,JSON.stringify(priv())],function(r){if(r&&r.ok){cb&&cb(true);}else{toast((r&&r.msg)||"Não foi possível salvar os dados privados.","error");cb&&cb(false);}},function(){cb&&cb(false);});}
+function privPush(pw,cb){privSyncPush(pw,function(ok,msg){if(ok){cb&&cb(true);}else{toast(msg||"Não foi possível salvar os dados privados.","error");cb&&cb(false);}});}
+/* v22.0: “Trazer do Drive” junta com o que há neste aparelho (nada que foi lançado aqui e ainda não subiu é perdido) */
 function privPull(pw,quiet){
-  gasRun("lerPrivado",[pw],function(r){
-    if(!r||!r.ok){if(!quiet) toast((r&&r.msg)||"Não foi possível ler os dados privados.","error");return;}
-    if(!r.txt){if(!quiet) toast("Ainda não há dados privados no Drive.");return;}
-    try{var o=JSON.parse(r.txt);var cur=state.priv||{};
-      if(!cur.updatedAt||(o.updatedAt||0)>=(cur.updatedAt||0)||!quiet){state.priv=o;save();render();if(!quiet) toast("Dados da EBD e dizimistas atualizados do Drive.","success");}
-    }catch(e){}
-  },function(){});
+  privSyncPull(function(need,merged,err){
+    if(err){if(!quiet) toast(err,"error");return;}
+    try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}render();
+    if(need) scheduleAutoSync(300);
+    if(!quiet) toast("Dados da EBD, dizimistas e tesouraria atualizados do Drive.","success");
+  },pw);
 }
 A.privPush=function(){askPassword("Salvar dados privados","Digite sua senha (master ou pessoal de gestor).",function(pw){privPush(pw,function(ok){if(ok) toast("Dados privados salvos no Drive.","success");});});};
 A.privPull=function(){askPassword("Trazer dados privados","Digite sua senha (master ou pessoal de gestor).",function(pw){privPull(pw,false);});};
@@ -7582,6 +7582,12 @@ var _pdFab={t:0,v:false,le:null,b:null};
 function pubDirtyFab(){var le=state.lastEditAt,bk=null;try{bk=localStorage.getItem(BASE_PUB);}catch(e){}bk=bk?bk.length+":"+bk.slice(0,40):"";
   if(Date.now()-_pdFab.t<3000&&_pdFab.le===le&&_pdFab.b===bk) return _pdFab.v;
   _pdFab={t:Date.now(),v:pubDirty(),le:le,b:bk};return _pdFab.v;}
+/* v22.0: lançamentos deste aparelho que ainda não subiram para o Drive também pedem “Ativar sincronização” */
+var _pvFab={t:0,v:false,le:null};
+function privDirtyFab(){var le=state.lastEditAt;if(Date.now()-_pvFab.t<3000&&_pvFab.le===le) return _pvFab.v;
+  var P=state.priv||{},b=getBase(BASE_PRIV),v=false;
+  try{v=b?hval(P)!==b.h:["contribs","expenses","campaigns","tithers"].some(function(k){return Array.isArray(P[k])&&P[k].length>0;});}catch(e){}
+  _pvFab={t:Date.now(),v:v,le:le};return v;}
 function pubDirty(){var b=getBase(BASE_PUB);if(!b) return (Number(state.lastEditAt)||0)>(Number(state.publishedAt)||0)+2000;return hval(pubSnap())!==b.h;}
 /* ---- puxar do servidor (todos os aparelhos) ---- */
 remoteSync=function(force){
@@ -7602,35 +7608,55 @@ remoteSync=function(force){
   if(syncCred()&&syncCanSee()) privSyncPull();
 };
 /* ---- dados privados (EBD, dizimistas, tesouraria, fichas…) ---- */
-function privSyncPull(cb){
-  var pw=syncCred();if(!pw||AS.privBusy||!HAS_SERVER()){cb&&cb();return;}
-  AS.privBusy=true;
-  gasRun("lerPrivado",[pw],function(r){AS.privBusy=false;
-    if(!r||!r.ok||!r.txt){cb&&cb();return;}
-    var o;try{o=JSON.parse(r.txt);}catch(e){cb&&cb();return;}
+/* v22.0: cada aparelho guarda a versão do arquivo do Drive em que a sua base se apoia (PRIV_VER_K anda sempre junto com BASE_PRIV).
+   Ao enviar, o servidor recusa se outro aparelho gravou no meio (conflito); aqui juntamos de novo e reenviamos — assim
+   um aparelho nunca apaga os lançamentos que outro acabou de mandar. Se nada mudou no Drive, a conferência não baixa o arquivo. */
+var PRIV_VER_K="adalex_priv_ver_v1";
+/* só segura a chegada dos lançamentos de outros aparelhos enquanto há um formulário aberto (janelas só de leitura, como avisos, não seguram) */
+function privBusyEditing(){var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!a.closest("#syncFab")&&!a.closest("[data-sync-ok]")) return true;if(ui.userModal) return true;
+  var ds=document.querySelectorAll("dialog[open]");for(var i=0;i<ds.length;i++){if(ds[i].hasAttribute("data-sync-ok")) continue;if(ds[i].querySelector("input:not([type=hidden]),textarea,select")) return true;}return false;}
+function privVerGet(){try{return localStorage.getItem(PRIV_VER_K)||"";}catch(e){return "";}}
+function privVerSet(v){try{if(v) localStorage.setItem(PRIV_VER_K,String(v));else localStorage.removeItem(PRIV_VER_K);}catch(e){}}
+function privSyncPull(cb,pwUse){
+  var pw=pwUse||syncCred();if(!pw||!HAS_SERVER()){cb&&cb(false,null,"sem senha");return;}
+  if(AS.privBusy){if(cb) setTimeout(function(){privSyncPull(cb,pwUse);},700);return;}
+  AS.privBusy=true;AS.privPullAt=Date.now();
+  var b0=getBase(BASE_PRIV),kv=b0?privVerGet():"";
+  gasRun("lerPrivado",[pw,kv],function(r){AS.privBusy=false;
+    if(!r||!r.ok){cb&&cb(false,null,(r&&r.msg)||"Senha não aceita.");return;}
+    AS.privOkAt=Date.now();
+    if(r.mesmo){cb&&cb(false);return;}
+    if(!r.txt){cb&&cb(false);return;}
+    var o;try{o=JSON.parse(r.txt);}catch(e){cb&&cb(false,null,"Arquivo do Drive danificado.");return;}
     var b=getBase(BASE_PRIV),rh=hval(o);
-    if(b&&b.h===rh){cb&&cb(false);return;}
-    if(userBusyEditing()&&!cb){return;}
+    if(b&&b.h===rh){privVerSet(r.ver||"");cb&&cb(false);return;}
+    if(privBusyEditing()&&!cb){return;}
     var lp=state.priv||{},merged=b?syncMerge(b,lp,o):(hval(lp)===hval({})?o:syncMerge(null,lp,o));
-    state.priv=merged;setBase(BASE_PRIV,o);
+    state.priv=merged;setBase(BASE_PRIV,o);privVerSet(r.ver||"");
     try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
     if(!cb){render();}
+    try{document.dispatchEvent(new Event("adalex:priv"));}catch(e){}
     var need=hval(merged)!==rh;
-    if(cb) cb(need,merged);else if(need) scheduleAutoSync(800);
-  },function(){AS.privBusy=false;cb&&cb();});
+    if(cb) cb(need,merged);else if(need) scheduleAutoSync(300);
+  },function(e){AS.privBusy=false;cb&&cb(false,null,(e&&e.message)||"Sem conexão.");});
 }
-function privSyncPush(pw,done){
-  privSyncPull(function(){
+function privSyncPush(pw,done,n){n=n||0;
+  privSyncPull(function(need,merged,err){
+    if(err){done&&done(false,err);return;}
     var b=getBase(BASE_PRIV);if(b&&b.h===hval(state.priv||{})){done&&done(true);return;}
-    var txt=JSON.stringify(state.priv||{});
-    gasRun("salvarPrivado",[pw,txt],function(r){if(r&&r.ok){setBase(BASE_PRIV,state.priv||{});done&&done(true);}else done&&done(false,(r&&r.msg)||"Não foi possível salvar os dados privados.");},function(e){done&&done(false,(e&&e.message)||String(e));});
-  });
+    var sent=state.priv||{},txt=JSON.stringify(sent);
+    gasRun("salvarPrivado",[pw,txt,b?privVerGet():""],function(r){
+      if(r&&r.ok){setBase(BASE_PRIV,sent);privVerSet(r.ver||"");done&&done(true);return;}
+      if(r&&r.conflito&&n<5){setTimeout(function(){privSyncPush(pw,done,n+1);},300+n*400);return;}
+      done&&done(false,(r&&r.msg)||"Não foi possível salvar os dados privados.");
+    },function(e){done&&done(false,(e&&e.message)||String(e));});
+  },pw);
 }
 /* ---- enviar (gestor) ---- */
 function scheduleAutoSync(ms){
   if(!HAS_SERVER()||AS.applyQuiet||isReadOnly()) return;
   if(!syncCanSee()){return;}
-  clearTimeout(AS.timer);AS.timer=setTimeout(autoSyncNow,ms==null?2500:ms);
+  clearTimeout(AS.timer);AS.timer=setTimeout(autoSyncNow,ms==null?1200:ms);
 }
 function autoSyncNow(){
   var pw=syncCred();if(!pw){AS.state="need";updateSyncFab();return;}
@@ -7647,7 +7673,8 @@ function autoSyncNow(){
     publishNow(pw,false,function(r){
       if(r.ok){setBase(BASE_PUB,sent);doPriv();return;}
       if(r.conflito&&n<2){fetchDados().then(function(o){applyRemotePub(o,true);render();tryPub(n+1);}).catch(function(e){finish(false,(e&&e.message)||"Sem conexão.");});return;}
-      finish(false,r.erro||"Não foi possível sincronizar.");
+      /* v22.0: mesmo que a parte pública não suba, os lançamentos (dados privados) sobem */
+      var pe=r.erro||"Não foi possível sincronizar.";privSyncPush(pw,function(ok2,msg2){finish(false,ok2?pe:(msg2||pe));});
     },true);
   }
   tryPub(0);
@@ -7679,7 +7706,7 @@ updateSyncFab=function(){
   if(!b){b=document.createElement("button");b.type="button";b.id="syncFab";b.setAttribute("data-act","syncAll");document.body.appendChild(b);}
   if(isReadOnly()&&!ui.welcomePreview){b.setAttribute("data-act","roSwitch");b.classList.add("show");b.classList.remove("busy");b.style.background="#57534e";b.style.animation="none";b.innerHTML='👁 <span>Diretoria — só visualização · entrar como ADM</span>';b.title="Toque para entrar com a senha de ADM e poder editar";return;}
   b.setAttribute("data-act","syncAll");
-  var can=syncCanSee()&&HAS_SERVER()&&!ui.welcomePreview,st=AS.state,need=can&&!syncCred()&&pubDirtyFab();
+  var can=syncCanSee()&&HAS_SERVER()&&!ui.welcomePreview,st=AS.state,need=can&&!syncCred()&&(pubDirtyFab()||privDirtyFab());
   var show=can&&(st==="busy"||st==="ok"||st==="err"||need);
   b.classList.toggle("show",show);b.classList.toggle("busy",st==="busy");
   b.style.background=st==="ok"?"#15803d":(st==="err"?"#b45309":"");b.style.animation=st==="busy"||st==="ok"?"none":"";
@@ -7694,7 +7721,9 @@ startRemoteSync=function(){
   setInterval(function(){if(document.visibilityState==="visible"){if(rsync.pending&&!userBusyEditing()) remoteSync(true);else remoteSync(false);}},15000);
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible") remoteSync(true);else if(AS.timer&&syncCred()){clearTimeout(AS.timer);autoSyncNow();}});
   window.addEventListener("online",function(){remoteSync(true);scheduleAutoSync(500);});
-  window.addEventListener("focus",function(){remoteSync(true);});
+  window.addEventListener("focus",function(){remoteSync(true);if(syncCred()&&syncCanSee()&&Date.now()-(AS.privPullAt||0)>2500) privSyncPull();});
+  /* v22.0: os lançamentos de outros aparelhos chegam em poucos segundos (a conferência é leve: só baixa se mudou) */
+  setInterval(function(){if(document.visibilityState==="visible"&&syncCred()&&syncCanSee()&&!areaSession()&&!AS.busy&&!privBusyEditing()&&Date.now()-(AS.privPullAt||0)>6000) privSyncPull();},7000);
   document.addEventListener("focusout",function(){if(rsync.pending) setTimeout(function(){if(!userBusyEditing()) remoteSync(true);},600);});
   if(!getBase(BASE_PUB)&&!((Number(state.lastEditAt)||0)>(Number(state.publishedAt)||0)+2000)) setBase(BASE_PUB,pubSnap());
 };
@@ -12880,7 +12909,7 @@ function areaPull(cb){
     var rem=r.priv||{},keys=Object.keys(rem),P=state.priv||(state.priv={}),base=getBase(AREA_BK);
     var loc=areaPick(P,keys),merged=syncMerge(base,loc,rem),need=false;
     keys.forEach(function(k){if(merged[k]!==undefined) P[k]=merged[k];if(AR.escrita.indexOf(k)>=0&&hval(merged[k])!==hval(rem[k])) need=true;});
-    setBase(AREA_BK,rem);AR.baseH={};keys.forEach(function(k){AR.baseH[k]=hval(rem[k]);});
+    setBase(AREA_BK,rem);AR.baseH={};keys.forEach(function(k){AR.baseH[k]=hval(rem[k]);});try{document.dispatchEvent(new Event("adalex:priv"));}catch(e){}
     try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
     if(!cb){try{if(!userBusyEditing()) render();}catch(e){}if(need) scheduleAutoSync(800);}
     cb&&cb(true,need);
@@ -12912,9 +12941,9 @@ function areaPush(){
         fin(false,(r&&r.msg)||"Não foi possível publicar.");
       },function(e){fin(false,(e&&e.message)||String(e));});})();});}
 var _privPull81=privSyncPull;
-privSyncPull=function(cb){if(areaSession()) return areaPull(cb);return _privPull81(cb);};
+privSyncPull=function(cb){if(areaSession()) return areaPull(cb);return _privPull81.apply(this,arguments);};
 var _privPush81=privSyncPush;
-privSyncPush=function(pw,done){if(areaSession()){areaPush();done&&done(true);return;}return _privPush81(pw,done);};
+privSyncPush=function(pw,done){if(areaSession()){areaPush();done&&done(true);return;}return _privPush81.apply(this,arguments);};
 var _autoSyncNow81=autoSyncNow;
 autoSyncNow=function(){if(areaSession()){if(isReadOnly()) return;return areaPush();}return _autoSyncNow81();};
 var _sched81=scheduleAutoSync;
@@ -16981,7 +17010,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.15";var APP_BUILD=1798725080874;
+var APP_VERSION="22.0";var APP_BUILD=1798729732748;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18843,7 +18872,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="21.2",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="22.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -20836,7 +20865,7 @@ function devCopyNow(){
   gasRun("privCopiaAparelho",[c,id,JSON.stringify(state.priv)],function(r){DEVCP.busy=false;
     if(r&&r.ok){try{localStorage.setItem(DEVCP.k,h);localStorage.setItem("adalex_devcp_at",String(r.em||Date.now()));}catch(e){}}
     else if(r&&r.senha&&c.tok) setDataTok("");},function(){DEVCP.busy=false;});}
-function devCopySchedule(ms){clearTimeout(DEVCP.t);DEVCP.t=setTimeout(devCopyNow,ms==null?90000:ms);}
+function devCopySchedule(ms){clearTimeout(DEVCP.t);DEVCP.t=setTimeout(devCopyNow,ms==null?20000:ms);}
 var _save11=save;save=function(){var r=_save11.apply(this,arguments);try{devCopySchedule();}catch(e){}return r;};
 setTimeout(function(){try{devCopyNow();}catch(e){}},25000);
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){try{if(DEVCP.t){clearTimeout(DEVCP.t);DEVCP.t=null;devCopyNow();}}catch(e){}}});
@@ -20853,7 +20882,7 @@ function dcLabel(x){var t=[x.date||x.data||"",x.name||x.nome||x.desc||x.descript
 A.devCopies=function(){
   if(!HAS_SERVER()){toast("Servidor não configurado.","error");return;}
   dcCred(function(pw){
-    var d=openDialog('<div style="padding:1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📥 Cópias dos aparelhos e backup diário</div><div data-dc-body class="help">Carregando…</div></div>');
+    var d=openDialog('<div style="padding:1.2rem;display:grid;gap:.7rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📥 Cópias dos aparelhos e backup diário</div><button type="button" class="btn-soft btn-sm" data-act="privRemovidos" style="justify-self:start">🧾 Lançamentos que saíram do Drive (conferir e devolver)</button><div data-dc-body class="help">Carregando…</div></div>');
     var body=d.querySelector("[data-dc-body]");
     gasRun("backupStatus",[pw],function(b){var el=document.createElement("div");el.className="card";el.style.cssText="background:#f0fdf4;border-color:#bbf7d0;margin:0";
       if(b&&b.ok){var i=b.info;el.innerHTML='🗄️ <b>Backup diário no Drive</b> (pasta BACKUP_DIARIO, '+esc(String(b.dias||60))+' dias): '+(i?('última cópia em <b>'+esc(i.dia)+'</b> — '+esc(String(i.arquivos))+' arquivo(s), '+esc(String(i.kb))+' KB.'):'a primeira cópia é feita no primeiro uso do dia.')+(b.url?' <a href="'+esc(b.url)+'" target="_blank" rel="noopener">Abrir a pasta</a>':"");}
@@ -20870,6 +20899,18 @@ A.devCopies=function(){
           var o;try{o=JSON.parse(x.txt);}catch(er){toast("Cópia danificada.","error");return;}
           dcReview(c,o.priv||{});},function(){b.disabled=false;b.textContent="Conferir";toast("Sem conexão.","error");});});
     },function(e){body.innerHTML='<span style="color:#b91c1c">'+esc("Sem conexão com o servidor: "+((e&&e.message)||e))+'</span>';});
+  });};
+/* v22.0: cada vez que um envio tira registros do arquivo do Drive, o servidor guarda uma cópia deles (adalex_privado_removidos.json) */
+A.privRemovidos=function(){
+  if(!HAS_SERVER()){toast("Servidor não configurado.","error");return;}
+  dcCred(function(pw){
+    gasRun("privRemovidosLer",[pw],function(r){
+      if(!r||!r.ok){if(r&&r.senha) setSyncCred("");toast((r&&r.msg)||"O servidor ainda está com o Codigo.gs antigo (cole o 22.0).","error");return;}
+      var o={};(r.lista||[]).forEach(function(e){(e.grupos||[]).forEach(function(g){if(!g||!Array.isArray(g.itens)) return;var A2=o[g.chave]||(o[g.chave]=[]),ix={};A2.forEach(function(x,i){ix[String(x.id)]=i;});
+        g.itens.forEach(function(x){if(!x||x.id==null) return;var k=String(x.id);if(ix[k]!=null) A2[ix[k]]=x;else{ix[k]=A2.length;A2.push(x);}});});});
+      if(!Object.keys(o).length){openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem"><b>✅ Nenhum lançamento saiu do Drive</b><p class="help" style="margin:0">Desde a versão 22.0 do Codigo.gs, tudo o que sair do arquivo do Drive fica guardado aqui para conferir.</p></div>');return;}
+      dcReview({quem:"lançamentos que saíram do Drive"},o);
+    },function(e){toast("Sem conexão com o servidor: "+((e&&e.message)||e),"error");});
   });};
 function dcReview(c,cp){
   var M=dcMissing(state.priv||{},cp),n=M.reduce(function(a,g){return a+g.items.length;},0);
@@ -21691,6 +21732,105 @@ function waArquivarSet(gid,on){var o=waArquivadas();if(on) o[gid]=Date.now();els
       if(ver){var sm=root.querySelector(".wa-head small");if(sm) sm.textContent="Conversas arquivadas";}}}catch(e){}
   return r;};})();
 
+/* ===== v22.0 — 📋 Todos os lançamentos (como no Sigloc): entradas e saídas numa lista só, com filtros, totais e editar ===== */
+(function(){try{
+  TOOL_CATALOG.push({k:"teslanc",g:"tesouraria",ic:"📋",t:"Todos os lançamentos",s:"Entradas e saídas numa lista só — conferir, editar ou excluir",act:"tesLanc",ok:canCollect});
+  var _pkl=pageToolKeys;pageToolKeys=function(pg){var r=_pkl.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("teslanc")<0&&toolByK("teslanc")){r=r.slice();var i=r.indexOf("tesextrato");r.splice(i>=0?i+1:r.length,0,"teslanc");}return r;};
+  var LN={from:"",to:"",kind:"",q:"",d:null};
+  function who(){return (findUser(session&&session.userId)||{}).name||(isMasterSession&&isMasterSession()?"Administrador":"");}
+  function rows(){var out=[];
+    contribs().forEach(function(c){out.push({k:"in",id:c.id,date:c.date||"",num:c.num||"",hist:c.name||"(sem nome)",cat:c.type||"",pay:c.pay||"",obs:[c.envelope?"env. "+c.envelope:"",c.note||""].filter(Boolean).join(" • "),v:+c.value||0,by:c.by||"",at:c.at||"",ed:c.ed&&c.ed.length?c.ed[c.ed.length-1]:null,auto:false});});
+    expenses().forEach(function(x){out.push({k:"out",id:x.id,date:x.date||"",num:x.num||"",hist:x.desc||x.cat||"",cat:x.cat||"",pay:x.pay||"",obs:[x.doc?"doc. "+x.doc:"",x.org&&x.org!=="igreja"?x.org:""].filter(Boolean).join(" • "),v:+x.value||0,by:x.by||"",at:x.at||"",ed:x.ed&&x.ed.length?x.ed[x.ed.length-1]:null,auto:!!x.gcAuto});});
+    return out;}
+  function filt(){var q=String(LN.q||"").toLowerCase().trim();
+    return rows().filter(function(r){if(LN.from&&r.date<LN.from) return false;if(LN.to&&r.date>LN.to) return false;if(LN.kind&&r.k!==LN.kind) return false;
+      if(q){var t=(r.hist+" "+r.cat+" "+r.pay+" "+r.obs+" "+r.num+" "+r.by+" "+numBR(r.v,2)).toLowerCase();if(t.indexOf(q)<0) return false;}return true;})
+      .sort(function(a,b){return a.date<b.date?1:(a.date>b.date?-1:(String(a.at)<String(b.at)?1:-1));});}
+  function listHtml(){var L=filt(),ti=0,to=0;L.forEach(function(r){if(r.k==="in") ti+=r.v;else to+=r.v;});
+    var ro=isReadOnly();
+    return '<div class="help" style="margin:0;display:flex;gap:.8rem;flex-wrap:wrap"><span><b>'+L.length+'</b> lançamento(s)</span><span style="color:#15803d">Entradas: <b>'+money(ti)+'</b></span><span style="color:#b91c1c">Saídas: <b>'+money(to)+'</b></span><span>Saldo do período: <b>'+money(Math.round((ti-to)*100)/100)+'</b></span></div>'+
+      (L.length?'<div style="display:grid;gap:.35rem">'+L.slice(0,400).map(function(r){var cor=r.k==="in"?"#15803d":"#b91c1c";
+        return '<div class="card" style="margin:0;padding:.5rem .6rem;display:flex;gap:.5rem;align-items:center;border-left:4px solid '+cor+'"><div style="flex:1;min-width:0">'+
+          '<div style="font-size:.86rem"><b>'+esc(fmtISO(r.date))+'</b>'+(r.num?' · nº '+esc(String(r.num)):"")+' · <span style="color:'+cor+';font-weight:700">'+(r.k==="in"?"Entrada":"Saída")+'</span> · '+esc(r.cat)+'</div>'+
+          '<div style="font-weight:700;overflow:hidden;text-overflow:ellipsis">'+esc(r.hist)+'</div>'+
+          '<div class="help" style="margin:0;font-size:.76rem">'+[r.pay,r.obs,r.by?("lançado por "+r.by+(r.at?" em "+fmtDateTime(r.at):"")):"",r.ed?("✏️ editado por "+(r.ed.by||"?")+" em "+fmtDateTime(r.ed.at)):"",r.auto?"🏦 automático":""].filter(Boolean).map(esc).join(" · ")+'</div></div>'+
+          '<b style="white-space:nowrap;color:'+cor+'">'+(r.k==="out"?"− ":"")+money(r.v)+'</b>'+
+          (ro?'':'<button type="button" class="btn-soft btn-sm" data-ln-ed="'+r.k+':'+esc(r.id)+'" title="Editar">✏️</button>')+
+          '<button type="button" class="btn-soft btn-sm" data-ln-rc="'+r.k+':'+esc(r.id)+'" title="Recibo">🧾</button>'+
+          (ro||r.auto?'':'<button type="button" class="btn-soft btn-sm" data-ln-del="'+r.k+':'+esc(r.id)+'" title="Excluir">🗑️</button>')+'</div>';}).join("")+'</div>'+(L.length>400?'<div class="help">Mostrando os 400 mais recentes. Use o filtro de datas para ver os outros.</div>':""):'<div class="help">Nenhum lançamento neste filtro.</div>');}
+  function refresh(){var d=LN.d;if(!d||!d.open) return;var b=d.querySelector("[data-ln-list]");if(b) b.innerHTML=listHtml();}
+  document.addEventListener("adalex:priv",function(){try{refresh();}catch(e){}});
+  function findC(id){return contribs().filter(function(c){return c.id===id;})[0];}
+  function findX(id){return expenses().filter(function(x){return x.id===id;})[0];}
+  function editContrib(id){var c=findC(id);if(!c){toast("Lançamento não encontrado (talvez excluído em outro aparelho).","error");return;}
+    var act=tiSorted((priv().tithers||[]).filter(function(t){return t.status!=="Inativo"||t.id===c.titherId;}));
+    var tOpts='<option value="">— Avulso / sem dizimista do rol —</option>'+act.map(function(t){return '<option value="'+esc(t.id)+'"'+(t.id===c.titherId?" selected":"")+'>'+esc(t.name)+(t.envelope?" (env. "+esc(t.envelope)+")":"")+'</option>';}).join("");
+    var pays=["Dinheiro (envelope)","Pix","Cartão","Transferência","Outro"];if(c.pay&&pays.indexOf(c.pay)<0) pays.unshift(c.pay);
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✏️ Editar entrada'+(c.num?" nº "+esc(String(c.num)):"")+'</div>'+
+      '<div class="safe-grid-sm"><div><label class="lbl" for="le_date">Data</label><input class="fld" type="date" id="le_date" value="'+esc(c.date||"")+'"></div>'+
+      '<div><label class="lbl" for="le_val">Valor (R$)</label><input class="fld" id="le_val" inputmode="decimal" value="'+numBR(+c.value||0,2)+'" style="font-size:1.15rem;font-weight:800"></div>'+
+      '<div style="grid-column:1/-1"><label class="lbl" for="le_t">Dizimista</label><select class="fld" id="le_t">'+tOpts+'</select></div>'+
+      '<div style="grid-column:1/-1" data-le-nm><label class="lbl" for="le_name">Nome (avulso)</label><input class="fld" id="le_name" value="'+esc(c.name||"")+'"></div>'+
+      '<div style="grid-column:1/-1"><label class="lbl" for="le_type">Tipo de contribuição</label><select class="fld" id="le_type">'+catOptionsHtml("in",c.type||"")+'</select></div>'+
+      '<div style="grid-column:1/-1"><label class="lbl" for="le_pay">Forma de recebimento</label><select class="fld" id="le_pay">'+pays.map(function(p){return "<option"+(p===c.pay?" selected":"")+">"+esc(p)+"</option>";}).join("")+'</select></div>'+
+      '<div style="grid-column:1/-1"><label class="lbl" for="le_note">Observação</label><input class="fld" id="le_note" value="'+esc(c.note||"")+'"></div></div>'+
+      (c.ed&&c.ed.length?'<details class="help" style="margin:0"><summary>Histórico de alterações ('+c.ed.length+')</summary>'+c.ed.slice().reverse().map(function(e){var a=e.antes||{};return '<div>'+esc(fmtDateTime(e.at))+' — '+esc(e.by||"?")+': antes '+esc(fmtISO(a.date||""))+' · '+esc(a.name||"")+' · '+esc(a.type||"")+' · '+money(+a.value||0)+'</div>';}).join("")+'</details>':"")+
+      '<button class="btn-main" data-le-save>Salvar alteração</button></div>',function(d){
+      d._guard=EDIT_GUARD_MSG;
+      var ts=d.querySelector("#le_t"),nm=d.querySelector("[data-le-nm]");function tog(){nm.style.display=ts.value?"none":"";}ts.addEventListener("change",tog);tog();
+      if(c.type&&!Array.prototype.some.call(d.querySelector("#le_type").options,function(o){return o.value===c.type;})) d.querySelector("#le_type").insertAdjacentHTML("afterbegin",'<option selected>'+esc(c.type)+'</option>');
+      d.querySelector("[data-le-save]").addEventListener("click",function(){
+        var x=findC(id);if(!x){toast("Este lançamento foi excluído em outro aparelho.","error");return;}
+        var v=parseMoneyIn(d.querySelector("#le_val").value),dt=d.querySelector("#le_date").value,tp=d.querySelector("#le_type").value;
+        if(!dt){toast("Informe a data.","error");return;}if(!(v>0)){toast("Informe o valor.","error");return;}if(!tp){toast("Escolha o tipo.","error");return;}
+        var antes={date:x.date,value:x.value,name:x.name,type:x.type,pay:x.pay,note:x.note,titherId:x.titherId||"",envelope:x.envelope||""};
+        var t=ts.value?(priv().tithers||[]).filter(function(y){return y.id===ts.value;})[0]:null;
+        var o={date:dt,value:Math.round(v*100)/100,type:tp,pay:d.querySelector("#le_pay").value,note:d.querySelector("#le_note").value.trim()};
+        if(t){if(t.id!==x.titherId){o.titherId=t.id;o.envelope=t.envelope||"";delete x.userId;}o.name=t.name;}
+        else{if(x.titherId){delete x.titherId;o.envelope="";}o.name=personName?personName(d.querySelector("#le_name").value.trim()||"Anônimo"):(d.querySelector("#le_name").value.trim()||"Anônimo");}
+        var mud=Object.keys(o).some(function(k){return String(o[k]==null?"":o[k])!==String(antes[k]==null?"":antes[k]);});
+        if(!mud){d._allowClose=true;d.close();toast("Nada foi alterado.");return;}
+        Object.assign(x,o);x.ed=(x.ed||[]).concat([{at:new Date().toISOString(),by:who(),antes:antes}]).slice(-20);
+        privTouch();d._allowClose=true;d.close();try{render();}catch(e){}refresh();toast("✅ Entrada atualizada. Vai para os outros aparelhos agora.","success");
+      });
+    });}
+  function editExpense(id){var x=findX(id);if(!x){toast("Lançamento não encontrado (talvez excluído em outro aparelho).","error");return;}
+    if(x.gcAuto){toast("Este é o repasse automático ao Caixa Geral: ele se ajusta sozinho pelos lançamentos do mês.","error");return;}
+    var antes=JSON.parse(JSON.stringify({date:x.date,value:x.value,cat:x.cat,desc:x.desc,pay:x.pay,doc:x.doc,org:x.org}));
+    A.tesExpense({getAttribute:function(){return id;}});
+    /* depois que a janela de saída salvar, registra quem editou */
+    setTimeout(function(){var ds=document.querySelectorAll("dialog[open]"),d=ds[ds.length-1];if(!d) return;
+      d.addEventListener("close",function(){setTimeout(function(){var y=findX(id);if(!y) return;var now={date:y.date,value:y.value,cat:y.cat,desc:y.desc,pay:y.pay,doc:y.doc,org:y.org};
+        if(JSON.stringify(now)!==JSON.stringify(antes)){y.ed=(y.ed||[]).concat([{at:new Date().toISOString(),by:who(),antes:antes}]).slice(-20);privTouch();}refresh();},100);});},200);}
+  function delRow(k,id){
+    if(k==="in"){var c=findC(id);if(!c) return;openConfirm("Excluir a entrada de "+money(+c.value||0)+" ("+(c.name||"")+", "+fmtISO(c.date)+")?",function(){priv().contribs=contribs().filter(function(y){return y.id!==id;});privTouch();try{render();}catch(e){}refresh();});}
+    else{var x=findX(id);if(!x) return;openConfirm("Excluir a saída de "+money(+x.value||0)+" ("+(x.desc||x.cat||"")+", "+fmtISO(x.date)+")?",function(){priv().expenses=expenses().filter(function(y){return y.id!==id;});privTouch();try{render();}catch(e){}refresh();});}}
+  A.tesLanc=function(){
+    if(!canCollect()){toast("Somente a tesouraria ou o gestor podem ver os lançamentos.","error");return;}
+    if(!LN.from){LN.from=todayISO().slice(0,7)+"-01";LN.to=todayISO();}
+    try{if(syncCred()) privSyncPull();}catch(e){}
+    var d=openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem" data-sync-ok><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📋 Todos os lançamentos</div>'+
+      '<div class="safe-grid-sm"><div><label class="lbl" for="ln_from">De</label><input class="fld" type="date" id="ln_from" value="'+esc(LN.from)+'"></div><div><label class="lbl" for="ln_to">Até</label><input class="fld" type="date" id="ln_to" value="'+esc(LN.to)+'"></div>'+
+      '<div><label class="lbl" for="ln_kind">Tipo</label><select class="fld" id="ln_kind"><option value="">Entradas e saídas</option><option value="in"'+(LN.kind==="in"?" selected":"")+'>Só entradas</option><option value="out"'+(LN.kind==="out"?" selected":"")+'>Só saídas</option></select></div>'+
+      '<div><label class="lbl" for="ln_q">Procurar</label><input class="fld" id="ln_q" placeholder="nome, categoria, valor…" value="'+esc(LN.q)+'"></div></div>'+
+      '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-ln-per="mes">Este mês</button><button type="button" class="btn-soft btn-sm" data-ln-per="dom">Último domingo</button><button type="button" class="btn-soft btn-sm" data-ln-per="ano">Este ano</button><button type="button" class="btn-soft btn-sm" data-ln-per="tudo">Tudo</button></div>'+
+      '<div data-ln-list style="display:grid;gap:.45rem"></div></div>',function(dd){
+      dd.setAttribute("data-sync-ok","1");
+      function rd(){LN.from=dd.querySelector("#ln_from").value;LN.to=dd.querySelector("#ln_to").value;LN.kind=dd.querySelector("#ln_kind").value;LN.q=dd.querySelector("#ln_q").value;refresh();}
+      ["#ln_from","#ln_to","#ln_kind"].forEach(function(s){dd.querySelector(s).addEventListener("change",rd);});dd.querySelector("#ln_q").addEventListener("input",rd);
+      dd.addEventListener("click",function(e){var b;
+        if((b=e.target.closest("[data-ln-per]"))){var p=b.getAttribute("data-ln-per"),t=todayISO(),f=t,to=t;
+          if(p==="mes") f=t.slice(0,7)+"-01";else if(p==="ano") f=t.slice(0,4)+"-01-01";else if(p==="tudo"){f="";to="";}
+          else{var dt=new Date(t+"T12:00:00");dt.setDate(dt.getDate()-dt.getDay());f=to=dt.toISOString().slice(0,10);}
+          dd.querySelector("#ln_from").value=f;dd.querySelector("#ln_to").value=to;rd();return;}
+        if((b=e.target.closest("[data-ln-ed]"))){var p2=b.getAttribute("data-ln-ed").split(":"),k=p2.shift(),id=p2.join(":");if(k==="in") editContrib(id);else editExpense(id);return;}
+        if((b=e.target.closest("[data-ln-del]"))){var p3=b.getAttribute("data-ln-del").split(":"),k3=p3.shift();delRow(k3,p3.join(":"));return;}
+        if((b=e.target.closest("[data-ln-rc]"))){var p4=b.getAttribute("data-ln-rc").split(":"),k4=p4.shift(),id4=p4.join(":");
+          if(k4==="in"){var c=findC(id4);if(c) showReceipt(c);}else{var x=findX(id4);if(x) showExpenseReceipt(x,null,false);}}});
+    });
+    LN.d=d||document.querySelector("dialog[open][data-sync-ok]");if(!LN.d){var ds=document.querySelectorAll("dialog[open]");LN.d=ds[ds.length-1];}refresh();
+  };
+}catch(e){try{console.error(e);}catch(_){}}})();
 
 /* v21.10: cor da barra já na abertura; os ícones do app (desenhados na hora) ficam para logo depois, para a tela abrir antes */
 try{var _mtc=document.getElementById("metaThemeColor");if(_mtc) _mtc.setAttribute("content",isSkinP4()?p4Palette().card:theme().hex);}catch(e){}
@@ -22543,7 +22683,7 @@ try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,argume
     });
   };
   var TES_CATS=[
-    ["caixa","💵 Movimento de Caixa",["collect","tiscan","expense","tesextrato"]],
+    ["caixa","💵 Movimento de Caixa",["collect","tiscan","expense","tesextrato","teslanc"]],
     ["env","✉️ Envelopes",["envqr","envedit","envdeliv","envlista"]],
     ["diz","🙋 Dizimistas e contribuições",["tithers","rptdizimista","mine"]],
     ["contas","📅 Contas, contratos e campanhas",["payables","reppix","contracts","campaigns"]],
