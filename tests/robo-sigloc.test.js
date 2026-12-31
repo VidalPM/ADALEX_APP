@@ -1,7 +1,7 @@
 /* v23.2 — Robô do Sigloc (Edson, 31/12): favorito que preenche as telas de Dízimo, Oferta e Despesa do Sigloc
    com os lançamentos pendentes. Testado numa imitação das telas descritas pelo Edson (rótulos dos campos). */
 const {openApp,finish,CLOSE}=require('./_lib.js');
-const CC='<label for="cc">Centro de Custo*</label><select id="cc"><option>Adkids</option><option>Lançamentos Dízimos</option><option>Lançamentos Ofertas</option><option>Despesas diversas</option><option>Luz</option></select>';
+const CC='<label for="cc">Centro de Custo*</label><select id="cc"><option>Adkids</option><option>Lançamentos Dízimos</option><option>Lançamentos Ofertas</option><option>Despesas diversas</option><option>Luz</option><option>Administração</option></select>';
 const FORMA='<label>Forma</label><select id="forma"><option>Dinheiro</option><option>Cartão de Crédito</option><option>Pix</option><option>Transferência</option></select>';
 const CULTO='<label>Dia ou na liderança do(a):</label><select id="culto"><option>Culto Mensal Do Círculo De Oração</option><option>Dizimo</option><option>Domingo Culto Publico</option><option>Ofertas Dos Cultos</option></select>';
 /* imitação do autocompletar do Sigloc: ao digitar, abre uma lista ul.ui-autocomplete com os cadastros de lá */
@@ -10,7 +10,7 @@ const AC='<script>function ac(id,L){var el=document.getElementById(id);el.addEve
 const TELAS={
   dizimo:'<div><label>Nota Fiscal/Doc/recibo</label><input id="nf"></div><div><label>Membro*</label><input id="membro"></div><div>'+CULTO+'</div><div><label>Tipo Dízimo:</label><select id="td"><option>1.1.1. - Dízimos</option><option>1.1.5. - Dízimos em espécie</option><option>1.1.6. - Dízimos depositados em conta</option></select></div><div>'+CC+'</div><div><label>Obs:</label><input id="obs"></div><div><label>Valor*</label><input id="valor"></div><div><label>Data Cadastro</label><input id="data"></div><div>'+FORMA+'</div>',
   oferta:'<div>'+CULTO+'</div><div><label>Tipo Oferta:</label><select id="to"><option>Ofertas e contribuições</option><option>Ofertas destinadas para missões</option></select></div><div>'+CC+'</div><div><label>Obs:</label><input id="obs"></div><div><label>Valor*</label><input id="valor"></div><div>'+FORMA+'</div><div><label>Data Cadastro</label><input id="data"></div><div><label>Nota Fiscal/Doc/recibo</label><input id="nf"></div>',
-  saida:'<div><label>Nota Fiscal / Doc</label><input id="nf"></div><div><label>Fornecedor / Empresa*</label><input id="forn"></div><div><label>Descrição</label><input id="desc"></div><div>'+CC+'</div><div><label>Tipo Despesa*</label><input id="tdesp"></div><div><label>Data Vencimento*</label><input id="venc"></div><div><label>Valor*</label><input id="valor"></div><div><label>Valor Total*</label><input id="tot" value="0.00"></div><div><label>Foi Recebido?</label><input type="checkbox" id="rec" checked></div><div><label>Forma Pgto</label><select id="forma"><option>Dinheiro</option><option>Pix</option></select></div>'};
+  saida:'<div><label>Cod Fornecedor (Preenchido automático ao selecionar um fornecedor válido)</label><input id="codf"></div><div class="row"><div><label>Nota Fiscal / Doc</label><input id="nf"></div><label>Fornecedor / Empresa*</label><button type="button">🔍</button><input id="forn" placeholder="Digite para buscar Fornecedor"><button type="button">+Fornecedor</button><label>Descrição</label><input id="desc" placeholder="Digite uma descrição"></div><div>'+CC+'</div><div><label>Tipo Despesa*</label><input id="tdesp"></div><div><label>Data Vencimento*</label><input id="venc"></div><div><label>Valor*</label><input id="valor" value="0.00"></div><div><label>Valor Total*</label><input id="tot" value="0.00"></div><div><label>Foi Recebido?</label><input type="checkbox" id="rec" checked></div><div><label>Forma Pgto</label><select id="forma"><option>Dinheiro</option><option>Pix</option></select></div>'};
 /* servidor de mentira: o Codigo.gs de verdade num vm, com o Drive/propriedades em memória */
 const fs=require('fs'),path=require('path'),vm=require('vm'),crypto=require('crypto');
 const files={},props={};
@@ -29,7 +29,7 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
     {id:'c3',num:3,date:'2026-12-28',value:40,type:'Dízimos',name:'José Souza',pay:'Dinheiro'},
     {id:'c4',num:4,date:'2026-12-28',value:100,type:'Ofertas › Ofertas especiais',name:'Fulano',pay:'Pix'},
     {id:'c2',num:2,date:'2026-12-27',value:80,type:'Ofertas › Oferta missionária',name:'',pay:'Dinheiro (envelope)'}],
-    expenses:[{id:'e1',num:7,date:'2026-12-28',value:120.5,cat:'Despesas › Luz',desc:'Copel',pay:'Pix',doc:'NF 99',nota:{name:'nf.pdf'}},
+    expenses:[{id:'e1',num:7,date:'2026-12-28',value:120.5,cat:'Despesas › Luz',desc:'Conta de luz',forn:'Copel',pay:'Pix',doc:'NF 99',nota:{name:'nf.pdf'}},
       {id:'e2',num:8,date:'2026-12-29',value:30,cat:'Despesas › Água',desc:'Sanepar',pay:'Pix',doc:'123'},
       {id:'g1',date:'2026-12-29',value:500,cat:'Repasses › Recolhimento ao Caixa Geral',gcAuto:true,gcYm:'2026-12'}]});
   const ch=api('siglocChave',['certa']).out;ok(ch.ok&&/^rb[0-9a-f]{40}$/.test(ch.chave),'gestor/tesouraria gera a chave do robô');
@@ -63,7 +63,7 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   ok(L[1].membro==='000555 - JOSE SOUZA'&&L[1].valor==='40.00'&&/José Souza/.test(L[1].painel),'depois de salvar, o robô já preenche o próximo sem clicar de novo (nome sem acento e com matrícula): '+JSON.stringify(L[1]).slice(0,240));
   ok(!!PRIV().contribs.find(x=>x.id==='c3').sg&&/Nesta tela não há nada pendente/.test(L[2].painel),'o segundo também é marcado e o robô avisa que acabou nesta tela');
   d=await tela('saida',false);
-  ok(d.forn==='COPEL DISTRIBUIÇÃO S.A.'&&d.nf==='NF 99'&&d.cc==='Luz'&&d.tdesp==='2.6.1845.3 - Conta de Luz'&&d.venc==='28/12/2026'&&d.valor==='120.50'&&d.desc==='Copel','saída: fornecedor e tipo escolhidos da lista do Sigloc e nº da nota (anexo): '+JSON.stringify(d).slice(0,200));
+  ok(d.forn==='COPEL DISTRIBUIÇÃO S.A.'&&d.nf==='NF 99'&&d.cc==='Administração'&&d.tdesp==='2.6.1845.3 - Conta de Luz'&&d.venc==='28/12/2026'&&d.valor==='120.50'&&d.desc==='Conta de luz'&&d.codf==='','saída: fornecedor (campo próprio, não a descrição), Administração e tipo escolhidos da lista do Sigloc e nº da nota (anexo): '+JSON.stringify(d).slice(0,200));
   d=await tela('dizimo',false);
   ok(/Nesta tela não há nada pendente/.test(d.painel),'sem dízimos pendentes, o robô indica outra tela');
   const r2=api('siglocMarcar',[ch.chave,['in:c1'],true]).out;ok(r2.n===1&&!PRIV().contribs.find(x=>x.id==='c1').sg,'desfazer tira a marca (quando o Sigloc não salvou)');
