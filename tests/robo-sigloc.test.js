@@ -68,4 +68,30 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   ok(/Nesta tela não há nada pendente/.test(d.painel),'sem dízimos pendentes, o robô indica outra tela');
   const r2=api('siglocMarcar',[ch.chave,['in:c1'],true]).out;ok(r2.n===1&&!PRIV().contribs.find(x=>x.id==='c1').sg,'desfazer tira a marca (quando o Sigloc não salvou)');
   ok(/data-robo-key/.test(fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8')),'janela do robô tem o botão Copiar a chave do robô');
-  await q.close();await finish(T,'robo-sigloc');})();
+  await q.close();
+  /* v27.3 — o robô não mostra o mesmo lançamento de novo */
+  const cx=await b.newContext(),z=await cx.newPage();let surdo=true,marcas=0;z.on('pageerror',e=>T.errs.push('robô: '+e.message));
+  files['adalex_privado.json']=JSON.stringify({sgDesde:'2026-12-27',expenses:[],contribs:[{id:'n1',num:1,date:'2026-12-27',value:50,type:'Dízimos',name:'Maria da Silva',pay:'Pix'},{id:'n2',num:2,date:'2026-12-28',value:40,type:'Dízimos',name:'José Souza',pay:'Dinheiro'}]});
+  await z.route(/script\.google\.com/,async rt=>{const j=JSON.parse(rt.request().postData()||'{}');if(j.fn==='siglocMarcar'){marcas++;if(surdo) return rt.fulfill({status:200,contentType:'text/html',body:'erro de conta'});}await rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify(api(j.fn,j.args||[]))});});
+  await z.route(/^https:\/\/sigloc\.invalid\//,rt=>rt.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><form onsubmit="return false">'+TELAS.dizimo+'<button type="button" id="ok1" onclick="location.reload()">OK</button><button type="button" id="sv">Salvar</button></form>'+AC}));
+  const abre=async()=>{await z.goto('https://sigloc.invalid/dizimo');await z.evaluate(([src,U,k])=>{localStorage.setItem('adalexRoboCfg',JSON.stringify({u:U,k:k}));var s=document.createElement('script');s.textContent='window.__R='+src;document.head.appendChild(s);window.__R();},[src,URL,ch.chave]);};
+  const pn=()=>z.evaluate(()=>document.getElementById('adxRobo').innerText);
+  const espera=async re=>{for(let i=0;i<120;i++){const t=await pn();if(re.test(t)) return t;await z.waitForTimeout(100);}return pn();};
+  const bt=re=>z.evaluate(s=>{[...document.querySelectorAll('#adxRobo button')].filter(x=>new RegExp(s).test(x.textContent))[0].click();},re);
+  const noSg=s=>z.evaluate(s=>{document.getElementById('adxRoboFr').contentDocument.querySelector(s).click();},s);
+  const val=()=>z.evaluate(()=>document.getElementById('adxRoboFr').contentDocument.getElementById('valor').value);
+  await abre();await espera(/Confira/);ok(await val()==='50.00','começa pelo primeiro');
+  await noSg('#ok1');let t=await espera(/O Sigloc salvou este/);ok(/O Sigloc salvou este[^]*Maria/.test(t)&&await val()==='','página trocou sem o robô ver o Salvar: pergunta, não preenche o mesmo outra vez');
+  await bt('Sim, salvou');t=await espera(/José Souza[^]*Confira/);ok(await val()==='40.00','respondeu que salvou: vem o próximo');
+  ok(!PRIV().contribs[0].sg,'(neste teste o ADALEX ainda não recebeu a marca)');
+  await abre();t=await espera(/José Souza[^]*Confira/);ok(await val()==='40.00'&&!/Preenchido[^]*Maria/.test(t),'robô aberto de novo antes de o ADALEX registrar: não repete o que já foi salvo');
+  surdo=false;const m0=marcas;await abre();await espera(/José Souza[^]*Confira/);await z.waitForTimeout(400);ok(marcas>m0&&!!PRIV().contribs[0].sg,'reenvia a marca sozinho até o ADALEX registrar');
+  /* Salvar recusado pelo Sigloc → desfazer → corrigir → Salvar */
+  await noSg('#sv');await espera(/Último salvo[^]*José/);await z.waitForTimeout(500);ok(!!PRIV().contribs[1].sg,'marcou ao clicar em Salvar');
+  t=await espera(/desfazer/);await bt('desfazer');await z.waitForTimeout(700);ok(!PRIV().contribs[1].sg&&await val()==='40.00','desfazer mantém a ficha preenchida');
+  await noSg('#sv');await z.waitForTimeout(700);ok(!!PRIV().contribs[1].sg,'o segundo Salvar da mesma ficha é reconhecido');
+  /* marca perdida no ADALEX depois de confirmada */
+  await z.evaluate(()=>{var F=JSON.parse(localStorage.getItem('adalexRoboFeitos'));Object.keys(F).forEach(k=>{F[k]={at:Date.now()-3600000,ok:1};});localStorage.setItem('adalexRoboFeitos',JSON.stringify(F));});
+  api('siglocMarcar',[ch.chave,['in:n1'],true]);await abre();t=await espera(/já salvou este lançamento/);ok(/já salvou este lançamento/.test(t)&&await val()==='','desmarcado no ADALEX, mas já salvo por este robô: avisa em vez de preencher');
+  await bt('só marcar');await z.waitForTimeout(700);ok(!!PRIV().contribs[0].sg,'só marcar');
+  await cx.close();await finish(T,'robo-sigloc');})();
