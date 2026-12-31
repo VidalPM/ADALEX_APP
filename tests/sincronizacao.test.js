@@ -42,5 +42,6 @@ ok(/gasRun\("salvarPrivado",\[pw,txt,b\?privVerGet\(\):""\]/.test(html),'app man
 ok(/r\.conflito&&n<5/.test(html),'app junta de novo e reenvia quando há conflito');
 ok(/function privPull\(pw,quiet\)\{\n  privSyncPull\(/.test(html),'“Trazer do Drive” junta (não substitui) os lançamentos deste aparelho');
 ok(/function syncKey\(\)\{return syncCred\(\)\|\|\(syncTokOk\(\)\?dataTok\(\):""\);\}/.test(html),'app usa a chave do aparelho quando não há senha guardada');
+ok(/data-ln-sg=/.test(html)&&/LN\.sg==="falta"/.test(html),'lançamentos têm a marca lançado no Sigloc e o filtro do que falta');
 ok(/k:"teslanc"/.test(html)&&/A\.tesLanc=function/.test(html),'ferramenta Todos os lançamentos existe');
 console.log(falhas?'\nSincronização: '+falhas+' falha(s).':'\nSincronização: tudo OK.');process.exit(falhas?1:0);
