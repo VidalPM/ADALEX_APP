@@ -27,6 +27,7 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
     {id:'c0',date:'2026-12-20',value:9,type:'Dízimos',name:'Antigo'},
     {id:'c1',num:1,date:'2026-12-27',value:50,type:'Dízimos',name:'Maria da Silva',pay:'Pix'},
     {id:'c3',num:3,date:'2026-12-28',value:40,type:'Dízimos',name:'José Souza',pay:'Dinheiro'},
+    {id:'c4',num:4,date:'2026-12-28',value:100,type:'Ofertas › Ofertas especiais',name:'Fulano',pay:'Pix'},
     {id:'c2',num:2,date:'2026-12-27',value:80,type:'Ofertas › Oferta missionária',name:'',pay:'Dinheiro (envelope)'}],
     expenses:[{id:'e1',num:7,date:'2026-12-28',value:120.5,cat:'Despesas › Luz',desc:'Copel',pay:'Pix',doc:'NF 99',nota:{name:'nf.pdf'}},
       {id:'e2',num:8,date:'2026-12-29',value:30,cat:'Despesas › Água',desc:'Sanepar',pay:'Pix',doc:'123'},
@@ -34,7 +35,7 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   const ch=api('siglocChave',['certa']).out;ok(ch.ok&&/^rb[0-9a-f]{40}$/.test(ch.chave),'gestor/tesouraria gera a chave do robô');
   ok(!api('siglocChave',['errada']).out.ok,'senha errada não gera chave');
   const pend=api('siglocPendentes',[ch.chave]).out;
-  ok(pend.ok&&pend.itens.length===5&&!pend.itens.some(x=>x.id==='in:c0'||x.id==='out:g1'),'pendentes: só a partir da data escolhida e sem repasse ainda não fechado');
+  ok(pend.ok&&pend.itens.length===6&&!pend.itens.some(x=>x.id==='in:c0'||x.id==='out:g1'),'pendentes: só a partir da data escolhida e sem repasse ainda não fechado');
   ok(pend.itens.find(x=>x.id==='out:e1').nf==='NF 99'&&pend.itens.find(x=>x.id==='out:e2').nf===''&&pend.itens.filter(x=>x.k==='in').every(x=>!x.nf),'Nota Fiscal/Doc só quando há anexo');
   ok(!api('siglocPendentes',['rb'+'0'.repeat(40)]).out.ok,'chave inventada é recusada');
   const q=await b.newPage();
@@ -55,6 +56,7 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
       return salvar?out:out[0];},[src,URL,ch.chave,salvar]);}
   let L=await tela('dizimo',2),d=L[0];
   ok(d.moldura,'o robô abre o Sigloc dentro dele e fica aberto');
+  ok(/Pendentes: 2 dízimo\(s\) · 1 oferta\(s\)/.test(d.painel),'ofertas especiais não entram no Sigloc');
   ok(d.membro==="000123 - MARIA DA SILVA"&&d.valor==='50.00'&&d.data==='27/12/2026'&&d.forma==='Pix'&&d.cc==='Lançamentos Dízimos'&&d.nf===''&&d.obs==='','tela de dízimo preenchida direto do ADALEX, sem códigos genéricos: '+JSON.stringify(d).slice(0,240));
   await new Promise(r=>setTimeout(r,500));
   ok(!!PRIV().contribs.find(x=>x.id==='c1').sg,'ao clicar em Salvar no Sigloc, o ADALEX marca ✅ Sigloc sozinho');
