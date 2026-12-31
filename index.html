@@ -7131,10 +7131,14 @@ A.tesExpense=function(el){
       if(isNew){o.id="ex"+Date.now();o.at=new Date().toISOString();o.by=(findUser(session.userId)||{}).name||"";lcExpNum(o);expenses().push(o);}else Object.assign(x,o);
       var sx=isNew?o:x;if(notaFile) lcQueueNota(sx,notaFile);
       privTouch();d._allowClose=true;d.close();render();toast("Saída de "+money(o.value)+" salva ("+o.cat+").","success");
-      setTimeout(function(){showExpenseReceipt(sx,null,isNew);},200);
+      setTimeout(function(){showExpenseReceipt(sx,isNew?function(){exOutra(sx);}:null,isNew);},200);
     });
   });
 };
+/* v27.8 — Edson: depois de lançar uma despesa, pergunta se deseja lançar outra (igual às entradas) */
+function exOutra(x){var ds=new Date().toDateString(),L=expenses().filter(function(e){return !e.gcAuto&&e.at&&new Date(e.at).toDateString()===ds;}),t=L.reduce(function(s,e){return s+(+e.value||0);},0);
+  openDialog('<div data-ex-outra style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">✅</div><div style="font-weight:900">Despesa salva</div><p class="help" style="margin:0">'+esc(x.desc||x.cat||"")+" • "+money(x.value)+(L.length>1?"<br>Lançadas hoje: <b>"+L.length+"</b> despesas, "+money(t):"")+'</p><div style="font-weight:800;font-size:1.08rem">Deseja lançar outra despesa?</div><div style="display:grid;gap:.45rem"><button type="button" class="btn-main" data-ox="sim">📤 Sim, lançar outra</button><button type="button" class="btn-soft" data-close>Não</button></div></div>',function(d){
+    d.querySelector("[data-ox]").addEventListener("click",function(){d.close();setTimeout(function(){mvGo("out");},150);});});}
 function expenseWaText(x){var ch=state.church||{};
   return "*RECIBO DE PAGAMENTO*"+(x.doc?" nº "+x.doc:"")+"\n"+(ch.name||"")+(ch.cnpj?"\nCNPJ "+ch.cnpj:"")+"\n\n"+
     "📅 Data: "+fmtISO(x.date)+"\n🏷️ Categoria: "+String(x.cat||"")+(x.desc?"\n📝 Descrição: "+x.desc:"")+(x.pay?"\n💳 Forma: "+x.pay:"")+
@@ -17151,7 +17155,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="27.7";var APP_BUILD=1798755364069;
+var APP_VERSION="27.8";var APP_BUILD=1798759758086;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -20175,7 +20179,8 @@ function lcReciboForm(kind,rec,after){
     '<div><label class="lbl" for="rb_city">Cidade</label><input class="fld" id="rb_city" value="'+esc(R.cidade||lcCity())+'" placeholder="Cidade - UF"></div>'+
     '<div><label class="lbl" for="rb_resp">Responsável (tesouraria)</label><input class="fld" id="rb_resp" value="'+esc(R.resp||P.lcResp||me)+'"></div></div>'+
     '<button class="btn-main" data-rb-save>Gerar recibo</button></div>',function(d){
-    d._guard=EDIT_GUARD_MSG;
+    d._guard=EDIT_GUARD_MSG;var gerou=false;
+    d.addEventListener("close",function(){if(!d._allowClose||gerou||!after) return;gerou=true;setTimeout(after,150);});/* desistiu do recibo: segue o lançamento */
     d.querySelector("#rb_nome").addEventListener("change",function(){var u=findMemberByName(this.value.trim()),dc=d.querySelector("#rb_doc");if(u&&!dc.value){var f={};try{f=(fichas()||{})[u.id]||{};}catch(e){}var cpf=u.cpf||f.cpf||"";if(cpf) dc.value=cpf;}});
     d.querySelector("[data-rb-save]").addEventListener("click",function(){
       var o={org:d.querySelector("#rb_org").value,nome:personName?personName(d.querySelector("#rb_nome").value.trim()):d.querySelector("#rb_nome").value.trim(),doc:d.querySelector("#rb_doc").value.trim(),date:d.querySelector("#rb_date").value,ref:d.querySelector("#rb_ref").value.trim(),cidade:d.querySelector("#rb_city").value.trim(),resp:d.querySelector("#rb_resp").value.trim()};
@@ -20185,7 +20190,7 @@ function lcReciboForm(kind,rec,after){
       var PP=priv();if(R.num) o.num=R.num;else{PP.reciboSeq=Math.max(Number(PP.reciboSeq)||0,contribs().concat(expenses()).reduce(function(m,r){return Math.max(m,Number(r.recibo&&r.recibo.num)||0);},0))+1;o.num=PP.reciboSeq;}
       o.at=R.at||new Date().toISOString();o.by=R.by||me;
       if(o.cidade) PP.lcCity=o.cidade;if(o.resp) PP.lcResp=o.resp;
-      rec.recibo=o;privTouch();d._allowClose=true;d.close();try{render();}catch(e){}
+      rec.recibo=o;privTouch();gerou=true;d._allowClose=true;d.close();try{render();}catch(e){}
       setTimeout(function(){lcReciboShow(kind,rec,after);},180);
     });
   });

@@ -15,6 +15,18 @@ const {openApp,finish,CLOSE}=require('./_lib.js');
   await clk('[data-mv="out"]');ok(await q('#ex_cat')&&!await q('#cm_who')&&await E('document.querySelector("#ex_val").value+"|"+document.querySelector("#ex_date").value')==='123,45|2026-12-20','troca para Saída levando data e valor');
   await E('document.querySelector("#ex_desc").value="Luz";document.querySelector("dialog[open] [data-ex-save]").click();0');await p.waitForTimeout(400);
   ok(await E('expenses().length===1&&expenses()[0].value===123.45&&expenses()[0].date==="2026-12-20"&&contribs().length===0'),'salva a saída como antes');
+  /* v27.8 — "Deseja lançar outra despesa?" depois do comprovante e do recibo */
+  await p.waitForTimeout(400);ok(await q('[data-rx="exit"]')&&!await q('[data-ex-outra]'),'primeiro o comprovante, como antes');
+  await clk('[data-rx="exit"]');await p.waitForTimeout(300);ok(await q('[data-ar="no"]'),'depois a pergunta do recibo, como antes');
+  await clk('[data-ar="no"]');await p.waitForTimeout(300);ok(await q('[data-ex-outra]')&&/Deseja lançar outra despesa\?/.test(await E('document.querySelector("[data-ex-outra]").innerText')),'pergunta se deseja lançar outra despesa');
+  if(process.env.SHOT) await p.screenshot({path:'/tmp/s3.png'});
+  await clk('[data-ox="sim"]');await p.waitForTimeout(300);ok(await q('#ex_cat')&&await E('document.querySelector("#ex_desc").value+document.querySelector("#ex_val").value')==='','Sim: abre uma ficha de despesa em branco');
+  await E('document.querySelector("#ex_val").value="5";document.querySelector("dialog[open] [data-ex-save]").click();0');await p.waitForTimeout(700);
+  await clk('[data-rx="exit"]');await p.waitForTimeout(300);await clk('[data-ar="yes"]');await p.waitForTimeout(300);ok(await q('[data-rb-save]'),'recibo aberto');
+  await E('(function(){var d=document.querySelector("[data-rb-save]").closest("dialog");d._guard=null;guardedClose(d)})();0');await p.waitForTimeout(400);ok(await q('[data-ex-outra]')&&/2 despesas/.test(await E('document.querySelector("[data-ex-outra]").innerText')),'desistiu do recibo: pergunta do mesmo jeito, com o total do dia');
+  await clk('[data-ex-outra] [data-close]');ok(!await q('[data-ex-outra],dialog[open] [data-rx],dialog[open] [data-ar],dialog[open] #ex_cat'),'Não: fecha');
+  await E('A.tesExpense({getAttribute:function(){return expenses()[0].id}});document.querySelector("dialog[open] [data-ex-save]").click();0');await p.waitForTimeout(700);await clk('[data-rx="exit"]');await p.waitForTimeout(500);ok(!await q('[data-ex-outra],dialog[open] [data-rx],dialog[open] [data-ar],dialog[open] #ex_cat'),'ao editar uma despesa, não pergunta');
+  await E('priv().expenses.splice(1);0');
   await E(CLOSE+'A.tesExpense();document.querySelector("#ex_desc").value="Algo";0');await clk('[data-mv="in"]');
   ok(await q('#ex_desc')&&await E('[].some.call(document.querySelectorAll("dialog[open]"),function(d){return /Só a data e o valor/.test(d.innerText)})'),'com texto digitado, pergunta antes de trocar');
   await E(CLOSE+'A.tesExpense({getAttribute:function(){return expenses()[0].id}});0');ok(await q('#ex_desc')&&!await q('[data-mv]'),'editar uma saída não mostra o seletor');
