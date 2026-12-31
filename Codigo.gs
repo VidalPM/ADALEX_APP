@@ -392,7 +392,7 @@ function siglocItens_(P) {
   });
   (P.expenses || []).forEach(function (x) {
     if (!x || x.sg || String(x.date || '') < desde || (x.gcAuto && !x.gcDone)) return;
-    out.push({ id: 'out:' + x.id, k: 'out', num: x.num || '', date: x.date, v: +x.value || 0, hist: x.desc || x.cat || '', desc: x.desc || '', cat: x.cat || '', sub: sgSub_(x.cat), pay: x.pay || '',
+    out.push({ id: 'out:' + x.id, k: 'out', num: x.num || '', date: x.date, v: +x.value || 0, hist: x.desc || x.cat || '', desc: x.desc || '', forn: x.forn || '', cat: x.cat || '', sub: sgSub_(x.cat), pay: x.pay || '',
       nf: (x.nota || (x.anexos && x.anexos.length)) ? String(x.doc || '') : '' });
   });
   out.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
@@ -1264,7 +1264,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '24.0';
+const CODIGO_VERSAO = '25.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];

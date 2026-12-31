@@ -6973,6 +6973,7 @@ A.tesExpense=function(el){
     '<div style="grid-column:1/-1"><label class="lbl" for="ex_cat">Categoria</label><div style="display:flex;gap:.35rem"><select class="fld" id="ex_cat" style="flex:1">'+catOptionsHtml("out",x.cat)+'</select><button type="button" class="btn-soft btn-sm" data-ex-edit>✏️</button></div><div data-ex-pix></div></div>'+
     '<div style="grid-column:1/-1;display:none" data-ex-ed><label class="lbl" for="ex_cats">Categorias de saída (uma por linha)</label><textarea class="fld" id="ex_cats" rows="6">'+esc(expenseCats().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-ex-savecats style="margin-top:.3rem">Salvar categorias</button></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="ex_desc">Descrição / favorecido</label><input class="fld" id="ex_desc" value="'+esc(x.desc||"")+'" placeholder="Ex.: Conta de luz - Copel"></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="ex_forn">Fornecedor / empresa <span class="help" style="margin:0">(igual ao cadastro do Sigloc)</span></label><input class="fld" id="ex_forn" list="ex_forn_dl" value="'+esc(x.forn||"")+'" placeholder="Ex.: COPEL DISTRIBUIÇÃO S.A."><datalist id="ex_forn_dl">'+(function(){var u={};expenses().forEach(function(e){if(e.forn) u[e.forn]=1;});return Object.keys(u).sort().map(function(f){return '<option value="'+esc(f)+'">';}).join("");})()+'</datalist></div>'+
     '<div><label class="lbl" for="ex_pay">Forma de pagamento</label><select class="fld" id="ex_pay">'+["Dinheiro","Pix","Cartão","Transferência","Boleto","Outro"].map(function(p){return "<option"+(p===x.pay?" selected":"")+">"+p+"</option>";}).join("")+'</select></div>'+
     '<div><label class="lbl" for="ex_doc">Nº do comprovante / nota</label><input class="fld" id="ex_doc" value="'+esc(x.doc||"")+'"></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="ex_org">Pago por (igreja ou departamento)</label><select class="fld" id="ex_org">'+lcOrgOptions(x.org||"")+'</select></div>'+
@@ -6987,7 +6988,7 @@ A.tesExpense=function(el){
     d.querySelector("[data-ex-save]").addEventListener("click",function(){
       var v=parseMoneyIn(d.querySelector("#ex_val").value),dt=d.querySelector("#ex_date").value;
       if(!dt){toast("Informe a data.","error");return;}if(!(v>0)){toast("Informe o valor.","error");return;}
-      var o={date:dt,value:Math.round(v*100)/100,cat:d.querySelector("#ex_cat").value,desc:d.querySelector("#ex_desc").value.trim(),pay:d.querySelector("#ex_pay").value,doc:d.querySelector("#ex_doc").value.trim(),org:d.querySelector("#ex_org").value};
+      var o={date:dt,value:Math.round(v*100)/100,cat:d.querySelector("#ex_cat").value,desc:d.querySelector("#ex_desc").value.trim(),forn:(d.querySelector("#ex_forn")||{value:""}).value.trim(),pay:d.querySelector("#ex_pay").value,doc:d.querySelector("#ex_doc").value.trim(),org:d.querySelector("#ex_org").value};
       if(notaFile) o.nota={name:notaFile.name,mime:notaFile.type||"",at:new Date().toISOString()};
       if(isNew){o.id="ex"+Date.now();o.at=new Date().toISOString();o.by=(findUser(session.userId)||{}).name||"";lcExpNum(o);expenses().push(o);}else Object.assign(x,o);
       var sx=isNew?o:x;if(notaFile) lcQueueNota(sx,notaFile);
@@ -17010,7 +17011,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="24.2";var APP_BUILD=1798741048581;
+var APP_VERSION="25.0";var APP_BUILD=1798742452208;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18872,7 +18873,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="24.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="25.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -21752,7 +21753,8 @@ function ADALEX_SIGLOC_ROBO(){
     for(i=0;i<Ls.length;i++){l=Ls[i];if(l.closest("#adxRobo")||!re.test(norm(l.textContent))) continue;
       if(l.htmlFor){el=D.getElementById(l.htmlFor);if(el&&vis(el)) return el;}
       el=l.querySelector("input,select,textarea");if(el) return el;
-      var p=l.parentElement;for(var k=0;k<3&&p;k++){var c=[].slice.call(p.querySelectorAll("input:not([type=hidden]):not([type=button]):not([type=submit]),select,textarea")).filter(vis);if(c.length){return c[0];}p=p.parentElement;}}
+      var p=l.parentElement;for(var k=0;k<3&&p;k++){var c=[].slice.call(p.querySelectorAll("input:not([type=hidden]):not([type=button]):not([type=submit]),select,textarea")).filter(function(e){return vis(e)&&(l.compareDocumentPosition(e)&4);});if(c.length){return c[0];}p=p.parentElement;}}
+    /* v25.0: só vale o campo que vem DEPOIS do rótulo (antes pegava o primeiro do bloco, e a descrição caía no fornecedor) */
     var all=[].slice.call(D.querySelectorAll("input,select,textarea")).filter(vis);
     for(i=0;i<all.length;i++){el=all[i];if(re.test(norm((el.placeholder||"")+" "+(el.name||"")+" "+(el.id||"")+" "+(el.getAttribute("aria-label")||"")))) return el;}
     return null;}
@@ -21778,7 +21780,7 @@ function ADALEX_SIGLOC_ROBO(){
   var NOME={dizimo:"Dízimos → Adicionar",oferta:"Ofertas → Adicionar",saida:"Financeiro → Saída (Adicionar Despesa)"};
   /* campos de busca do Sigloc (fornecedor, membro, tipo de despesa): digita um termo curto, espera a lista do próprio Sigloc
      e escolhe dela. O que o usuário escolher fica guardado (adalexRoboMapa) para a próxima vez. */
-  var MK="adalexRoboMapa";function mapa(){try{return JSON.parse(localStorage.getItem(MK)||"{}")||{};}catch(e){return {};}}
+  var MK="adalexRoboMapa2";function mapa(){try{return JSON.parse(localStorage.getItem(MK)||"{}")||{};}catch(e){return {};}}
   function lembrar(k,v){if(!k||!v) return;var m=mapa();m[k]=v;try{localStorage.setItem(MK,JSON.stringify(m));}catch(e){}}
   var PARAS=/^(conta|contas|pagamento|pagto|compra|compras|referente|ref|mes|para|com|dos|das|del|de|da|do|e|a|o|valor|despesa|despesas)$/;
   function termos(s){s=String(s||"").trim();var t=[],p=s.split(/\s+[-–—]\s+|\s*\/\s*|\s*:\s*/).map(function(x){return x.trim();}).filter(Boolean);
@@ -21799,9 +21801,10 @@ function ADALEX_SIGLOC_ROBO(){
     var s=0;if(a.indexOf(b)>=0||b.indexOf(a)>=0) s+=50;
     A.forEach(function(w){if(B.some(function(z){return z.indexOf(w)===0||w.indexOf(z)===0&&z.length>=3;})) s+=10;});return s;}
   function auto(it,done){var el=field(it.re);if(!el){done("⚠️ "+it.lbl+": campo não achado");return;}
+    if(it.vazio&&!(it.key&&mapa()[it.key])){done("⚠️ "+it.lbl+": não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)");return;}
     var m=mapa(),lem=it.key&&m[it.key],list=(lem?[lem]:[]).concat(it.cands).filter(Boolean),i=0,alvoTxt=lem||it.alvo||list[0]||"";
     function clica(e){["mouseover","mousedown","mouseup","click"].forEach(function(ev){try{e.dispatchEvent(new W.MouseEvent(ev,{bubbles:true}));}catch(_){}});}
-    function prox(){if(i>=list.length){setV(el,list.length>1?list[1]:(list[0]||""));done("⚠️ "+it.lbl+": não achei \""+alvoTxt+"\" na lista do Sigloc — escolha à mão");return;}
+    function prox(){if(i>=list.length){setV(el,"");done("⚠️ "+it.lbl+": não achei \""+alvoTxt+"\" na lista do Sigloc — escolha à mão");return;}
       var term=semAc(list[i++]);setV(el,"");setV(el,term);try{el.dispatchEvent(new W.KeyboardEvent("keydown",{bubbles:true,key:"a"}));el.dispatchEvent(new W.KeyboardEvent("keyup",{bubbles:true,key:"a"}));}catch(_){}
       setTimeout(function(){var S=sugest(el);if(!S.length) return prox();
         var best=null,bs=-1;S.forEach(function(o){var sc=Math.max(escore(o.t,alvoTxt),escore(o.t,term));if(sc>bs){bs=sc;best=o;}});
@@ -21809,8 +21812,13 @@ function ADALEX_SIGLOC_ROBO(){
         if(best&&(bs>=50||S.length===1)){if(best.el) clica(best.el);else setV(el,best.dl);done("✓ "+it.lbl+": "+best.t);}
         else done("⚠️ "+it.lbl+": a lista do Sigloc abriu com "+S.length+" opção(ões) para \""+term+"\" — escolha a certa");},1100);}
     prox();}
+  /* v25.0 — Edson: o robô punha a descrição no fornecedor. Agora usa o campo Fornecedor/empresa do ADALEX (x.forn);
+     sem ele, só o que vem depois do " - " na descrição ("Conta de luz - Copel" → Copel) ou o que já foi escolhido antes. */
+  function fornDe(x){var f=String(x.forn||"").trim(),k="f:"+norm(f||x.desc||x.hist),pp=String(x.desc||"").split(/\s+[-–—]\s+/);
+    if(!f&&pp.length>1) f=pp[pp.length-1].trim();
+    return {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:k,alvo:f,cands:f?termos(f):[],vazio:!f};}
   function autosDe(x){if(x.k==="out") return [
-      {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:"f:"+norm(x.hist),alvo:x.hist,cands:termos(x.hist)},
+      fornDe(x),
       {lbl:"Tipo Despesa",re:/^tipo despesa|tipo de despesa/,key:"t:"+norm(x.sub||x.cat),alvo:x.sub,cands:termos(x.sub).concat(termos(x.cat))}];
     if(x.diz) return [{lbl:"Membro",re:/^membro/,key:"m:"+norm(x.hist),alvo:x.hist,cands:nomeTermos(x.hist)}];return [];}
   function nomeTermos(n){var w=semAc(n).split(" ").filter(Boolean),c=w.filter(function(z){return z.length>=3&&!PARAS.test(norm(z));}),t=[semAc(n)];
@@ -21824,7 +21832,7 @@ function ADALEX_SIGLOC_ROBO(){
     if(x.k==="out"){
       if(x.nf) F("Nota Fiscal / Doc",/^nota fiscal/,x.nf);
       F("Descrição",/^descricao/,x.desc||x.cat||"");
-      F("Centro de Custo",/^centro de custo/,[x.sub,x.cat,"Despesas diversas"],true);
+      F("Centro de Custo",/^centro de custo/,["Administração","Administracao","Administrativo"],true);/* v24.3 Edson: despesas sempre em Administração */
       F("Data Vencimento",/^data vencimento|vencimento/,br(x.date));
       F("Valor",/^valor\s*[*:]?\s*$/,money(x.v));
       F("Forma Pgto",/^forma/,formaOpts(x.pay),true);
@@ -21899,7 +21907,7 @@ function ADALEX_SIGLOC_ROBO(){
       if(PAINEL!=="sem"){PAINEL="sem";var cont=topo();
         note("Próximo: "+txtDe(nxt)+" ("+br(nxt.date)+")\nAbra no Sigloc "+NOME[alvo(nxt)]+" — o robô preenche sozinho.\n\nOutras telas com pendentes:\n"+["dizimo","oferta","saida"].filter(function(k){return cont[k];}).map(function(k){return "• "+NOME[k]+" ("+cont[k]+")";}).join("\n"),"#fef9c3");
         rodape();}return;}
-    var fresh=!vEl.__adx||(CUR&&CUR.marcado&&!vEl.value);if(!fresh) return;
+    var fresh=!vEl.__adx||(CUR&&CUR.marcado&&/^[0.,\s]*$/.test(vEl.value));if(!fresh) return;
     var meus=ITENS.filter(function(x){return alvo(x)===t;});
     if(!meus.length){if(PAINEL!=="vazio"+t){PAINEL="vazio"+t;topo();var outra=["dizimo","oferta","saida"].filter(function(k){return ITENS.some(function(x){return alvo(x)===k;});})[0];
       note("Nesta tela não há nada pendente. Abra "+NOME[outra]+" — o robô preenche sozinho.","#fef9c3");rodape();}return;}
@@ -22031,7 +22039,7 @@ function ADALEX_SIGLOC_ROBO(){
     });}
   function editExpense(id){var x=findX(id);if(!x){toast("Lançamento não encontrado (talvez excluído em outro aparelho).","error");return;}
     if(x.gcAuto){toast("Este é o repasse ao Caixa Geral lançado no fechamento do mês. Para mudar, reabra o caixa do mês no cartão do Caixa Geral.","error");return;}
-    var antes=JSON.parse(JSON.stringify({date:x.date,value:x.value,cat:x.cat,desc:x.desc,pay:x.pay,doc:x.doc,org:x.org}));
+    var antes=JSON.parse(JSON.stringify({date:x.date,value:x.value,cat:x.cat,desc:x.desc,forn:x.forn,pay:x.pay,doc:x.doc,org:x.org}));
     A.tesExpense({getAttribute:function(){return id;}});
     /* depois que a janela de saída salvar, registra quem editou */
     setTimeout(function(){var ds=document.querySelectorAll("dialog[open]"),d=ds[ds.length-1];if(!d) return;
