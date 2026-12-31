@@ -2,6 +2,9 @@
 const {openApp,finish,CLOSE}=require('./_lib');
 (async()=>{const T=await openApp();const {p,E,ok}=T;
 await E(CLOSE+'var a=(state.users.filter(function(u){return isAdminUser(u)})[0]||{}).id;session={role:"admin_geral",realRole:"admin_geral",userId:a,identified:true,authBy:"master"};ui.page="admin-panel";ui.adminTab="ebd_mat";render();0');
+/* "Avisos de hoje" abre sozinho depois do login nos dias com culto ou aniversário (depende da data em que o teste roda)
+   e tomava o clique no meio do teste. Este teste não usa essa janela. */
+await E('todayDialog=function(){};0');
 let has=await E('!!document.querySelector("[data-ebd-classes]")');
 if(!has){const tabs=await E('ADMIN_TABS.map(function(t){return t[0]}).join(",")');console.log(tabs);}
 ok(has,'quadro de classes aparece');
