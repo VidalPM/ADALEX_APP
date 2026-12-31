@@ -6,7 +6,7 @@ const FORMA='<label>Forma</label><select id="forma"><option>Dinheiro</option><op
 const CULTO='<label>Dia ou na liderança do(a):</label><select id="culto"><option>Culto Mensal Do Círculo De Oração</option><option>Dizimo</option><option>Domingo Culto Publico</option><option>Ofertas Dos Cultos</option></select>';
 /* imitação do autocompletar do Sigloc: ao digitar, abre uma lista ul.ui-autocomplete com os cadastros de lá */
 const AC='<script>function ac(id,L){var el=document.getElementById(id);el.addEventListener("keyup",function(){var u=document.getElementById(id+"_ac");if(u)u.remove();var v=el.value.toLowerCase();if(!v)return;var M=L.filter(function(x){return x.toLowerCase().indexOf(v)>=0;});if(!M.length)return;u=document.createElement("ul");u.id=id+"_ac";u.className="ui-autocomplete";M.forEach(function(x){var li=document.createElement("li");li.textContent=x;li.addEventListener("click",function(){el.value=x;el.setAttribute("data-ok",x);u.remove();});u.appendChild(li);});document.body.appendChild(u);});}'+
-  'if(document.getElementById("forn"))ac("forn",["COPEL DISTRIBUIÇÃO S.A.","SANEPAR","MERCADO BOM PREÇO"]);if(document.getElementById("tdesp"))ac("tdesp",["2.2.1. - Energia","2.6.1845.3 - Conta de Luz","2.2.2. - Água/Esgoto"]);if(document.getElementById("membro"))ac("membro",["MARIA DA SILVA","MARIA SOUZA"]);</script>';
+  'if(document.getElementById("forn"))ac("forn",["COPEL DISTRIBUIÇÃO S.A.","SANEPAR","MERCADO BOM PREÇO"]);if(document.getElementById("tdesp"))ac("tdesp",["2.2.1. - Energia","2.6.1845.3 - Conta de Luz","2.2.2. - Água/Esgoto"]);if(document.getElementById("membro"))ac("membro",["000555 - JOSE SOUZA","000123 - MARIA DA SILVA","000456 - MARIA SOUZA","000789 - MARIA DA SILVA SANTOS"]);</script>';
 const TELAS={
   dizimo:'<div><label>Nota Fiscal/Doc/recibo</label><input id="nf"></div><div><label>Membro*</label><input id="membro"></div><div>'+CULTO+'</div><div><label>Tipo Dízimo:</label><select id="td"><option>1.1.1. - Dízimos</option><option>1.1.5. - Dízimos em espécie</option><option>1.1.6. - Dízimos depositados em conta</option></select></div><div>'+CC+'</div><div><label>Obs:</label><input id="obs"></div><div><label>Valor*</label><input id="valor"></div><div><label>Data Cadastro</label><input id="data"></div><div>'+FORMA+'</div>',
   oferta:'<div>'+CULTO+'</div><div><label>Tipo Oferta:</label><select id="to"><option>Ofertas e contribuições</option><option>Ofertas destinadas para missões</option></select></div><div>'+CC+'</div><div><label>Obs:</label><input id="obs"></div><div><label>Valor*</label><input id="valor"></div><div>'+FORMA+'</div><div><label>Data Cadastro</label><input id="data"></div><div><label>Nota Fiscal/Doc/recibo</label><input id="nf"></div>',
@@ -26,6 +26,7 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   files['adalex_privado.json']=JSON.stringify({sgDesde:'2026-12-27',contribs:[
     {id:'c0',date:'2026-12-20',value:9,type:'Dízimos',name:'Antigo'},
     {id:'c1',num:1,date:'2026-12-27',value:50,type:'Dízimos',name:'Maria da Silva',pay:'Pix'},
+    {id:'c3',num:3,date:'2026-12-28',value:40,type:'Dízimos',name:'José Souza',pay:'Dinheiro'},
     {id:'c2',num:2,date:'2026-12-27',value:80,type:'Ofertas › Oferta missionária',name:'',pay:'Dinheiro (envelope)'}],
     expenses:[{id:'e1',num:7,date:'2026-12-28',value:120.5,cat:'Despesas › Luz',desc:'Copel',pay:'Pix',doc:'NF 99',nota:{name:'nf.pdf'}},
       {id:'e2',num:8,date:'2026-12-29',value:30,cat:'Despesas › Água',desc:'Sanepar',pay:'Pix',doc:'123'},
@@ -33,25 +34,32 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   const ch=api('siglocChave',['certa']).out;ok(ch.ok&&/^rb[0-9a-f]{40}$/.test(ch.chave),'gestor/tesouraria gera a chave do robô');
   ok(!api('siglocChave',['errada']).out.ok,'senha errada não gera chave');
   const pend=api('siglocPendentes',[ch.chave]).out;
-  ok(pend.ok&&pend.itens.length===4&&!pend.itens.some(x=>x.id==='in:c0'||x.id==='out:g1'),'pendentes: só a partir da data escolhida e sem repasse ainda não fechado');
+  ok(pend.ok&&pend.itens.length===5&&!pend.itens.some(x=>x.id==='in:c0'||x.id==='out:g1'),'pendentes: só a partir da data escolhida e sem repasse ainda não fechado');
   ok(pend.itens.find(x=>x.id==='out:e1').nf==='NF 99'&&pend.itens.find(x=>x.id==='out:e2').nf===''&&pend.itens.filter(x=>x.k==='in').every(x=>!x.nf),'Nota Fiscal/Doc só quando há anexo');
   ok(!api('siglocPendentes',['rb'+'0'.repeat(40)]).out.ok,'chave inventada é recusada');
   const q=await b.newPage();
   await q.route(/script\.google\.com/,async rt=>{const j=JSON.parse(rt.request().postData()||'{}');await rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify(api(j.fn,j.args||[]))});});
   const src=await E('ADALEX_SIGLOC_ROBO.toString()');
   const URL='https://script.google.com/macros/s/X/exec';
-  await q.route(/^https:\/\/sigloc\.invalid\//,async rt=>{const t=rt.request().url().split('/').pop();await rt.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><form onsubmit="return false">'+TELAS[t]+'<button>Salvar</button></form>'+AC});});
+  await q.route(/^https:\/\/sigloc\.invalid\//,async rt=>{const t=rt.request().url().split('/').pop();await rt.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><form onsubmit="this.reset();return false">'+TELAS[t]+'<button>Salvar</button></form>'+AC});});
+  /* abre a tela, clica no robô uma vez e lê o formulário (dentro da moldura do robô); salvar = quantas vezes clicar em Salvar,
+     lendo o formulário de novo depois de cada uma (o robô deve trazer o próximo sozinho) */
   async function tela(t,salvar){await q.goto('https://sigloc.invalid/'+t);
     return q.evaluate(async([src,URL,k,salvar])=>{var s=document.createElement('script');s.textContent='window.__R='+src;document.head.appendChild(s);
       window.__R();var ta=document.querySelector('#adxRobo textarea');if(ta){ta.value=JSON.stringify({adalexRobo:1,u:URL,k:k});[...document.querySelectorAll('#adxRobo button')].filter(x=>/Guardar/.test(x.textContent))[0].click();}
-      for(let i=0;i<80&&!/Confira|Nesta tela|Tudo|Abra/.test(document.getElementById('adxRobo').innerText);i++) await new Promise(r=>setTimeout(r,100));
-      var o={painel:document.getElementById('adxRobo').innerText};document.querySelectorAll('input,select').forEach(e=>{if(e.closest('#adxRobo')||!e.id) return;o[e.id]=e.tagName==='SELECT'?e.options[e.selectedIndex].text:(e.type==='checkbox'?e.checked:e.value);});
-      if(salvar){[...document.querySelectorAll('form button')].filter(x=>/Salvar/.test(x.textContent))[0].click();await new Promise(r=>setTimeout(r,600));}
-      return o;},[src,URL,ch.chave,salvar]);}
-  let d=await tela('dizimo',true);
-  ok(d.membro==='MARIA DA SILVA'&&d.valor==='50.00'&&d.data==='27/12/2026'&&d.forma==='Pix'&&d.cc==='Lançamentos Dízimos'&&d.nf===''&&d.obs==='','tela de dízimo preenchida direto do ADALEX, sem códigos genéricos: '+JSON.stringify(d).slice(0,240));
+      const P=()=>document.getElementById('adxRobo').innerText,R=()=>{var f=document.getElementById('adxRoboFr');return (f&&f.contentDocument&&f.contentDocument.querySelector('form'))?f.contentDocument:document;};
+      async function esperar(antes){for(let i=0;i<120;i++){var p=P();if(/Confira|Nesta tela|Tudo|Próximo/.test(p)&&p!==antes&&!/Procurando/.test(p)) return;await new Promise(r=>setTimeout(r,100));}}
+      function ler(){var o={painel:P(),moldura:!!document.getElementById('adxRoboFr')};R().querySelectorAll('input,select').forEach(e=>{if(e.closest('#adxRobo')||!e.id) return;o[e.id]=e.tagName==='SELECT'?e.options[e.selectedIndex].text:(e.type==='checkbox'?e.checked:e.value);});return o;}
+      await esperar('');var out=[ler()];
+      for(let n=0;n<(salvar||0);n++){var antes=P();[...R().querySelectorAll('form button')].filter(x=>/Salvar/.test(x.textContent))[0].click();await new Promise(r=>setTimeout(r,400));await esperar(antes);out.push(ler());}
+      return salvar?out:out[0];},[src,URL,ch.chave,salvar]);}
+  let L=await tela('dizimo',2),d=L[0];
+  ok(d.moldura,'o robô abre o Sigloc dentro dele e fica aberto');
+  ok(d.membro==="000123 - MARIA DA SILVA"&&d.valor==='50.00'&&d.data==='27/12/2026'&&d.forma==='Pix'&&d.cc==='Lançamentos Dízimos'&&d.nf===''&&d.obs==='','tela de dízimo preenchida direto do ADALEX, sem códigos genéricos: '+JSON.stringify(d).slice(0,240));
   await new Promise(r=>setTimeout(r,500));
   ok(!!PRIV().contribs.find(x=>x.id==='c1').sg,'ao clicar em Salvar no Sigloc, o ADALEX marca ✅ Sigloc sozinho');
+  ok(L[1].membro==='000555 - JOSE SOUZA'&&L[1].valor==='40.00'&&/José Souza/.test(L[1].painel),'depois de salvar, o robô já preenche o próximo sem clicar de novo (nome sem acento e com matrícula): '+JSON.stringify(L[1]).slice(0,240));
+  ok(!!PRIV().contribs.find(x=>x.id==='c3').sg&&/Nesta tela não há nada pendente/.test(L[2].painel),'o segundo também é marcado e o robô avisa que acabou nesta tela');
   d=await tela('saida',false);
   ok(d.forn==='COPEL DISTRIBUIÇÃO S.A.'&&d.nf==='NF 99'&&d.cc==='Luz'&&d.tdesp==='2.6.1845.3 - Conta de Luz'&&d.venc==='28/12/2026'&&d.valor==='120.50'&&d.desc==='Copel','saída: fornecedor e tipo escolhidos da lista do Sigloc e nº da nota (anexo): '+JSON.stringify(d).slice(0,200));
   d=await tela('dizimo',false);
