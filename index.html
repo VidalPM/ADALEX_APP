@@ -17151,7 +17151,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="27.4";var APP_BUILD=1798752838977;
+var APP_VERSION="27.5";var APP_BUILD=1798753809277;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21960,24 +21960,30 @@ function ADALEX_SIGLOC_ROBO(){
   function confere(o,alvo){var a=sig(o),b=sig(alvo);if(!a.length||!b.length) return 0;if(a.join(" ")===b.join(" ")) return 100;
     if(b.every(function(w){return a.indexOf(w)>=0;})) return 90;
     if(a.length>=2&&a.every(function(w){return b.indexOf(w)>=0;})) return 80;return 0;}
+  function tipoOk(o,alvo){function f(t){return sig(t).map(function(w){return w.replace(/s$/,"");});}var a=f(o),b=f(alvo);if(!a.length||!b.length) return 0;
+    if(a.join(" ")===b.join(" ")) return 100;if(b.every(function(w){return a.indexOf(w)>=0;})) return 90;return a.every(function(w){return b.indexOf(w)>=0;})?80:0;}
   function semSoc(t){t=String(t||"").trim();var u;do{u=t;t=t.replace(/[\s\-–—,.]+(mei|me|epp|eireli|ltda|s\s*[.\/]?\s*a)\.?\s*$/i,"").trim();}while(t!==u);return t;}
   function auto(it,done){var el=field(it.re);if(!el){done("⚠️ "+it.lbl+": campo não achado");return;}
-    var lem=it.key&&mapa()[it.key],i=0,L=[];
+    var M=mapa(),lem=(it.key&&M[it.key])||(it.key2&&!it.quer&&M[it.key2])||"",i=0,L=[];
     if(!lem&&!it.cands.length){done("⚠️ "+it.lbl+": não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)");return;}
     if(lem) L.push(lem,limpo(lem));L=L.concat(it.cands);
     var nome=lem||it.alvo||L[0]||"",vistos={};L=L.reduce(function(r,t){return r.concat(semAc(t),String(t||"").trim());},[]).filter(function(t){if(!t||vistos[t]) return false;vistos[t]=1;return true;});
     function clica(e){["mouseover","mousedown","mouseup","click"].forEach(function(ev){try{e.dispatchEvent(new W.MouseEvent(ev,{bubbles:true}));}catch(_){}});}
     function nota(t,term){if(lem&&limpo(t)===limpo(lem)) return 200;
       if(it.forte) return Math.max.apply(null,it.forte.map(function(a){var n=confere(t,a);return it.talvez&&n<100&&!(n===90&&sig(a).length>=3)?0:n;}).concat(0));
-      if(it.veto&&it.veto.test(norm(t))) return 0;return Math.max(escore(t,it.alvo),escore(t,term));}
+      if(it.quer) return limpo(t)===limpo(it.quer)||norm(t).split(/[^0-9.]+/).some(function(c){return c.replace(/\.$/,"")===it.cod;})?200:0;
+      /* uma palavra solta não basta ("limpeza" escolhia "Casa Da Limpeza") */var n=tipoOk(t,it.alvo);return n>=50&&/^2\.6\.1845\./.test(norm(t))?n+1:n;/* no empate, a conta cadastrada pela própria igreja */}
     function falta(m){setV(el,"");done("⚠️ "+it.lbl+": "+m);}
     function prox(){if(i>=L.length) return falta(it.talvez?"não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)":"não achei \""+nome+"\" na lista do Sigloc — "+(it.lbl==="Fornecedor"?"escolha à mão ou cadastre em + Fornecedor":"escolha à mão"));
       var term=L[i++],voltas=0;setV(el,"");setV(el,term);try{el.dispatchEvent(new W.KeyboardEvent("keydown",{bubbles:true,key:"a"}));el.dispatchEvent(new W.KeyboardEvent("keyup",{bubbles:true,key:"a"}));}catch(_){}
       setTimeout(function ver(){var S=sugest(el),best=null,bs=0,iguais={};
         S.forEach(function(o){var n=nota(o.t,term);if(n>bs){bs=n;best=o;iguais={};}if(n&&n===bs) iguais[norm(o.t)]=1;});
-        if(best&&bs>=50){if(it.forte&&bs<200&&Object.keys(iguais).length>1) return falta("há mais de um parecido com \""+nome+"\" no Sigloc — escolha o certo (o robô aprende)");
+        if(best&&bs>=50){var ig=Object.keys(iguais);
+          /* dois cadastros com o mesmo nome: fica o que também tem o "MEI"/"LTDA" escrito no ADALEX */
+          if(it.cheio&&ig.length>1){var ex=S.filter(function(o){return iguais[norm(o.t)]&&limpo(o.t)===it.cheio;}),un={};ex.forEach(function(o){un[norm(o.t)]=1;});if(Object.keys(un).length===1){best=ex[0];ig=[1];}}
+          if(bs<200&&ig.length>1) return falta("há mais de um parecido com \""+nome+"\" no Sigloc — escolha o certo (o robô aprende)");
           if(best.el) clica(best.el);else setV(el,best.dl);if(it.key) ESC[it.key]=best.t;done("✓ "+it.lbl+": "+best.t,true);return;}
-        if(!S.length&&voltas++<1) return setTimeout(ver,900);
+        if(voltas++<(S.length?1:2)) return setTimeout(ver,900);
         prox();},1100);}
     prox();}
   /* Fornecedor: campo próprio do ADALEX (x.forn); sem ele, o "(credor)" do fim, o que vem depois do " - " ("Conta de luz - Copel")
@@ -21988,11 +21994,14 @@ function ADALEX_SIGLOC_ROBO(){
       if(pr) A.push(semSoc(pr[1]));if(pp.length>1) A.push(semSoc(pp[pp.length-1]));
       if(!A.length&&corpo){A=[corpo];soNome=corpo!==ds;talvez=!soNome;}}
     A=A.filter(function(a){return sig(a).length;});var T=[];A.forEach(function(a){T=T.concat(nomeTermos(a));});
-    return {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:"f:"+norm(f||ds||x.hist),alvo:A[0]||"",forte:A,cands:T,talvez:talvez,soNome:soNome};}
+    return {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:"f:"+norm(f||ds||x.hist),alvo:A[0]||"",forte:A,cheio:limpo(f||ds),cands:T,talvez:talvez,soNome:soNome};}
   /* a descrição é o que foi pago, não quem recebeu: "Manutenção do templo › Manutenção e limpeza" → "Manutenção e limpeza do templo" */
   function descCat(x){var p=String(x.cat||"").split(/\s*›\s*/),u=p[p.length-1]||"";return p.length>1&&/ do templo$/i.test(p[p.length-2])&&!/templo/i.test(u)?u+" do templo":u;}
   function tipoDe(x){var s=x.sub||x.cat||"",it={lbl:"Tipo Despesa",re:/^tipo despesa|tipo de despesa/,key:"t:"+norm(s),alvo:s,cands:termos(s).concat(termos(x.cat))};
-    if(/limpeza/.test(norm(s))&&!/material|produto/.test(norm(s))){it.alvo="Serviços de limpeza";it.cands=["limpeza","conservação","zeladoria"];it.veto=/material|produto/;}return it;}
+    /* v27.5 — Edson: a conta certa da limpeza é esta. Só vale ela; se não aparecer, o robô pede para escolher */
+    if(/limpeza/.test(norm(s))&&!/material|produto/.test(norm(s))){it.quer="Serviço De Limpeza Da Congregação";it.cod="2.6.1845.80";it.alvo=it.cod+" "+it.quer;it.cands=[it.quer,it.cod,"Serviço De Limpeza","limpeza"];}
+    /* o que o Edson escolher vale primeiro para o mesmo fornecedor, depois para a categoria */
+    it.key2=it.key;it.key+="|"+norm(x.forn||x.desc||"");return it;}
   function autosDe(x){if(x.k==="out") return [fornDe(x),tipoDe(x)];
     if(x.diz) return [{lbl:"Membro",re:/^membro/,key:"m:"+norm(x.hist),alvo:x.hist,forte:[x.hist],cands:nomeTermos(x.hist)}];return [];}
   function nomeTermos(n){var w=semAc(n).split(" ").filter(Boolean),c=w.filter(function(z){return z.length>=3&&!PARAS.test(norm(z));}),t=[semAc(n)];
@@ -22010,7 +22019,7 @@ function ADALEX_SIGLOC_ROBO(){
       var td=field(/^tipo despesa|tipo de despesa/);if(mexeu&&ok&&td&&!td.value&&ESC[tipoDe(x).key]) return auto(tipoDe(x),function(msg){log.forEach(function(l,k){if(/ Tipo Despesa: /.test(l)) log[k]=msg;});fim(log);});
       fim(log);},500);})();}
   /* só aprende o que o Edson escolheu ou corrigiu, não o que o próprio robô colocou */
-  function aprender(x){autosDe(x).forEach(function(it){var el=field(it.re),v=el&&limpo(el.value);if(v&&!(ESC[it.key]&&limpo(ESC[it.key])===v)) lembrar(it.key,el.value);});}
+  function aprender(x){autosDe(x).forEach(function(it){var el=field(it.re),v=el&&limpo(el.value);if(v&&!(ESC[it.key]&&limpo(ESC[it.key])===v)) {lembrar(it.key,el.value);if(it.key2&&!it.quer) lembrar(it.key2,el.value);}});}
   function preencher(x){var log=[],t=tela();
     function F(lbl,re,v,isSel){var el=field(re);if(!el){log.push("⚠️ "+lbl+": campo não achado");return;}
       if(isSel||el.tagName==="SELECT"){var r=pick(el,v);log.push(r?("✓ "+lbl+": "+r):("⚠️ "+lbl+": escolha à mão ("+[].concat(v)[0]+")"));}else{setV(el,v);log.push("✓ "+lbl+": "+v);}}
@@ -22044,13 +22053,27 @@ function ADALEX_SIGLOC_ROBO(){
   var T=document;
   var old=T.getElementById("adxRobo");if(old) old.remove();
   var P=T.createElement("div");P.id="adxRobo";
-  P.style.cssText="position:fixed;right:12px;bottom:12px;z-index:2147483647;width:350px;max-height:80vh;overflow:auto;background:#fff;border:2px solid #15803d;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);font:14px/1.35 Arial,sans-serif;color:#111;padding:10px";
+  P.style.cssText="position:fixed;left:6px;bottom:8px;z-index:2147483647;box-sizing:border-box;width:300px;max-height:80vh;overflow:auto;background:#fff;border:2px solid #15803d;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);font:14px/1.35 Arial,sans-serif;color:#111;padding:10px";
   T.body.appendChild(P);
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
   function btn(t,f,c){var b=T.createElement("button");b.type="button";b.textContent=t;b.style.cssText="margin:3px 4px 3px 0;padding:6px 9px;border-radius:8px;border:1px solid #999;cursor:pointer;font:600 13px Arial;background:"+(c||"#f3f4f6");b.onclick=f;return b;}
   var TIMER=null;
-  function head(){P.innerHTML="";var h=T.createElement("div");h.innerHTML="<b style='color:#15803d'>🤖 Robô ADALEX → Sigloc</b>";P.appendChild(h);
-    P.appendChild(btn("✕",function(){if(TIMER) clearInterval(TIMER);P.remove();}));}
+  /* v27.5 — Edson: "deixe ela flutuante para que eu possa mover". Arrasta pelo título; a posição e o minimizado ficam guardados */
+  var PK="adalexRoboPos",MIN=false,ST=T.createElement("style");ST.textContent="#adxRobo.min>*:not(.adxH){display:none!important}#adxRobo.min{width:auto!important}";P.appendChild(ST);
+  function lerPos(){try{return JSON.parse(localStorage.getItem(PK)||"{}")||{};}catch(e){return {};}}
+  function gravaPos(o){var a=lerPos();Object.keys(o).forEach(function(k){a[k]=o[k];});try{localStorage.setItem(PK,JSON.stringify(a));}catch(e){}}
+  function por(x,y){var w=window.innerWidth,h=window.innerHeight;x=Math.max(0,Math.min(x,w-Math.min(P.offsetWidth,w)));y=Math.max(0,Math.min(y,h-44));
+    P.style.left=x+"px";P.style.top=y+"px";P.style.bottom="auto";P.style.right="auto";P.style.maxHeight=Math.max(120,Math.min(h*0.8,h-y-6))+"px";return {x:x,y:y};}
+  function repor(){var o=lerPos();if(typeof o.x==="number") por(o.x,o.y);}
+  (function(){var g=null;MIN=!!lerPos().min;P.classList.toggle("min",MIN);repor();
+    P.addEventListener("pointerdown",function(e){if(!e.target.closest(".adxH")||e.target.closest("button")||e.button) return;var r=P.getBoundingClientRect();g={dx:e.clientX-r.left,dy:e.clientY-r.top};try{P.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});
+    P.addEventListener("pointermove",function(e){if(g) g.p=por(e.clientX-g.dx,e.clientY-g.dy);});
+    ["pointerup","pointercancel"].forEach(function(n){P.addEventListener(n,function(){if(g&&g.p) gravaPos(g.p);g=null;});});
+    window.addEventListener("resize",repor);})();
+  function head(){P.innerHTML="";P.appendChild(ST);var h=T.createElement("div");h.className="adxH";h.title="Arraste para mover";h.style.cssText="display:flex;align-items:center;gap:4px;cursor:move;user-select:none;touch-action:none;position:sticky;top:-10px;background:#fff;margin:-10px -10px 0;padding:8px 10px;z-index:1";
+    h.innerHTML="<b style='color:#15803d;flex:1'>✥ 🤖 Robô ADALEX → Sigloc</b>";P.appendChild(h);
+    var m=btn(MIN?"▢":"—",function(){MIN=!MIN;P.classList.toggle("min",MIN);m.textContent=MIN?"▢":"—";m.title=MIN?"Abrir":"Minimizar";gravaPos({min:MIN});repor();});m.title=MIN?"Abrir":"Minimizar";h.appendChild(m);
+    h.appendChild(btn("✕",function(){if(TIMER) clearInterval(TIMER);P.remove();}));}
   function note(msg,bg){var m=T.createElement("pre");m.style.cssText="white-space:pre-wrap;font:12px Arial;background:"+(bg||"#f9fafb")+";padding:6px;border-radius:6px;margin:6px 0";m.textContent=msg;P.appendChild(m);return m;}
   function pedirChave(msg){head();if(msg) note(msg,"#fee2e2");var tx=T.createElement("textarea");tx.placeholder="Cole aqui a chave do robô (no ADALEX: Todos os lançamentos → 🤖 Robô do Sigloc → Copiar a chave do robô)";tx.style.cssText="width:100%;height:70px;margin:6px 0";P.appendChild(tx);
     P.appendChild(btn("Guardar a chave",function(){try{var o=JSON.parse(tx.value);if(!o||!o.u||!o.k) throw 0;localStorage.setItem(CK,JSON.stringify({u:o.u,k:o.k}));inicio();}catch(e){pedirChave("❌ Não reconheci a chave colada.");}},"#dcfce7"));}
@@ -22129,7 +22152,18 @@ function ADALEX_SIGLOC_ROBO(){
     var esp=note(msg),acoes=T.createElement("div");P.appendChild(acoes);
     acoes.appendChild(btn("✅ Já salvei este — próximo",function(){if(BUSY||!CUR||CUR.x!==x) return;var el=CUR.el;salvou();CUR=null;if(naTela(el)) el.__adx=false;},"#dcfce7"));
     if(meus&&meus.length>1) acoes.appendChild(btn("⏭️ Preencher outro desta tela",function(){if(BUSY) return;SKIP++;CUR=null;vEl.__adx=false;PAINEL="";tick();}));
-    rodape();return {esp:esp,acoes:acoes};}
+    rodape();if(x.k==="out"){var bt=btn("📋 Copiar a lista de tipos de despesa",function(){copiarTipos(bt);});P.appendChild(bt);}return {esp:esp,acoes:acoes};}
+  /* lista completa de tipos de despesa: abre a lupa do próprio Sigloc, lê e copia (não altera nada lá) */
+  function lerTipos(){var o={};function add(t){t=String(t||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();if(/^2(\.\d+)+\.?\s*-?\s*\S*[a-zà-ú]/i.test(t)&&t.length<160) o[t]=1;}
+    try{if(W.jQuery&&W.jQuery.fn.dataTable) W.jQuery(W.jQuery.fn.dataTable.tables()).each(function(){W.jQuery(this).DataTable().rows().data().toArray().forEach(function(r){var v=Array.isArray(r)?r:Object.keys(r).map(function(k){return r[k];});v.forEach(add);add(v.join(" "));});});}catch(e){}
+    [].forEach.call(D.querySelectorAll("tr,li,option,td,a"),function(e){if(!e.closest("#adxRobo")) add(e.tagName==="TR"?[].map.call(e.cells,function(c){return c.textContent;}).join(" "):e.textContent);});
+    return Object.keys(o).sort(function(a,b){return a.localeCompare(b,"pt",{numeric:true});});}
+  function copiarTipos(b){if(BUSY) return;var el=field(/^tipo despesa|tipo de despesa/),p=el&&el.parentElement,lupa=null;for(var k=0;k<2&&p&&!lupa;k++){lupa=[].filter.call(p.querySelectorAll("button,a,.input-group-addon,.input-group-text"),function(e){return vis(e)&&!/fornecedor|salvar|adicionar/i.test(e.textContent)&&(e.compareDocumentPosition(el)&4);}).pop();p=p.parentElement;}
+    BUSY=true;b.textContent="📋 Lendo a lista…";if(lupa) lupa.click();var n=0,ant=-1;(function ver(){setTimeout(function(){var L=lerTipos();if((L.length<5||L.length!==ant)&&n++<8){ant=L.length;return ver();}
+      BUSY=false;b.textContent="📋 Copiar a lista de tipos de despesa";var a=P.querySelector("[data-tipos]");if(a) a.remove();a=T.createElement("div");a.setAttribute("data-tipos","1");
+      a.innerHTML=L.length?"<small>"+L.length+" tipo(s) lido(s). Clique no quadro, Ctrl+A, Ctrl+C e cole na conversa com o Claude.</small>":"<small>⚠️ Não consegui ler a lista. Abra a lupa do Tipo Despesa e tente de novo.</small>";
+      if(L.length){var tx=T.createElement("textarea");tx.readOnly=true;tx.value=L.join("\n");tx.style.cssText="width:100%;height:80px";a.appendChild(tx);try{navigator.clipboard.writeText(tx.value).catch(function(){});}catch(e){}}
+      P.appendChild(a);},700);})();}
   function encher(x,meus,t,vEl){BUSY=true;vEl.__adx=true;CUR={x:x,marcado:false,el:vEl};LASTT=t;
     var r=preencher(x),f=ficha(x,"🔎 Procurando na lista do Sigloc…",meus,vEl);
     rodarAutos(x,r.log,function(log){f.esp.textContent=log.join("\n");
@@ -22209,7 +22243,7 @@ function ADALEX_SIGLOC_ROBO(){
   TOOL_CATALOG.push({k:"dzlemb",g:"tesouraria",ic:"📲",t:"Lembrete do dízimo",s:"WhatsApp para quem ainda não devolveu o dízimo no mês",act:"dzLembrete",ok:canCollect});
   var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("dzlemb")<0) r=r.concat(["dzlemb"]);if(pg==="tesouraria"&&canCollect()&&r.indexOf("dzpend")<0) r=r.concat(["dzpend"]);return r;};
   /* no dia 30 e no último dia, chama a tesouraria uma vez por dia em cada aparelho */
-  function chama(){try{var iso=todayISO(),ym=iso.slice(0,7);if(!noPrazo(iso)||document.body.classList.contains("lock-mode")||!canCollect()||isReadOnly()||document.querySelector("dialog[open]")) return;
+  function chama(){try{var iso=todayISO(),ym=iso.slice(0,7);if(!noPrazo(iso)||document.body.classList.contains("lock-mode")||!canCollect()||isReadOnly()||document.querySelector("dialog[open],[data-ie-ov]")||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")) return;/* v27.5: não aparece por cima do que a pessoa está fazendo; tenta de novo em 20 s */
       if((typeof gcClosedInfo==="function"&&gcClosedInfo(ym))||localStorage.getItem("adalex_dzlemb_dia")===iso) return;
       var n=pend(ym).length;if(!n) return;localStorage.setItem("adalex_dzlemb_dia",iso);
       openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2rem">📲</div><div style="font-weight:900;font-size:1.05rem">Lembrete do dízimo de '+esc(ymLabel(ym))+'</div><p class="help" style="margin:0"><b>'+n+'</b> dizimista(s) ainda sem dízimo lançado neste mês. Deseja enviar a lembrança pelo WhatsApp antes de fechar o livro?</p><button type="button" class="btn-main" data-dl-abre>Ver a lista e enviar</button><button type="button" class="btn-soft" data-close>Agora não</button></div>',function(d){

@@ -98,16 +98,16 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   /* v27.4 — despesa do print do Edson: favorecido na descrição, "MEI" não é nome, centro de custo sempre Administração */
   const cy=await b.newContext(),y=await cy.newPage();y.on('pageerror',e=>T.errs.push('robô: '+e.message));
   await y.route(/script\.google\.com/,async rt=>{const j=JSON.parse(rt.request().postData()||'{}');await rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify(api(j.fn,j.args||[]))});});
-  let FORN=[],TD=['2.1.27. Serviços de manutenção e reformas','2.1.40. Material de limpeza','2.1.28. Serviços de limpeza e conservação','2.2.2. Água/Esgoto'];
+  let FORN=[],TD=['2.1.27. Serviços de manutenção e reformas','2.1.40. Material de limpeza','2.1.28. Serviços de limpeza e conservação','2.2.2. Água/Esgoto','2.6.1845.162 Casa Da Limpeza','2.6.1845.8 Limpeza De Fossa','2.6.1845.80 Serviço De Limpeza Da Congregação','2.6.1845.81 Limpeza Do Terreno'];
   await y.route(/^https:\/\/sigloc\.invalid\//,rt=>rt.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><form onsubmit="return false">'+TELAS.saida+'<button type="button">Adicionar Despesa</button></form>'+AC.replace(/ac\("forn",\[.*?\]\)/,'ac("forn",'+JSON.stringify(FORN)+')').replace(/ac\("tdesp",\[.*?\]\)/,'ac("tdesp",'+JSON.stringify(TD)+')')+
     '<script>document.addEventListener("click",function(e){if(e.target.tagName==="LI") document.getElementById("cc").value="Despesas diversas";});</script>'}));
   async function desp(x,forn){FORN=forn;files['adalex_privado.json']=JSON.stringify({sgDesde:'2026-12-01',contribs:[],expenses:[Object.assign({id:'d'+Math.random(),num:9,date:'2026-12-16',value:800,pay:'Pix',cat:'Manutenção do templo › Manutenção e limpeza'},x)]});
     await y.goto('https://sigloc.invalid/saida');return y.evaluate(async([src,U,k])=>{localStorage.setItem('adalexRoboCfg',JSON.stringify({u:U,k}));var s=document.createElement('script');s.textContent='window.__R='+src;document.head.appendChild(s);window.__R();
-      for(let i=0;i<250&&!/Confira, escolha/.test(document.getElementById('adxRobo').innerText);i++) await new Promise(r=>setTimeout(r,100));
-      const D=document.getElementById('adxRoboFr').contentDocument,v=i=>D.getElementById(i).value;return {forn:v('forn'),desc:v('desc'),cc:v('cc'),td:v('tdesp'),p:document.getElementById('adxRobo').innerText};},[src,URL,ch.chave]);}
+      for(let i=0;i<250&&!/Confira, escolha/.test(document.getElementById('adxRobo').textContent);i++) await new Promise(r=>setTimeout(r,100));
+      const D=document.getElementById('adxRoboFr').contentDocument,v=i=>D.getElementById(i).value;return {forn:v('forn'),desc:v('desc'),cc:v('cc'),td:v('tdesp'),p:document.getElementById('adxRobo').textContent};},[src,URL,ch.chave]);}
   const J='JOSIANE NERI DOS SANTOS DUARTE 12345678900',MB='DISTRIBUIDORA DE BEBIDAS MEIRA LTDA',s1=r=>JSON.stringify(r).slice(0,330);
   let e=await desp({desc:'Josiane Neri dos Santos Duarte  - MEI'},[MB,J,'SANTOS E FILHOS']);
-  ok(e.forn===J&&e.cc==='Administração'&&e.desc==='Manutenção e limpeza do templo'&&e.td==='2.1.28. Serviços de limpeza e conservação','despesa do print: fornecedor, Administração, descrição e tipo certos: '+s1(e));
+  ok(e.forn===J&&e.cc==='Administração'&&e.desc==='Manutenção e limpeza do templo'&&e.td==='2.6.1845.80 Serviço De Limpeza Da Congregação','despesa do print: fornecedor, Administração, descrição e tipo certos: '+s1(e));
   e=await desp({desc:'Josiane Neri dos Santos Duarte  - MEI'},[MB]);
   ok(e.forn===''&&/não achei "Josiane/.test(e.p)&&e.cc==='Administração','fornecedor sem cadastro no Sigloc: deixa em branco e avisa, não põe outro: '+s1(e));
   e=await desp({desc:'Josiane Neri dos Santos Duarte'},[MB,J]);
@@ -116,4 +116,24 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   ok(e.forn===J&&/^Limpeza da calha/.test(e.desc),'credor entre parênteses (contas a pagar) e a descrição própria é mantida: '+s1(e));
   e=await desp({desc:'Conta de água',forn:'Sanepar',cat:'Contas de consumo › Água'},['SANEPAR LITORAL','SANEPAR CURITIBA']);
   ok(e.forn===''&&/mais de um parecido/.test(e.p)&&e.desc==='Conta de água'&&e.td==='2.2.2. Água/Esgoto','dois parecidos: pede para escolher: '+s1(e));
+  /* v27.5 — lista completa de tipos e a conta certa que não existe */
+  const lst=await y.evaluate(async()=>{const D=document.getElementById('adxRoboFr').contentDocument,td=D.getElementById('tdesp'),b=D.createElement('button');b.type='button';b.textContent='🔍';b.onclick=()=>{const m=D.createElement('table');m.innerHTML=[['2.6.1845.80','Serviço De Limpeza Da Congregação'],['2.6.1845.3','Conta De Luz'],['2.1.','Despesas com pessoal'],['2.2.1.','Energia'],['2.2.2.','Água'],['9','x']].map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');D.body.appendChild(m);};td.parentElement.insertBefore(b,td);
+    [...document.querySelectorAll('#adxRobo button')].find(x=>/Copiar a lista/.test(x.textContent)).click();for(let i=0;i<80&&!document.querySelector('#adxRobo [data-tipos]');i++) await new Promise(r=>setTimeout(r,100));const x=document.querySelector('#adxRobo [data-tipos] textarea');return x?x.value:'';});
+  ok(lst.split('\n').length===5&&/2\.6\.1845\.80 Serviço De Limpeza Da Congregação/.test(lst),'copia a lista de tipos do Sigloc: '+JSON.stringify(lst));
+  TD=['2.1.27. Serviços de manutenção e reformas','2.1.28. Serviços de limpeza e conservação'];
+  e=await desp({desc:'Josiane Neri dos Santos Duarte  - MEI'},[J]);
+  ok(e.td===''&&/2\.6\.1845\.80/.test(e.p),'sem a conta certa na lista: não põe outra, avisa');
+  e=await desp({desc:'Josiane Neri dos Santos Duarte  - MEI'},['JOSIANE NERI DOS SANTOS DUARTE','JOSIANE NERI DOS SANTOS DUARTE (MEI)']);
+  ok(e.forn==='JOSIANE NERI DOS SANTOS DUARTE (MEI)','dois cadastros da Josiane: escolhe o (MEI), como no ADALEX: '+e.forn);
+  TD=['2.6.1845.162 Casa Da Limpeza','2.1.27. Serviços de manutenção e reformas','2.6.1845.9 Conta De Água','2.2.2. Água/Esgoto'];
+  e=await desp({desc:'Sanepar',cat:'Contas de consumo › Água'},['SANEPAR']);ok(e.td==='2.6.1845.9 Conta De Água','outras categorias: prefere a conta cadastrada pela igreja: '+e.td);
+  /* painel móvel */
+  const cx0=()=>y.evaluate(()=>{const r=document.getElementById('adxRobo').getBoundingClientRect();return {x:r.left,y:r.top,h:r.height,w:r.width};});
+  let c0=await cx0();ok(c0.x<20&&c0.x+c0.w<=310,'painel começa à esquerda, longe do botão de salvar');
+  const hb=await y.evaluate(()=>{const r=document.querySelector('#adxRobo .adxH b').getBoundingClientRect();return {x:r.left+20,y:r.top+8};});
+  await y.mouse.move(hb.x,hb.y);await y.mouse.down();await y.mouse.move(hb.x+200,30,{steps:6});await y.mouse.move(hb.x+400,40,{steps:6});await y.mouse.up();
+  let c1=await cx0();ok(Math.abs(c1.x-c0.x-400)<3&&c1.y<60,'arrasta pelo título, por cima da tela do Sigloc: '+JSON.stringify([c0,c1]));
+  await y.click('#adxRobo .adxH button[title=Minimizar]');let c2=await cx0();ok(c2.h<70,'minimiza: '+JSON.stringify(c2));
+  e=await desp({desc:'Sanepar',cat:'Contas de consumo › Água'},['SANEPAR']);c2=await cx0();ok(Math.abs(c2.x-c1.x)<3&&c2.h<70&&e.forn==='SANEPAR','posição e minimizado ficam guardados e o robô segue preenchendo');
+  await y.click('#adxRobo .adxH button[title=Abrir]');await y.screenshot({path:'/tmp/painel.png'});ok((await cx0()).h>100,'abre de novo');
   await cy.close();await finish(T,'robo-sigloc');})();

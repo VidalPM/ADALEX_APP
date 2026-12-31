@@ -32,6 +32,8 @@ async function openApp(opts){
   /* v13.0: o index.html não traz mais a lista de membros (chega do servidor depois do login).
      Os testes usam cadastros de mentira, colocados só nesta cópia temporária. */
   if(!opts.semCadastros) await E(FIXTURE_USERS);
+  /* nos dias 30 e 31 o lembrete do dízimo abriria sozinho no meio de qualquer teste (ele tem teste próprio, com data fixa) */
+  await E('localStorage.setItem("adalex_dzlemb_dia",todayISO())');
   let fails=0;const results=[];
   const ok=(c,m)=>{results.push([!!c,m]);if(c) console.log('  ok  '+m);else{fails++;console.log('  FALHA  '+m);}};
   return {b,p,E,ok,errs,loadMs,CLOSE,fails:()=>fails,dir};
