@@ -6970,7 +6970,7 @@ A.tesExpense=function(el){
   openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📤 '+(isNew?"Lançar saída (despesa)":"Editar saída")+'</div><div class="safe-grid-sm">'+
     '<div><label class="lbl" for="ex_date">Data</label><input class="fld" type="date" id="ex_date" value="'+esc(x.date)+'"></div>'+
     '<div><label class="lbl" for="ex_val">Valor (R$)</label><input class="fld" id="ex_val" inputmode="decimal" placeholder="0,00" value="'+(x.value?numBR(x.value,2):"")+'" style="font-size:1.15rem;font-weight:800"></div>'+
-    '<div style="grid-column:1/-1"><label class="lbl" for="ex_cat">Categoria</label><div style="display:flex;gap:.35rem"><select class="fld" id="ex_cat" style="flex:1">'+catOptionsHtml("out",x.cat)+'</select><button type="button" class="btn-soft btn-sm" data-ex-edit>✏️</button></div></div>'+
+    '<div style="grid-column:1/-1"><label class="lbl" for="ex_cat">Categoria</label><div style="display:flex;gap:.35rem"><select class="fld" id="ex_cat" style="flex:1">'+catOptionsHtml("out",x.cat)+'</select><button type="button" class="btn-soft btn-sm" data-ex-edit>✏️</button></div><div data-ex-pix></div></div>'+
     '<div style="grid-column:1/-1;display:none" data-ex-ed><label class="lbl" for="ex_cats">Categorias de saída (uma por linha)</label><textarea class="fld" id="ex_cats" rows="6">'+esc(expenseCats().join("\n"))+'</textarea><button type="button" class="btn-soft btn-sm" data-ex-savecats style="margin-top:.3rem">Salvar categorias</button></div>'+
     '<div style="grid-column:1/-1"><label class="lbl" for="ex_desc">Descrição / favorecido</label><input class="fld" id="ex_desc" value="'+esc(x.desc||"")+'" placeholder="Ex.: Conta de luz - Copel"></div>'+
     '<div><label class="lbl" for="ex_pay">Forma de pagamento</label><select class="fld" id="ex_pay">'+["Dinheiro","Pix","Cartão","Transferência","Boleto","Outro"].map(function(p){return "<option"+(p===x.pay?" selected":"")+">"+p+"</option>";}).join("")+'</select></div>'+
@@ -6982,7 +6982,7 @@ A.tesExpense=function(el){
     d.addEventListener("click",function(e){var nb=e.target.closest("[data-ex-nota]");if(!nb) return;var inp=document.createElement("input");inp.type="file";inp.accept=nb.getAttribute("data-ex-nota")==="cam"?"image/*":"image/*,application/pdf";if(nb.getAttribute("data-ex-nota")==="cam") inp.setAttribute("capture","environment");
       inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f) return;if(f.size>9e6){toast("Arquivo grande demais (máx. 9 MB).","error");return;}notaFile=f;d.querySelector("[data-ex-nota-lbl]").textContent="✅ "+f.name+" (será guardada no livro caixa do Drive)";};inp.click();});
     d._guard=EDIT_GUARD_MSG;
-    d.querySelector("[data-ex-edit]").addEventListener("click",function(){var sl=d.querySelector("#ex_cat");finCatsEditor("out",function(){sl.innerHTML=catOptionsHtml("out",sl.value);});});
+    d.querySelector("[data-ex-edit]").addEventListener("click",function(){var sl=d.querySelector("#ex_cat");finCatsEditor("out",function(){sl.innerHTML=catOptionsHtml("out",sl.value);repPixBind(d);});});repPixBind(d);
     d.querySelector("[data-ex-savecats]").addEventListener("click",function(){var L=d.querySelector("#ex_cats").value.split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean);if(!L.length){toast("Informe ao menos uma categoria.","error");return;}priv().expenseCats=L;privTouch();d.querySelector("#ex_cat").innerHTML=L.map(function(c){return "<option>"+esc(c)+"</option>";}).join("");d.querySelector("[data-ex-ed]").style.display="none";toast("Categorias salvas.","success");});
     d.querySelector("[data-ex-save]").addEventListener("click",function(){
       var v=parseMoneyIn(d.querySelector("#ex_val").value),dt=d.querySelector("#ex_date").value;
@@ -9556,7 +9556,8 @@ function finCatsEditor(kind,onDone){
         if(g.orig){if(g.subs.length){g.subs.forEach(function(s){if(s.orig&&(s.orig!==s.name||g.orig!==g.name)) map[k][g.orig+CAT_SEP+s.orig]=g.name+CAT_SEP+s.name;});}
           else if(g.orig!==g.name) map[k][g.orig]=g.name;}});if(!work[k].length) bad=true;});
       if(bad){toast("Cada lista precisa ter ao menos uma categoria.","error");return;}
-      P.finCats={"in":work["in"].map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};}),out:work.out.map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};})};
+      var pixR=(P.finCats&&P.finCats.pix)||[];P.finCats={"in":work["in"].map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};}),out:work.out.map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};})};
+      if(pixR.length){pixR.forEach(function(r){if(map.out[r.cat]) r.cat=map.out[r.cat];});P.finCats.pix=pixR;}/* a chave Pix do repasse acompanha a categoria renomeada */
       var n=0;if(ren){(P.contribs||[]).forEach(function(c){if(map["in"][c.type]){c.type=map["in"][c.type];n++;}});(P.expenses||[]).forEach(function(x){if(map.out[x.cat]){x.cat=map.out[x.cat];n++;}});(P.payables||[]).forEach(function(p){if(map.out[p.cat]){p.cat=map.out[p.cat];n++;}});}
       privTouch();d._allowClose=true;d.close();render();toast("Categorias salvas."+(n?" "+n+" lançamento(s) atualizado(s).":""),"success");if(onDone) onDone();
     });
@@ -16980,7 +16981,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="21.14";var APP_BUILD=1798415618959;
+var APP_VERSION="21.15";var APP_BUILD=1798725080874;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -22545,7 +22546,7 @@ try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,argume
     ["caixa","💵 Movimento de Caixa",["collect","tiscan","expense","tesextrato"]],
     ["env","✉️ Envelopes",["envqr","envedit","envdeliv","envlista"]],
     ["diz","🙋 Dizimistas e contribuições",["tithers","rptdizimista","mine"]],
-    ["contas","📅 Contas, contratos e campanhas",["payables","contracts","campaigns"]],
+    ["contas","📅 Contas, contratos e campanhas",["payables","reppix","contracts","campaigns"]],
     ["rel","📊 Relatórios e conferência",["reports","livrocx","tesconf"]],
     ["cfg","🗂️ Arquivo e configurações",["fincats","tesimport","tesarquivo"]]
   ];
@@ -22563,6 +22564,51 @@ try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,argume
       groups.map(function(g,i){return '<div class="tes-cat"'+(i?' style="margin-top:.85rem"':"")+'><div style="font-weight:800;font-size:.9rem;margin-bottom:.4rem;padding-bottom:.2rem;border-bottom:1px solid rgba(134,239,172,.6)">'+esc(g.t)+'</div><div class="tools-grid">'+g.it.map(tileHtml).join("")+"</div></div>";}).join("")+"</div>";
   };
 }catch(e){}})();
+/* ===== v21.15 — Chave Pix e recebedor dos repasses ao lançar a saída (Edson) =====
+   priv().finCats.pix=[{id,cat,key,name,at,by}]: uma chave por categoria de repasse. Fica só nos dados privados da tesouraria,
+   dentro de finCats porque o servidor já sincroniza essa parte com a conta da Tesouraria (AREA_ESC_ no Codigo.gs).
+   Sem cadastro próprio, usa a chave Pix das Contas a pagar da mesma categoria. As chaves dos departamentos
+   (que recebem ofertas dos membros) não são usadas aqui, para não mandar o repasse à conta errada. */
+function repPixIs(cat){return /repasse|caixa geral/i.test(String(cat||""));}
+function repPixCats(){var L=expenseCats().filter(repPixIs);if(L.indexOf(GC_CAT)<0) L.push(GC_CAT);return L;}
+function repPixList(){return (priv().finCats&&priv().finCats.pix)||[];}
+function repPixOwn(cat){return repPixList().filter(function(r){return r.cat===cat&&r.key;})[0]||null;}
+function repPixFind(cat){var o=repPixOwn(cat);if(o) return [{key:o.key,name:o.name}];var seen={},out=[];
+  payables().forEach(function(p){var k=String(p.pixKey||"").trim();if(!k||p.active===false||catNorm("out",p.cat)!==cat||seen[k]) return;seen[k]=1;out.push({key:k,name:String(p.creditor||p.desc||"").trim(),conta:p.desc||""});});return out;}
+function repPixSet(cat,key,name){finTree("out");var P=priv(),L=P.finCats.pix=repPixList(),o=L.filter(function(r){return r.cat===cat;})[0],by=(findUser(session.userId)||{}).name||"";
+  if(!key){P.finCats.pix=L.filter(function(r){return r.cat!==cat;});}
+  else{if(!o){o={id:"rp"+Date.now()+Math.random().toString(36).slice(2,6),cat:cat};L.push(o);}o.key=key;o.name=name;o.at=new Date().toISOString();o.by=by;}
+  privTouch();}
+function repPixHtml(cat,edit){var F=repPixFind(cat),ro=isReadOnly();
+  if(edit&&!ro){var o=repPixOwn(cat)||F[0]||{};return '<div class="card" style="display:grid;gap:.4rem;padding:.65rem;margin-top:.4rem"><b style="font-size:.86rem">🔑 Chave Pix — '+esc(catSub(cat)||cat)+'</b>'+
+    '<div><label class="lbl">Chave Pix</label><input class="fld" data-rx-k value="'+esc(o.key||"")+'" placeholder="CPF/CNPJ, e-mail, telefone ou chave aleatória" autocapitalize="none" autocorrect="off" spellcheck="false"></div>'+
+    '<div><label class="lbl">Nome de quem recebe</label><input class="fld" data-rx-n value="'+esc(o.name||"")+'" placeholder="Nome que aparece no banco"></div>'+
+    '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-main btn-sm" data-rx="save" style="width:auto">💾 Salvar chave</button><button type="button" class="btn-soft btn-sm" data-rx="cancel" style="width:auto">Cancelar</button>'+(repPixOwn(cat)?'<button type="button" class="btn-danger btn-sm" data-rx="del" style="width:auto">Remover</button>':"")+'</div></div>';}
+  var eb=ro?"":'<button type="button" class="btn-soft btn-sm" data-rx="edit" style="width:auto">'+(F.length?"✏️ Alterar chave":"➕ Cadastrar chave Pix")+'</button>';
+  if(!F.length) return '<div class="pix-line" style="background:#fffbeb;border-color:#fde68a;color:#1c1917"><span>Nenhuma chave Pix cadastrada para este repasse.</span>'+eb+'</div>';
+  return F.map(function(f){return '<div class="pix-line" style="color:#1c1917"><span>👤 Recebe: <b>'+esc(f.name||"nome não informado")+'</b><br>Pix: <b>'+esc(f.key)+'</b>'+(f.conta?'<br><small>De Contas a pagar: '+esc(f.conta)+'</small>':"")+'</span><button type="button" class="btn-main btn-sm" data-rx="copy" data-k="'+esc(f.key)+'">📋 Copiar chave Pix</button></div>';}).join("")+(eb?'<div style="margin-top:.3rem">'+eb+'</div>':"");}
+/* liga uma área (box) à categoria dada por getCat() */
+function repPixArea(d,box,getCat){var ed=false;
+  function draw(){var c=getCat();box.innerHTML=repPixIs(c)?repPixHtml(c,ed):"";}
+  box.addEventListener("click",function(e){var b=e.target.closest("[data-rx]");if(!b) return;e.preventDefault();var a=b.getAttribute("data-rx"),c=getCat();
+    if(a==="copy"){var k=b.getAttribute("data-k");copyText(k,function(ok){toast(ok?"Chave Pix copiada: "+k:"Não foi possível copiar. Chave: "+k,ok?"success":"error");if(ok){b.textContent="✔ Copiada";setTimeout(function(){b.textContent="📋 Copiar chave Pix";},1600);}});return;}
+    if(a==="edit"||a==="cancel"){ed=a==="edit";draw();return;}
+    if(!canCollect()||isReadOnly()){toast("Sem permissão.","error");return;}
+    var dirty=d._dirty;
+    if(a==="save"){var key=box.querySelector("[data-rx-k]").value.trim(),nm=box.querySelector("[data-rx-n]").value.trim();if(!key){toast("Informe a chave Pix.","error");return;}if(!nm){toast("Informe o nome de quem recebe.","error");return;}
+      repPixSet(c,key,nm);ed=false;draw();toast("Chave Pix do repasse salva.","success");}
+    if(a==="del") openConfirm("Remover a chave Pix deste repasse?",function(){repPixSet(c,"");ed=false;draw();});
+    d._dirty=dirty;/* a saída que está sendo digitada continua como não salva */
+  });
+  draw();return {redraw:function(){ed=false;draw();}};}
+function repPixBind(d){var sl=d.querySelector("#ex_cat"),box=d.querySelector("[data-ex-pix]");if(!sl||!box) return;
+  if(!d._repPix){d._repPix=repPixArea(d,box,function(){return sl.value;});sl.addEventListener("change",function(){d._repPix.redraw();});}else d._repPix.redraw();}
+A.repPix=function(){if(!canCollect()){toast("Sem permissão.","error");return;}var C=repPixCats();
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🔑 Chaves Pix dos repasses</div><p class="help" style="margin:0">A chave e o nome aparecem abaixo da categoria quando você lança a saída do repasse.</p>'+
+    C.map(function(c,i){return '<div class="card" style="padding:.65rem"><b style="font-size:.9rem">'+esc(catSub(c)||c)+'</b><div data-rp-i="'+i+'"></div></div>';}).join("")+'</div>',function(d){
+    d.querySelectorAll("[data-rp-i]").forEach(function(b){var c=C[+b.getAttribute("data-rp-i")];repPixArea(d,b,function(){return c;});});});};
+(function(){try{TOOL_CATALOG.push({k:"reppix",g:"tesouraria",ic:"🔑",t:"Chaves Pix dos repasses",s:"Chave e nome de quem recebe cada repasse",act:"repPix",ok:canCollect});
+  var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("reppix")<0&&toolByK("reppix")){r=r.slice();var i=r.indexOf("payables");r.splice(i>=0?i+1:r.length,0,"reppix");}return r;};}catch(e){}})();
 /* ===== v21.12 — MODO APLICATIVO DO MEMBRO NO CELULAR (Edson) =====
    Só para membro e visitante, em tela de celular. Quem entra como gestão (senha master, conta de equipe, secretaria…)
    e quem usa o computador continua com as telas de sempre. Nada novo é gravado nos dados do app. */
