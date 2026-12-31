@@ -6713,6 +6713,7 @@ function openContribForm(t,after){
     setTimeout(function(){try{d.querySelector("#cf_val").focus();}catch(e){}},150);
     d.querySelector("[data-cf-edit]").addEventListener("click",function(){var sl=d.querySelector("#cf_type");finCatsEditor("in",function(){sl.innerHTML=catOptionsHtml("in",sl.value);});});
     d.querySelector("[data-cf-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cf_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cf_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cf-ed]").style.display="none";toast("Tipos salvos.","success");});
+    var stG=stBlock(d,d.querySelector("[data-cf-save]"),function(){return isDizimo({type:d.querySelector("#cf_type").value});});
     var dvG=dvBlock(d,d.querySelector("[data-cf-save]"),{ok:function(){return isDizimo({type:d.querySelector("#cf_type").value});},total:function(){return parseMoneyIn(d.querySelector("#cf_val").value);},nome:function(){return t.name;}});
     var jaOk=null;
     d.querySelector("[data-cf-save]").addEventListener("click",function(){
@@ -6723,7 +6724,7 @@ function openContribForm(t,after){
         function(){d._allowClose=true;d.close();setTimeout(function(){if(after) after(null);else openCollectManual();},200);})) return;
       var PP=priv();PP.contribSeq=Math.max(Number(PP.contribSeq)||0,contribs().reduce(function(m,x){return Math.max(m,Number(x.num)||0);},0))+1;
       var c={id:"ct"+Date.now(),num:PP.contribSeq,titherId:t.id,name:t.name,envelope:t.envelope||"",date:dt,value:Math.round(n*100)/100,type:d.querySelector("#cf_type").value,pay:d.querySelector("#cf_pay").value,note:d.querySelector("#cf_note").value.trim(),at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};
-      if(jaOk&&jaOk.indexOf(normName(c.name))>=0) c.repOk=true;contribs().push(c);var c2=dv?dvSecond(c,dv,jaOk):null;privTouch();d._allowClose=true;d.close();render();
+      if(jaOk&&jaOk.indexOf(normName(c.name))>=0) c.repOk=true;if(stG.on()) c.pend=true;contribs().push(c);var c2=dv?dvSecond(c,dv,jaOk):null;privTouch();d._allowClose=true;d.close();render();
       toast(c.type+" de "+money(c.value)+" lançado para "+t.name+(c2?" e "+money(c2.value)+" para "+c2.name:"")+".","success");
       setTimeout(function(){showReceipt(c,function(){if(c2){showReceipt(c2,function(){if(after) after(c);});return;}if(after) after(c);});},200);
     });
@@ -6750,11 +6751,12 @@ A.contribDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir
 function contribsHtml(){
   var L=contribs().slice().sort(function(a,b){return a.date<b.date?1:(a.date>b.date?-1:(a.at<b.at?1:-1));});
   var ym=todayISO().slice(0,7),mo=L.filter(function(c){return String(c.date).slice(0,7)===ym;}),byT={},tot=0;
-  mo.forEach(function(c){byT[c.type]=(byT[c.type]||0)+c.value;tot+=c.value;});
+  mo.forEach(function(c){byT[c.type]=(byT[c.type]||0)+c.value;tot+=c.value;});var pAll=L.filter(function(c){return c.pend;}),pMo=dzSoma(mo).pen;
   return '<details class="card" style="margin-bottom:.7rem"'+(L.length?" open":"")+'><summary style="font-weight:800;cursor:pointer">💵 Lançamentos de contribuições</summary><div style="display:grid;gap:.45rem;margin-top:.6rem">'+
-    '<div class="help" style="margin:0"><b>Este mês:</b> '+money(tot)+(Object.keys(byT).length?" — "+Object.keys(byT).map(function(k){return esc(k)+": "+money(byT[k]);}).join(" • "):"")+'</div>'+
+    '<div class="help" style="margin:0"><b>Este mês:</b> '+money(tot)+(Object.keys(byT).length?" — "+Object.keys(byT).map(function(k){return esc(k)+": "+money(byT[k]);}).join(" • "):"")+(pMo?" • ⏳ pendente: "+money(pMo)+" • recebido: "+money(dzSoma(mo).rec):"")+'</div>'+
+    (pAll.length&&canCollect()?'<button type="button" class="btn-soft btn-sm" data-act="dzPendentes" style="justify-self:start">⏳ '+pAll.length+' dízimo(s) pendente(s): '+money(dzSoma(pAll).pen)+'</button>':"")+
     (L.length&&canCollect()&&!isReadOnly()?'<button type="button" class="btn-soft btn-sm" data-act="tesDuplicado" style="justify-self:start">🔍 Verificar duplicado</button>':"")+
-    (L.slice(0,40).map(function(c){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(c.name)+'</b><div class="help" style="margin:0">'+fmtISO(c.date)+" • "+esc(c.type)+" • env. "+esc(c.envelope||"—")+(c.note?" • "+esc(c.note):"")+'</div></div><b style="white-space:nowrap">'+money(c.value)+'</b><button class="btn-soft btn-sm" data-act="contribReceipt" data-id="'+c.id+'" title="Comprovante">🧾</button><button class="btn-soft btn-sm" data-act="lcRecibo" data-k="in" data-id="'+c.id+'" title="'+(c.recibo?"Ver recibo":"Emitir recibo")+'">'+(c.recibo?"📄":"📝")+'</button>'+(c.name!=="Anônimo"?'<button class="btn-soft btn-sm" data-act="contribWa" data-id="'+c.id+'" title="Enviar comprovante pelo WhatsApp" aria-label="Enviar comprovante pelo WhatsApp">📲</button>':"")+'<button class="btn-danger btn-sm" data-act="contribDel" data-id="'+c.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhum lançamento ainda. Leia o QR de um envelope ou toque em 💵 ao lado do dizimista.</p>')+
+    (L.slice(0,40).map(function(c){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(c.name)+'</b><div class="help" style="margin:0">'+fmtISO(c.date)+" • "+esc(c.type)+" • env. "+esc(c.envelope||"—")+(c.note?" • "+esc(c.note):"")+(c.pend?' • <b style="color:#a16207">⏳ pendente</b>':"")+'</div></div>'+(c.pend&&!isReadOnly()?'<button class="btn-main btn-sm" data-act="dzReceber" data-id="'+c.id+'" style="width:auto">✅ Recebi</button>':"")+'<b style="white-space:nowrap">'+money(c.value)+'</b><button class="btn-soft btn-sm" data-act="contribReceipt" data-id="'+c.id+'" title="Comprovante">🧾</button><button class="btn-soft btn-sm" data-act="lcRecibo" data-k="in" data-id="'+c.id+'" title="'+(c.recibo?"Ver recibo":"Emitir recibo")+'">'+(c.recibo?"📄":"📝")+'</button>'+(c.name!=="Anônimo"?'<button class="btn-soft btn-sm" data-act="contribWa" data-id="'+c.id+'" title="Enviar comprovante pelo WhatsApp" aria-label="Enviar comprovante pelo WhatsApp">📲</button>':"")+'<button class="btn-danger btn-sm" data-act="contribDel" data-id="'+c.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhum lançamento ainda. Leia o QR de um envelope ou toque em 💵 ao lado do dizimista.</p>')+
     "</div></details>";
 }
 
@@ -6784,12 +6786,13 @@ function drawReceipt(c,mmW){
   if(ch.cnpj) center("CNPJ "+ch.cnpj,base-4);
   if(ch.address) center(ch.address,base-4);
   y+=4;sep("=");
-  center("COMPROVANTE DE CONTRIBUIÇÃO",base+1,true);
+  center(c.pend?"DÍZIMO PENDENTE (NÃO RECEBIDO)":"COMPROVANTE DE CONTRIBUIÇÃO",base+1,true);
   center("Nº "+String(c.num||"").padStart(6,"0"),base,true);
   sep("=");
   kv("Data:",fmtISO(c.date));
   kv("Tipo:",c.type,true);
-  if(c.pay) kv("Forma:",c.pay);
+  if(c.pay&&!c.pend) kv("Forma:",c.pay);
+  if(c.pend) kv("Situação:","PENDENTE",true);else if(c.rec&&c.rec.date&&c.rec.date!==c.date) kv("Recebido em:",fmtISO(c.rec.date));
   sep();
   left("Contribuinte:",base);left(c.name||"",base,true);
   if(c.envelope) kv("Envelope nº:",c.envelope);
@@ -6826,8 +6829,8 @@ function receiptPhone(c){return personPhone(c.userId,c.titherId,c.name);}
 function receiptWaText(c){
   var ch=state.church||{},first=String(c.name||"").trim().split(/\s+/)[0]||"";
   return (c.name&&c.name!=="Anônimo"?"Olá, "+first+"! A paz do Senhor.\n\n":"")+
-    "*COMPROVANTE DE CONTRIBUIÇÃO nº "+String(c.num||"").padStart(6,"0")+"*\n"+(ch.name||"")+(ch.cnpj?"\nCNPJ "+ch.cnpj:"")+"\n\n"+
-    "📅 Data: "+fmtISO(c.date)+"\n🏷️ Tipo: "+c.type+(c.pay?"\n💳 Forma: "+c.pay:"")+"\n👤 Contribuinte: "+(c.name||"")+(c.envelope?"\n✉️ Envelope nº "+c.envelope:"")+
+    (c.pend?"*DÍZIMO INFORMADO (PENDENTE DE ENTREGA) nº ":"*COMPROVANTE DE CONTRIBUIÇÃO nº ")+String(c.num||"").padStart(6,"0")+"*\n"+(ch.name||"")+(ch.cnpj?"\nCNPJ "+ch.cnpj:"")+"\n\n"+
+    "📅 Data: "+fmtISO(c.date)+"\n🏷️ Tipo: "+c.type+(c.pend?"\n⏳ Situação: pendente, aguardando a entrega":(c.pay?"\n💳 Forma: "+c.pay:"")+(c.rec&&c.rec.date&&c.rec.date!==c.date?"\n✅ Recebido em: "+fmtISO(c.rec.date):""))+"\n👤 Contribuinte: "+(c.name||"")+(c.envelope?"\n✉️ Envelope nº "+c.envelope:"")+
     "\n💰 *Valor: "+money(c.value)+"* ("+numExtenso(c.value)+")"+(c.note?"\n📝 "+c.note:"")+
     "\n\nLançado em "+new Date(c.at||Date.now()).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+(c.by?" por "+c.by:"")+"\n\n"+String(priv().receiptMsg||"Deus ama a quem dá com alegria. 2 Co 9:7");
 }
@@ -6923,16 +6926,17 @@ function dzJa(p,dt){var ym=String(dt).slice(0,7),nm=normName(p.name||""),uid=p.u
 /* pessoas: [{p,v}] que vão receber lançamento; sim() continua, nao() limpa. Devolve true se abriu o aviso */
 function dzJaAsk(pessoas,dt,sim,nao){var G=pessoas.map(function(x){return {p:x.p,v:x.v,L:dzJa(x.p,dt)};}).filter(function(g){return g.L.length;});if(!G.length) return false;
   openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.65rem"><div style="font-weight:900;font-size:1.08rem;padding-right:2.2rem">⚠️ Já tem dízimo lançado em '+esc(ymLabel(String(dt).slice(0,7)))+'</div>'+
-    G.map(function(g){var tot=g.L.reduce(function(a,c){return a+(+c.value||0);},0);return '<div class="card" style="margin:0;padding:.6rem .7rem;border-left:4px solid #d97706"><b>'+esc(g.p.name)+'</b>'+g.L.map(function(c){return '<div style="margin-top:.2rem">'+esc(fmtISO(c.date))+' — <b>'+money(+c.value||0)+'</b>'+(c.num?' <span class="help">nº '+esc(String(c.num))+(c.by?' · por '+esc(c.by):"")+'</span>':"")+'</div>';}).join("")+(g.L.length>1?'<div class="help" style="margin:.2rem 0 0">Total já lançado: '+money(tot)+'</div>':"")+'<div style="margin-top:.35rem">Novo lançamento: <b>'+money(g.v)+'</b></div></div>';}).join("")+
+    G.map(function(g){var tot=g.L.reduce(function(a,c){return a+(+c.value||0);},0);return '<div class="card" style="margin:0;padding:.6rem .7rem;border-left:4px solid #d97706"><b>'+esc(g.p.name)+'</b>'+g.L.map(function(c){return '<div style="margin-top:.2rem">'+esc(fmtISO(c.date))+' — <b>'+money(+c.value||0)+'</b>'+(c.num?' <span class="help">nº '+esc(String(c.num))+(c.by?' · por '+esc(c.by):"")+'</span>':"")+(c.pend?' <b style="color:#a16207">⏳ pendente</b> <button type="button" class="btn-main btn-sm" data-ja-rec="'+esc(c.id)+'" style="width:auto">✅ É este: dar baixa</button>':"")+'</div>';}).join("")+(g.L.length>1?'<div class="help" style="margin:.2rem 0 0">Total já lançado: '+money(tot)+'</div>':"")+'<div style="margin-top:.35rem">Novo lançamento: <b>'+money(g.v)+'</b></div></div>';}).join("")+
     '<div style="font-weight:700">Deseja lançar mesmo assim?</div><button type="button" class="btn-main" data-ja-sim>Sim, continuar e salvar</button><button type="button" class="btn-soft" data-ja-nao>Não, lançar outro dizimista</button></div>',function(d){d.setAttribute("data-ja-dlg","1");
     d.querySelector("[data-ja-sim]").addEventListener("click",function(){d.close();
       /* já confirmado aqui: a conferência de repetidos não pergunta outra vez */
       G.forEach(function(g){g.L.forEach(function(c){if(Math.round((+c.value||0)*100)===Math.round(g.v*100)) c.repOk=true;});});
       sim(G.map(function(g){return normName(g.p.name);}));});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-ja-rec]");if(!b) return;d.close();nao();setTimeout(function(){dzReceber(b.getAttribute("data-ja-rec"));},450);});
     d.querySelector("[data-ja-nao]").addEventListener("click",function(){d.close();nao();});});
   return true;}
 /* cria o lançamento da segunda pessoa, igual ao primeiro, e liga os dois */
-function dvSecond(c,g,ja){var o={id:c.id+"d"+Math.random().toString(36).slice(2,6),date:c.date,value:g.v2,type:c.type,pay:c.pay,note:c.note||"",titherId:g.p.titherId,name:g.p.name,envelope:g.p.envelope};if(g.p.userId) o.userId=g.p.userId;
+function dvSecond(c,g,ja){var o={id:c.id+"d"+Math.random().toString(36).slice(2,6),date:c.date,value:g.v2,type:c.type,pay:c.pay,note:c.note||"",titherId:g.p.titherId,name:g.p.name,envelope:g.p.envelope};if(g.p.userId) o.userId=g.p.userId;if(c.pend) o.pend=true;
   if(ja&&ja.indexOf(normName(o.name))>=0) o.repOk=true;
   o.dv={com:c.id,nome:c.name};var c2=newContrib(o);c.dv={com:c2.id,nome:c2.name};privTouch();return c2;}
 /* bloco dentro dos formulários de lançar: só aparece quando o tipo é dízimo */
@@ -6953,9 +6957,43 @@ function dvDialog(id,after){var c=contribs().filter(function(x){return x.id===id
       var g=B.get();if(g.err){toast(g.err,"error");return;}
       x.ed=(x.ed||[]).concat([{at:new Date().toISOString(),by:(findUser(session&&session.userId)||{}).name||"",antes:{date:x.date,value:x.value,name:x.name,type:x.type,pay:x.pay,note:x.note,titherId:x.titherId||"",envelope:x.envelope||""}}]).slice(-20);
       x.value=g.v1;var c2=dvSecond(x,g);d._allowClose=true;d.close();try{render();}catch(e){}toast("✅ Dividido: "+x.name+" "+money(x.value)+" e "+c2.name+" "+money(c2.value)+".","success");if(after) after();});});}
+/* ---------- v27.2 — Edson (31/12): dízimo RECEBIDO ou PENDENTE. c.pend=true = informado, dinheiro ainda não entregue.
+   Pendente conta no "total" e o nome sai na lista de dizimistas, mas não entra no caixa (saldo, extrato, livro caixa, base do repasse)
+   até dar baixa: aí some c.pend e fica c.rec={at,date,by}. Lançamento sem esses campos (todos os antigos) = recebido. ---------- */
+function cxIn(){return contribs().filter(function(c){return !c.pend;});}
+function dzSoma(L){var o={tot:0,rec:0,pen:0,n:0};L.forEach(function(c){var v=Math.round((+c.value||0)*100);o.tot+=v;if(c.pend){o.pen+=v;o.n++;}else o.rec+=v;});o.tot/=100;o.rec/=100;o.pen/=100;return o;}
+function dzSomaHtml(tit,L){var o=dzSoma(L);return '<table data-dz-soma style="margin:2mm 0"><tr><th colspan=2>'+tit+'</th></tr><tr><td>Total geral (recebidos + pendentes)</td><td class=n><b>'+money(o.tot)+'</b></td></tr><tr><td>Total sem os pendentes (recebido)</td><td class=n style="color:#15803d"><b>'+money(o.rec)+'</b></td></tr><tr><td>⏳ Total pendente'+(o.n?" ("+o.n+" lançamento(s))":"")+'</td><td class=n style="color:#a16207"><b>'+money(o.pen)+"</b></td></tr></table>";}
+/* lista de pendentes que acompanha extrato e livro caixa (fora do saldo) */
+function dzPendRel(L){L=L.filter(function(c){return c.pend;}).sort(function(a,b){return a.date<b.date?-1:1;});if(!L.length) return "";
+  return '<h2>⏳ Dízimos pendentes — ainda não recebidos, fora do saldo ('+L.length+')</h2><table><tr><th>Data</th><th>Nome</th><th class=n>Valor</th></tr>'+L.map(function(c){return "<tr><td>"+fmtISO(c.date)+"</td><td>"+esc(c.name||"")+"</td><td class=n>"+money(+c.value||0)+"</td></tr>";}).join("")+"<tr><th colspan=2>Total pendente</th><th class=n>"+money(dzSoma(L).pen)+"</th></tr></table>";}
+function stFields(p){return '<div class="lbl">Situação do dízimo</div><div style="display:flex;gap:.4rem;flex-wrap:wrap"><label class="vp-chip"><input type="radio" name="dz_st" value="rec"'+(p?"":" checked")+'> ✅ Recebido</label><label class="vp-chip"><input type="radio" name="dz_st" value="pend"'+(p?" checked":"")+'> ⏳ Pendente</label></div><div class="help" data-st-h style="margin:.2rem 0 0">Pendente: o nome sai na lista do mês, mas o valor só entra no caixa quando você der baixa.</div>';}
+/* seletor nos formulários: aparece só quando o tipo é dízimo com nome. Devolve {on:fn, zera:fn} */
+function stBlock(d,before,ok,p){var el=document.createElement("div");el.setAttribute("data-st-block","1");el.innerHTML=stFields(p);before.parentNode.insertBefore(el,before);
+  function pen(){var r=el.querySelector('input[value="pend"]');return !!(r&&r.checked);}
+  function show(){el.style.display=ok()?"":"none";el.querySelector("[data-st-h]").style.display=pen()?"":"none";}
+  d.addEventListener("input",show);d.addEventListener("change",show);show();
+  return {on:function(){return ok()&&pen();},zera:function(){el.querySelector('input[value="rec"]').checked=true;show();}};}
+/* dar baixa: o dinheiro chegou */
+function dzReceber(id,after){var c=contribs().filter(function(x){return x.id===id;})[0];if(!c||!c.pend){toast(c?"Este dízimo já está como recebido.":"Lançamento não encontrado.","error");return;}
+  if(!canCollect()||isReadOnly()){toast("Somente a tesouraria ou o gestor podem dar baixa.","error");return;}
+  var pays=["Dinheiro (envelope)","Pix","Cartão","Transferência","Outro"];if(c.pay&&pays.indexOf(c.pay)<0) pays.unshift(c.pay);
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">✅ Receber dízimo pendente</div><div class="card" style="margin:0;padding:.55rem .7rem"><b>'+esc(c.name||"")+'</b><div class="help" style="margin:0">Lançado em '+esc(fmtISO(c.date))+' · '+money(+c.value||0)+'</div></div>'+
+    '<div class="safe-grid-sm"><div><label class="lbl" for="rb_date">Recebido em</label><input class="fld" type="date" id="rb_date" value="'+todayISO()+'"></div><div><label class="lbl" for="rb_val">Valor recebido (R$)</label><input class="fld" id="rb_val" inputmode="decimal" value="'+numBR(+c.value||0,2)+'"></div><div style="grid-column:1/-1"><label class="lbl" for="rb_pay">Forma de recebimento</label><select class="fld" id="rb_pay">'+pays.map(function(p){return "<option"+(p===c.pay?" selected":"")+">"+esc(p)+"</option>";}).join("")+'</select></div></div>'+
+    '<p class="help" style="margin:0">O dízimo continua no mês em que foi lançado ('+esc(ymLabel(String(c.date).slice(0,7)))+').</p><button class="btn-main" data-rb-ok>Confirmar recebimento</button></div>',function(d){d.setAttribute("data-rb-dlg","1");
+    d.querySelector("[data-rb-ok]").addEventListener("click",function(){var x=contribs().filter(function(y){return y.id===id;})[0];if(!x||!x.pend){toast(x?"Já recebido em outro aparelho.":"Este lançamento foi excluído em outro aparelho.","error");d.close();if(after) after();return;}
+      var v=parseMoneyIn(d.querySelector("#rb_val").value),dt=d.querySelector("#rb_date").value,now=new Date().toISOString(),by=(findUser(session&&session.userId)||{}).name||"";if(!dt){toast("Informe a data.","error");return;}if(!(v>0)){toast("Informe o valor.","error");return;}
+      x.ed=(x.ed||[]).concat([{at:now,by:by,antes:{date:x.date,value:x.value,name:x.name,type:x.type,pay:x.pay,note:x.note,titherId:x.titherId||"",envelope:x.envelope||"",pend:true}}]).slice(-20);
+      x.value=Math.round(v*100)/100;x.pay=d.querySelector("#rb_pay").value;x.rec={at:now,date:dt,by:by};delete x.pend;privTouch();d.close();try{render();}catch(e){}toast("✅ Recebido: "+(x.name||"")+" — "+money(x.value)+".","success");if(after) after();setTimeout(function(){showReceipt(x);},250);});});}
+A.dzReceber=function(el){dzReceber(el.getAttribute("data-id"));};
+A.dzPendentes=function(){if(!canCollect()){toast("Somente a tesouraria ou o gestor podem ver os pendentes.","error");return;}
+  function lista(){var L=contribs().filter(function(c){return c.pend;}).sort(function(a,b){return a.date<b.date?-1:(a.date>b.date?1:String(a.name).localeCompare(String(b.name),"pt-BR"));});if(!L.length) return '<div class="help">🎉 Nenhum dízimo pendente.</div>';
+    return '<div><b>'+L.length+'</b> pendente(s) • <b>'+money(dzSoma(L).pen)+'</b></div>'+L.map(function(c){return '<div class="card" style="margin:0;padding:.5rem .6rem;display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;border-left:4px solid #d97706"><span style="flex:1 1 170px;min-width:0"><b>'+esc(c.name||"")+'</b><br><small class="help">'+esc(fmtISO(c.date))+(c.envelope?" · env. "+esc(c.envelope):"")+(c.note?" · "+esc(c.note):"")+'</small></span><b>'+money(+c.value||0)+'</b>'+(isReadOnly()?"":'<button type="button" class="btn-main btn-sm" data-pd-ok="'+esc(c.id)+'" style="width:auto">✅ Recebi</button>')+'</div>';}).join("");}
+  openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⏳ Dízimos pendentes</div><p class="help" style="margin:0">Informados, mas ainda não entregues. Ao receber, toque em “Recebi” para o valor entrar no caixa.</p><div data-pd-l style="display:grid;gap:.45rem">'+lista()+'</div></div>',function(d){d.setAttribute("data-sync-ok","1");
+    function red(){if(d.open) d.querySelector("[data-pd-l]").innerHTML=lista();}document.addEventListener("adalex:priv",red);d.addEventListener("close",function(){document.removeEventListener("adalex:priv",red);});
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-pd-ok]");if(b) dzReceber(b.getAttribute("data-pd-ok"),red);});});};
 function collectTodayHtml(){
-  var td=todayISO(),L=contribs().filter(function(c){return c.date===td;}),tot=L.reduce(function(s,c){return s+c.value;},0);
-  return '<div class="help" style="margin:0;text-align:center">Hoje: <b>'+L.length+'</b> lançamento(s) • <b>'+money(tot)+"</b></div>";
+  var td=todayISO(),L=contribs().filter(function(c){return c.date===td;}),tot=dzSoma(L).rec,pn=dzSoma(L).pen;
+  return '<div class="help" style="margin:0;text-align:center">Hoje: <b>'+L.length+'</b> lançamento(s) • <b>'+money(tot)+"</b>"+(pn?" recebido • ⏳ "+money(pn)+" pendente":"")+"</div>";
 }
 /* v27.1 (Edson): entradas e saídas na mesma tela "Movimento de caixa". Primeiro escolhe Entrada ou Saída; o seletor continua
    no topo das fichas novas. Cada um só vê o tipo que as permissões de "Lançar entradas" e "Lançar saídas" deixam. */
@@ -7026,9 +7064,10 @@ function openCollectManual(){
     setTimeout(function(){try{who.focus();}catch(e){}},150);
     d.querySelector("[data-cm-edit]").addEventListener("click",function(){var sl=d.querySelector("#cm_type");finCatsEditor("in",function(){sl.innerHTML=catOptionsHtml("in",sl.value);});});
     d.querySelector("[data-cm-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cm_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cm_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cm-ed]").style.display="none";toast("Tipos salvos.","success");});
+    var stG=stBlock(d,d.querySelector("[data-cm-save]"),function(){return !anon.checked&&!reg.checked&&isDizimo({type:typ.value});});
     var dvG=dvBlock(d,d.querySelector("[data-cm-save]"),{ok:function(){return !anon.checked&&!reg.checked&&isDizimo({type:typ.value});},total:function(){return parseMoneyIn(d.querySelector("#cm_val").value);},nome:function(){return sel?(sel.t?sel.t.name:sel.m?sel.m.name:sel.free):"";}});
     var jaOk=null;
-    function zera(){["#cm_who","#cm_val","#cm_note","#dv_who","#dv_val"].forEach(function(q){var e=d.querySelector(q);if(e){e.value="";}});[anon,reg,d.querySelector("#dv_on")].forEach(function(e){if(e) e.checked=false;});regLock();
+    function zera(){["#cm_who","#cm_val","#cm_note","#dv_who","#dv_val"].forEach(function(q){var e=d.querySelector(q);if(e){e.value="";}});[anon,reg,d.querySelector("#dv_on")].forEach(function(e){if(e) e.checked=false;});regLock();stG.zera();
       ["#dv_val","#cm_val"].forEach(function(q){var e=d.querySelector(q);if(e) e.dispatchEvent(new Event("input",{bubbles:true}));});resolve();d.dispatchEvent(new Event("change"));setTimeout(function(){try{who.focus();}catch(e){}},150);}
     d.querySelector("[data-cm-save]").addEventListener("click",function(){
       resolve();
@@ -7043,7 +7082,7 @@ function openCollectManual(){
       else if(sel.m) Object.assign(base,{titherId:"",userId:sel.m.id,name:sel.m.name,envelope:""});
       else Object.assign(base,{titherId:"",name:sel.free,envelope:""});
       if(!jaOk&&!reg.checked&&!anon.checked&&isDizimo(base)&&dzJaAsk([{p:{titherId:base.titherId,name:base.name,userId:base.userId},v:base.value}].concat(dv?[{p:dv.p,v:dv.v2}]:[]),dt,function(ok){jaOk=ok;try{d.querySelector("[data-cm-save]").click();}finally{jaOk=null;}},zera)) return;
-      if(jaOk&&jaOk.indexOf(normName(base.name))>=0) base.repOk=true;
+      if(jaOk&&jaOk.indexOf(normName(base.name))>=0) base.repOk=true;if(stG.on()) base.pend=true;
       var c=newContrib(base),c2=dv?dvSecond(c,dv,jaOk):null;d._allowClose=true;d.close();render();
       toast(c.type+" de "+money(c.value)+" lançado"+(c.name?" — "+c.name:"")+(c2?" e "+money(c2.value)+" — "+c2.name:"")+".","success");
       setTimeout(function(){(c2?function(x,f){showReceipt(x,function(){showReceipt(c2,f);});}:showReceipt)(c,function(){
@@ -7131,7 +7170,7 @@ function oeBox(bal,to,from){var acc=oeSum(to),per=from?oeSum(to,from):null;
 function rptExtrato(from,to){
   if(!from||!to||from>to){toast("Escolha o período.","error");return;}
   var P=priv(),open=Number(P.cashOpening)||0;
-  var ins=contribs(),outs=expenses();
+  var ins=cxIn(),outs=expenses(),pnd=contribs().filter(function(c){return c.pend&&c.date>=from&&c.date<=to;});
   var before=open+ins.filter(function(c){return c.date<from;}).reduce(function(s,c){return s+c.value;},0)-outs.filter(function(e){return e.date<from;}).reduce(function(s,e){return s+e.value;},0);
   var mv=ins.filter(function(c){return c.date>=from&&c.date<=to;}).map(function(c){return {d:c.date,at:c.at||"",desc:(c.name||"")+(c.envelope?" (env. "+c.envelope+")":""),cat:c.type,inV:c.value,outV:0,pay:c.pay||""};})
     .concat(outs.filter(function(e){return e.date>=from&&e.date<=to;}).map(function(e){return {d:e.date,at:e.at||"",desc:e.desc||"",cat:e.cat,inV:0,outV:e.value,pay:e.pay||"",doc:e.doc||""};}))
@@ -7144,6 +7183,7 @@ function rptExtrato(from,to){
     '<h2>📊 Resumo por categoria</h2><div class="cols">'+catTable("Entradas",ci,"#15803d")+catTable("Saídas",co,"#b91c1c")+"</div>"+
     "<h2>📒 Movimentação</h2><table><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class=n>Entrada</th><th class=n>Saída</th><th class=n>Saldo</th></tr><tr><td>"+fmtISO(from)+"</td><td colspan=4><i>Saldo anterior</i></td><td class=n>"+money(before)+"</td></tr>"+(rows||'<tr><td colspan=6 class="sub">Sem movimentação no período.</td></tr>')+
     "<tr><th colspan=3>TOTAIS</th><th class=n>"+money(TI)+"</th><th class=n>"+money(TO)+"</th><th class=n>"+money(bal)+"</th></tr></table>"+
+    (pnd.length?dzPendRel(pnd)+dzSomaHtml("Entradas do período",ins.filter(function(c){return c.date>=from&&c.date<=to;}).concat(pnd)):"")+
     '<div style="margin-top:22px;display:flex;justify-content:space-around;text-align:center"><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Tesoureiro(a)</div><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Pastor / Dirigente</div></div>';
   openReport("Extrato de entradas e saídas — "+fmtISO(from)+" a "+fmtISO(to),h,"tesouraria");
 }
@@ -7153,9 +7193,10 @@ function indivReportHtml(info,list,year){
   list.forEach(function(c){byT[c.type]=(byT[c.type]||0)+c.value;tot+=c.value;var m=+String(c.date).slice(5,7)-1;if(m>=0&&m<12){if(isDizimo(c)) mon[m].dz+=c.value;else mon[m].ot+=c.value;}});
   var h='<table><tr><th>Contribuinte</th><td><b>'+esc(info.name||"")+"</b></td><th>Envelope</th><td>"+esc(info.envelope||"—")+"</td></tr><tr><th>Código de membro</th><td>"+esc(info.memberCode||"—")+"</td><th>Dizimista desde</th><td>"+(info.since?fmtISO(info.since):"—")+"</td></tr></table>";
   h+='<div class="grid"><div class=box>Lançamentos<b>'+list.length+'</b></div><div class=box>Total '+(year||"")+'<b>'+money(tot)+'</b></div><div class=box>Dízimos<b>'+money(list.filter(isDizimo).reduce(function(s,c){return s+c.value;},0))+'</b></div><div class=box>Ofertas especiais<b>'+money(list.filter(function(c){return !isDizimo(c);}).reduce(function(s,c){return s+c.value;},0))+"</b></div></div>";
+  if(list.some(function(c){return c.pend;})) h+=dzSomaHtml("Dízimos do período",list.filter(isDizimo));
   h+="<h2>🗓️ Mês a mês "+(year||"")+'</h2><table><tr><th>Mês</th>'+MESES.map(function(m){return "<th class=n>"+m.slice(0,3)+"</th>";}).join("")+"</tr><tr><th>Dízimo</th>"+mon.map(function(m){return '<td class=n'+(m.dz?' style="background:#dcfce7"':"")+">"+(m.dz?numBR(m.dz,2):"—")+"</td>";}).join("")+"</tr><tr><th>Ofertas</th>"+mon.map(function(m){return "<td class=n>"+(m.ot?numBR(m.ot,2):"—")+"</td>";}).join("")+"</tr></table>";
   h+='<h2>📊 Por tipo</h2><table><tr><th>Tipo</th><th class=n>Total</th></tr>'+(Object.keys(byT).map(function(k){return "<tr><td>"+esc(k)+"</td><td class=n>"+money(byT[k])+"</td></tr>";}).join("")||'<tr><td colspan=2 class="sub">—</td></tr>')+"</table>";
-  h+="<h2>📒 Lançamentos</h2><table><tr><th>Data</th><th>Comprovante</th><th>Tipo</th><th>Forma</th><th class=n>Valor</th></tr>"+(list.map(function(c){return "<tr><td>"+fmtISO(c.date)+"</td><td>"+(c.num?"nº "+String(c.num).padStart(6,"0"):"—")+"</td><td>"+esc(c.type)+"</td><td>"+esc(c.pay||"")+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")||'<tr><td colspan=5 class="sub">Nenhum lançamento neste período.</td></tr>')+"</table>";
+  h+="<h2>📒 Lançamentos</h2><table><tr><th>Data</th><th>Comprovante</th><th>Tipo</th><th>Forma</th><th class=n>Valor</th></tr>"+(list.map(function(c){return "<tr><td>"+fmtISO(c.date)+"</td><td>"+(c.num?"nº "+String(c.num).padStart(6,"0"):"—")+"</td><td>"+esc(c.type)+(c.pend?" <small>⏳ pendente</small>":"")+"</td><td>"+esc(c.pend?"":c.pay||"")+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")||'<tr><td colspan=5 class="sub">Nenhum lançamento neste período.</td></tr>')+"</table>";
   return h;
 }
 function infoOfUser(uid){var u=findUser(uid)||{},t=priv().tithers.filter(function(x){return x.userId===uid;})[0]||{};return {name:u.name||t.name||"",envelope:t.envelope||"",memberCode:u.memberCode||"",since:t.since||""};}
@@ -8496,15 +8537,15 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
 /* ---------- Tesouraria ---------- */
 function tesDashboardHtml(){
   if(!canCollect()) return "";
-  var ym=(ui.dashYm||{}).tes||ymOf(todayISO()),C=contribs(),E=expenses(),P=priv();
+  var ym=(ui.dashYm||{}).tes||ymOf(todayISO()),C=cxIn(),E=expenses(),P=priv(),inAll=contribs().filter(function(c){return ymOf(c.date)===ym;}),pnD=dzSoma(inAll);
   var inM=C.filter(function(c){return ymOf(c.date)===ym;}),outM=E.filter(function(x){return ymOf(x.date)===ym;});
   var ti=inM.reduce(function(s,c){return s+(+c.value||0);},0),to=outM.reduce(function(s,x){return s+(+x.value||0);},0),bal=ti-to;
   var endIso=ym+"-31",cash=(Number(P.cashOpening)||0)+C.filter(function(c){return c.date<=endIso;}).reduce(function(s,c){return s+(+c.value||0);},0)-E.filter(function(x){return x.date<=endIso;}).reduce(function(s,x){return s+(+x.value||0);},0);
-  var isD=function(c){return /d[ií]zimo/i.test(c.type||"");},who={};inM.filter(isD).forEach(function(c){var k=c.userId||c.titherId||c.name||c.envelope;if(k) who[k]=1;});
+  var isD=function(c){return /d[ií]zimo/i.test(c.type||"");},who={};inAll.filter(isD).forEach(function(c){var k=c.userId||c.titherId||c.name||c.envelope;if(k) who[k]=1;});
   var nDiz=Object.keys(who).length,nRol=(P.tithers||[]).filter(function(t){return t.active!==false;}).length;
   var prev=ymAdd(ym,-1),tiPrev=C.filter(function(c){return ymOf(c.date)===prev;}).reduce(function(s,c){return s+(+c.value||0);},0);
   var delta=tiPrev?Math.round((ti-tiPrev)*100/tiPrev):null;
-  var kp='<div class="dk-g">'+dashKpi("Entradas do mês",money(ti),delta===null?inM.length+" lançamento(s)":(delta>=0?"▲ ":"▼ ")+Math.abs(delta)+"% sobre "+ymLbl(prev),"")+dashKpi("Saídas do mês",money(to),outM.length+" lançamento(s)","")+
+  var kp='<div class="dk-g">'+dashKpi("Entradas do mês",money(ti),delta===null?inM.length+" lançamento(s)":(delta>=0?"▲ ":"▼ ")+Math.abs(delta)+"% sobre "+ymLbl(prev),"")+(pnD.n?dashKpi("Dízimos pendentes",money(pnD.pen),"total com pendentes: "+money(pnD.tot),""):"")+dashKpi("Saídas do mês",money(to),outM.length+" lançamento(s)","")+
     dashKpi("Saldo do mês",(bal<0?"− ":"")+money(Math.abs(bal)),bal<0?"⚠️ saídas maiores que entradas":"✔ positivo",bal<0?DV.bad:DV.good)+dashKpi("Dizimistas no mês",String(nDiz),nRol?"de "+nRol+" no rol ("+Math.round(nDiz*100/nRol)+"%)":"","")+"</div>";
   var cats=[],si=[],so=[];for(var i=5;i>=0;i--){var m=ymAdd(ym,-i);cats.push(ymLbl(m));si.push(C.filter(function(c){return ymOf(c.date)===m;}).reduce(function(s,c){return s+(+c.value||0);},0));so.push(E.filter(function(x){return ymOf(x.date)===m;}).reduce(function(s,x){return s+(+x.value||0);},0));}
   var S=[{n:"Entradas",c:DV.c1,v:si},{n:"Saídas",c:DV.c2,v:so}];
@@ -10659,7 +10700,7 @@ function gcCardHtml(ym,inM,outM){var g=gcCalc(inM),pd=gcPaid(outM),paid=pd.reduc
 function gcEnsureCat(){try{var T=finTree("out"),g=T.filter(function(x){return x.name==="Repasses";})[0];if(!g){g={name:"Repasses",subs:[]};T.push(g);}if(g.subs.indexOf("Recolhimento ao Caixa Geral")<0){g.subs.push("Recolhimento ao Caixa Geral");}}catch(e){}}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-gc-pay],[data-gc-cfg],[data-gc-rep]");if(!b) return;
   if(b.hasAttribute("data-gc-cfg")){openDialog('<div style="padding:1.2rem;display:grid;gap:.6rem"><div style="font-weight:900">🏦 Percentual do Caixa Geral</div><label class="lbl" for="gc_p">Percentual recolhido dos dízimos e ofertas regulares</label><input class="fld" id="gc_p" type="number" min="1" max="100" step="0.5" value="'+gcPct()+'"><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="gc_auto"'+(priv().gcAutoOff?"":" checked")+'> Recolher automaticamente ao lançar dízimos e ofertas regulares</label><button class="btn-main" id="gc_ok">Salvar</button></div>',function(d){d.querySelector("#gc_ok").addEventListener("click",function(){var v=Number(d.querySelector("#gc_p").value);if(!(v>0&&v<=100)){toast("Informe de 1 a 100.","error");return;}priv().gcPct=v;var _ga=d.querySelector("#gc_auto");if(_ga){if(_ga.checked) delete priv().gcAutoOff;else priv().gcAutoOff=true;}privTouch();d._allowClose=true;d.close();render();toast("Percentual salvo: "+v+"%.","success");});});return;}
-  var ym=b.getAttribute("data-gc-pay")||b.getAttribute("data-gc-rep"),C=contribs(),E=expenses(),inM=C.filter(function(c){return ymOf(c.date)===ym;}),outM=E.filter(function(x){return ymOf(x.date)===ym;}),g=gcCalc(inM),paid=gcPaid(outM).reduce(function(s,x){return s+(+x.value||0);},0);
+  var ym=b.getAttribute("data-gc-pay")||b.getAttribute("data-gc-rep"),C=cxIn(),E=expenses(),inM=C.filter(function(c){return ymOf(c.date)===ym;}),outM=E.filter(function(x){return ymOf(x.date)===ym;}),g=gcCalc(inM),paid=gcPaid(outM).reduce(function(s,x){return s+(+x.value||0);},0);
   if(b.hasAttribute("data-gc-rep")){var rows=function(f){var o={};inM.filter(function(c){return f(c.type);}).forEach(function(c){var k=c.type||"—";o[k]=(o[k]||0)+(+c.value||0);});return Object.keys(o).map(function(k){return "<tr><td>"+esc(k)+"</td><td class=n>"+money(o[k])+"</td></tr>";}).join("");};
     openReport("Recolhimento ao Caixa Geral — "+ymLbl(ym,true),'<table><tr><th colspan=2 style="background:#1e3a5f;color:#fff">DEMONSTRATIVO DE RECOLHIMENTO AO CAIXA GERAL — '+esc(ymLbl(ym,true).toUpperCase())+'</th></tr>'+rows(gcIsDiz)+rows(gcIsReg)+'<tr><th>Base de cálculo (dízimos + ofertas regulares)</th><th class=n>'+money(g.base)+'</th></tr><tr><th>'+g.pct+'% para o Caixa Geral</th><th class=n>'+money(g.val)+'</th></tr><tr><td>Já recolhido no mês</td><td class=n>'+money(paid)+'</td></tr><tr><th>Saldo a recolher</th><th class=n>'+money(Math.max(0,g.val-paid))+'</th></tr></table><p class="sub" style="margin-top:8px">Não entram: ofertas especiais, missionárias, da EBD, campanhas, votos e doações.</p><table style="margin-top:30px;border:0"><tr><td style="border:0;text-align:center;padding-top:30px">______________________________<br>Tesoureiro(a)</td><td style="border:0;text-align:center;padding-top:30px">______________________________<br>Dirigente</td></tr></table>',"tesouraria");return;}
   var rest=Math.round((g.val-paid)*100)/100;if(rest<=0){toast("Este mês já foi recolhido.");return;}
@@ -10701,7 +10742,7 @@ function gcAutoSync(){try{
   var seen={};for(var k=0;k<E.length;k++){var y=E[k];if(!y||!y.gcAuto||!y.gcYm) continue;if(seen[y.gcYm]){E.splice(k,1);k--;ch=true;}else seen[y.gcYm]=1;}
   return ch;}catch(e){return false;}}
 /* valor que falta repassar no mês (percentual dos dízimos e ofertas regulares menos o que já foi recolhido à mão) */
-function gcFalta(ym){var C=contribs(),E=expenses(),g=gcCalc(C.filter(function(c){return ymOf(c.date)===ym;})),
+function gcFalta(ym){var C=cxIn(),E=expenses(),g=gcCalc(C.filter(function(c){return ymOf(c.date)===ym;})),
   man=gcPaid(E.filter(function(x){return !x.gcAuto&&ymOf(x.date)===ym;})).reduce(function(s,x){return s+(+x.value||0);},0);
   return {g:g,man:man,need:Math.round((g.val-man)*100)/100};}
 (function(){var _pt=privTouch;privTouch=function(){gcAutoSync();return _pt.apply(this,arguments);};})();
@@ -10915,21 +10956,21 @@ function dizAskType(ym){openDialog('<div style="padding:1.2rem 1.1rem;display:gr
 function rptDizimistas2(ym,tipo){
   var L=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),act=priv().tithers.filter(function(t){if(t.status==="Inativo") return false;var u=t.userId&&findUser(t.userId);return !(u&&u.active===false);});
   var rows=act.map(function(t){var mine=L.filter(function(c){return c.titherId===t.id||(t.userId&&c.userId===t.userId);});var u=t.userId?findUser(t.userId):null;var cg=u?obCargoOf(u):"";
-    return {t:t,u:u,cargo:cg,ob:!!cg,dz:mine.filter(isDizimo).reduce(function(s,c){return s+c.value;},0),ot:mine.filter(function(c){return !isDizimo(c);}).reduce(function(s,c){return s+c.value;},0),n:mine.filter(isDizimo).length,last:mine.filter(isDizimo).map(function(c){return c.date;}).sort().pop()||"",pay:mine.filter(isDizimo).map(function(c){return c.pay||"";}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;}).join(", ")};})
+    return {t:t,u:u,cargo:cg,ob:!!cg,dz:mine.filter(isDizimo).reduce(function(s,c){return s+c.value;},0),pn:dzSoma(mine.filter(isDizimo)).pen,ot:mine.filter(function(c){return !isDizimo(c);}).reduce(function(s,c){return s+c.value;},0),n:mine.filter(isDizimo).length,last:mine.filter(isDizimo).map(function(c){return c.date;}).sort().pop()||"",pay:mine.filter(isDizimo).map(function(c){return c.pay||"";}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;}).join(", ")};})
     .sort(function(a,b){return tiAlpha(a.t,b.t);});
   var TIT={completo:"Completo",devolveram:"Quem devolveu",nao:"Quem não devolveu"}[tipo];
   function sect(lab,ic,R){var deu=R.filter(function(r){return r.dz>0;}),nao=R.filter(function(r){return !(r.dz>0);}),tot=deu.reduce(function(s,r){return s+r.dz;},0);
     var h='<h2>'+ic+" "+lab+" ("+R.length+" no rol)</h2>";
     if(tipo==="completo") h+='<div class="grid"><div class=box>No rol<b>'+R.length+'</b></div><div class=box>Devolveram<b>'+deu.length+'</b></div><div class=box>Não devolveram<b>'+nao.length+'</b></div><div class=box>Total de dízimos<b>'+money(tot)+"</b></div></div>";
     if(tipo!=="nao") h+='<h3 style="margin:8px 0 4px">✅ Devolveram ('+deu.length+')</h3><table><tr><th class=n>#</th><th class=n>Env.</th><th>Nome</th>'+(lab==="Obreiros"?"<th>Cargo</th>":"")+'<th class=n>Dízimo</th>'+(tipo==="completo"?'<th class=n>Lanç.</th><th>Forma</th><th class=n>Outras</th>':"")+'<th>Último lanç.</th></tr>'+
-      (deu.map(function(r,i){return "<tr><td class=n>"+(i+1)+"</td><td class=n>"+esc(r.t.envelope||"—")+"</td><td>"+esc(r.t.name)+"</td>"+(lab==="Obreiros"?"<td>"+esc(r.cargo)+"</td>":"")+"<td class=n>"+money(r.dz)+"</td>"+(tipo==="completo"?"<td class=n>"+r.n+"</td><td>"+esc(r.pay||"—")+"</td><td class=n>"+(r.ot?money(r.ot):"—")+"</td>":"")+"<td>"+fmtISO(r.last)+"</td></tr>";}).join("")||'<tr><td colspan=9 class="sub">Nenhum.</td></tr>')+(deu.length?'<tr><th colspan='+(lab==="Obreiros"?4:3)+'>Total</th><th class=n>'+money(tot)+'</th>'+(tipo==="completo"?"<th></th><th></th><th></th>":"")+"<th></th></tr>":"")+"</table>";
+      (deu.map(function(r,i){return "<tr><td class=n>"+(i+1)+"</td><td class=n>"+esc(r.t.envelope||"—")+"</td><td>"+esc(r.t.name)+"</td>"+(lab==="Obreiros"?"<td>"+esc(r.cargo)+"</td>":"")+"<td class=n>"+money(r.dz)+(tipo==="completo"&&r.pn?"<br><small>⏳ pendente"+(r.pn<r.dz?" "+money(r.pn):"")+"</small>":"")+"</td>"+(tipo==="completo"?"<td class=n>"+r.n+"</td><td>"+esc(r.pay||"—")+"</td><td class=n>"+(r.ot?money(r.ot):"—")+"</td>":"")+"<td>"+fmtISO(r.last)+"</td></tr>";}).join("")||'<tr><td colspan=9 class="sub">Nenhum.</td></tr>')+(deu.length?'<tr><th colspan='+(lab==="Obreiros"?4:3)+'>Total</th><th class=n>'+money(tot)+'</th>'+(tipo==="completo"?"<th></th><th></th><th></th>":"")+"<th></th></tr>":"")+"</table>";
     if(tipo!=="devolveram") h+='<h3 style="margin:8px 0 4px">⏳ Não devolveram ('+nao.length+')</h3><table><tr><th class=n>#</th><th class=n>Env.</th><th>Nome</th>'+(lab==="Obreiros"?"<th>Cargo</th>":"")+(tipo==="completo"?"<th>Telefone</th>":"")+"</tr>"+
       (nao.map(function(r,i){return "<tr><td class=n>"+(i+1)+"</td><td class=n>"+esc(r.t.envelope||"—")+"</td><td>"+esc(r.t.name)+"</td>"+(lab==="Obreiros"?"<td>"+esc(r.cargo)+"</td>":"")+(tipo==="completo"?"<td>"+esc((r.u&&(r.u.whatsapp||r.u.phone))||"")+"</td>":"")+"</tr>";}).join("")||'<tr><td colspan=5 class="sub">Nenhum.</td></tr>')+"</table>";
     return h;}
   var OB=rows.filter(function(r){return r.ob;}),MB=rows.filter(function(r){return !r.ob;});
-  var h='<p class="sub" style="margin:0 0 6px">Relatório: <b>'+TIT+'</b> • Mês: <b>'+esc(ymLbl(ym,true))+"</b></p>"+sect("Obreiros","🎖️",OB)+sect("Membros","👥",MB);
+  var h='<p class="sub" style="margin:0 0 6px">Relatório: <b>'+TIT+'</b> • Mês: <b>'+esc(ymLbl(ym,true))+"</b></p>"+(tipo==="nao"?"":dzSomaHtml("Dízimos de "+esc(ymLbl(ym,true)),L.filter(isDizimo)))+sect("Obreiros","🎖️",OB)+sect("Membros","👥",MB);
   if(tipo==="completo"){var av=L.filter(function(c){return isDizimo(c)&&!c.titherId&&!act.some(function(t){return t.userId&&t.userId===c.userId;});});
-    if(av.length) h+="<h2>Dízimos avulsos / de fora do rol ("+av.length+")</h2><table><tr><th>Data</th><th>Nome</th><th class=n>Valor</th></tr>"+av.map(function(c){return "<tr><td>"+fmtISO(c.date)+"</td><td>"+esc(c.name)+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")+"</table>";
+    if(av.length) h+="<h2>Dízimos avulsos / de fora do rol ("+av.length+")</h2><table><tr><th>Data</th><th>Nome</th><th class=n>Valor</th></tr>"+av.map(function(c){return "<tr><td>"+fmtISO(c.date)+"</td><td>"+esc(c.name)+(c.pend?" <small>⏳ pendente</small>":"")+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")+"</table>";
     var tg=rows.reduce(function(s,r){return s+r.dz;},0)+av.reduce(function(s,c){return s+c.value;},0);h+='<p style="margin-top:8px"><b>Total geral de dízimos no mês: '+money(tg)+"</b></p>";}
   reportPreview("Dizimistas — "+TIT+" — "+ymLbl(ym,true),h,"tesouraria");}
 /* ===== v4.47 — revista da classe em PDF (Drive ou aparelho) preenche revista e lição do dia ===== */
@@ -11586,7 +11627,7 @@ TOOL_DEFAULTS.tesouraria=(TOOL_DEFAULTS.tesouraria||[]).concat(["campaigns"]);
 /* ---------- 3. janela do dirigente ---------- */
 var FIN_NOTE='<p class="sub" style="margin-top:4mm;border:1px solid #d6d3d1;padding:2mm 3mm;border-radius:2mm"><b>Observação:</b> os valores dos relatórios financeiros refletem apenas os lançamentos feitos durante aquele mês, podendo variar.</p>';
 function canDirigente(){try{if(isMasterSession()) return true;}catch(e){}return !!(session&&session.identified&&(session.readOnly||["diretoria","admin_geral"].indexOf(session.role)>=0||(typeof canAdmin==="function"&&canAdmin())));}
-function dgMonthReport(ym){var inM=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),outM=expenses().filter(function(x){return String(x.date).slice(0,7)===ym;});
+function dgMonthReport(ym){var inAll=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),inM=inAll.filter(function(c){return !c.pend;}),outM=expenses().filter(function(x){return String(x.date).slice(0,7)===ym;});
   var sum=function(L){return Math.round(L.reduce(function(s,x){return s+(+x.value||0);},0)*100)/100;},TI=sum(inM);
   var grp={};inM.forEach(function(c){var g=catGroup(c.type);(grp[g]=grp[g]||{t:0,s:{}}).t+=+c.value||0;var sb=catSub(c.type)||"—";grp[g].s[sb]=(grp[g].s[sb]||0)+(+c.value||0);});
   var rep=outM.filter(function(x){return /^Repasses/i.test(String(x.cat||""))||/caixa geral/i.test(String(x.cat||""));}),gcL=gcPaid(outM),oth=outM.filter(function(x){return rep.indexOf(x)<0;});
@@ -11595,10 +11636,10 @@ function dgMonthReport(ym){var inM=contribs().filter(function(c){return String(c
   var camp=inM.filter(function(c){var gg=catGroup(c.type);return !/^d[ií]zimo/i.test(gg)&&!/^ofertas?$/i.test(gg);});
   var cg={};camp.forEach(function(c){var k=c.campaign?("Campanha: "+((campaigns().filter(function(x){return x.id===c.campaign;})[0]||{}).name||catSub(c.type))):(catSub(c.type)?catGroup(c.type)+" › "+catSub(c.type):catGroup(c.type));cg[k]=(cg[k]||0)+(+c.value||0);});
   var h='<div class="grid"><div class=box>Entradas<b>'+money(TI)+'</b></div><div class=box>Repasses<b>'+money(TR)+'</b></div><div class=box>Saídas<b>'+money(TO)+'</b></div><div class=box>Saldo final<b style="color:'+(SALDO<0?"#b91c1c":"#15803d")+'">'+money(SALDO)+"</b></div></div>"+
-    "<h2>⬇️ Entradas</h2><table><tr><th>Categoria</th><th class=n>Valor</th></tr>"+Object.keys(grp).sort().map(function(k){var G=grp[k],subs=Object.keys(G.s).filter(function(s){return s!=="—";});return "<tr><td><b>"+esc(k)+"</b></td><td class=n><b>"+money(G.t)+"</b></td></tr>"+subs.map(function(s){return '<tr><td style="padding-left:6mm">'+esc(s)+"</td><td class=n>"+money(G.s[s])+"</td></tr>";}).join("");}).join("")+"<tr><th>Total de entradas</th><th class=n>"+money(TI)+"</th></tr></table>"+
+    "<h2>⬇️ Entradas</h2><table><tr><th>Categoria</th><th class=n>Valor</th></tr>"+Object.keys(grp).sort().map(function(k){var G=grp[k],subs=Object.keys(G.s).filter(function(s){return s!=="—";});return "<tr><td><b>"+esc(k)+"</b></td><td class=n><b>"+money(G.t)+"</b></td></tr>"+subs.map(function(s){return '<tr><td style="padding-left:6mm">'+esc(s)+"</td><td class=n>"+money(G.s[s])+"</td></tr>";}).join("");}).join("")+"<tr><th>Total de entradas recebidas</th><th class=n>"+money(TI)+"</th></tr></table>"+dzSomaHtml("Dízimos do mês",inAll.filter(isDizimo))+dzSomaHtml("Todas as entradas do mês",inAll)+dzPendRel(inAll)+
     "<h2>🏦 Repasses ao Caixa Geral e outros repasses</h2><p class=sub>Valor a repassar ao Caixa Geral: "+g.pct+"% de "+money(g.base)+" (dízimos "+money(g.diz)+" + ofertas regulares "+money(g.ofr)+") = <b>"+money(g.val)+"</b> • "+(typeof gcClosedInfo==="function"&&gcClosedInfo(ym)?"repassado (caixa do mês fechado)":"lançado no mês")+": <b>"+money(sum(gcL))+"</b></p>"+(rep.length?"<table><tr><th>Data</th><th>Repasse</th><th>Descrição</th><th class=n>Valor</th></tr>"+rep.sort(function(a,b){return a.date<b.date?-1:1;}).map(function(x){return "<tr><td>"+fmtISO(x.date).slice(0,5)+"</td><td>"+esc(catSub(x.cat)||x.cat)+"</td><td>"+esc(x.desc||"")+"</td><td class=n>"+money(x.value)+"</td></tr>";}).join("")+"<tr><th colspan=3>Total de repasses</th><th class=n>"+money(TR)+"</th></tr></table>":'<p class=sub>Nenhum repasse lançado no mês.</p>')+
     "<h2>⬆️ Saídas detalhadas</h2>"+(oth.length?"<table><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class=n>Valor</th></tr>"+oth.sort(function(a,b){return a.date<b.date?-1:1;}).map(function(x){return "<tr><td>"+fmtISO(x.date).slice(0,5)+"</td><td>"+esc(String(x.cat||"").replace(CAT_SEP," › "))+"</td><td>"+esc(x.desc||"")+"</td><td class=n>"+money(x.value)+"</td></tr>";}).join("")+"<tr><th colspan=3>Total de saídas</th><th class=n>"+money(TO)+"</th></tr></table>":'<p class=sub>Nenhuma saída lançada no mês.</p>')+
-    '<table style="margin-top:3mm"><tr><td>Entradas</td><td class=n>'+money(TI)+"</td></tr><tr><td>(−) Repasses</td><td class=n>"+money(TR)+"</td></tr><tr><td>(−) Saídas</td><td class=n>"+money(TO)+'</td></tr><tr><th>Saldo final do mês</th><th class=n>'+money(SALDO)+"</th></tr><tr><td>(−) Ofertas especiais e campanhas do mês (não dedutíveis)</td><td class=n>"+money(oeSum(oeEnd(ym),ym+"-01"))+"</td></tr><tr><th>Saldo do mês SEM ofertas especiais</th><th class=n>"+money(Math.round((SALDO-oeSum(oeEnd(ym),ym+"-01"))*100)/100)+"</th></tr></table>"+(function(){var to=oeEnd(ym),cx=Math.round(((Number(priv().cashOpening)||0)+contribs().filter(function(c){return c.date<=to;}).reduce(function(s,c){return s+(+c.value||0);},0)-expenses().filter(function(x){return x.date<=to;}).reduce(function(s,x){return s+(+x.value||0);},0))*100)/100;return "<h2>💰 Saldo em caixa no fim do mês</h2>"+oeBox(cx,to);})()+
+    '<table style="margin-top:3mm"><tr><td>Entradas</td><td class=n>'+money(TI)+"</td></tr><tr><td>(−) Repasses</td><td class=n>"+money(TR)+"</td></tr><tr><td>(−) Saídas</td><td class=n>"+money(TO)+'</td></tr><tr><th>Saldo final do mês</th><th class=n>'+money(SALDO)+"</th></tr><tr><td>(−) Ofertas especiais e campanhas do mês (não dedutíveis)</td><td class=n>"+money(oeSum(oeEnd(ym),ym+"-01"))+"</td></tr><tr><th>Saldo do mês SEM ofertas especiais</th><th class=n>"+money(Math.round((SALDO-oeSum(oeEnd(ym),ym+"-01"))*100)/100)+"</th></tr></table>"+(function(){var to=oeEnd(ym),cx=Math.round(((Number(priv().cashOpening)||0)+cxIn().filter(function(c){return c.date<=to;}).reduce(function(s,c){return s+(+c.value||0);},0)-expenses().filter(function(x){return x.date<=to;}).reduce(function(s,x){return s+(+x.value||0);},0))*100)/100;return "<h2>💰 Saldo em caixa no fim do mês</h2>"+oeBox(cx,to);})()+
     "<h2>🎁 Ofertas especiais</h2>"+(esp.length?"<table><tr><th>Data</th><th>Quem ofertou</th><th class=n>Valor</th></tr>"+esp.sort(function(a,b){return a.date<b.date?-1:1;}).map(function(c){return "<tr><td>"+fmtISO(c.date).slice(0,5)+"</td><td>"+esc(c.name||"Anônimo")+"</td><td class=n>"+money(c.value)+"</td></tr>";}).join("")+"<tr><th colspan=2>Total de ofertas especiais</th><th class=n>"+money(sum(esp))+"</th></tr></table>":'<p class=sub>Nenhuma oferta especial no mês.</p>')+
     "<h2>🎯 Campanhas, cantinas e outras entradas</h2>"+(camp.length?"<table><tr><th>Origem</th><th class=n>Valor</th></tr>"+Object.keys(cg).sort().map(function(k){return "<tr><td>"+esc(k)+"</td><td class=n>"+money(cg[k])+"</td></tr>";}).join("")+"<tr><th>Total</th><th class=n>"+money(sum(camp))+"</th></tr></table>":'<p class=sub>Nenhuma entrada de campanha, cantina ou outra no mês.</p>')+FIN_NOTE;
   reportPreview("Relatório financeiro — "+ymLabel(ym),h,"tesouraria");}
@@ -11781,13 +11822,13 @@ function isTithe(c){return /^d[ií]zimo/i.test(catGroup(c.type||""));}
 function titheWho(c){var uid=c.userId||"";if(!uid&&c.titherId){var t=(priv().tithers||[]).filter(function(x){return x.id===c.titherId;})[0];if(t&&t.userId) uid=t.userId;}var u=uid?findUser(uid):null;return {key:u?u.id:"n:"+nfNorm(c.name||"?"),u:u,name:u?u.name:(c.name||"(sem nome)")};}
 function titheByPerson(L){var M={};L.filter(isTithe).forEach(function(c){var w=titheWho(c),o=M[w.key]=M[w.key]||{u:w.u,name:w.name,n:0,v:0};o.n++;o.v+=+c.value||0;});return Object.keys(M).map(function(k){return M[k];}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR",{sensitivity:"base"});});}
 function dgTitheMonth(ym,ob){var L=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),P=titheByPerson(L).filter(function(p){if(!p.u) return false;var o=!!obCargoOf(p.u);return ob?o:(!o&&p.u.role!=="visitante");});
-  var T=P.reduce(function(s,p){return s+p.v;},0),h='<p class="sub">'+P.length+" dizimista(s) • total "+money(T)+"</p><table><tr><th class=n>#</th><th>Nome</th>"+(ob?"<th>Cargo ministerial</th>":"<th>Cód.</th>")+"<th class=n>Devoluções</th><th class=n>Valor</th></tr>"+P.map(function(p,i){return "<tr><td class=n>"+(i+1)+"</td><td>"+esc(p.name)+"</td><td>"+esc(ob?obCargoOf(p.u):(p.u.memberCode||""))+"</td><td class=n>"+p.n+"</td><td class=n>"+money(p.v)+"</td></tr>";}).join("")+"<tr><th colspan=4>Total</th><th class=n>"+money(T)+"</th></tr></table>";
+  var ks=P.map(function(p){return p.u.id;}),T=P.reduce(function(s,p){return s+p.v;},0),h='<p class="sub">'+P.length+" dizimista(s) • total "+money(T)+"</p>"+dzSomaHtml("Dízimos de "+esc(ymLabel(ym)),L.filter(function(c){return isTithe(c)&&ks.indexOf(titheWho(c).key)>=0;}))+"<table><tr><th class=n>#</th><th>Nome</th>"+(ob?"<th>Cargo ministerial</th>":"<th>Cód.</th>")+"<th class=n>Devoluções</th><th class=n>Valor</th></tr>"+P.map(function(p,i){return "<tr><td class=n>"+(i+1)+"</td><td>"+esc(p.name)+"</td><td>"+esc(ob?obCargoOf(p.u):(p.u.memberCode||""))+"</td><td class=n>"+p.n+"</td><td class=n>"+money(p.v)+"</td></tr>";}).join("")+"<tr><th colspan=4>Total</th><th class=n>"+money(T)+"</th></tr></table>";
   if(ob){var got=P.map(function(p){return p.u.id;}),miss=state.users.filter(function(u){return u.name&&!isInactive(u)&&obCargoOf(u)&&got.indexOf(u.id)<0;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");});h+="<h2>Obreiros sem devolução lançada no mês ("+miss.length+")</h2>"+(miss.length?"<table><tr><th>Nome</th><th>Cargo ministerial</th></tr>"+miss.map(function(u){return "<tr><td>"+esc(u.name)+"</td><td>"+esc(obCargoOf(u))+"</td></tr>";}).join("")+"</table>":'<p class="sub">Todos os obreiros ativos têm devolução lançada.</p>');}
   reportPreview((ob?"Obreiros":"Membros")+" dizimistas — "+ymLabel(ym),h+FIN_NOTE,"tesouraria");}
 function dgTitheYearOb(y){var L=contribs().filter(function(c){return String(c.date).slice(0,4)===String(y)&&isTithe(c);}),O=state.users.filter(function(u){return u.name&&!isInactive(u)&&obCargoOf(u);}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR");}),M=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"],colT=M.map(function(){return 0;}),GT=0;
   var rows=O.map(function(u){var v=M.map(function(){return 0;});L.forEach(function(c){if(titheWho(c).key===u.id) v[+String(c.date).slice(5,7)-1]+=+c.value||0;});var t=v.reduce(function(a,b){return a+b;},0);v.forEach(function(x,i){colT[i]+=x;});GT+=t;
     return "<tr><td>"+esc(u.name)+'<br><small style="color:#57534e">'+esc(obCargoOf(u))+"</small></td>"+v.map(function(x){return "<td class=n>"+(x?numBR(x,2):"—")+"</td>";}).join("")+"<td class=n><b>"+money(t)+"</b></td></tr>";}).join("");
-  reportPreview("Devolução anual de dízimos dos obreiros — "+y,'<style>@page{size:A4 landscape}table td,table th{font-size:7.6pt;padding:.8mm 1mm}</style><p class="sub">'+O.length+" obreiro(s) ativo(s) • total do ano "+money(GT)+'</p><table><tr><th>Obreiro</th>'+M.map(function(m){return "<th class=n>"+m+"</th>";}).join("")+"<th class=n>Total</th></tr>"+rows+"<tr><th>Total</th>"+colT.map(function(x){return "<th class=n>"+(x?numBR(x,2):"—")+"</th>";}).join("")+"<th class=n>"+money(GT)+"</th></tr></table>"+FIN_NOTE,"tesouraria");}
+  reportPreview("Devolução anual de dízimos dos obreiros — "+y,'<style>@page{size:A4 landscape}table td,table th{font-size:7.6pt;padding:.8mm 1mm}</style><p class="sub">'+O.length+" obreiro(s) ativo(s) • total do ano "+money(GT)+(L.some(function(c){return c.pend;})?" (inclui dízimos pendentes)":"")+'</p><table><tr><th>Obreiro</th>'+M.map(function(m){return "<th class=n>"+m+"</th>";}).join("")+"<th class=n>Total</th></tr>"+rows+"<tr><th>Total</th>"+colT.map(function(x){return "<th class=n>"+(x?numBR(x,2):"—")+"</th>";}).join("")+"<th class=n>"+money(GT)+"</th></tr></table>"+FIN_NOTE,"tesouraria");}
 /* ---------- 3. tesouraria: relatório de dizimista (12 meses) ---------- */
 function personFunctions(u){var L=[],ob=obCargoOf(u);if(ob) L.push("Cargo ministerial: "+ob);try{var rl=roleObj(u.role).label;if(rl) L.push("Categoria: "+rl);}catch(e){}
   (u.functions||[]).forEach(function(f){if(f&&nfNorm(f)!==nfNorm(ob||"")) L.push(f);});
@@ -11796,7 +11837,7 @@ function personFunctions(u){var L=[],ob=obCargoOf(u);if(ob) L.push("Cargo minist
   return L.filter(function(x,i,a){return a.indexOf(x)===i;});}
 function titherReport(uid){var u=findUser(uid);if(!u) return;var now=new Date(),M=[];for(var i=11;i>=0;i--){var d=new Date(now.getFullYear(),now.getMonth()-i,1);M.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"));}
   var L=contribs().filter(function(c){return isTithe(c)&&titheWho(c).key===u.id&&M.indexOf(String(c.date).slice(0,7))>=0;}),T=0,cnt=0;
-  var rows=M.map(function(ym){var X=L.filter(function(c){return String(c.date).slice(0,7)===ym;}),v=X.reduce(function(s,c){return s+(+c.value||0);},0);T+=v;if(X.length) cnt++;return "<tr><td>"+esc(ymLabel(ym))+"</td><td>"+(X.length?X.map(function(c){return fmtISO(c.date).slice(0,5);}).join(", "):"—")+"</td><td class=n>"+(v?money(v):"—")+"</td></tr>";}).join("");
+  var rows=M.map(function(ym){var X=L.filter(function(c){return String(c.date).slice(0,7)===ym;}),v=X.reduce(function(s,c){return s+(+c.value||0);},0);T+=v;if(X.length) cnt++;return "<tr><td>"+esc(ymLabel(ym))+"</td><td>"+(X.length?X.map(function(c){return fmtISO(c.date).slice(0,5)+(c.pend?" (pendente)":"");}).join(", "):"—")+"</td><td class=n>"+(v?money(v):"—")+"</td></tr>";}).join("");
   var ph=u.photo?imgSrc(u.photo):"",F=personFunctions(u),dg=dirDirigente(),ts=dirTesoureiro();
   var sig=function(e,lab){return '<div style="flex:1;text-align:center"><div style="border-top:1px solid #111;margin:16mm 6mm 0;padding-top:1.5mm;font-weight:700">'+esc(e?e.name:"")+'</div><div style="font-size:8.5pt;color:#444">'+esc(e?e.role:lab)+"</div></div>";};
   var h='<div style="display:flex;gap:5mm;align-items:center;border:1px solid #d6d3d1;border-radius:3mm;padding:3mm 4mm;margin-bottom:3mm">'+(ph?'<img src="'+esc(ph)+'" alt="" style="width:28mm;height:28mm;border-radius:2mm;object-fit:cover;border:1px solid #bbb">':'<div style="width:28mm;height:28mm;border:1px dashed #999;border-radius:2mm;display:flex;align-items:center;justify-content:center;font-size:8pt;color:#777">sem foto</div>')+
@@ -17110,7 +17151,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="27.1";var APP_BUILD=1798746992274;
+var APP_VERSION="27.2";var APP_BUILD=1798749729164;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -20097,7 +20138,7 @@ function showExpenseReceipt(x,onExit,fresh){
 A.lcExpReceipt=function(el){var x=expenses().filter(function(e){return e.id===el.getAttribute("data-id");})[0];if(x) showExpenseReceipt(x);};
 /* entradas: depois do comprovante (imprimindo ou não), pergunta se deseja emitir o recibo */
 (function(){var _sr=showReceipt;showReceipt=function(c,onExit){
-  var fresh=c&&!c.recibo&&!LC.asked[c.id]&&c.at&&(Date.now()-new Date(c.at).getTime())<15*60000,goRec=false;
+  var fresh=c&&!c.pend&&!c.recibo&&!LC.asked[c.id]&&c.at&&(Date.now()-new Date(c.at).getTime())<15*60000,goRec=false;
   if(fresh) LC.asked[c.id]=1;
   var r=_sr(c,function(){if(goRec){lcRecibo("in",c,onExit);return;}if(fresh) lcAskRecibo("in",c,onExit);else if(onExit) onExit();});
   try{var ds=document.querySelectorAll("dialog.adalex"),d=ds[ds.length-1],ex=d&&d.querySelector('[data-rc="exit"]');
@@ -20118,7 +20159,7 @@ function lcAskRecibo(kind,rec,after){
 }
 function lcRecFind(kind,id){return (kind==="out"?expenses():contribs()).filter(function(r){return r.id===id;})[0];}
 A.lcRecibo=function(el){var k=el.getAttribute("data-k"),r=lcRecFind(k,el.getAttribute("data-id"));if(r) lcRecibo(k,r);};
-function lcRecibo(kind,rec,after){if(rec.recibo) lcReciboShow(kind,rec,after);else lcReciboForm(kind,rec,after);}
+function lcRecibo(kind,rec,after){if(rec&&rec.pend){toast("Dízimo pendente: o recibo só pode ser emitido depois da baixa (✅ Recebi).","error");if(after) after();return;}if(rec.recibo) lcReciboShow(kind,rec,after);else lcReciboForm(kind,rec,after);}
 function lcReciboForm(kind,rec,after){
   var isOut=kind==="out",R=rec.recibo||{},P=priv(),me=(findUser(session&&session.userId)||{}).name||"";
   var pu=isOut?expensePayee(rec):(rec.titherId?findUser((priv().tithers.filter(function(t){return t.id===rec.titherId;})[0]||{}).userId):null)||findMemberByName(rec.name||"");
@@ -20228,7 +20269,7 @@ function lcPush(kind,r,blobFn,h,force){var key=kind+":"+r.id;if(!force&&lcDoneMa
   if(LC.keys[key]===h) return;LC.keys[key]=h;
   LC.q.push({key:key,kind:kind,r:r,ym:String(r.date).slice(0,7),h:h,blobFn:blobFn});lcPump();}
 /* comprovante (in/out) e, se houver, recibo do lançamento */
-function lcQueue(kind,r,withRec){if(!r||!r.id||!/^\d{4}-\d{2}/.test(String(r.date||""))) return;
+function lcQueue(kind,r,withRec){if(!r||!r.id||r.pend||!/^\d{4}-\d{2}/.test(String(r.date||""))) return;
   if(!lcOn()){lcNoCred();return;}
   if(kind==="out") lcExpNum(r);
   lcPush(kind,r,function(){var cv=kind==="out"?drawExpenseReceipt(r,80):drawReceipt(r,80);return Promise.resolve({blob:lcCanvasPdf(cv,226.77),mime:"application/pdf"});},lcHash(kind,r));
@@ -20248,7 +20289,7 @@ function lcPump(){if(LC.busy||!LC.q.length) return;LC.busy=true;var j=LC.q.shift
     .then(function(){LC.busy=false;setTimeout(lcPump,60);});}
 /* livro caixa do mês (HTML → PDF no servidor) */
 function lcMonthRows(ym){
-  var P=priv(),open=Number(P.cashOpening)||0,C=contribs(),E=expenses(),from=ym+"-01";
+  var P=priv(),open=Number(P.cashOpening)||0,C=cxIn(),E=expenses(),from=ym+"-01";
   var ant=open+C.filter(function(c){return c.date<from;}).reduce(function(s,c){return s+(+c.value||0);},0)-E.filter(function(e){return e.date<from;}).reduce(function(s,e){return s+(+e.value||0);},0);
   var rows=C.filter(function(c){return String(c.date).slice(0,7)===ym;}).map(function(c){return {k:"in",r:c,d:c.date,at:c.at||"",num:c.num,hist:(c.name||"")+(c.envelope?" (env. "+c.envelope+")":"")+(c.note?" — "+c.note:""),cat:c.type||"",pay:c.pay||"",doc:c.recibo?"Recibo "+lcNum(c.recibo.num):"",cr:+c.value||0,db:0};})
     .concat(E.filter(function(e){return String(e.date).slice(0,7)===ym;}).map(function(e){var o=lcOrgOf(e.org);return {k:"out",r:e,d:e.date,at:e.at||"",num:e.num,hist:(e.desc||"")+(o.dept?" ["+deptShortName({name:o.name})+"]":""),cat:e.cat||"",pay:e.pay||"",doc:[e.doc?"NF/doc. "+e.doc:"",e.nota?"Nota anexada":"",e.recibo?"Recibo "+lcNum(e.recibo.num):""].filter(Boolean).join(" • "),cr:0,db:+e.value||0};}))
@@ -20267,6 +20308,7 @@ function lcMonthInner(ym,drive){
     '<tr><th colspan=6>Totais do mês</th><th class=n>'+money(M.cr)+"</th><th class=n>"+money(M.db)+"</th><th class=n>"+money(M.fim)+"</th></tr></table>";
   function cats(o,t){var k=Object.keys(o).sort(function(a,b){return o[b]-o[a];});return "<h2>"+t+"</h2><table><tr><th>Categoria</th><th class=n>Valor</th></tr>"+(k.map(function(c){return "<tr><td>"+esc(c||"—")+"</td><td class=n>"+money(o[c])+"</td></tr>";}).join("")||'<tr><td colspan=2>Nenhum lançamento.</td></tr>')+"</table>";}
   h+=cats(byIn,"Resumo das entradas (créditos) por tipo")+cats(byOut,"Resumo das saídas (débitos) por categoria");
+  var cm=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;});if(cm.some(function(c){return c.pend;})) h+=dzPendRel(cm)+dzSomaHtml("Entradas do mês",cm);
   h+='<table style="margin-top:28px;border:0"><tr>'+["Tesoureiro(a)","Pastor presidente","Conselho fiscal"].map(function(t){return '<td style="border:0;text-align:center;padding-top:34px"><div style="border-top:1px solid #000;margin:0 10px;padding-top:3px">'+t+"</div></td>";}).join("")+"</tr></table>";
   return h;
 }
@@ -20275,7 +20317,7 @@ function lcMonthDriveHtml(ym){var ch=state.church||{};
     "<h1>"+esc(ch.name||"Igreja")+"</h1><div>"+(ch.cnpj?"CNPJ "+esc(ch.cnpj)+" — ":"")+esc(ch.address||"")+'</div><h1 style="margin-top:8px">LIVRO CAIXA — '+esc(ymLabel(ym).toUpperCase())+"</h1>"+
     lcMonthInner(ym,true)+'<p style="font-size:7pt;color:#666;margin-top:14px">Gerado pelo ADALEX DIGITAL em '+new Date().toLocaleString("pt-BR")+". Comprovantes, recibos e notas fiscais estão nas pastas deste mês.</p></body></html>";}
 function lcMonthIds(ym){return contribs().concat(expenses()).filter(function(r){return String(r.date).slice(0,7)===ym;}).map(function(r){return r.id;});}
-function lcMonthSig(ym){return dzFp(JSON.stringify(contribs().concat(expenses()).filter(function(r){return String(r.date).slice(0,7)===ym;}).map(function(r){return [r.id,r.value,r.date,r.type||r.cat,r.name||r.desc,r.num,r.recibo?r.recibo.num:0,!!r.nota];})));}
+function lcMonthSig(ym){return dzFp(JSON.stringify(contribs().concat(expenses()).filter(function(r){return String(r.date).slice(0,7)===ym;}).map(function(r){return [r.id,r.value,r.date,r.type||r.cat,r.name||r.desc,r.num,r.recibo?r.recibo.num:0,!!r.nota].concat(r.pend?["pend"]:[]);})));}
 /* v21.2: o livro caixa do mês só é refeito quando este aparelho tem lançamentos do mês. Sem eles (importação desfeita,
    aparelho sem os dados), não gera PDF vazio nem manda comprovantes para "Cancelados". force = pessoa confirmou na ferramenta. */
 function lcMonthSoon(ym,quiet,force){clearTimeout(LC.mt[ym]);LC.mt[ym]=setTimeout(function(){
@@ -20284,7 +20326,7 @@ function lcMonthSoon(ym,quiet,force){clearTimeout(LC.mt[ym]);LC.mt[ym]=setTimeou
   var sig=lcMonthSig(ym);lcCall("livroCaixaMes",[lcCred(),ym,lcMonthDriveHtml(ym),ids,!!force]).then(function(r){lcSetDone("ym:"+ym,sig);LC.lastUrl=r.url;if(!quiet) toast("📒 Livro caixa de "+ymLabel(ym)+" atualizado no Drive.","success");},function(e){if(!LC.off&&!quiet) toast("Livro caixa do mês não atualizado no Drive: "+e.message,"error");});},6000);}
 /* procura lançamentos novos ou alterados (a partir desta versão, neste aparelho) */
 function lcScan(){if(!lcOn()) return;var st=lcStart(),done=lcDoneMap(),months={};
-  contribs().forEach(function(c){if((c.at||"")<st&&!done["in:"+c.id]) return;months[String(c.date).slice(0,7)]=1;if(done["in:"+c.id]!==lcHash("in",c)||(c.recibo&&done["rec:"+c.id]!==lcHash("rec",c))) lcQueue("in",c);});
+  contribs().forEach(function(c){if((c.at||"")<st&&!done["in:"+c.id]) return;months[String(c.date).slice(0,7)]=1;if(c.pend) return;if(done["in:"+c.id]!==lcHash("in",c)||(c.recibo&&done["rec:"+c.id]!==lcHash("rec",c))) lcQueue("in",c);});
   expenses().forEach(function(x){if((x.at||"")<st&&!done["out:"+x.id]) return;months[String(x.date).slice(0,7)]=1;if(done["out:"+x.id]!==lcHash("out",x)||(x.recibo&&done["rec:"+x.id]!==lcHash("rec",x))) lcQueue("out",x);});
   Object.keys(done).forEach(function(k){if(/^ym:/.test(k)) months[k.slice(3)]=1;});
   Object.keys(months).forEach(function(ym){if(/^\d{4}-\d{2}$/.test(ym)&&done["ym:"+ym]&&done["ym:"+ym]!==lcMonthSig(ym)) lcMonthSoon(ym,true);});}
@@ -20309,7 +20351,7 @@ A.lcTool=function(){if(!canCollect()){toast("Sem permissão.","error");return;}
         var ids=lcMonthIds(ym),vivo={},sobra=0;ids.forEach(function(i){vivo[i]=1;});Object.keys(have).forEach(function(k){if(/^(in|out):/.test(k)&&!vivo[k.slice(k.indexOf(":")+1)]) sobra++;});
         if(!ids.length&&!sobra){toast("Este aparelho não tem lançamentos de "+ymLabel(ym)+" e o Drive também não. Nada a guardar.","info");return;}
         function go(force){n=0;
-        contribs().concat(expenses()).filter(function(x){return String(x.date).slice(0,7)===ym;}).forEach(function(x){var k=expenses().indexOf(x)>=0?"out":"in";if(k==="out") lcExpNum(x);
+        cxIn().concat(expenses()).filter(function(x){return String(x.date).slice(0,7)===ym;}).forEach(function(x){var k=expenses().indexOf(x)>=0?"out":"in";if(k==="out") lcExpNum(x);
           var miss=have[k+":"+x.id]!==lcHash(k,x)||(x.recibo&&have["rec:"+x.id]!==lcHash("rec",x));if(miss){n++;LC.keys[k+":"+x.id]=null;LC.keys["rec:"+x.id]=null;
             lcPush(k,x,function(){var cv=k==="out"?drawExpenseReceipt(x,80):drawReceipt(x,80);return Promise.resolve({blob:lcCanvasPdf(cv,226.77),mime:"application/pdf"});},lcHash(k,x),true);
             if(x.recibo) lcPush("rec",x,function(){return lcReciboCanvas(k,x).then(function(cv){return {blob:lcCanvasPdf(cv,595.28),mime:"application/pdf"};});},lcHash("rec",x),true);}});
@@ -22103,8 +22145,9 @@ function ADALEX_SIGLOC_ROBO(){
         else if(e.target.closest("[data-dl-txt]")){var v=d.querySelector("#dl_txt").value.trim();if(!v){toast("Escreva a mensagem.","error");return;}finTree("out");priv().finCats=priv().finCats||{};priv().finCats.lembTxt=v;privTouch();toast("Mensagem salva.","success");}
         else if(e.target.closest("[data-dl-pad]")){if(priv().finCats) delete priv().finCats.lembTxt;privTouch();d.querySelector("#dl_txt").value=PADRAO;toast("Voltou à mensagem original.","success");}});});};
   window.__adxLemb={faltam:faltam,pend:pend,msg:msg,noPrazo:noPrazo};
+  TOOL_CATALOG.push({k:"dzpend",g:"tesouraria",ic:"⏳",t:"Dízimos pendentes",s:"Informados e ainda não entregues — dar baixa quando receber",act:"dzPendentes",ok:canCollect});
   TOOL_CATALOG.push({k:"dzlemb",g:"tesouraria",ic:"📲",t:"Lembrete do dízimo",s:"WhatsApp para quem ainda não devolveu o dízimo no mês",act:"dzLembrete",ok:canCollect});
-  var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("dzlemb")<0) r=r.concat(["dzlemb"]);return r;};
+  var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("dzlemb")<0) r=r.concat(["dzlemb"]);if(pg==="tesouraria"&&canCollect()&&r.indexOf("dzpend")<0) r=r.concat(["dzpend"]);return r;};
   /* no dia 30 e no último dia, chama a tesouraria uma vez por dia em cada aparelho */
   function chama(){try{var iso=todayISO(),ym=iso.slice(0,7);if(!noPrazo(iso)||document.body.classList.contains("lock-mode")||!canCollect()||isReadOnly()||document.querySelector("dialog[open]")) return;
       if((typeof gcClosedInfo==="function"&&gcClosedInfo(ym))||localStorage.getItem("adalex_dzlemb_dia")===iso) return;
@@ -22120,22 +22163,22 @@ function ADALEX_SIGLOC_ROBO(){
   var LN={from:"",to:"",kind:"",q:"",sg:"",d:null};
   function who(){return (findUser(session&&session.userId)||{}).name||(isMasterSession&&isMasterSession()?"Administrador":"");}
   function rows(){var out=[];
-    contribs().forEach(function(c){out.push({k:"in",id:c.id,date:c.date||"",num:c.num||"",hist:c.name||"(sem nome)",cat:c.type||"",pay:c.pay||"",obs:[c.envelope?"env. "+c.envelope:"",c.note||""].filter(Boolean).join(" • "),v:+c.value||0,by:c.by||"",at:c.at||"",ed:c.ed&&c.ed.length?c.ed[c.ed.length-1]:null,auto:false,sg:c.sg||null,dv:c.dv||null,diz:isDizimo(c)&&!!c.name&&c.name!=="Anônimo",noSg:/ofertas? especia/i.test(String(c.type||""))});});
+    contribs().forEach(function(c){out.push({k:"in",id:c.id,date:c.date||"",num:c.num||"",hist:c.name||"(sem nome)",cat:c.type||"",pay:c.pay||"",obs:[c.envelope?"env. "+c.envelope:"",c.note||""].filter(Boolean).join(" • "),v:+c.value||0,by:c.by||"",at:c.at||"",ed:c.ed&&c.ed.length?c.ed[c.ed.length-1]:null,auto:false,sg:c.sg||null,dv:c.dv||null,pend:!!c.pend,rec:c.rec||null,diz:isDizimo(c)&&!!c.name&&c.name!=="Anônimo",noSg:/ofertas? especia/i.test(String(c.type||""))});});
     expenses().forEach(function(x){out.push({k:"out",id:x.id,date:x.date||"",num:x.num||"",hist:x.desc||x.cat||"",cat:x.cat||"",pay:x.pay||"",obs:[x.doc?"doc. "+x.doc:"",x.org&&x.org!=="igreja"?x.org:""].filter(Boolean).join(" • "),v:+x.value||0,by:x.by||"",at:x.at||"",ed:x.ed&&x.ed.length?x.ed[x.ed.length-1]:null,auto:!!x.gcAuto,sg:x.sg||null});});
     return out;}
   function filt(){var q=String(LN.q||"").toLowerCase().trim();
-    return rows().filter(function(r){if(LN.from&&r.date<LN.from) return false;if(LN.to&&r.date>LN.to) return false;if(LN.kind&&r.k!==LN.kind) return false;if(LN.sg==="falta"&&(r.sg||r.noSg)) return false;if(LN.sg==="feito"&&!r.sg) return false;
+    return rows().filter(function(r){if(LN.from&&r.date<LN.from) return false;if(LN.to&&r.date>LN.to) return false;if(LN.kind==="pend"?!r.pend:(LN.kind&&r.k!==LN.kind)) return false;if(LN.sg==="falta"&&(r.sg||r.noSg)) return false;if(LN.sg==="feito"&&!r.sg) return false;
       if(q){var t=(r.hist+" "+r.cat+" "+r.pay+" "+r.obs+" "+r.num+" "+r.by+" "+numBR(r.v,2)).toLowerCase();if(t.indexOf(q)<0) return false;}return true;})
       .sort(function(a,b){return a.date<b.date?1:(a.date>b.date?-1:(String(a.at)<String(b.at)?1:-1));});}
-  function listHtml(){var L=filt(),ti=0,to=0;L.forEach(function(r){if(r.k==="in") ti+=r.v;else to+=r.v;});
+  function listHtml(){var L=filt(),ti=0,to=0,tp=0;L.forEach(function(r){if(r.pend) tp+=r.v;else if(r.k==="in") ti+=r.v;else to+=r.v;});
     var ro=isReadOnly(),pend=L.filter(function(r){return !r.sg&&!r.noSg;}).length,nrep=ro?0:repGroups().length;
-    return (nrep?'<div class="card" style="margin:0;padding:.5rem .6rem;background:#fffbeb;border-left:4px solid #d97706;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px">⚠️ <b>'+nrep+'</b> possível(is) repetido(s): mesmo nome e valor no mês.</span><button type="button" class="btn-main btn-sm" data-ln-rep style="width:auto">Conferir</button></div>':'')+'<div class="help" style="margin:0;display:flex;gap:.8rem;flex-wrap:wrap"><span><b>'+L.length+'</b> lançamento(s)</span><span style="color:#a16207">Falta passar ao Sigloc: <b>'+pend+'</b></span><span style="color:#15803d">Entradas: <b>'+money(ti)+'</b></span><span style="color:#b91c1c">Saídas: <b>'+money(to)+'</b></span><span>Saldo do período: <b>'+money(Math.round((ti-to)*100)/100)+'</b></span></div>'+
+    return (nrep?'<div class="card" style="margin:0;padding:.5rem .6rem;background:#fffbeb;border-left:4px solid #d97706;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px">⚠️ <b>'+nrep+'</b> possível(is) repetido(s): mesmo nome e valor no mês.</span><button type="button" class="btn-main btn-sm" data-ln-rep style="width:auto">Conferir</button></div>':'')+'<div class="help" style="margin:0;display:flex;gap:.8rem;flex-wrap:wrap"><span><b>'+L.length+'</b> lançamento(s)</span><span style="color:#a16207">Falta passar ao Sigloc: <b>'+pend+'</b></span><span style="color:#15803d">Entradas: <b>'+money(ti)+'</b></span><span style="color:#b91c1c">Saídas: <b>'+money(to)+'</b></span><span>Saldo do período: <b>'+money(Math.round((ti-to)*100)/100)+'</b></span>'+(tp?'<span style="color:#a16207">⏳ Dízimos pendentes: <b>'+money(tp)+'</b> · entradas com pendentes: <b>'+money(Math.round((ti+tp)*100)/100)+'</b></span>':"")+'</div>'+
       (L.length?'<div style="display:grid;gap:.35rem">'+L.slice(0,400).map(function(r){var cor=r.k==="in"?"#15803d":"#b91c1c";
         return '<div class="card" style="margin:0;padding:.5rem .6rem;display:flex;flex-wrap:wrap;gap:.35rem .5rem;align-items:center;border-left:4px solid '+cor+'"><div style="flex:1 1 240px;min-width:0">'+
           '<div style="font-size:.86rem"><b>'+esc(fmtISO(r.date))+'</b>'+(r.num?' · nº '+esc(String(r.num)):"")+' · <span style="color:'+cor+';font-weight:700">'+(r.k==="in"?"Entrada":"Saída")+'</span> · '+esc(r.cat)+'</div>'+
           '<div style="font-weight:700;overflow:hidden;text-overflow:ellipsis">'+esc(r.hist)+'</div>'+
-          '<div class="help" style="margin:0;font-size:.76rem">'+[r.pay,r.obs,r.by?("lançado por "+r.by+(r.at?" em "+fmtDateTime(r.at):"")):"",r.ed?("✏️ editado por "+(r.ed.by||"?")+" em "+fmtDateTime(r.ed.at)):"",r.auto?"🏦 automático":"",r.dv?("➗ dividido com "+(r.dv.nome||"outra pessoa")):"",r.sg&&r.sg.ign?"⛔ repetido — não vai ao Sigloc":r.sg?("✅ no Sigloc "+fmtDateTime(r.sg.at)+(r.sg.by?" ("+r.sg.by+")":"")):"",(r.sg&&r.ed&&String(r.ed.at)>String(r.sg.at))?"⚠️ alterado depois de lançado no Sigloc — corrija lá também":""].filter(Boolean).map(esc).join(" · ")+'</div></div>'+
-          '<div style="display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;margin-left:auto"><b style="white-space:nowrap;color:'+cor+';margin-right:.2rem">'+(r.k==="out"?"− ":"")+money(r.v)+'</b>'+
+          '<div class="help" style="margin:0;font-size:.76rem">'+[r.pay,r.obs,r.by?("lançado por "+r.by+(r.at?" em "+fmtDateTime(r.at):"")):"",r.ed?("✏️ editado por "+(r.ed.by||"?")+" em "+fmtDateTime(r.ed.at)):"",r.auto?"🏦 automático":"",r.pend?"⏳ PENDENTE — ainda não recebido":r.rec?("✅ recebido em "+fmtISO(r.rec.date||"")+(r.rec.by?" ("+r.rec.by+")":"")):"",r.dv?("➗ dividido com "+(r.dv.nome||"outra pessoa")):"",r.sg&&r.sg.ign?"⛔ repetido — não vai ao Sigloc":r.sg?("✅ no Sigloc "+fmtDateTime(r.sg.at)+(r.sg.by?" ("+r.sg.by+")":"")):"",(r.sg&&r.ed&&String(r.ed.at)>String(r.sg.at))?"⚠️ alterado depois de lançado no Sigloc — corrija lá também":""].filter(Boolean).map(esc).join(" · ")+'</div></div>'+
+          '<div style="display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;margin-left:auto"><b style="white-space:nowrap;color:'+cor+';margin-right:.2rem">'+(r.k==="out"?"− ":"")+money(r.v)+'</b>'+(ro||!r.pend?'':'<button type="button" class="btn-main btn-sm" data-ln-rb="'+esc(r.id)+'" style="width:auto">✅ Recebi</button>')+
           (ro?'':r.noSg?'<span class="help" style="margin:0;font-size:.74rem" title="Ofertas especiais não são lançadas no Sigloc">🎁 fora do Sigloc</span>':'<button type="button" class="btn-soft btn-sm" data-ln-sg="'+r.k+':'+esc(r.id)+'" title="'+(r.sg?"Lançado no Sigloc — tocar para desmarcar":"Marcar como lançado no Sigloc")+'" style="'+(r.sg?"background:#dcfce7;color:#166534":"")+'">'+(r.sg?(r.sg.ign?"⛔ Sigloc":"✅ Sigloc"):"☐ Sigloc")+'</button>')+
           (ro?'':'<button type="button" class="btn-soft btn-sm" data-ln-ed="'+r.k+':'+esc(r.id)+'" title="Editar">✏️</button>')+
           (ro||!r.diz?'':'<button type="button" class="btn-soft btn-sm" data-ln-dv="'+esc(r.id)+'" title="Dividir com outra pessoa">➗</button>')+
@@ -22216,20 +22259,21 @@ function ADALEX_SIGLOC_ROBO(){
       (c.ed&&c.ed.length?'<details class="help" style="margin:0"><summary>Histórico de alterações ('+c.ed.length+')</summary>'+c.ed.slice().reverse().map(function(e){var a=e.antes||{};return '<div>'+esc(fmtDateTime(e.at))+' — '+esc(e.by||"?")+': antes '+esc(fmtISO(a.date||""))+' · '+esc(a.name||"")+' · '+esc(a.type||"")+' · '+money(+a.value||0)+'</div>';}).join("")+'</details>':"")+
       '<button class="btn-main" data-le-save>Salvar alteração</button></div>',function(d){
       d._guard=EDIT_GUARD_MSG;
+      var stE=stBlock(d,d.querySelector("[data-le-save]"),function(){return isDizimo({type:d.querySelector("#le_type").value});},!!c.pend);
       var ts=d.querySelector("#le_t"),nm=d.querySelector("[data-le-nm]");function tog(){nm.style.display=ts.value?"none":"";}ts.addEventListener("change",tog);tog();
       if(c.type&&!Array.prototype.some.call(d.querySelector("#le_type").options,function(o){return o.value===c.type;})) d.querySelector("#le_type").insertAdjacentHTML("afterbegin",'<option selected>'+esc(c.type)+'</option>');
       d.querySelector("[data-le-save]").addEventListener("click",function(){
         var x=findC(id);if(!x){toast("Este lançamento foi excluído em outro aparelho.","error");return;}
         var v=parseMoneyIn(d.querySelector("#le_val").value),dt=d.querySelector("#le_date").value,tp=d.querySelector("#le_type").value;
         if(!dt){toast("Informe a data.","error");return;}if(!(v>0)){toast("Informe o valor.","error");return;}if(!tp){toast("Escolha o tipo.","error");return;}
-        var antes={date:x.date,value:x.value,name:x.name,type:x.type,pay:x.pay,note:x.note,titherId:x.titherId||"",envelope:x.envelope||""};
+        var antes={date:x.date,value:x.value,name:x.name,type:x.type,pay:x.pay,note:x.note,titherId:x.titherId||"",envelope:x.envelope||""},pN=stE.on(),pM=pN!==!!x.pend;if(x.pend) antes.pend=true;
         var t=ts.value?(priv().tithers||[]).filter(function(y){return y.id===ts.value;})[0]:null;
         var o={date:dt,value:Math.round(v*100)/100,type:tp,pay:d.querySelector("#le_pay").value,note:d.querySelector("#le_note").value.trim()};
         if(t){if(t.id!==x.titherId){o.titherId=t.id;o.envelope=t.envelope||"";delete x.userId;}o.name=t.name;}
         else{if(x.titherId){delete x.titherId;o.envelope="";}o.name=personName?personName(d.querySelector("#le_name").value.trim()||"Anônimo"):(d.querySelector("#le_name").value.trim()||"Anônimo");}
         var mud=Object.keys(o).some(function(k){return String(o[k]==null?"":o[k])!==String(antes[k]==null?"":antes[k]);});
-        if(!mud){d._allowClose=true;d.close();toast("Nada foi alterado.");return;}
-        Object.assign(x,o);x.ed=(x.ed||[]).concat([{at:new Date().toISOString(),by:who(),antes:antes}]).slice(-20);
+        if(!mud&&!pM){d._allowClose=true;d.close();toast("Nada foi alterado.");return;}
+        Object.assign(x,o);if(pM){if(pN){x.pend=true;delete x.rec;}else{delete x.pend;x.rec={at:new Date().toISOString(),date:todayISO(),by:who()};}}x.ed=(x.ed||[]).concat([{at:new Date().toISOString(),by:who(),antes:antes}]).slice(-20);
         privTouch();d._allowClose=true;d.close();try{render();}catch(e){}refresh();toast("✅ Entrada atualizada. Vai para os outros aparelhos agora.","success");
       });
     });}
@@ -22250,7 +22294,7 @@ function ADALEX_SIGLOC_ROBO(){
     try{if(syncCred()) privSyncPull();}catch(e){}
     var d=openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.55rem" data-sync-ok><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📋 Todos os lançamentos</div>'+
       '<div class="safe-grid-sm"><div><label class="lbl" for="ln_from">De</label><input class="fld" type="date" id="ln_from" value="'+esc(LN.from)+'"></div><div><label class="lbl" for="ln_to">Até</label><input class="fld" type="date" id="ln_to" value="'+esc(LN.to)+'"></div>'+
-      '<div><label class="lbl" for="ln_kind">Tipo</label><select class="fld" id="ln_kind"><option value="">Entradas e saídas</option><option value="in"'+(LN.kind==="in"?" selected":"")+'>Só entradas</option><option value="out"'+(LN.kind==="out"?" selected":"")+'>Só saídas</option></select></div>'+
+      '<div><label class="lbl" for="ln_kind">Tipo</label><select class="fld" id="ln_kind"><option value="">Entradas e saídas</option><option value="in"'+(LN.kind==="in"?" selected":"")+'>Só entradas</option><option value="out"'+(LN.kind==="out"?" selected":"")+'>Só saídas</option><option value="pend"'+(LN.kind==="pend"?" selected":"")+'>⏳ Só dízimos pendentes</option></select></div>'+
       '<div><label class="lbl" for="ln_sg">Sigloc</label><select class="fld" id="ln_sg"><option value="">Todos</option><option value="falta"'+(LN.sg==="falta"?" selected":"")+'>Falta lançar no Sigloc</option><option value="feito"'+(LN.sg==="feito"?" selected":"")+'>Já lançados no Sigloc</option></select></div>'+
       '<div><label class="lbl" for="ln_q">Procurar</label><input class="fld" id="ln_q" placeholder="nome, categoria, valor…" value="'+esc(LN.q)+'"></div></div>'+
       '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-ln-per="mes">Este mês</button><button type="button" class="btn-soft btn-sm" data-ln-per="dom">Último domingo</button><button type="button" class="btn-soft btn-sm" data-ln-per="ano">Este ano</button><button type="button" class="btn-soft btn-sm" data-ln-per="tudo">Tudo</button>'+(isReadOnly()?'':'<button type="button" class="btn-main btn-sm" data-ln-dup style="width:auto">🔍 Verificar duplicado</button><button type="button" class="btn-soft btn-sm" data-ln-sgall>✅ Marcar os mostrados como lançados no Sigloc</button><button type="button" class="btn-main btn-sm" data-ln-robo style="width:auto">🤖 Robô do Sigloc</button>')+'</div>'+
@@ -22270,6 +22314,7 @@ function ADALEX_SIGLOC_ROBO(){
         if(e.target.closest("[data-ln-robo]")){if(repGroups().length){repDlg(function(){});toast("Confira os possíveis repetidos antes de levar ao Sigloc.");return;}window.__adxRoboDlg(filt(),refresh);return;}
         if(e.target.closest("[data-ln-sgall]")){var M=filt().filter(function(r){return !r.sg&&!r.noSg;});if(!M.length){toast("Todos os mostrados já estão marcados.");return;}
           openConfirm("Marcar "+M.length+" lançamento(s) mostrados como já lançados no Sigloc?",function(){var now={at:new Date().toISOString(),by:who()};M.forEach(function(r){var y=r.k==="in"?findC(r.id):findX(r.id);if(y&&!y.sg) y.sg=now;});privTouch();refresh();toast("✅ "+M.length+" marcado(s).","success");});return;}
+        if((b=e.target.closest("[data-ln-rb]"))){dzReceber(b.getAttribute("data-ln-rb"),refresh);return;}
         if((b=e.target.closest("[data-ln-dv]"))){dvDialog(b.getAttribute("data-ln-dv"),refresh);return;}
         if((b=e.target.closest("[data-ln-ed]"))){var p2=b.getAttribute("data-ln-ed").split(":"),k=p2.shift(),id=p2.join(":");if(k==="in") editContrib(id);else editExpense(id);return;}
         if((b=e.target.closest("[data-ln-del]"))){var p3=b.getAttribute("data-ln-del").split(":"),k3=p3.shift();delRow(k3,p3.join(":"));return;}
@@ -23139,7 +23184,7 @@ try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,argume
   var TES_CATS=[
     ["caixa","💵 Movimento de Caixa",["collect","tiscan","expense","tesextrato","teslanc"]],
     ["env","✉️ Envelopes",["envqr","envedit","envdeliv","envlista"]],
-    ["diz","🙋 Dizimistas e contribuições",["tithers","dzlemb","rptdizimista","mine"]],
+    ["diz","🙋 Dizimistas e contribuições",["tithers","dzpend","dzlemb","rptdizimista","mine"]],
     ["contas","📅 Contas, contratos e campanhas",["payables","reppix","contracts","campaigns"]],
     ["rel","📊 Relatórios e conferência",["reports","livrocx","tesconf"]],
     ["cfg","🗂️ Arquivo e configurações",["fincats","tesimport","tesarquivo"]]
