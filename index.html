@@ -6833,7 +6833,7 @@ function waSendTo(o){
   function go(phone){
     var copied=false;
     if(o.cv){try{if(navigator.clipboard&&window.ClipboardItem){o.cv.toBlob(function(bl){try{navigator.clipboard.write([new ClipboardItem({"image/png":bl})]).then(function(){copied=true;}).catch(function(){});}catch(e){}});}}catch(e){}}
-    openWaHref(waBuild(phone,o.text));
+    openWaHref(waBuild(phone,o.text));if(o.onSent) try{o.onSent();}catch(e){}
     setTimeout(function(){toast(copied?"WhatsApp aberto com o "+(o.what||"comprovante")+" em texto. A imagem também foi copiada: toque e segure no campo de mensagem e escolha Colar.":"WhatsApp aberto com o "+(o.what||"comprovante")+".","success");},700);
   }
   var ph=personPhone(o.uid,o.tid,o.name);
@@ -9645,7 +9645,8 @@ function finCatsEditor(kind,onDone){
         if(g.orig){if(g.subs.length){g.subs.forEach(function(s){if(s.orig&&(s.orig!==s.name||g.orig!==g.name)) map[k][g.orig+CAT_SEP+s.orig]=g.name+CAT_SEP+s.name;});}
           else if(g.orig!==g.name) map[k][g.orig]=g.name;}});if(!work[k].length) bad=true;});
       if(bad){toast("Cada lista precisa ter ao menos uma categoria.","error");return;}
-      var pixR=(P.finCats&&P.finCats.pix)||[];P.finCats={"in":work["in"].map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};}),out:work.out.map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};})};
+      var pixR=(P.finCats&&P.finCats.pix)||[],lembT=P.finCats&&P.finCats.lembTxt;P.finCats={"in":work["in"].map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};}),out:work.out.map(function(g){return {name:g.name,subs:g.subs.map(function(s){return s.name;})};})};
+      if(lembT) P.finCats.lembTxt=lembT;
       if(pixR.length){pixR.forEach(function(r){if(map.out[r.cat]) r.cat=map.out[r.cat];});P.finCats.pix=pixR;}/* a chave Pix do repasse acompanha a categoria renomeada */
       var n=0;if(ren){(P.contribs||[]).forEach(function(c){if(map["in"][c.type]){c.type=map["in"][c.type];n++;}});(P.expenses||[]).forEach(function(x){if(map.out[x.cat]){x.cat=map.out[x.cat];n++;}});(P.payables||[]).forEach(function(p){if(map.out[p.cat]){p.cat=map.out[p.cat];n++;}});}
       privTouch();d._allowClose=true;d.close();render();toast("Categorias salvas."+(n?" "+n+" lançamento(s) atualizado(s).":""),"success");if(onDone) onDone();
@@ -17058,7 +17059,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="26.2";var APP_BUILD=1798743276187;
+var APP_VERSION="26.3";var APP_BUILD=1798743451798;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -22006,6 +22007,57 @@ function ADALEX_SIGLOC_ROBO(){
       });
     });};
 }catch(e){try{console.error(e);}catch(_){}}})();
+/* ===== v26.3 — 📲 Lembrete do dízimo no fim do mês (Edson, 31/12): dia 30 ou último dia do mês, para os dizimistas
+   ativos sem dízimo lançado no mês. O WhatsApp exige um toque em "enviar" por pessoa; o app abre cada conversa com o texto pronto.
+   Marca em t.lemb={ym,at,by[,skip]} (o rol já sincroniza na conta da Tesouraria); texto em finCats.lembTxt. ===== */
+(function(){try{
+  var PADRAO="Olá, {nome}! A paz do Senhor.\n\nPassando para lembrar que o livro da tesouraria de {mes} será fechado {fechamento}. Se desejar, você pode me procurar para entregar o seu dízimo, ou me informar o valor para eu já lançar e entregar no próximo culto.\n\nEsta mensagem não é uma cobrança, é apenas uma lembrança. Se você já entregou, por favor desconsidere.\n\nMuito obrigado por ser mantenedor(a) da obra do Senhor. Deus abençoe você e sua família!\n\n{remetente}\nTesouraria — {igreja}";
+  function ultimo(ym){var p=ym.split("-");return new Date(+p[0],+p[1],0).getDate();}
+  function noPrazo(iso){return +iso.slice(8,10)>=Math.min(30,ultimo(iso.slice(0,7)));}
+  function eu(){return (findUser(session&&session.userId)||{}).name||"";}
+  function texto(){return (priv().finCats&&priv().finCats.lembTxt)||PADRAO;}
+  function msg(t,iso){var ym=iso.slice(0,7),u=ultimo(ym),dd=u+"/"+ym.slice(5),V={nome:String(t.name||"").trim().split(/\s+/)[0]||"",mes:ymLabel(ym),fechamento:+iso.slice(8,10)===u?"hoje":"no dia "+dd,remetente:eu()||rqGestorNome(),igreja:(state.church&&state.church.name)||""};
+    return texto().replace(/\{(nome|mes|fechamento|remetente|igreja)\}/g,function(_,k){return V[k];});}
+  /* quem ainda não tem dízimo lançado no mês (pelo rol, pelo cadastro ou pelo nome) */
+  function faltam(ym){var T={},U={},N={};contribs().forEach(function(c){if(!isDizimo(c)||String(c.date).slice(0,7)!==ym) return;if(c.titherId) T[c.titherId]=1;if(c.userId) U[c.userId]=1;if(c.name) N[normName(c.name)]=1;});
+    return tiSorted((priv().tithers||[]).filter(function(t){return t&&t.name&&t.status!=="Inativo"&&!T[t.id]&&!(t.userId&&U[t.userId])&&!N[normName(t.name)];}));}
+  function feito(t,ym){return t.lemb&&t.lemb.ym===ym?t.lemb:null;}
+  function pend(ym){return faltam(ym).filter(function(t){return !feito(t,ym);});}
+  function ult(t){var d="";contribs().forEach(function(c){if(isDizimo(c)&&((c.titherId&&c.titherId===t.id)||(!c.titherId&&c.name&&normName(c.name)===normName(t.name)))&&String(c.date)>d) d=String(c.date);});return d;}
+  function achar(id){return (priv().tithers||[]).filter(function(t){return t.id===id;})[0];}
+  A.dzLembrete=function(){
+    if(!canCollect()||isReadOnly()){toast("Somente a tesouraria ou o gestor podem enviar o lembrete.","error");return;}
+    var iso=todayISO(),ym=iso.slice(0,7);
+    function lista(){var L=faltam(ym),P=L.filter(function(t){return !feito(t,ym);}),F=L.filter(function(t){return feito(t,ym);});
+      if(!L.length) return '<div class="help">🎉 Todos os dizimistas ativos já têm dízimo lançado em '+esc(ymLabel(ym))+'.</div>';
+      var com=P.filter(function(t){return personPhone(t.userId,t.id,t.name);});
+      return '<div class="help" style="margin:0"><b>'+P.length+'</b> para lembrar'+(P.length-com.length?' ('+(P.length-com.length)+' sem WhatsApp na ficha)':'')+' · <b>'+F.length+'</b> já resolvido(s)</div>'+
+        (com.length?'<button type="button" class="btn-main" data-dl-go="'+esc(com[0].id)+'" style="background:#16a34a;border-color:#16a34a">📲 Enviar para o próximo: '+esc(com[0].name)+'</button>':"")+
+        P.map(function(t){var ph=personPhone(t.userId,t.id,t.name),d=ult(t);return '<div class="card" style="margin:0;padding:.5rem .6rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><span style="flex:1 1 170px;min-width:0"><b>'+esc(t.name)+'</b><br><small class="help">'+(ph?esc(ph):"⚠️ sem WhatsApp na ficha")+(d?" · último dízimo em "+esc(fmtISO(d)):" · nenhum dízimo no app")+'</small></span><button type="button" class="btn-soft btn-sm" data-dl-go="'+esc(t.id)+'">'+(ph?"📲 Enviar":"📲 Informar número")+'</button><button type="button" class="btn-soft btn-sm" data-dl-skip="'+esc(t.id)+'">Pular</button></div>';}).join("")+
+        (F.length?'<details><summary class="help">Já resolvidos ('+F.length+')</summary>'+F.map(function(t){var f=feito(t,ym);return '<div style="display:flex;gap:.4rem;align-items:center;font-size:.86rem;margin-top:.3rem"><span style="flex:1">'+esc(t.name)+' — '+(f.skip?"pulado":"mensagem aberta em "+esc(fmtDateTime(f.at)))+'</span><button type="button" class="btn-soft btn-sm" data-dl-un="'+esc(t.id)+'">↩️</button></div>';}).join("")+'</details>':"");}
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">📲 Lembrete do dízimo — '+esc(ymLabel(ym))+'</div><p class="help" style="margin:0">Dizimistas ativos sem dízimo lançado neste mês. O WhatsApp abre com a mensagem pronta; toque em enviar e volte aqui para o próximo.</p>'+
+      '<details><summary style="font-weight:700;cursor:pointer">✏️ Ver ou mudar a mensagem</summary><textarea class="fld" id="dl_txt" rows="12" style="margin-top:.4rem">'+esc(texto())+'</textarea><div class="help" style="margin:.2rem 0">O app troca {nome}, {mes}, {fechamento}, {remetente} e {igreja}.</div><button type="button" class="btn-soft btn-sm" data-dl-txt>Salvar a mensagem</button> <button type="button" class="btn-soft btn-sm" data-dl-pad>Voltar à original</button></details><div data-dl-list style="display:grid;gap:.4rem">'+lista()+'</div></div>',function(d){
+      d.setAttribute("data-sync-ok","1");
+      function red(){if(d.open) d.querySelector("[data-dl-list]").innerHTML=lista();}
+      function marca(id,skip){var t=achar(id);if(!t) return;t.lemb={ym:ym,at:new Date().toISOString(),by:eu()};if(skip) t.lemb.skip=true;privTouch();red();}
+      document.addEventListener("adalex:priv",red);d.addEventListener("close",function(){document.removeEventListener("adalex:priv",red);});
+      d.addEventListener("click",function(e){var b;
+        if((b=e.target.closest("[data-dl-go]"))){var t=achar(b.getAttribute("data-dl-go"));if(!t) return;waSendTo({uid:t.userId,tid:t.id,name:t.name,text:msg(t,iso),what:"lembrete",onSent:function(){marca(t.id);}});}
+        else if((b=e.target.closest("[data-dl-skip]"))) marca(b.getAttribute("data-dl-skip"),true);
+        else if((b=e.target.closest("[data-dl-un]"))){var t2=achar(b.getAttribute("data-dl-un"));if(t2){delete t2.lemb;privTouch();red();}}
+        else if(e.target.closest("[data-dl-txt]")){var v=d.querySelector("#dl_txt").value.trim();if(!v){toast("Escreva a mensagem.","error");return;}finTree("out");priv().finCats=priv().finCats||{};priv().finCats.lembTxt=v;privTouch();toast("Mensagem salva.","success");}
+        else if(e.target.closest("[data-dl-pad]")){if(priv().finCats) delete priv().finCats.lembTxt;privTouch();d.querySelector("#dl_txt").value=PADRAO;toast("Voltou à mensagem original.","success");}});});};
+  window.__adxLemb={faltam:faltam,pend:pend,msg:msg,noPrazo:noPrazo};
+  TOOL_CATALOG.push({k:"dzlemb",g:"tesouraria",ic:"📲",t:"Lembrete do dízimo",s:"WhatsApp para quem ainda não devolveu o dízimo no mês",act:"dzLembrete",ok:canCollect});
+  var _pk=pageToolKeys;pageToolKeys=function(pg){var r=_pk.apply(this,arguments);if(pg==="tesouraria"&&canCollect()&&r.indexOf("dzlemb")<0) r=r.concat(["dzlemb"]);return r;};
+  /* no dia 30 e no último dia, chama a tesouraria uma vez por dia em cada aparelho */
+  function chama(){try{var iso=todayISO(),ym=iso.slice(0,7);if(!noPrazo(iso)||document.body.classList.contains("lock-mode")||!canCollect()||isReadOnly()||document.querySelector("dialog[open]")) return;
+      if((typeof gcClosedInfo==="function"&&gcClosedInfo(ym))||localStorage.getItem("adalex_dzlemb_dia")===iso) return;
+      var n=pend(ym).length;if(!n) return;localStorage.setItem("adalex_dzlemb_dia",iso);
+      openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.7rem;text-align:center"><div style="font-size:2rem">📲</div><div style="font-weight:900;font-size:1.05rem">Lembrete do dízimo de '+esc(ymLabel(ym))+'</div><p class="help" style="margin:0"><b>'+n+'</b> dizimista(s) ainda sem dízimo lançado neste mês. Deseja enviar a lembrança pelo WhatsApp antes de fechar o livro?</p><button type="button" class="btn-main" data-dl-abre>Ver a lista e enviar</button><button type="button" class="btn-soft" data-close>Agora não</button></div>',function(d){
+        d.setAttribute("data-sync-ok","1");d.setAttribute("data-dl-chama","1");d.querySelector("[data-dl-abre]").addEventListener("click",function(){d.close();setTimeout(A.dzLembrete,150);});});}catch(e){}}
+  window.__adxLemb.chama=chama;setInterval(chama,20000);
+}catch(e){try{console.error(e);}catch(_){}}})();
 /* ===== v22.0 — 📋 Todos os lançamentos (como no Sigloc): entradas e saídas numa lista só, com filtros, totais e editar ===== */
 (function(){try{
   TOOL_CATALOG.push({k:"teslanc",g:"tesouraria",ic:"📋",t:"Todos os lançamentos",s:"Entradas e saídas numa lista só — editar, excluir e marcar o que já foi lançado no Sigloc",act:"tesLanc",ok:canCollect});
@@ -23018,7 +23070,7 @@ try{var _pk3=pageToolKeys;pageToolKeys=function(pg){var r=_pk3.apply(this,argume
   var TES_CATS=[
     ["caixa","💵 Movimento de Caixa",["collect","tiscan","expense","tesextrato","teslanc"]],
     ["env","✉️ Envelopes",["envqr","envedit","envdeliv","envlista"]],
-    ["diz","🙋 Dizimistas e contribuições",["tithers","rptdizimista","mine"]],
+    ["diz","🙋 Dizimistas e contribuições",["tithers","dzlemb","rptdizimista","mine"]],
     ["contas","📅 Contas, contratos e campanhas",["payables","reppix","contracts","campaigns"]],
     ["rel","📊 Relatórios e conferência",["reports","livrocx","tesconf"]],
     ["cfg","🗂️ Arquivo e configurações",["fincats","tesimport","tesarquivo"]]
