@@ -17011,7 +17011,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="25.0";var APP_BUILD=1798742452208;
+var APP_VERSION="26.0";var APP_BUILD=1798742961240;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18873,7 +18873,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="25.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="26.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -20893,6 +20893,14 @@ A.devCopies=function(){
     gasRun("backupStatus",[pw],function(b){var el=document.createElement("div");el.className="card";el.style.cssText="background:#f0fdf4;border-color:#bbf7d0;margin:0";
       if(b&&b.ok){var i=b.info;el.innerHTML='🗄️ <b>Backup diário no Drive</b> (pasta BACKUP_DIARIO, '+esc(String(b.dias||60))+' dias): '+(i?('última cópia em <b>'+esc(i.dia)+'</b> — '+esc(String(i.arquivos))+' arquivo(s), '+esc(String(i.kb))+' KB.'):'a primeira cópia é feita no primeiro uso do dia.')+(b.url?' <a href="'+esc(b.url)+'" target="_blank" rel="noopener">Abrir a pasta</a>':"");}
       else el.innerHTML='🗄️ Backup diário: '+esc((b&&b.msg)||"o servidor ainda está com o Codigo.gs antigo (cole o 13.0).");
+      body.parentNode.insertBefore(el,body);},function(){});
+    /* v26.0: os 5 últimos backups, um a cada lançamento */
+    gasRun("lancBackupsListar",[pw],function(r){var el=document.createElement("div");el.className="card";el.style.cssText="background:#eff6ff;border-color:#bfdbfe;margin:0";el.setAttribute("data-lb-card","1");
+      if(!r||!r.ok) el.innerHTML='💾 Backup a cada lançamento: '+esc((r&&r.msg)||"o servidor ainda está com o Codigo.gs antigo (cole o 26.0).");
+      else{var B=r.lista||[];el.innerHTML='💾 <b>Backup a cada lançamento</b> (os 5 últimos)'+(B.length?B.map(function(b,i){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-top:.3rem"><span>'+esc(fmtDateTime(b.em))+' · '+Math.round((b.tam||0)/1024)+' KB'+(i?'':' · <b>mais atual</b>')+'</span><button type="button" class="btn-soft btn-sm" data-lb-see="'+i+'">Conferir</button></div>';}).join(""):'<div>O primeiro é feito no próximo lançamento.</div>');
+        el.addEventListener("click",function(e){var b=e.target.closest("[data-lb-see]");if(!b) return;var x=B[+b.getAttribute("data-lb-see")];b.disabled=true;
+          gasRun("lancBackupLer",[pw,x.id],function(z){b.disabled=false;if(!z||!z.ok){toast((z&&z.msg)||"Não foi possível ler o backup.","error");return;}
+            var o;try{o=JSON.parse(z.txt);}catch(er){toast("Backup danificado.","error");return;}dcReview({quem:"backup de "+fmtDateTime(x.em)},o);},function(){b.disabled=false;toast("Sem conexão.","error");});});}
       body.parentNode.insertBefore(el,body);},function(){});
     gasRun("privCopiasListar",[pw],function(r){
       if(!r||!r.ok){if(r&&r.senha) setSyncCred("");body.innerHTML='<span style="color:#b91c1c">'+esc((r&&r.msg)||"Não foi possível abrir as cópias.")+'</span>';return;}
