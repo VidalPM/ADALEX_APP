@@ -6753,6 +6753,7 @@ function contribsHtml(){
   mo.forEach(function(c){byT[c.type]=(byT[c.type]||0)+c.value;tot+=c.value;});
   return '<details class="card" style="margin-bottom:.7rem"'+(L.length?" open":"")+'><summary style="font-weight:800;cursor:pointer">💵 Lançamentos de contribuições</summary><div style="display:grid;gap:.45rem;margin-top:.6rem">'+
     '<div class="help" style="margin:0"><b>Este mês:</b> '+money(tot)+(Object.keys(byT).length?" — "+Object.keys(byT).map(function(k){return esc(k)+": "+money(byT[k]);}).join(" • "):"")+'</div>'+
+    (L.length&&canCollect()&&!isReadOnly()?'<button type="button" class="btn-soft btn-sm" data-act="tesDuplicado" style="justify-self:start">🔍 Verificar duplicado</button>':"")+
     (L.slice(0,40).map(function(c){return '<div class="card" style="display:flex;gap:.5rem;align-items:center;padding:.5rem .65rem"><div style="flex:1;min-width:0"><b style="font-size:.86rem">'+esc(c.name)+'</b><div class="help" style="margin:0">'+fmtISO(c.date)+" • "+esc(c.type)+" • env. "+esc(c.envelope||"—")+(c.note?" • "+esc(c.note):"")+'</div></div><b style="white-space:nowrap">'+money(c.value)+'</b><button class="btn-soft btn-sm" data-act="contribReceipt" data-id="'+c.id+'" title="Comprovante">🧾</button><button class="btn-soft btn-sm" data-act="lcRecibo" data-k="in" data-id="'+c.id+'" title="'+(c.recibo?"Ver recibo":"Emitir recibo")+'">'+(c.recibo?"📄":"📝")+'</button>'+(c.name!=="Anônimo"?'<button class="btn-soft btn-sm" data-act="contribWa" data-id="'+c.id+'" title="Enviar comprovante pelo WhatsApp" aria-label="Enviar comprovante pelo WhatsApp">📲</button>':"")+'<button class="btn-danger btn-sm" data-act="contribDel" data-id="'+c.id+'">✕</button></div>';}).join("")||'<p class="help" style="margin:0">Nenhum lançamento ainda. Leia o QR de um envelope ou toque em 💵 ao lado do dizimista.</p>')+
     "</div></details>";
 }
@@ -17086,7 +17087,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="26.4";var APP_BUILD=1798744980146;
+var APP_VERSION="26.5";var APP_BUILD=1798745438708;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -22124,31 +22125,37 @@ function ADALEX_SIGLOC_ROBO(){
   function repNorm(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[0-9]+/g," ").replace(/[^a-z ]+/g," ").replace(/\s+/g," ").trim();}
   /* v26.1 — Edson: "sempre que houver mais de um lançamento de dízimo no mês, com mesmo valor e mesmo nome, perguntar se mantém,
      edita ou apaga". Dízimo entra mesmo já estando no Sigloc; "Manter" grava y.repOk e não pergunta mais (só se entrar outro igual). */
-  function repGroups(soDiz){var G={},desde=priv().sgDesde||"",dm=new Date();dm.setDate(1);dm.setMonth(dm.getMonth()-1);var dDiz=dm.toISOString().slice(0,7)+"-01";
+  /* v26.5: opt={from,to,mantidos} = botão "Verificar duplicado": o período mostrado inteiro, entradas e saídas, também o que já está no Sigloc;
+     mantidos:true devolve só os grupos já aceitos em "Manter" */
+  function repGroups(soDiz,opt){var G={},desde=priv().sgDesde||"",dm=new Date();dm.setDate(1);dm.setMonth(dm.getMonth()-1);var dDiz=dm.toISOString().slice(0,7)+"-01";
     if(!desde){var dd0=new Date();dd0.setDate(1);dd0.setMonth(dd0.getMonth()-2);desde=dd0.toISOString().slice(0,7)+"-01";}
-    rows().forEach(function(r){if(r.auto||!r.v||r.noSg) return;var y=r.k==="in"?findC(r.id):findX(r.id),nm=repNorm(r.hist),diz=r.k==="in"&&isDizimo(y||{});
-      if(diz&&/^(|sem nome|anonimo|avulso)$/.test(nm)) return;if(soDiz&&!diz) return;
+    rows().forEach(function(r){if(r.auto||!r.v||(r.noSg&&!opt)) return;if(opt&&((opt.from&&r.date<opt.from)||(opt.to&&r.date>opt.to))) return;var y=r.k==="in"?findC(r.id):findX(r.id),nm=repNorm(r.hist),diz=r.k==="in"&&isDizimo(y||{});
+      if(!opt&&diz&&/^(|sem nome|anonimo|avulso)$/.test(nm)) return;if(soDiz&&!diz) return;
       var key=r.k+"|"+(diz?"d":"")+"|"+String(r.date).slice(0,7)+"|"+nm+"|"+Math.round(r.v*100);(G[key]=G[key]||[]).push({r:r,y:y,diz:diz,key:key});});
-    return Object.keys(G).map(function(k){return G[k];}).filter(function(g){return g.filter(function(o){return !(o.r.sg&&o.r.sg.ign);}).length>1&&g.some(function(o){return o.y&&!o.y.repOk&&!(o.r.sg&&o.r.sg.ign)&&(o.diz?o.r.date>=dDiz:(!o.r.sg&&o.r.date>=desde));});})
+    return Object.keys(G).map(function(k){return G[k];}).filter(function(g){return g.filter(function(o){return !(o.r.sg&&o.r.sg.ign);}).length>1&&(opt?opt.mantidos===!g.some(function(o){return o.y&&!o.y.repOk&&!(o.r.sg&&o.r.sg.ign);}):g.some(function(o){return o.y&&!o.y.repOk&&!(o.r.sg&&o.r.sg.ign)&&(o.diz?o.r.date>=dDiz:(!o.r.sg&&o.r.date>=desde));}));})
       .sort(function(a,b){return a[0].r.date<b[0].r.date?1:-1;});}
   var RP={d:null,html:null,after:null};
   function rpRefresh(){if(RP.d&&RP.d.open){var b=RP.d.querySelector("[data-rp-list]");if(b) b.innerHTML=RP.html();}}
-  function repDlg(after,soDiz){if(RP.d&&RP.d.open){rpRefresh();return;}
-    if(!repGroups(soDiz).length){toast("✅ Nenhum lançamento repetido (mesmo nome e valor no mês).","success");if(after) after();return;}
-    function html(){var G2=repGroups(soDiz);if(!G2.length) return '<div class="help">✅ Tudo conferido. Nenhum repetido pendente.</div><button type="button" class="btn-main" data-close>Fechar</button>';
-      return G2.map(function(g){var r0=g[0].r;return '<div class="card" style="margin:0;padding:.6rem;border-left:4px solid #d97706"><div style="font-weight:800">'+esc(r0.hist)+' — '+money(r0.v)+' <span class="help" style="font-weight:400">('+(g[0].diz?"dízimo":r0.k==="in"?"entrada":"saída")+', '+g.length+'× em '+esc(r0.date.slice(5,7)+"/"+r0.date.slice(0,4))+')</span></div>'+
+  function repDlg(after,soDiz,per){if(RP.d&&RP.d.open){rpRefresh();return;}
+    var opt=per?{from:per.from||"",to:per.to||"",mantidos:false}:null;
+    if(!per&&!repGroups(soDiz).length){toast("✅ Nenhum lançamento repetido (mesmo nome e valor no mês).","success");if(after) after();return;}
+    function html(){var G2=repGroups(soDiz,opt),nM=opt&&!opt.mantidos?repGroups(soDiz,Object.assign({},opt,{mantidos:true})).length:0;
+      var pe=opt?(opt.mantidos?'<button type="button" class="btn-soft btn-sm" data-rp-man="0">← Voltar aos duplicados</button>':(nM?'<button type="button" class="btn-soft btn-sm" data-rp-man="1">Ver '+nM+' grupo(s) que você já mandou manter</button>':"")):"";
+      if(!G2.length) return '<div class="help">'+(opt?"✅ Nenhum lançamento duplicado neste período.":"✅ Tudo conferido. Nenhum repetido pendente.")+'</div>'+pe+'<button type="button" class="btn-main" data-close>Fechar</button>';
+      return (opt?'<div style="font-weight:700">'+G2.length+(opt.mantidos?" grupo(s) mantido(s)":" grupo(s) duplicado(s)")+'</div>':"")+G2.map(function(g){var r0=g[0].r;return '<div class="card" style="margin:0;padding:.6rem;border-left:4px solid #d97706"><div style="font-weight:800">'+esc(r0.hist)+' — '+money(r0.v)+' <span class="help" style="font-weight:400">('+(g[0].diz?"dízimo":r0.k==="in"?"entrada":"saída")+', '+g.length+'× em '+esc(r0.date.slice(5,7)+"/"+r0.date.slice(0,4))+')</span></div>'+
         g.map(function(o){var r=o.r,ref=r.k+':'+esc(r.id);return '<div style="display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;margin-top:.35rem;font-size:.85rem"><span style="flex:1 1 200px">'+esc(fmtISO(r.date))+(r.num?' · nº '+esc(String(r.num)):"")+' · '+esc(r.cat)+(r.pay?' · '+esc(r.pay):"")+(r.by?' · por '+esc(r.by):"")+(r.sg?(r.sg.ign?' · ⛔ não vai ao Sigloc':' · ✅ já no Sigloc (se editar ou apagar, corrija lá também)'):"")+'</span>'+
           '<button type="button" class="btn-soft btn-sm" data-rp-ed="'+ref+'">✏️ Editar</button><button type="button" class="btn-soft btn-sm" data-rp-del="'+ref+'">🗑️ Apagar</button>'+(o.diz?'<button type="button" class="btn-soft btn-sm" data-rp-dv="'+ref+'">➗ Dividir</button>':'')+
           (r.sg?'':'<button type="button" class="btn-soft btn-sm" data-rp-ign="'+ref+'">⛔ Não levar ao Sigloc</button>')+'</div>';}).join("")+
-        '<div style="margin-top:.45rem"><button type="button" class="btn-main btn-sm" data-rp-ok="'+esc(g[0].key)+'" style="width:auto">✅ Manter todos — são lançamentos diferentes</button></div></div>';}).join("");}
-    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⚠️ '+(soDiz?"Dízimo repetido no mês?":"Possíveis lançamentos repetidos")+'</div><p class="help" style="margin:0">Mesmo nome e mesmo valor no mesmo mês. Escolha se mantém, edita, apaga ou divide com outra pessoa.</p><div data-rp-list style="display:grid;gap:.5rem">'+html()+'</div></div>',function(d){
+        '<div style="margin-top:.45rem"><button type="button" class="btn-main btn-sm" data-rp-ok="'+esc(g[0].key)+'" style="width:auto">✅ Manter todos — são lançamentos diferentes</button></div></div>';}).join("")+pe;}
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⚠️ '+(soDiz?"Dízimo repetido no mês?":opt?"Verificar duplicado":"Possíveis lançamentos repetidos")+'</div><p class="help" style="margin:0">'+(opt?"Período: "+esc(opt.from?fmtISO(opt.from):"início")+" a "+esc(opt.to?fmtISO(opt.to):"hoje")+". ":"")+'Mesmo nome e mesmo valor no mesmo mês. Escolha se mantém, edita, apaga ou divide com outra pessoa.</p><div data-rp-list style="display:grid;gap:.5rem">'+html()+'</div></div>',function(d){
       d.setAttribute("data-sync-ok","1");d.setAttribute("data-rp-dlg","1");RP={d:d,html:html,after:after};
       function de(b,at){var q=b.getAttribute(at).split(":"),k=q.shift();return {k:k,id:q.join(":")};}
       d.addEventListener("click",function(e){var b,x,y;
+        if((b=e.target.closest("[data-rp-man]"))){opt.mantidos=b.getAttribute("data-rp-man")==="1";rpRefresh();return;}
         if((b=e.target.closest("[data-rp-ed]"))){x=de(b,"data-rp-ed");if(x.k==="in") editContrib(x.id);else editExpense(x.id);return;}
         if((b=e.target.closest("[data-rp-dv]"))){dvDialog(de(b,"data-rp-dv").id,refresh);return;}
         if((b=e.target.closest("[data-rp-del]"))){x=de(b,"data-rp-del");delRow(x.k,x.id);return;}
-        if((b=e.target.closest("[data-rp-ok]"))){var ky=b.getAttribute("data-rp-ok"),g=repGroups(soDiz).filter(function(z){return z[0].key===ky;})[0];if(g) g.forEach(function(o){if(o.y) o.y.repOk=true;});privTouch();}
+        if((b=e.target.closest("[data-rp-ok]"))){var ky=b.getAttribute("data-rp-ok"),g=repGroups(soDiz,opt).filter(function(z){return z[0].key===ky;})[0];if(g) g.forEach(function(o){if(o.y) o.y.repOk=true;});privTouch();}
         else if((b=e.target.closest("[data-rp-ign]"))){x=de(b,"data-rp-ign");y=x.k==="in"?findC(x.id):findX(x.id);if(y&&!y.sg){y.sg={at:new Date().toISOString(),by:who(),ign:true};privTouch();}}
         else return;
         refresh();if(after) after();});});}
@@ -22165,6 +22172,7 @@ function ADALEX_SIGLOC_ROBO(){
   document.addEventListener("adalex:priv",function(){rpSoon(1500);});
   setTimeout(function(){rpSoon(0);},6000);
   (function(){var _pl=previewLogin;previewLogin=function(){var r=_pl.apply(this,arguments);rpSoon(4000);return r;};})();
+  A.tesDuplicado=function(){if(!canCollect()||isReadOnly()){toast("Somente a tesouraria ou o gestor podem verificar os lançamentos.","error");return;}var h=todayISO();repDlg(function(){try{render();}catch(e){}},false,{from:h.slice(0,7)+"-01",to:h.slice(0,7)+"-"+new Date(+h.slice(0,4),+h.slice(5,7),0).getDate()});};
   window.__adxRepGroups=repGroups;window.__adxRepDlg=repDlg;
   function editContrib(id){var c=findC(id);if(!c){toast("Lançamento não encontrado (talvez excluído em outro aparelho).","error");return;}
     var act=tiSorted((priv().tithers||[]).filter(function(t){return t.status!=="Inativo"||t.id===c.titherId;}));
@@ -22218,7 +22226,7 @@ function ADALEX_SIGLOC_ROBO(){
       '<div><label class="lbl" for="ln_kind">Tipo</label><select class="fld" id="ln_kind"><option value="">Entradas e saídas</option><option value="in"'+(LN.kind==="in"?" selected":"")+'>Só entradas</option><option value="out"'+(LN.kind==="out"?" selected":"")+'>Só saídas</option></select></div>'+
       '<div><label class="lbl" for="ln_sg">Sigloc</label><select class="fld" id="ln_sg"><option value="">Todos</option><option value="falta"'+(LN.sg==="falta"?" selected":"")+'>Falta lançar no Sigloc</option><option value="feito"'+(LN.sg==="feito"?" selected":"")+'>Já lançados no Sigloc</option></select></div>'+
       '<div><label class="lbl" for="ln_q">Procurar</label><input class="fld" id="ln_q" placeholder="nome, categoria, valor…" value="'+esc(LN.q)+'"></div></div>'+
-      '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-ln-per="mes">Este mês</button><button type="button" class="btn-soft btn-sm" data-ln-per="dom">Último domingo</button><button type="button" class="btn-soft btn-sm" data-ln-per="ano">Este ano</button><button type="button" class="btn-soft btn-sm" data-ln-per="tudo">Tudo</button>'+(isReadOnly()?'':'<button type="button" class="btn-soft btn-sm" data-ln-sgall>✅ Marcar os mostrados como lançados no Sigloc</button><button type="button" class="btn-main btn-sm" data-ln-robo style="width:auto">🤖 Robô do Sigloc</button>')+'</div>'+
+      '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-ln-per="mes">Este mês</button><button type="button" class="btn-soft btn-sm" data-ln-per="dom">Último domingo</button><button type="button" class="btn-soft btn-sm" data-ln-per="ano">Este ano</button><button type="button" class="btn-soft btn-sm" data-ln-per="tudo">Tudo</button>'+(isReadOnly()?'':'<button type="button" class="btn-main btn-sm" data-ln-dup style="width:auto">🔍 Verificar duplicado</button><button type="button" class="btn-soft btn-sm" data-ln-sgall>✅ Marcar os mostrados como lançados no Sigloc</button><button type="button" class="btn-main btn-sm" data-ln-robo style="width:auto">🤖 Robô do Sigloc</button>')+'</div>'+
       '<div data-ln-list style="display:grid;gap:.45rem"></div></div>',function(dd){
       dd.setAttribute("data-sync-ok","1");
       function rd(){LN.from=dd.querySelector("#ln_from").value;LN.to=dd.querySelector("#ln_to").value;LN.kind=dd.querySelector("#ln_kind").value;LN.q=dd.querySelector("#ln_q").value;LN.sg=dd.querySelector("#ln_sg").value;refresh();}
@@ -22230,6 +22238,7 @@ function ADALEX_SIGLOC_ROBO(){
           dd.querySelector("#ln_from").value=f;dd.querySelector("#ln_to").value=to;rd();return;}
         if((b=e.target.closest("[data-ln-sg]"))){var q=b.getAttribute("data-ln-sg").split(":"),qk=q.shift(),qid=q.join(":"),y=qk==="in"?findC(qid):findX(qid);if(!y) return;
           if(y.sg) delete y.sg;else y.sg={at:new Date().toISOString(),by:who()};privTouch();refresh();return;}
+        if(e.target.closest("[data-ln-dup]")){repDlg(refresh,false,{from:LN.from,to:LN.to});return;}
         if(e.target.closest("[data-ln-rep]")){repDlg(refresh);return;}
         if(e.target.closest("[data-ln-robo]")){if(repGroups().length){repDlg(function(){});toast("Confira os possíveis repetidos antes de levar ao Sigloc.");return;}window.__adxRoboDlg(filt(),refresh);return;}
         if(e.target.closest("[data-ln-sgall]")){var M=filt().filter(function(r){return !r.sg&&!r.noSg;});if(!M.length){toast("Todos os mostrados já estão marcados.");return;}

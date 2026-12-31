@@ -31,4 +31,16 @@ const {openApp,finish}=require('./_lib.js');
  await lanca('d5','Dízimos','João Souza',70);await pausa(1000);ok(await aberto(),'um terceiro igual pergunta outra vez');
  await E('document.querySelectorAll("dialog[open]").forEach(function(d){d._allowClose=true;d.close();})');
  await lanca('d6','Dízimos','Anônimo',10);await lanca('d7','Dízimos','Anônimo',10);await pausa(1000);ok(!(await aberto()),'dízimos anônimos não são tratados como a mesma pessoa');
+ /* v26.5: botão Verificar duplicado — período mostrado, entradas e saídas */
+ const fecha=()=>E('document.querySelectorAll("dialog[open]").forEach(function(d){d._allowClose=true;d.close();d.remove();})');await fecha();
+ await E(`(function(){var P=priv(),sg={at:"x"};P.contribs=[{id:"v1",date:"2025-03-02",value:33,type:"Dízimos",name:"Zé",sg:sg},{id:"v2",date:"2025-03-09",value:33,type:"Dízimos",name:"Zé",sg:sg},{id:"v3",date:"2025-04-06",value:33,type:"Dízimos",name:"Zé"}];
+  P.expenses=[{id:"s1",date:"2025-03-05",value:80,desc:"Copel"},{id:"s2",date:"2025-03-20",value:80,desc:"COPEL"}];A.tesLanc();document.querySelector("#ln_from").value="2025-03-01";document.querySelector("#ln_to").value="2025-03-31";document.querySelector("#ln_to").dispatchEvent(new Event("change",{bubbles:true}));})()`);
+ const txt=()=>E('(document.querySelector("dialog[open][data-rp-dlg]")||{innerText:""}).innerText');
+ await E('document.querySelector("[data-ln-dup]").click()');let t=await txt();
+ ok(/2 grupo\(s\) duplicado/.test(t)&&/Zé/.test(t)&&/copel/i.test(t),'Verificar duplicado acha entradas e saídas do período, mesmo antigas e já no Sigloc');
+ await E('document.querySelector("[data-rp-ok]").click()');t=await txt();ok(/1 grupo\(s\) duplicado/.test(t)&&/Ver 1 grupo/.test(t),'o que mandou manter sai, mas dá para rever');
+ await E('document.querySelector("[data-rp-man]").click()');ok(/1 grupo\(s\) mantido/.test(await txt()),'mostra os mantidos');
+ await fecha();await E('priv().contribs=[];priv().expenses=[];A.tesDuplicado()');ok(/Nenhum lançamento duplicado/.test(await txt()),'sem duplicado: diz que não há');
+ await E('priv().contribs=[{id:"k",date:todayISO(),value:1,type:"Dízimos",name:"A"}]');ok(/tesDuplicado/.test(await E('contribsHtml()')),'botão também no cartão de lançamentos');
+ await fecha();
  await finish(T,'repetidos-sigloc');})();
