@@ -17011,7 +17011,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="26.0";var APP_BUILD=1798742961240;
+var APP_VERSION="26.1";var APP_BUILD=1798743104881;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21986,7 +21986,7 @@ function ADALEX_SIGLOC_ROBO(){
           (ro?'':'<button type="button" class="btn-soft btn-sm" data-ln-ed="'+r.k+':'+esc(r.id)+'" title="Editar">✏️</button>')+
           '<button type="button" class="btn-soft btn-sm" data-ln-rc="'+r.k+':'+esc(r.id)+'" title="Recibo">🧾</button>'+
           (ro||r.auto?'':'<button type="button" class="btn-soft btn-sm" data-ln-del="'+r.k+':'+esc(r.id)+'" title="Excluir">🗑️</button>')+'</div></div>';}).join("")+'</div>'+(L.length>400?'<div class="help">Mostrando os 400 mais recentes. Use o filtro de datas para ver os outros.</div>':""):'<div class="help">Nenhum lançamento neste filtro.</div>');}
-  function refresh(){var d=LN.d;if(!d||!d.open) return;var b=d.querySelector("[data-ln-list]");if(b) b.innerHTML=listHtml();}
+  function refresh(){try{rpRefresh();}catch(e){}var d=LN.d;if(!d||!d.open) return;var b=d.querySelector("[data-ln-list]");if(b) b.innerHTML=listHtml();}
   document.addEventListener("adalex:priv",function(){try{refresh();}catch(e){}});
   function findC(id){return contribs().filter(function(c){return c.id===id;})[0];}
   function findX(id){return expenses().filter(function(x){return x.id===id;})[0];}
@@ -21995,23 +21995,48 @@ function ADALEX_SIGLOC_ROBO(){
      Só aparece se algum deles ainda não foi ao Sigloc e o grupo não foi aceito (y.repOk). Nada é apagado:
      "não levar" marca y.sg={ign:true} (sai da fila do robô; tocar em ☐/⛔ Sigloc desfaz). */
   function repNorm(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[0-9]+/g," ").replace(/[^a-z ]+/g," ").replace(/\s+/g," ").trim();}
-  function repGroups(){var G={},desde=priv().sgDesde||"";if(!desde){var dd0=new Date();dd0.setMonth(dd0.getMonth()-2);desde=dd0.toISOString().slice(0,7)+"-01";}
-    rows().forEach(function(r){if(r.auto||!r.v||r.noSg) return;var y=r.k==="in"?findC(r.id):findX(r.id);var key=r.k+"|"+String(r.date).slice(0,7)+"|"+repNorm(r.hist)+"|"+Math.round(r.v*100);(G[key]=G[key]||[]).push({r:r,y:y});});
-    return Object.keys(G).map(function(k){return G[k];}).filter(function(g){return g.filter(function(o){return !(o.r.sg&&o.r.sg.ign);}).length>1&&g.some(function(o){return o.y&&!o.r.sg&&!o.y.repOk&&(!desde||o.r.date>=desde);});})
+  /* v26.1 — Edson: "sempre que houver mais de um lançamento de dízimo no mês, com mesmo valor e mesmo nome, perguntar se mantém,
+     edita ou apaga". Dízimo entra mesmo já estando no Sigloc; "Manter" grava y.repOk e não pergunta mais (só se entrar outro igual). */
+  function repGroups(soDiz){var G={},desde=priv().sgDesde||"",dm=new Date();dm.setDate(1);dm.setMonth(dm.getMonth()-1);var dDiz=dm.toISOString().slice(0,7)+"-01";
+    if(!desde){var dd0=new Date();dd0.setDate(1);dd0.setMonth(dd0.getMonth()-2);desde=dd0.toISOString().slice(0,7)+"-01";}
+    rows().forEach(function(r){if(r.auto||!r.v||r.noSg) return;var y=r.k==="in"?findC(r.id):findX(r.id),nm=repNorm(r.hist),diz=r.k==="in"&&isDizimo(y||{});
+      if(diz&&/^(|sem nome|anonimo|avulso)$/.test(nm)) return;if(soDiz&&!diz) return;
+      var key=r.k+"|"+(diz?"d":"")+"|"+String(r.date).slice(0,7)+"|"+nm+"|"+Math.round(r.v*100);(G[key]=G[key]||[]).push({r:r,y:y,diz:diz,key:key});});
+    return Object.keys(G).map(function(k){return G[k];}).filter(function(g){return g.filter(function(o){return !(o.r.sg&&o.r.sg.ign);}).length>1&&g.some(function(o){return o.y&&!o.y.repOk&&!(o.r.sg&&o.r.sg.ign)&&(o.diz?o.r.date>=dDiz:(!o.r.sg&&o.r.date>=desde));});})
       .sort(function(a,b){return a[0].r.date<b[0].r.date?1:-1;});}
-  function repDlg(after){var G=repGroups();if(!G.length){toast("✅ Nenhum lançamento repetido (mesmo nome e valor no mês).","success");if(after) after();return;}
-    function html(){var G2=repGroups();if(!G2.length) return '<div class="help">✅ Tudo conferido. Nenhum repetido pendente.</div>';
-      return G2.map(function(g,gi){var r0=g[0].r;return '<div class="card" style="margin:0;padding:.6rem;border-left:4px solid #d97706"><div style="font-weight:800">'+esc(r0.hist)+' — '+money(r0.v)+' <span class="help" style="font-weight:400">('+(r0.k==="in"?"entrada":"saída")+', '+g.length+'× em '+esc(r0.date.slice(5,7)+"/"+r0.date.slice(0,4))+')</span></div>'+
-        g.map(function(o){var r=o.r;return '<div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin-top:.3rem;font-size:.85rem"><span style="flex:1 1 200px">'+esc(fmtISO(r.date))+(r.num?' · nº '+esc(String(r.num)):"")+' · '+esc(r.cat)+(r.by?' · por '+esc(r.by):"")+(r.sg?(r.sg.ign?' · ⛔ não vai ao Sigloc':' · ✅ já no Sigloc'):"")+'</span>'+
-          (r.sg?'':'<button type="button" class="btn-soft btn-sm" data-rp-ign="'+r.k+':'+esc(r.id)+'">⛔ Repetido — não levar ao Sigloc</button>')+'</div>';}).join("")+
-        '<div style="margin-top:.45rem"><button type="button" class="btn-main btn-sm" data-rp-ok="'+gi+'" style="width:auto">✅ Aceitar — são lançamentos diferentes</button></div></div>';}).join("");}
-    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⚠️ Possíveis lançamentos repetidos</div><p class="help" style="margin:0">Mesmo nome e mesmo valor no mesmo mês. Aceite os que estão certos; nos repetidos, toque em ⛔ para não levar ao Sigloc (nada é apagado do ADALEX — para excluir, use 🗑️ em Todos os lançamentos).</p><div data-rp-list style="display:grid;gap:.5rem">'+html()+'</div></div>',function(d){
-      d.setAttribute("data-sync-ok","1");
-      d.addEventListener("click",function(e){var b,G3=repGroups();
-        if((b=e.target.closest("[data-rp-ok]"))){var g=G3[+b.getAttribute("data-rp-ok")];if(g) g.forEach(function(o){if(o.y) o.y.repOk=true;});privTouch();}
-        else if((b=e.target.closest("[data-rp-ign]"))){var q=b.getAttribute("data-rp-ign").split(":"),qk=q.shift(),y=qk==="in"?findC(q.join(":")):findX(q.join(":"));if(y&&!y.sg){y.sg={at:new Date().toISOString(),by:who(),ign:true};privTouch();}}
+  var RP={d:null,html:null,after:null};
+  function rpRefresh(){if(RP.d&&RP.d.open){var b=RP.d.querySelector("[data-rp-list]");if(b) b.innerHTML=RP.html();}}
+  function repDlg(after,soDiz){if(RP.d&&RP.d.open){rpRefresh();return;}
+    if(!repGroups(soDiz).length){toast("✅ Nenhum lançamento repetido (mesmo nome e valor no mês).","success");if(after) after();return;}
+    function html(){var G2=repGroups(soDiz);if(!G2.length) return '<div class="help">✅ Tudo conferido. Nenhum repetido pendente.</div><button type="button" class="btn-main" data-close>Fechar</button>';
+      return G2.map(function(g){var r0=g[0].r;return '<div class="card" style="margin:0;padding:.6rem;border-left:4px solid #d97706"><div style="font-weight:800">'+esc(r0.hist)+' — '+money(r0.v)+' <span class="help" style="font-weight:400">('+(g[0].diz?"dízimo":r0.k==="in"?"entrada":"saída")+', '+g.length+'× em '+esc(r0.date.slice(5,7)+"/"+r0.date.slice(0,4))+')</span></div>'+
+        g.map(function(o){var r=o.r,ref=r.k+':'+esc(r.id);return '<div style="display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;margin-top:.35rem;font-size:.85rem"><span style="flex:1 1 200px">'+esc(fmtISO(r.date))+(r.num?' · nº '+esc(String(r.num)):"")+' · '+esc(r.cat)+(r.pay?' · '+esc(r.pay):"")+(r.by?' · por '+esc(r.by):"")+(r.sg?(r.sg.ign?' · ⛔ não vai ao Sigloc':' · ✅ já no Sigloc (se editar ou apagar, corrija lá também)'):"")+'</span>'+
+          '<button type="button" class="btn-soft btn-sm" data-rp-ed="'+ref+'">✏️ Editar</button><button type="button" class="btn-soft btn-sm" data-rp-del="'+ref+'">🗑️ Apagar</button>'+
+          (r.sg?'':'<button type="button" class="btn-soft btn-sm" data-rp-ign="'+ref+'">⛔ Não levar ao Sigloc</button>')+'</div>';}).join("")+
+        '<div style="margin-top:.45rem"><button type="button" class="btn-main btn-sm" data-rp-ok="'+esc(g[0].key)+'" style="width:auto">✅ Manter todos — são lançamentos diferentes</button></div></div>';}).join("");}
+    openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">⚠️ '+(soDiz?"Dízimo repetido no mês?":"Possíveis lançamentos repetidos")+'</div><p class="help" style="margin:0">Mesmo nome e mesmo valor no mesmo mês. Escolha se mantém, edita ou apaga.</p><div data-rp-list style="display:grid;gap:.5rem">'+html()+'</div></div>',function(d){
+      d.setAttribute("data-sync-ok","1");d.setAttribute("data-rp-dlg","1");RP={d:d,html:html,after:after};
+      function de(b,at){var q=b.getAttribute(at).split(":"),k=q.shift();return {k:k,id:q.join(":")};}
+      d.addEventListener("click",function(e){var b,x,y;
+        if((b=e.target.closest("[data-rp-ed]"))){x=de(b,"data-rp-ed");if(x.k==="in") editContrib(x.id);else editExpense(x.id);return;}
+        if((b=e.target.closest("[data-rp-del]"))){x=de(b,"data-rp-del");delRow(x.k,x.id);return;}
+        if((b=e.target.closest("[data-rp-ok]"))){var ky=b.getAttribute("data-rp-ok"),g=repGroups(soDiz).filter(function(z){return z[0].key===ky;})[0];if(g) g.forEach(function(o){if(o.y) o.y.repOk=true;});privTouch();}
+        else if((b=e.target.closest("[data-rp-ign]"))){x=de(b,"data-rp-ign");y=x.k==="in"?findC(x.id):findX(x.id);if(y&&!y.sg){y.sg={at:new Date().toISOString(),by:who(),ign:true};privTouch();}}
         else return;
-        d.querySelector("[data-rp-list]").innerHTML=html();refresh();if(after) after();});});}
+        refresh();if(after) after();});});}
+  /* pergunta sozinho: logo depois de lançar; e, para o que já estava ou veio de outro aparelho, quando não houver janela aberta */
+  var RPA={},rpaT=null;
+  function rpAuto(){try{if(document.body.classList.contains("lock-mode")||!canCollect()||isReadOnly()) return;
+      if(RP.d&&RP.d.open){rpRefresh();return;}
+      var G=repGroups(true).filter(function(g){return !RPA[g.map(function(o){return o.r.id;}).sort().join()];});if(!G.length) return;
+      var agora=G.some(function(g){return g.some(function(o){return o.r.at&&Math.abs(Date.now()-new Date(o.r.at).getTime())<60000;});});
+      if(!agora&&document.querySelector("dialog[open]")){rpSoon(5000);return;}
+      G.forEach(function(g){RPA[g.map(function(o){return o.r.id;}).sort().join()]=1;});repDlg(null,true);}catch(e){}}
+  function rpSoon(ms){clearTimeout(rpaT);rpaT=setTimeout(rpAuto,ms);}
+  (function(){var _pt=privTouch;privTouch=function(){var r=_pt.apply(this,arguments);rpSoon(700);return r;};})();
+  document.addEventListener("adalex:priv",function(){rpSoon(1500);});
+  setTimeout(function(){rpSoon(0);},6000);
+  (function(){var _pl=previewLogin;previewLogin=function(){var r=_pl.apply(this,arguments);rpSoon(4000);return r;};})();
   window.__adxRepGroups=repGroups;window.__adxRepDlg=repDlg;
   function editContrib(id){var c=findC(id);if(!c){toast("Lançamento não encontrado (talvez excluído em outro aparelho).","error");return;}
     var act=tiSorted((priv().tithers||[]).filter(function(t){return t.status!=="Inativo"||t.id===c.titherId;}));
