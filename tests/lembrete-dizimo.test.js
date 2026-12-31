@@ -1,0 +1,25 @@
+/* v26.3 — lembrete do dízimo no WhatsApp no dia 30 / último dia do mês, só para quem ainda não tem dízimo lançado. */
+const {openApp,finish}=require('./_lib.js');
+(async()=>{const T=await openApp();const {E,ok}=T,ps=ms=>new Promise(r=>setTimeout(r,ms)),J=async c=>JSON.parse(await E('JSON.stringify('+c+')'));
+ const fecha=()=>E('document.querySelectorAll("dialog[open]").forEach(function(d){d._allowClose=true;d.close();d.remove();})');
+ await fecha();
+ await E(`(function(){window.__iso="2026-12-30";todayISO=function(){return window.__iso};canCollect=function(){return true};isReadOnly=function(){return false};document.body.classList.remove("lock-mode");
+  window.__wa=[];openWaHref=function(h){window.__wa.push(decodeURIComponent(h));};localStorage.removeItem("adalex_dzlemb_dia");
+  var P=priv();P.gcClosed={};P.tithers=[{id:"a",name:"Ana Lima",envelope:"1",phone:"41999990001"},{id:"b",name:"Bruno Reis",envelope:"2",phone:"41999990002"},{id:"c",name:"Carla Dias",envelope:"3"},{id:"d",name:"Davi Melo",envelope:"4",phone:"41999990004",status:"Inativo"},{id:"e",name:"Élio Paz",envelope:"5",phone:"41999990005"}];
+  P.contribs=[{id:"1",date:"2026-12-06",value:10,type:"Dízimos",titherId:"b",name:"Bruno Reis"},{id:"2",date:"2026-12-06",value:10,type:"Dízimos",name:"ELIO PAZ"},{id:"3",date:"2026-11-08",value:10,type:"Dízimos",titherId:"a",name:"Ana Lima"},{id:"4",date:"2026-12-06",value:10,type:"Ofertas › Ofertas dos cultos",titherId:"a",name:"Ana Lima"}];})()`);
+ ok((await J('window.__adxLemb.faltam("2026-12").map(function(t){return t.id})')).join()==='a,c','só ativos sem dízimo no mês (oferta e dízimo de outro mês não contam; nome sem acento conta)');
+ const pz=await J('["2026-12-29","2026-12-30","2026-12-31","2027-02-27","2027-02-28","2027-04-30"].map(window.__adxLemb.noPrazo)');ok(pz.join()==='false,true,true,false,true,true','dia 30 ou último dia do mês (28 de fevereiro incluso): '+pz);
+ const tem=()=>E('!!document.querySelector("dialog[open][data-dl-chama]")');
+ await E('window.__iso="2026-12-29";window.__adxLemb.chama()');ok(!(await tem()),'antes do dia 30 não chama');
+ await E('window.__iso="2026-12-30";window.__adxLemb.chama()');ok(await tem(),'no dia 30 o app chama a tesouraria');
+ await E('document.querySelector("[data-dl-abre]").click()');await ps(500);
+ ok(await E('window.__wa.length===0'),'nada é enviado sozinho');
+ await E('document.querySelector("[data-dl-go]").click()');await ps(100);
+ const w=(await J('window.__wa'));ok(w.length===1&&/5541999990001/.test(w[0])&&/Olá, Ana!/.test(w[0])&&/dezembro de 2026 será fechado no dia 31\/12/.test(w[0])&&/não é uma cobrança/.test(w[0])&&/próximo culto/.test(w[0])&&!/[{}]/.test(w[0]),'abre a conversa certa com o texto pronto');
+ ok(await E('window.__adxLemb.pend("2026-12").length===1'),'quem já recebeu sai da fila');
+ await E('window.__iso="2026-12-31"');ok(/será fechado hoje/.test(await E('window.__adxLemb.msg(priv().tithers[0],"2026-12-31")')),'no último dia diz "hoje"');
+ await E('document.querySelector("[data-dl-skip]").click()');ok(await E('window.__adxLemb.pend("2026-12").length===0&&window.__wa.length===1'),'pular não envia');
+ await fecha();await E('window.__adxLemb.chama()');ok(!(await tem()),'sem pendentes não chama de novo');
+ ok((await J('window.__adxLemb.pend("2027-01").map(function(t){return t.id})')).join()==='a,b,c,e','no mês seguinte começa do zero');
+ ok(await E('pageToolKeys("tesouraria").indexOf("dzlemb")>=0'),'ferramenta aparece na Tesouraria');
+ await finish(T,'lembrete-dizimo');})();
