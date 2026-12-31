@@ -297,6 +297,15 @@ function podePublicar_(st, u) {
   const p = st.permissions && st.permissions.verDiretoriaAdmin;
   return !!(p && p[u.role]);
 }
+/* v23.0 (Edson): chave do aparelho (dada no login, adalex_chaves_dados.json) vale para sincronizar sem digitar senha.
+   O acesso continua decidido pelo cadastro da pessoa: gestor/diretoria (podePublicar_) ou a área do cargo (areaDe_). */
+function tokenUsuario_(st, senha) {
+  const s = String(senha || '');
+  if (!/^dt[0-9a-f]{40}$/.test(s)) return null;
+  const t = tokensLer_()[s];
+  if (!t || !t.uid) return null;
+  return (st.users || []).filter(function (x) { return x && x.id === t.uid && x.active !== false; })[0] || null;
+}
 function autorizadoEm_(st, senha) {
   if (!st || !normalizePass_(senha)) return null;
   const h = passHash_(senha);
@@ -318,6 +327,8 @@ function autorizadoEm_(st, senha) {
     const a = ac[k] || {};
     if (a.active !== false && a.pass && confere_(a.pass, senha, h) && podePublicar_(st, { role: a.role || 'membro' })) return { name: 'Conta ' + (a.name || a.id), role: a.role };
   }
+  const tu = tokenUsuario_(st, senha);
+  if (tu && podePublicar_(st, tu)) return tu;
   return null;
 }
 
@@ -986,6 +997,8 @@ function quemEdita_(st, cred) {
   for (let j = 0; j < ks.length; j++) if (dp[ks[j]] && confere_(dp[ks[j]], senha, h)) return { role: ks[j], name: 'Departamento ' + ks[j] };
   const ac = c.accounts || [];
   for (let k = 0; k < ac.length; k++) { const a = ac[k] || {}; if (a.active !== false && a.pass && confere_(a.pass, senha, h)) return { role: a.role || 'membro', name: 'Conta ' + (a.name || a.id) }; }
+  const tu = tokenUsuario_(st, senha);
+  if (tu) return tu;
   return null;
 }
 function podeEditarSecao_(st, u, tool) {
@@ -1027,9 +1040,11 @@ const AREA_ESC_ = {
   secretaria: { pub: ['users', 'notices', 'docTemplates', 'church.cultCal', 'church.escala', 'church.library'],
                 priv: ['fichas', 'fichaOpts', 'memberBirth', 'memberCard', 'letters', 'letterCfg', 'letterPhotos', 'letterSeq', 'meetings', 'siglocCodesV', 'contracts', 'contractDefaults', 'contractSeq'] },
   tesouraria: { pub: [],
-                priv: ['tithers', 'contribs', 'contribSeq', 'contribTypes', 'expenses', 'expenseCats', 'finCats', 'cashOpening', 'payables', 'payablePays', 'campaigns', 'campSeq', 'receiptW', 'receiptMsg', 'gcPct'] },
+                priv: ['tithers', 'contribs', 'contribSeq', 'contribTypes', 'expenses', 'expenseCats', 'finCats', 'cashOpening', 'payables', 'payablePays', 'campaigns', 'campSeq', 'receiptW', 'receiptMsg', 'gcPct',
+                       /* v23.0: também sincronizam pela senha da Tesouraria (antes ficavam só no aparelho) */
+                       'envDeliv', 'envTpls', 'envReserved', 'envMax', 'expenseSeq', 'reciboSeq', 'gcClosed', 'gcAutoOff', 'arqFin'] },
   ebd:        { pub: ['church.ebdEscala'],
-                priv: ['ebdClasses', 'ebdEnroll', 'ebdCalls', 'ebdCard', 'ebdCert', 'ebdForm', 'ebdJustifs', 'ebdLessonPdfs', 'ebdLessonsQ', 'ebdMagCfg', 'ebdMagazines', 'ebdFolders', 'ebdFolderBase', 'ebdFolderBaseId'] },
+                priv: ['ebdClasses', 'ebdEnroll', 'ebdCalls', 'ebdCard', 'ebdCert', 'ebdForm', 'ebdJustifs', 'ebdLessonPdfs', 'ebdLessonsQ', 'ebdMagCfg', 'ebdMagazines', 'ebdFolders', 'ebdFolderBase', 'ebdFolderBaseId', 'ebdCx', 'ebdRevConv', 'ebdRevPag'] },
   diretoria:  { pub: [], priv: [], lerTudo: true }
 };
 const AREA_LER_EXTRA_ = ['memberBirth', 'memberCard', 'fichaOpts'];
@@ -1051,6 +1066,8 @@ function areaDe_(st, senha) {
       return { nome: 'Conta ' + (a.name || a.id), role: a.role || 'membro', paginas: pg };
     }
   }
+  const tu = tokenUsuario_(st, senha);
+  if (tu && AREA_ESC_[tu.role]) return { nome: 'Aparelho de ' + (tu.name || tu.id), role: tu.role, paginas: [tu.role] };
   return null;
 }
 function escopoArea_(st, area) {
@@ -1167,7 +1184,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '22.0';
+const CODIGO_VERSAO = '23.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];

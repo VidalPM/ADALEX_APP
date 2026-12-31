@@ -8,7 +8,7 @@ const ctx={console,Date,Math,JSON,String,Number,Array,Object,RegExp,Error,
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>{props[k]=v},deleteProperty:k=>{delete props[k]},getProperties:()=>Object.assign({},props)})},
   LockService:{getScriptLock:()=>({waitLock(){},tryLock(){return true},releaseLock(){}})},
   CacheService:{getScriptCache:()=>({get:()=>null,put(){},remove(){}})},
-  Utilities:{sleep(){}},Logger:{log(){}},Session:{getScriptTimeZone:()=>'America/Sao_Paulo'}};
+  Utilities:{sleep(){},DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(a,x)=>[...require('crypto').createHash('sha256').update(String(x),'utf8').digest()].map(b=>b>127?b-256:b)},Logger:{log(){}},Session:{getScriptTimeZone:()=>'America/Sao_Paulo'}};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'..','Codigo.gs'),'utf8'),ctx);
 vm.runInContext("lerTxt_=function(n){return __f[n]||null};gravarTxt_=function(n,t){__f[n]=t};lerJson_=function(){return {church:{}}};autorizado_=function(st,s){return s==='certa'?{name:'Tesouraria'}:null};",Object.assign(ctx,{__f:files}));
@@ -27,10 +27,20 @@ r=run("salvarPrivado('certa',"+J({contribs:[{id:'b',value:20}]})+",'"+v2+"')");o
 r=run("privRemovidosLer('certa')");ok(r.ok&&r.lista.length===1&&r.lista[0].grupos[0].itens[0].id==='a','gestor vê o lançamento retirado para devolver');
 r=run("salvarPrivado('errada','{}','')");ok(!r.ok&&!r.conflito,'senha errada continua recusada');
 r=run("salvarPrivado('certa',"+J({x:1})+")");ok(r.ok,'app antigo (sem versão) continua gravando');
+/* v23.0: chave do aparelho sincroniza sem senha, mas só para quem o cadastro autoriza */
+run("var __ST={church:{},roles:[{id:'membro',level:1},{id:'tesouraria',level:2},{id:'admin_geral',level:4}],users:[{id:'g',name:'Gestor',role:'admin_geral'},{id:'t',name:'Tes',role:'tesouraria'},{id:'m',name:'Membro',role:'membro'},{id:'x',name:'Saiu',role:'admin_geral',active:false}]};"+
+  "tokensLer_=function(){return {'dt"+"a".repeat(40)+"':{uid:'g'},'dt"+"b".repeat(40)+"':{uid:'t'},'dt"+"c".repeat(40)+"':{uid:'m'},'dt"+"d".repeat(40)+"':{uid:'x'}}};");
+const tk=c=>"'dt"+c.repeat(40)+"'";
+ok(!!run("autorizadoEm_(__ST,"+tk('a')+")"),'chave do aparelho do gestor sincroniza tudo sem senha');
+ok(!run("autorizadoEm_(__ST,"+tk('b')+")")&&run("areaDe_(__ST,"+tk('b')+").role")==='tesouraria','chave de quem é da Tesouraria só abre a área da Tesouraria');
+ok(!run("autorizadoEm_(__ST,"+tk('c')+")")&&!run("areaDe_(__ST,"+tk('c')+")"),'chave de membro comum não dá acesso aos dados');
+ok(!run("autorizadoEm_(__ST,"+tk('d')+")"),'cadastro desativado perde o acesso');
+ok(!run("autorizadoEm_(__ST,"+tk('e')+")"),'chave desconhecida é recusada');
 /* app: a sincronização envia na hora e junta os dois lados */
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 ok(/gasRun\("salvarPrivado",\[pw,txt,b\?privVerGet\(\):""\]/.test(html),'app manda a versão em que se baseou');
 ok(/r\.conflito&&n<5/.test(html),'app junta de novo e reenvia quando há conflito');
 ok(/function privPull\(pw,quiet\)\{\n  privSyncPull\(/.test(html),'“Trazer do Drive” junta (não substitui) os lançamentos deste aparelho');
+ok(/function syncKey\(\)\{return syncCred\(\)\|\|\(syncTokOk\(\)\?dataTok\(\):""\);\}/.test(html),'app usa a chave do aparelho quando não há senha guardada');
 ok(/k:"teslanc"/.test(html)&&/A\.tesLanc=function/.test(html),'ferramenta Todos os lançamentos existe');
 console.log(falhas?'\nSincronização: '+falhas+' falha(s).':'\nSincronização: tudo OK.');process.exit(falhas?1:0);
