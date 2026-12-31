@@ -17151,7 +17151,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="27.5";var APP_BUILD=1798753809277;
+var APP_VERSION="27.6";var APP_BUILD=1798754602672;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21895,6 +21895,13 @@ function waArquivarSet(gid,on){var o=waArquivadas();if(on) o[gid]=Date.now();els
 /* ===== v23.2/24.0 — 🤖 Robô do Sigloc (Edson, 31/12): favorito do navegador que, com o Sigloc aberto e já logado, busca no servidor
    (siglocPendentes, com a chave do robô) os lançamentos ainda não passados e preenche Dízimo, Oferta ou Despesa; ao Salvar no Sigloc,
    marca x.sg no servidor (siglocMarcar). Nota Fiscal/Doc só com anexo. Senha do Sigloc nunca passa pelo ADALEX. ===== */
+var ADALEX_ROBO_URL="https://adalexapp.vercel.app/robo-sigloc.js";
+function ADALEX_ROBO_CARREGA(url,ver,copia){
+  var foi=false,s=document.createElement("script");
+  function reserva(){if(foi||window.__adxRoboVeio) return;foi=true;s.remove();window.__ADXV=ver+" (cópia)";copia();}
+  window.__adxRoboVeio=false;window.__adxRoboPode=function(){if(foi) return false;window.__adxRoboVeio=true;return true;};
+  s.onerror=reserva;s.src=url+"?t="+Date.now();document.head.appendChild(s);setTimeout(reserva,7000);
+}
 function ADALEX_SIGLOC_ROBO(){
   var K="adalexRoboSigloc",W=window,D=document;
   function ld(){try{return JSON.parse(localStorage.getItem(K)||"null")||{fila:[],feitos:[],i:0};}catch(e){return {fila:[],feitos:[],i:0};}}
@@ -21971,7 +21978,7 @@ function ADALEX_SIGLOC_ROBO(){
     function clica(e){["mouseover","mousedown","mouseup","click"].forEach(function(ev){try{e.dispatchEvent(new W.MouseEvent(ev,{bubbles:true}));}catch(_){}});}
     function nota(t,term){if(lem&&limpo(t)===limpo(lem)) return 200;
       if(it.forte) return Math.max.apply(null,it.forte.map(function(a){var n=confere(t,a);return it.talvez&&n<100&&!(n===90&&sig(a).length>=3)?0:n;}).concat(0));
-      if(it.quer) return limpo(t)===limpo(it.quer)||norm(t).split(/[^0-9.]+/).some(function(c){return c.replace(/\.$/,"")===it.cod;})?200:0;
+      if(it.quer){var cs=norm(t).split(/[^0-9.]+/).map(function(c){return c.replace(/^\.+|\.+$/g,"");}).filter(function(c){return /\d\.\d/.test(c);});return (cs.length?cs.indexOf(it.cod)>=0:limpo(t)===limpo(it.quer))?200:0;}
       /* uma palavra solta não basta ("limpeza" escolhia "Casa Da Limpeza") */var n=tipoOk(t,it.alvo);return n>=50&&/^2\.6\.1845\./.test(norm(t))?n+1:n;/* no empate, a conta cadastrada pela própria igreja */}
     function falta(m){setV(el,"");done("⚠️ "+it.lbl+": "+m);}
     function prox(){if(i>=L.length) return falta(it.talvez?"não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)":"não achei \""+nome+"\" na lista do Sigloc — "+(it.lbl==="Fornecedor"?"escolha à mão ou cadastre em + Fornecedor":"escolha à mão"));
@@ -21997,9 +22004,14 @@ function ADALEX_SIGLOC_ROBO(){
     return {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:"f:"+norm(f||ds||x.hist),alvo:A[0]||"",forte:A,cheio:limpo(f||ds),cands:T,talvez:talvez,soNome:soNome};}
   /* a descrição é o que foi pago, não quem recebeu: "Manutenção do templo › Manutenção e limpeza" → "Manutenção e limpeza do templo" */
   function descCat(x){var p=String(x.cat||"").split(/\s*›\s*/),u=p[p.length-1]||"";return p.length>1&&/ do templo$/i.test(p[p.length-2])&&!/templo/i.test(u)?u+" do templo":u;}
+  var CONTAS=[
+    {re:/limpeza/,nao:/material|produto/,cod:"2.6.1845.80",nome:"Serviço De Limpeza Da Congregação",busca:["Serviço De Limpeza","limpeza"]},
+    {re:/repasse.*(uniaadpar|umadpar|adkids|ebem)/,cod:"2.6.1845.170",nome:"Mensalidade"},
+    {re:/seguro.*dirigente/,cod:"2.2.9",nome:"Seguros",busca:["Seguro"]},
+    {re:/fundo.*convencao/,cod:"2.6.1845.107",nome:"Fundo P/ Convenção",busca:["Convenção","Fundo"]}];
   function tipoDe(x){var s=x.sub||x.cat||"",it={lbl:"Tipo Despesa",re:/^tipo despesa|tipo de despesa/,key:"t:"+norm(s),alvo:s,cands:termos(s).concat(termos(x.cat))};
-    /* v27.5 — Edson: a conta certa da limpeza é esta. Só vale ela; se não aparecer, o robô pede para escolher */
-    if(/limpeza/.test(norm(s))&&!/material|produto/.test(norm(s))){it.quer="Serviço De Limpeza Da Congregação";it.cod="2.6.1845.80";it.alvo=it.cod+" "+it.quer;it.cands=[it.quer,it.cod,"Serviço De Limpeza","limpeza"];}
+    /* contas que o Edson informou (31/12): só vale a conta indicada; se ela não aparecer na lista, o robô pede para escolher */
+    var n=norm(s);CONTAS.some(function(c){if(!c.re.test(n)||(c.nao&&c.nao.test(n))) return false;it.quer=c.nome;it.cod=c.cod;it.alvo=c.cod+" "+c.nome;it.cands=[c.nome,c.cod].concat(c.busca||[]);return true;});
     /* o que o Edson escolher vale primeiro para o mesmo fornecedor, depois para a categoria */
     it.key2=it.key;it.key+="|"+norm(x.forn||x.desc||"");return it;}
   function autosDe(x){if(x.k==="out") return [fornDe(x),tipoDe(x)];
@@ -22071,7 +22083,7 @@ function ADALEX_SIGLOC_ROBO(){
     ["pointerup","pointercancel"].forEach(function(n){P.addEventListener(n,function(){if(g&&g.p) gravaPos(g.p);g=null;});});
     window.addEventListener("resize",repor);})();
   function head(){P.innerHTML="";P.appendChild(ST);var h=T.createElement("div");h.className="adxH";h.title="Arraste para mover";h.style.cssText="display:flex;align-items:center;gap:4px;cursor:move;user-select:none;touch-action:none;position:sticky;top:-10px;background:#fff;margin:-10px -10px 0;padding:8px 10px;z-index:1";
-    h.innerHTML="<b style='color:#15803d;flex:1'>✥ 🤖 Robô ADALEX → Sigloc</b>";P.appendChild(h);
+    h.innerHTML="<b style='color:#15803d;flex:1'>✥ 🤖 Robô ADALEX → Sigloc <small style='color:#6b7280;font-weight:400'>"+esc(window.__ADXV||"")+"</small></b>";P.appendChild(h);
     var m=btn(MIN?"▢":"—",function(){MIN=!MIN;P.classList.toggle("min",MIN);m.textContent=MIN?"▢":"—";m.title=MIN?"Abrir":"Minimizar";gravaPos({min:MIN});repor();});m.title=MIN?"Abrir":"Minimizar";h.appendChild(m);
     h.appendChild(btn("✕",function(){if(TIMER) clearInterval(TIMER);P.remove();}));}
   function note(msg,bg){var m=T.createElement("pre");m.style.cssText="white-space:pre-wrap;font:12px Arial;background:"+(bg||"#f9fafb")+";padding:6px;border-radius:6px;margin:6px 0";m.textContent=msg;P.appendChild(m);return m;}
@@ -22174,7 +22186,9 @@ function ADALEX_SIGLOC_ROBO(){
 }
 (function(){try{
   window.__adxRoboDlg=function(rows,after){
-    var href="javascript:("+encodeURIComponent(ADALEX_SIGLOC_ROBO.toString())+")()",P=priv(),desde=P.sgDesde||"";
+    /* v27.6 — o favorito busca a versão mais nova do robô no site do ADALEX (robo-sigloc.js, cópia desta função); sem o site,
+       usa a cópia que vai dentro dele. Assim não é preciso trocar o favorito a cada mudança. */
+    var href="javascript:"+encodeURIComponent("("+ADALEX_ROBO_CARREGA.toString()+")("+JSON.stringify(ADALEX_ROBO_URL)+","+JSON.stringify("v"+APP_VERSION)+","+ADALEX_SIGLOC_ROBO.toString()+")"),P=priv(),desde=P.sgDesde||"";
     var pend=desde?rows.filter(function(r){return !r.sg&&!r.noSg&&r.date>=desde&&!(r.auto&&!(expenses().filter(function(e){return e.id===r.id;})[0]||{}).gcDone);}).length:0;
     openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🤖 Robô do Sigloc</div>'+
       '<p class="help" style="margin:0">O robô busca no ADALEX, na hora, tudo o que foi lançado e ainda não está no Sigloc, e preenche a tela do Sigloc. Ao clicar em Salvar no Sigloc, o lançamento fica marcado ✅ Sigloc aqui sozinho.</p>'+
