@@ -17151,7 +17151,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="27.3";var APP_BUILD=1798752318735;
+var APP_VERSION="27.4";var APP_BUILD=1798752838977;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -21933,7 +21933,7 @@ function ADALEX_SIGLOC_ROBO(){
   var NOME={dizimo:"Dízimos → Adicionar",oferta:"Ofertas → Adicionar",saida:"Financeiro → Saída (Adicionar Despesa)"};
   /* campos de busca do Sigloc (fornecedor, membro, tipo de despesa): digita um termo curto, espera a lista do próprio Sigloc
      e escolhe dela. O que o usuário escolher fica guardado (adalexRoboMapa) para a próxima vez. */
-  var MK="adalexRoboMapa2";function mapa(){try{return JSON.parse(localStorage.getItem(MK)||"{}")||{};}catch(e){return {};}}
+  var MK="adalexRoboMapa3",ESC={};/* v27.4: memória nova (a anterior guardou fornecedor e tipo errados) */function mapa(){try{return JSON.parse(localStorage.getItem(MK)||"{}")||{};}catch(e){return {};}}
   function lembrar(k,v){if(!k||!v) return;var m=mapa();m[k]=v;try{localStorage.setItem(MK,JSON.stringify(m));}catch(e){}}
   var PARAS=/^(conta|contas|pagamento|pagto|compra|compras|referente|ref|mes|para|com|dos|das|del|de|da|do|e|a|o|valor|despesa|despesas)$/;
   function termos(s){s=String(s||"").trim();var t=[],p=s.split(/\s+[-–—]\s+|\s*\/\s*|\s*:\s*/).map(function(x){return x.trim();}).filter(Boolean);
@@ -21953,39 +21953,72 @@ function ADALEX_SIGLOC_ROBO(){
     if(A.length&&A.every(function(w){return B.indexOf(w)>=0;})) return 90;
     var s=0;if(a.indexOf(b)>=0||b.indexOf(a)>=0) s+=50;
     A.forEach(function(w){if(B.some(function(z){return z.indexOf(w)===0||w.indexOf(z)===0&&z.length>=3;})) s+=10;});return s;}
+  /* v27.4 — Edson: "Josiane Neri dos Santos Duarte - MEI" virou DISTRIBUIDORA DE BEBIDAS MEIRA (o robô buscou "MEI").
+     Fornecedor e membro só valem quando o NOME confere; na dúvida o robô deixa em branco e pede para escolher. */
+  var SOC=/^(ltda|mei|me|epp|eireli|cia|sa|cnpj|cpf)$/;
+  function sig(t){return limpo(String(t||"").replace(/\bS\s*[.\/]\s*A\b\.?/gi," ")).split(" ").filter(function(w){return w.length>=2&&!PARAS.test(w)&&!SOC.test(w);});}
+  function confere(o,alvo){var a=sig(o),b=sig(alvo);if(!a.length||!b.length) return 0;if(a.join(" ")===b.join(" ")) return 100;
+    if(b.every(function(w){return a.indexOf(w)>=0;})) return 90;
+    if(a.length>=2&&a.every(function(w){return b.indexOf(w)>=0;})) return 80;return 0;}
+  function semSoc(t){t=String(t||"").trim();var u;do{u=t;t=t.replace(/[\s\-–—,.]+(mei|me|epp|eireli|ltda|s\s*[.\/]?\s*a)\.?\s*$/i,"").trim();}while(t!==u);return t;}
   function auto(it,done){var el=field(it.re);if(!el){done("⚠️ "+it.lbl+": campo não achado");return;}
-    if(it.vazio&&!(it.key&&mapa()[it.key])){done("⚠️ "+it.lbl+": não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)");return;}
-    var m=mapa(),lem=it.key&&m[it.key],list=(lem?[lem]:[]).concat(it.cands).filter(Boolean),i=0,alvoTxt=lem||it.alvo||list[0]||"";
+    var lem=it.key&&mapa()[it.key],i=0,L=[];
+    if(!lem&&!it.cands.length){done("⚠️ "+it.lbl+": não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)");return;}
+    if(lem) L.push(lem,limpo(lem));L=L.concat(it.cands);
+    var nome=lem||it.alvo||L[0]||"",vistos={};L=L.reduce(function(r,t){return r.concat(semAc(t),String(t||"").trim());},[]).filter(function(t){if(!t||vistos[t]) return false;vistos[t]=1;return true;});
     function clica(e){["mouseover","mousedown","mouseup","click"].forEach(function(ev){try{e.dispatchEvent(new W.MouseEvent(ev,{bubbles:true}));}catch(_){}});}
-    function prox(){if(i>=list.length){setV(el,"");done("⚠️ "+it.lbl+": não achei \""+alvoTxt+"\" na lista do Sigloc — escolha à mão");return;}
-      var term=semAc(list[i++]);setV(el,"");setV(el,term);try{el.dispatchEvent(new W.KeyboardEvent("keydown",{bubbles:true,key:"a"}));el.dispatchEvent(new W.KeyboardEvent("keyup",{bubbles:true,key:"a"}));}catch(_){}
-      setTimeout(function(){var S=sugest(el);if(!S.length) return prox();
-        var best=null,bs=-1;S.forEach(function(o){var sc=Math.max(escore(o.t,alvoTxt),escore(o.t,term));if(sc>bs){bs=sc;best=o;}});
-        if(best&&bs<50&&i<list.length&&S.length>1) return prox();
-        if(best&&(bs>=50||S.length===1)){if(best.el) clica(best.el);else setV(el,best.dl);done("✓ "+it.lbl+": "+best.t);}
-        else done("⚠️ "+it.lbl+": a lista do Sigloc abriu com "+S.length+" opção(ões) para \""+term+"\" — escolha a certa");},1100);}
+    function nota(t,term){if(lem&&limpo(t)===limpo(lem)) return 200;
+      if(it.forte) return Math.max.apply(null,it.forte.map(function(a){var n=confere(t,a);return it.talvez&&n<100&&!(n===90&&sig(a).length>=3)?0:n;}).concat(0));
+      if(it.veto&&it.veto.test(norm(t))) return 0;return Math.max(escore(t,it.alvo),escore(t,term));}
+    function falta(m){setV(el,"");done("⚠️ "+it.lbl+": "+m);}
+    function prox(){if(i>=L.length) return falta(it.talvez?"não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)":"não achei \""+nome+"\" na lista do Sigloc — "+(it.lbl==="Fornecedor"?"escolha à mão ou cadastre em + Fornecedor":"escolha à mão"));
+      var term=L[i++],voltas=0;setV(el,"");setV(el,term);try{el.dispatchEvent(new W.KeyboardEvent("keydown",{bubbles:true,key:"a"}));el.dispatchEvent(new W.KeyboardEvent("keyup",{bubbles:true,key:"a"}));}catch(_){}
+      setTimeout(function ver(){var S=sugest(el),best=null,bs=0,iguais={};
+        S.forEach(function(o){var n=nota(o.t,term);if(n>bs){bs=n;best=o;iguais={};}if(n&&n===bs) iguais[norm(o.t)]=1;});
+        if(best&&bs>=50){if(it.forte&&bs<200&&Object.keys(iguais).length>1) return falta("há mais de um parecido com \""+nome+"\" no Sigloc — escolha o certo (o robô aprende)");
+          if(best.el) clica(best.el);else setV(el,best.dl);if(it.key) ESC[it.key]=best.t;done("✓ "+it.lbl+": "+best.t,true);return;}
+        if(!S.length&&voltas++<1) return setTimeout(ver,900);
+        prox();},1100);}
     prox();}
-  /* v25.0 — Edson: o robô punha a descrição no fornecedor. Agora usa o campo Fornecedor/empresa do ADALEX (x.forn);
-     sem ele, só o que vem depois do " - " na descrição ("Conta de luz - Copel" → Copel) ou o que já foi escolhido antes. */
-  function fornDe(x){var f=String(x.forn||"").trim(),k="f:"+norm(f||x.desc||x.hist),pp=String(x.desc||"").split(/\s+[-–—]\s+/);
-    if(!f&&pp.length>1) f=pp[pp.length-1].trim();
-    return {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:k,alvo:f,cands:f?termos(f):[],vazio:!f};}
-  function autosDe(x){if(x.k==="out") return [
-      fornDe(x),
-      {lbl:"Tipo Despesa",re:/^tipo despesa|tipo de despesa/,key:"t:"+norm(x.sub||x.cat),alvo:x.sub,cands:termos(x.sub).concat(termos(x.cat))}];
-    if(x.diz) return [{lbl:"Membro",re:/^membro/,key:"m:"+norm(x.hist),alvo:x.hist,cands:nomeTermos(x.hist)}];return [];}
+  /* Fornecedor: campo próprio do ADALEX (x.forn); sem ele, o "(credor)" do fim, o que vem depois do " - " ("Conta de luz - Copel")
+     ou a descrição inteira quando ela é o nome do favorecido. MEI, ME, LTDA e S/A não são nome. */
+  function fornDe(x){var f=String(x.forn||"").trim(),ds=String(x.desc||"").trim(),A=[],talvez=false,soNome=false;
+    if(f){A=[semSoc(f)];var c1=sig(f).join(" ");soNome=!!c1&&c1===sig(ds).join(" ");}
+    else{var pr=ds.match(/\(([^()]+)\)\s*$/),corpo=semSoc(ds.replace(/\s*\([^()]*\)\s*$/,"")),pp=corpo.split(/\s+[-–—]\s+/);
+      if(pr) A.push(semSoc(pr[1]));if(pp.length>1) A.push(semSoc(pp[pp.length-1]));
+      if(!A.length&&corpo){A=[corpo];soNome=corpo!==ds;talvez=!soNome;}}
+    A=A.filter(function(a){return sig(a).length;});var T=[];A.forEach(function(a){T=T.concat(nomeTermos(a));});
+    return {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:"f:"+norm(f||ds||x.hist),alvo:A[0]||"",forte:A,cands:T,talvez:talvez,soNome:soNome};}
+  /* a descrição é o que foi pago, não quem recebeu: "Manutenção do templo › Manutenção e limpeza" → "Manutenção e limpeza do templo" */
+  function descCat(x){var p=String(x.cat||"").split(/\s*›\s*/),u=p[p.length-1]||"";return p.length>1&&/ do templo$/i.test(p[p.length-2])&&!/templo/i.test(u)?u+" do templo":u;}
+  function tipoDe(x){var s=x.sub||x.cat||"",it={lbl:"Tipo Despesa",re:/^tipo despesa|tipo de despesa/,key:"t:"+norm(s),alvo:s,cands:termos(s).concat(termos(x.cat))};
+    if(/limpeza/.test(norm(s))&&!/material|produto/.test(norm(s))){it.alvo="Serviços de limpeza";it.cands=["limpeza","conservação","zeladoria"];it.veto=/material|produto/;}return it;}
+  function autosDe(x){if(x.k==="out") return [fornDe(x),tipoDe(x)];
+    if(x.diz) return [{lbl:"Membro",re:/^membro/,key:"m:"+norm(x.hist),alvo:x.hist,forte:[x.hist],cands:nomeTermos(x.hist)}];return [];}
   function nomeTermos(n){var w=semAc(n).split(" ").filter(Boolean),c=w.filter(function(z){return z.length>=3&&!PARAS.test(norm(z));}),t=[semAc(n)];
     if(c.length>=2) t.push(c[0]+" "+c[c.length-1]);if(c.length) t.push(c[c.length-1],c[0]);var u=[];t.forEach(function(x){if(x&&u.indexOf(x)<0) u.push(x);});return u;}
-  function rodarAutos(x,log,fim){var L=autosDe(x),k=0;(function nx(){if(k>=L.length) return fim(log);auto(L[k++],function(msg){log.push(msg);nx();});})();}
-  function aprender(x){autosDe(x).forEach(function(it){var el=field(it.re);if(el&&el.value&&norm(el.value)!==norm(it.alvo)) lembrar(it.key,el.value);else if(el&&el.value) lembrar(it.key,el.value);});}
+  function rodarAutos(x,log,fim){var L=autosDe(x),k=0;(function nx(){if(k>=L.length) return x.k==="out"?centro(x,log,fim):fim(log);var it=L[k++];auto(it,function(msg,ok){log.push(msg);
+      if(it.talvez&&ok&&descCat(x)){setV(field(/^descricao/),descCat(x));log.forEach(function(l,n){if(/ Descrição: /.test(l)) log[n]="✓ Descrição: "+descCat(x);});}
+      nx();});})();}
+  /* o Sigloc pode trocar o Centro de Custo ao escolher fornecedor/tipo: confere no fim e volta para Administração */
+  var ADM=["Administração","Administrativo","Administra"];
+  function centro(x,log,fim){var n=0,mexeu=false;(function ver(){setTimeout(function(){var el=field(/^centro de custo/),o=el&&el.options&&el.options[el.selectedIndex];
+      if(!el||el.tagName!=="SELECT") return fim(log);
+      if(!/administra/.test(norm(o&&o.text))&&n++<3&&pick(el,ADM)){mexeu=true;return ver();}
+      o=el.options[el.selectedIndex];var ok=/administra/.test(norm(o&&o.text));
+      log.forEach(function(l,k){if(/ Centro de Custo: /.test(l)) log[k]=ok?"✓ Centro de Custo: "+o.text:"⚠️ Centro de Custo: não achei Administração na lista — escolha à mão";});
+      var td=field(/^tipo despesa|tipo de despesa/);if(mexeu&&ok&&td&&!td.value&&ESC[tipoDe(x).key]) return auto(tipoDe(x),function(msg){log.forEach(function(l,k){if(/ Tipo Despesa: /.test(l)) log[k]=msg;});fim(log);});
+      fim(log);},500);})();}
+  /* só aprende o que o Edson escolheu ou corrigiu, não o que o próprio robô colocou */
+  function aprender(x){autosDe(x).forEach(function(it){var el=field(it.re),v=el&&limpo(el.value);if(v&&!(ESC[it.key]&&limpo(ESC[it.key])===v)) lembrar(it.key,el.value);});}
   function preencher(x){var log=[],t=tela();
     function F(lbl,re,v,isSel){var el=field(re);if(!el){log.push("⚠️ "+lbl+": campo não achado");return;}
       if(isSel||el.tagName==="SELECT"){var r=pick(el,v);log.push(r?("✓ "+lbl+": "+r):("⚠️ "+lbl+": escolha à mão ("+[].concat(v)[0]+")"));}else{setV(el,v);log.push("✓ "+lbl+": "+v);}}
     
     if(x.k==="out"){
       if(x.nf) F("Nota Fiscal / Doc",/^nota fiscal/,x.nf);
-      F("Descrição",/^descricao/,x.desc||x.cat||"");
-      F("Centro de Custo",/^centro de custo/,["Administração","Administracao","Administrativo"],true);/* v24.3 Edson: despesas sempre em Administração */
+      F("Descrição",/^descricao/,(fornDe(x).soNome&&descCat(x))||x.desc||descCat(x)||"");
+      F("Centro de Custo",/^centro de custo/,ADM,true);/* v24.3 Edson: despesas sempre em Administração */
       F("Data Vencimento",/^data vencimento|vencimento/,br(x.date));
       F("Valor",/^valor\s*[*:]?\s*$/,money(x.v));
       F("Forma Pgto",/^forma/,formaOpts(x.pay),true);
