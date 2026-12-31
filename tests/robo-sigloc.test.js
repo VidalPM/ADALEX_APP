@@ -136,4 +136,15 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   await y.click('#adxRobo .adxH button[title=Minimizar]');let c2=await cx0();ok(c2.h<70,'minimiza: '+JSON.stringify(c2));
   e=await desp({desc:'Sanepar',cat:'Contas de consumo › Água'},['SANEPAR']);c2=await cx0();ok(Math.abs(c2.x-c1.x)<3&&c2.h<70&&e.forn==='SANEPAR','posição e minimizado ficam guardados e o robô segue preenchendo');
   await y.click('#adxRobo .adxH button[title=Abrir]');await y.screenshot({path:'/tmp/painel.png'});ok((await cx0()).h>100,'abre de novo');
+  /* v27.6 — contas informadas pelo Edson */
+  TD=['2.6.1845.17 Mensalidade','2.6.1845.170 Mensalidade','2.2.9. Seguros','2.6.1845.55 Seguros','2.6.1845.107 Fundo P/ Convenção','2.6.1845.10 Convenção'];
+  for(const [cat,certo] of [['Repasses › Repasse UNIAADPAR','2.6.1845.170 Mensalidade'],['Repasses › Repasse UMADPAR','2.6.1845.170 Mensalidade'],['Repasses › Repasse ADKIDS','2.6.1845.170 Mensalidade'],['Repasses › Repasse EBEM','2.6.1845.170 Mensalidade'],['Dirigente / ministério › Seguro do dirigente','2.2.9. Seguros'],['Repasses › Fundo da convenção','2.6.1845.107 Fundo P/ Convenção']]){
+    e=await desp({desc:'Sanepar',cat},['SANEPAR']);ok(e.td===certo,cat+' → '+e.td);}
+  /* favorito que se atualiza sozinho */
+  ok(fs.readFileSync(path.join(__dirname,'..','robo-sigloc.js'),'utf8')===require('./gerar-robo.js')(),'robo-sigloc.js igual ao robô do index.html (senão: node tests/gerar-robo.js)');
+  const fav=await E(`(function(){__adxRoboDlg([],null);return document.querySelector('[data-robo-link]').getAttribute('href')})()`);
+  let site=true,pediu=0;await y.route(/adalexapp\.vercel\.app/,rt=>{pediu++;return site?rt.fulfill({status:200,contentType:'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..','robo-sigloc.js'),'utf8')}):rt.abort();});
+  const clicaFav=async()=>{await y.goto('https://sigloc.invalid/saida');await y.evaluate(h=>{const s=document.createElement('script');s.textContent=decodeURIComponent(h.slice(11));document.head.appendChild(s);},fav);await y.waitForSelector('#adxRobo .adxH',{timeout:9000});await y.waitForTimeout(300);return y.evaluate(()=>document.querySelectorAll('#adxRobo').length+' '+document.querySelector('.adxH').textContent);};
+  let f1=await clicaFav();ok(pediu===1&&/^1 .*Sigloc v[\d.]+[^(]*$/.test(f1),'favorito usa o robô mais novo do site: '+f1);
+  site=false;f1=await clicaFav();ok(/^1 .*\(cópia\)/.test(f1),'sem o site, usa a cópia de dentro do favorito: '+f1);
   await cy.close();await finish(T,'robo-sigloc');})();
