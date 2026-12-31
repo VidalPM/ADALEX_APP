@@ -140,6 +140,10 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   TD=['2.6.1845.17 Mensalidade','2.6.1845.170 Mensalidade','2.2.9. Seguros','2.6.1845.55 Seguros','2.6.1845.107 Fundo P/ Convenção','2.6.1845.10 Convenção'];
   for(const [cat,certo] of [['Repasses › Repasse UNIAADPAR','2.6.1845.170 Mensalidade'],['Repasses › Repasse UMADPAR','2.6.1845.170 Mensalidade'],['Repasses › Repasse ADKIDS','2.6.1845.170 Mensalidade'],['Repasses › Repasse EBEM','2.6.1845.170 Mensalidade'],['Dirigente / ministério › Seguro do dirigente','2.2.9. Seguros'],['Repasses › Fundo da convenção','2.6.1845.107 Fundo P/ Convenção']]){
     e=await desp({desc:'Sanepar',cat},['SANEPAR']);ok(e.td===certo,cat+' → '+e.td);}
+  TD=['2.6.1845.30 Ajuda De Custo Dirigente','2.6.1845.31 Ajuda De Custo','2.1.9. Ajuda de custo'];
+  e=await desp({desc:'Sanepar',cat:'Repasses › Repasse EBD local'},['SANEPAR']);ok(e.td==='2.6.1845.31 Ajuda De Custo','Repasse EBD local → '+e.td);
+  TD=['2.6.1845.30 Ajuda De Custo Dirigente'];
+  e=await desp({desc:'Sanepar',cat:'Repasses › Repasse EBD local'},['SANEPAR']);ok(e.td===''&&/Ajuda De Custo/.test(e.p),'sem a conta Ajuda de Custo: não usa a do dirigente, avisa');
   /* favorito que se atualiza sozinho */
   ok(fs.readFileSync(path.join(__dirname,'..','robo-sigloc.js'),'utf8')===require('./gerar-robo.js')(),'robo-sigloc.js igual ao robô do index.html (senão: node tests/gerar-robo.js)');
   const fav=await E(`(function(){__adxRoboDlg([],null);return document.querySelector('[data-robo-link]').getAttribute('href')})()`);
