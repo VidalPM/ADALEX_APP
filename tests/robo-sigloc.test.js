@@ -94,4 +94,26 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   await z.evaluate(()=>{var F=JSON.parse(localStorage.getItem('adalexRoboFeitos'));Object.keys(F).forEach(k=>{F[k]={at:Date.now()-3600000,ok:1};});localStorage.setItem('adalexRoboFeitos',JSON.stringify(F));});
   api('siglocMarcar',[ch.chave,['in:n1'],true]);await abre();t=await espera(/já salvou este lançamento/);ok(/já salvou este lançamento/.test(t)&&await val()==='','desmarcado no ADALEX, mas já salvo por este robô: avisa em vez de preencher');
   await bt('só marcar');await z.waitForTimeout(700);ok(!!PRIV().contribs[0].sg,'só marcar');
-  await cx.close();await finish(T,'robo-sigloc');})();
+  await cx.close();
+  /* v27.4 — despesa do print do Edson: favorecido na descrição, "MEI" não é nome, centro de custo sempre Administração */
+  const cy=await b.newContext(),y=await cy.newPage();y.on('pageerror',e=>T.errs.push('robô: '+e.message));
+  await y.route(/script\.google\.com/,async rt=>{const j=JSON.parse(rt.request().postData()||'{}');await rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify(api(j.fn,j.args||[]))});});
+  let FORN=[],TD=['2.1.27. Serviços de manutenção e reformas','2.1.40. Material de limpeza','2.1.28. Serviços de limpeza e conservação','2.2.2. Água/Esgoto'];
+  await y.route(/^https:\/\/sigloc\.invalid\//,rt=>rt.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><form onsubmit="return false">'+TELAS.saida+'<button type="button">Adicionar Despesa</button></form>'+AC.replace(/ac\("forn",\[.*?\]\)/,'ac("forn",'+JSON.stringify(FORN)+')').replace(/ac\("tdesp",\[.*?\]\)/,'ac("tdesp",'+JSON.stringify(TD)+')')+
+    '<script>document.addEventListener("click",function(e){if(e.target.tagName==="LI") document.getElementById("cc").value="Despesas diversas";});</script>'}));
+  async function desp(x,forn){FORN=forn;files['adalex_privado.json']=JSON.stringify({sgDesde:'2026-12-01',contribs:[],expenses:[Object.assign({id:'d'+Math.random(),num:9,date:'2026-12-16',value:800,pay:'Pix',cat:'Manutenção do templo › Manutenção e limpeza'},x)]});
+    await y.goto('https://sigloc.invalid/saida');return y.evaluate(async([src,U,k])=>{localStorage.setItem('adalexRoboCfg',JSON.stringify({u:U,k}));var s=document.createElement('script');s.textContent='window.__R='+src;document.head.appendChild(s);window.__R();
+      for(let i=0;i<250&&!/Confira, escolha/.test(document.getElementById('adxRobo').innerText);i++) await new Promise(r=>setTimeout(r,100));
+      const D=document.getElementById('adxRoboFr').contentDocument,v=i=>D.getElementById(i).value;return {forn:v('forn'),desc:v('desc'),cc:v('cc'),td:v('tdesp'),p:document.getElementById('adxRobo').innerText};},[src,URL,ch.chave]);}
+  const J='JOSIANE NERI DOS SANTOS DUARTE 12345678900',MB='DISTRIBUIDORA DE BEBIDAS MEIRA LTDA',s1=r=>JSON.stringify(r).slice(0,330);
+  let e=await desp({desc:'Josiane Neri dos Santos Duarte  - MEI'},[MB,J,'SANTOS E FILHOS']);
+  ok(e.forn===J&&e.cc==='Administração'&&e.desc==='Manutenção e limpeza do templo'&&e.td==='2.1.28. Serviços de limpeza e conservação','despesa do print: fornecedor, Administração, descrição e tipo certos: '+s1(e));
+  e=await desp({desc:'Josiane Neri dos Santos Duarte  - MEI'},[MB]);
+  ok(e.forn===''&&/não achei "Josiane/.test(e.p)&&e.cc==='Administração','fornecedor sem cadastro no Sigloc: deixa em branco e avisa, não põe outro: '+s1(e));
+  e=await desp({desc:'Josiane Neri dos Santos Duarte'},[MB,J]);
+  ok(e.forn===J&&e.desc==='Manutenção e limpeza do templo','só o nome, sem MEI: acha o fornecedor e descreve pela categoria');
+  e=await desp({desc:'Limpeza da calha — dez/2026 (Josiane Neri dos Santos Duarte)'},[MB,J]);
+  ok(e.forn===J&&/^Limpeza da calha/.test(e.desc),'credor entre parênteses (contas a pagar) e a descrição própria é mantida: '+s1(e));
+  e=await desp({desc:'Conta de água',forn:'Sanepar',cat:'Contas de consumo › Água'},['SANEPAR LITORAL','SANEPAR CURITIBA']);
+  ok(e.forn===''&&/mais de um parecido/.test(e.p)&&e.desc==='Conta de água'&&e.td==='2.2.2. Água/Esgoto','dois parecidos: pede para escolher: '+s1(e));
+  await cy.close();await finish(T,'robo-sigloc');})();
