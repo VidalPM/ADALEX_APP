@@ -1,5 +1,5 @@
 /* GERADO por tests/gerar-robo.js — não edite aqui, edite ADALEX_SIGLOC_ROBO no index.html */
-if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.6";(function ADALEX_SIGLOC_ROBO(){
+if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.7";(function ADALEX_SIGLOC_ROBO(){
   var K="adalexRoboSigloc",W=window,D=document;
   function ld(){try{return JSON.parse(localStorage.getItem(K)||"null")||{fila:[],feitos:[],i:0};}catch(e){return {fila:[],feitos:[],i:0};}}
   function sv(o){try{localStorage.setItem(K,JSON.stringify(o));}catch(e){}}
@@ -75,6 +75,7 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.6";(function
     function clica(e){["mouseover","mousedown","mouseup","click"].forEach(function(ev){try{e.dispatchEvent(new W.MouseEvent(ev,{bubbles:true}));}catch(_){}});}
     function nota(t,term){if(lem&&limpo(t)===limpo(lem)) return 200;
       if(it.forte) return Math.max.apply(null,it.forte.map(function(a){var n=confere(t,a);return it.talvez&&n<100&&!(n===90&&sig(a).length>=3)?0:n;}).concat(0));
+      if(it.so){var st=sig(t),sn=sig(it.so.nome),re=st.filter(function(w){return sn.indexOf(w)<0;});if(!sn.every(function(w){return st.indexOf(w)>=0;})) return 0;return re.length===0?(/^2\.6\.1845\./.test(norm(t))?101:100):(re.indexOf(it.so.extra)>=0?110:0);}
       if(it.quer){var cs=norm(t).split(/[^0-9.]+/).map(function(c){return c.replace(/^\.+|\.+$/g,"");}).filter(function(c){return /\d\.\d/.test(c);});return (cs.length?cs.indexOf(it.cod)>=0:limpo(t)===limpo(it.quer))?200:0;}
       /* uma palavra solta não basta ("limpeza" escolhia "Casa Da Limpeza") */var n=tipoOk(t,it.alvo);return n>=50&&/^2\.6\.1845\./.test(norm(t))?n+1:n;/* no empate, a conta cadastrada pela própria igreja */}
     function falta(m){setV(el,"");done("⚠️ "+it.lbl+": "+m);}
@@ -105,10 +106,11 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.6";(function
     {re:/limpeza/,nao:/material|produto/,cod:"2.6.1845.80",nome:"Serviço De Limpeza Da Congregação",busca:["Serviço De Limpeza","limpeza"]},
     {re:/repasse.*(uniaadpar|umadpar|adkids|ebem)/,cod:"2.6.1845.170",nome:"Mensalidade"},
     {re:/seguro.*dirigente/,cod:"2.2.9",nome:"Seguros",busca:["Seguro"]},
-    {re:/fundo.*convencao/,cod:"2.6.1845.107",nome:"Fundo P/ Convenção",busca:["Convenção","Fundo"]}];
+    {re:/fundo.*convencao/,cod:"2.6.1845.107",nome:"Fundo P/ Convenção",busca:["Convenção","Fundo"]},
+    {re:/repasse.*ebd/,cod:"",nome:"Ajuda De Custo",extra:"ebd"}];/* Edson não deu o código: vale o nome exato, ou com EBD */
   function tipoDe(x){var s=x.sub||x.cat||"",it={lbl:"Tipo Despesa",re:/^tipo despesa|tipo de despesa/,key:"t:"+norm(s),alvo:s,cands:termos(s).concat(termos(x.cat))};
     /* contas que o Edson informou (31/12): só vale a conta indicada; se ela não aparecer na lista, o robô pede para escolher */
-    var n=norm(s);CONTAS.some(function(c){if(!c.re.test(n)||(c.nao&&c.nao.test(n))) return false;it.quer=c.nome;it.cod=c.cod;it.alvo=c.cod+" "+c.nome;it.cands=[c.nome,c.cod].concat(c.busca||[]);return true;});
+    var n=norm(s);CONTAS.some(function(c){if(!c.re.test(n)||(c.nao&&c.nao.test(n))) return false;if(!c.cod){it.so=c;it.alvo=c.nome;it.cands=[c.nome,"Ajuda"];return true;}it.quer=c.nome;it.cod=c.cod;it.alvo=c.cod+" "+c.nome;it.cands=[c.nome,c.cod].concat(c.busca||[]);return true;});
     /* o que o Edson escolher vale primeiro para o mesmo fornecedor, depois para a categoria */
     it.key2=it.key;it.key+="|"+norm(x.forn||x.desc||"");return it;}
   function autosDe(x){if(x.k==="out") return [fornDe(x),tipoDe(x)];
