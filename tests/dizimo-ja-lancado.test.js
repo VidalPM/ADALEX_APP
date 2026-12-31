@@ -1,0 +1,26 @@
+/* v26.4 — ao salvar um dízimo, avisa se a pessoa já tem dízimo no mês, com o valor: Sim continua, Não limpa a ficha. */
+const {openApp,finish}=require('./_lib.js');
+(async()=>{const T=await openApp();const {E,ok}=T,ps=ms=>new Promise(r=>setTimeout(r,ms)),J=async c=>JSON.parse(await E('JSON.stringify('+c+')'));
+ const fecha=()=>E('document.querySelectorAll("dialog[open]").forEach(function(d){d._allowClose=true;d.close();d.remove();})');
+ const set=(id,v)=>E(`(function(){var e=document.querySelector("${id}");if(e.type==="checkbox") e.checked=${JSON.stringify(v)};else e.value=${JSON.stringify(v)};e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));})()`);
+ const clica=q=>E(`document.querySelector(${JSON.stringify(q)}).click()`),aviso=()=>E('(document.querySelector("dialog[open][data-ja-dlg]")||{innerText:""}).innerText'),n=()=>E('contribs().length');
+ await fecha();
+ await E(`(function(){canCollect=function(){return true};isReadOnly=function(){return false};todayISO=function(){return "2026-12-31"};showReceipt=function(c,f){window.__rc=(window.__rc||0)+1;};var P=priv();
+  P.tithers=[{id:"t1",name:"João Souza",envelope:"10"},{id:"t2",name:"Ana Souza",envelope:"11"}];
+  P.contribs=[{id:"a",num:7,date:"2026-12-06",value:150,type:"Dízimos",titherId:"t1",name:"João Souza"},{id:"b",date:"2026-11-08",value:90,type:"Dízimos",titherId:"t2",name:"Ana Souza"}];openCollectManual();})()`);
+ const dz=await E('catFlat(finTree("in")).filter(function(x){return isDizimo({type:x})})[0]'),of=await E('catFlat(finTree("in")).filter(function(x){return !isDizimo({type:x})})[0]');
+ const ficha=async(w,tp,v)=>{await set('#cm_who',w);await set('#cm_type',tp);await set('#cm_val',v);};
+ await ficha('João Souza',dz,'200');await clica('[data-cm-save]');let a=await aviso();
+ ok(/João Souza/.test(a)&&/150,00/.test(a)&&/06\/12\/2026/.test(a)&&/200,00/.test(a)&&await n()===2,'avisa antes de salvar, com o valor já lançado e o novo');
+ await clica('[data-ja-nao]');await ps(300);
+ const z=await J('[document.querySelector("#cm_who").value,document.querySelector("#cm_val").value,document.querySelector("#cm_date").value,document.querySelector("#cm_type").value]');
+ ok(z[0]===''&&z[1]===''&&z[2]==='2026-12-31'&&z[3]===dz&&await n()===2&&!(await aviso()),'Não: nada é salvo e a ficha zera para outro dizimista (data e tipo ficam)');
+ await ficha('Ana Souza',dz,'90');await clica('[data-cm-save]');await ps(300);ok(!(await aviso())&&await n()===3,'dízimo só de outro mês não avisa: salva direto');
+ await fecha();await E('openCollectManual()');await ficha('João Souza',of,'20');await clica('[data-cm-save]');await ps(300);ok(!(await aviso())&&await n()===4,'oferta não avisa');
+ await fecha();await E('openCollectManual()');await ficha('10',dz,'150');await clica('[data-cm-save]');await clica('[data-ja-sim]');await ps(300);
+ ok(await n()===5&&await E('window.__adxRepGroups(true).length===0'),'Sim: salva uma vez e não pergunta de novo como repetido');
+ await fecha();await E('openContribForm(priv().tithers.filter(function(t){return t.id==="t2"})[0],function(){window.__prox=1})');await set('#cf_type',dz);await set('#cf_val','30');await clica('[data-cf-save]');
+ ok(/90,00/.test(await aviso()),'envelope lido por QR também avisa');await clica('[data-ja-nao]');await ps(400);ok(await n()===5&&await E('window.__prox===1&&!document.querySelector("#cf_val")'),'Não no QR: fecha e segue para o próximo');
+ await fecha();await E('priv().tithers.push({id:"t3",name:"Rui Melo",envelope:"12"});openCollectManual()');await ficha('Rui Melo',dz,'100');await set('#dv_on',true);await set('#dv_who','João Souza');await clica('[data-cm-save]');
+ a=await aviso();ok(/João Souza/.test(a)&&!/Rui Melo/.test(a),'ao dividir, confere também a segunda pessoa');await clica('[data-ja-sim]');await ps(300);ok(await n()===7,'Sim na divisão salva os dois');
+ await fecha();await finish(T,'dizimo-ja-lancado');})();

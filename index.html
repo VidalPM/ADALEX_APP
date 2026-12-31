@@ -6714,13 +6714,16 @@ function openContribForm(t,after){
     d.querySelector("[data-cf-edit]").addEventListener("click",function(){var sl=d.querySelector("#cf_type");finCatsEditor("in",function(){sl.innerHTML=catOptionsHtml("in",sl.value);});});
     d.querySelector("[data-cf-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cf_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cf_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cf-ed]").style.display="none";toast("Tipos salvos.","success");});
     var dvG=dvBlock(d,d.querySelector("[data-cf-save]"),{ok:function(){return isDizimo({type:d.querySelector("#cf_type").value});},total:function(){return parseMoneyIn(d.querySelector("#cf_val").value);},nome:function(){return t.name;}});
+    var jaOk=null;
     d.querySelector("[data-cf-save]").addEventListener("click",function(){
       var raw=d.querySelector("#cf_val").value.trim().replace(/^R\$\s*/i,""),n=/,/.test(raw)?offNum(raw):(parseFloat(raw)||0),dt=d.querySelector("#cf_date").value;
       if(!dt){toast("Informe a data.","error");return;}if(!d.querySelector("#cf_type").value){toast("Escolha o tipo de entrada.","error");return;}if(!(n>0)){toast("Informe o valor.","error");return;}
       var dv=dvG();if(dv&&dv.err){toast(dv.err,"error");return;}if(dv) n=dv.v1;
+      if(!jaOk&&isDizimo({type:d.querySelector("#cf_type").value})&&dzJaAsk([{p:{titherId:t.id,name:t.name,userId:t.userId},v:n}].concat(dv?[{p:dv.p,v:dv.v2}]:[]),dt,function(ok){jaOk=ok;try{d.querySelector("[data-cf-save]").click();}finally{jaOk=null;}},
+        function(){d._allowClose=true;d.close();setTimeout(function(){if(after) after(null);else openCollectManual();},200);})) return;
       var PP=priv();PP.contribSeq=Math.max(Number(PP.contribSeq)||0,contribs().reduce(function(m,x){return Math.max(m,Number(x.num)||0);},0))+1;
       var c={id:"ct"+Date.now(),num:PP.contribSeq,titherId:t.id,name:t.name,envelope:t.envelope||"",date:dt,value:Math.round(n*100)/100,type:d.querySelector("#cf_type").value,pay:d.querySelector("#cf_pay").value,note:d.querySelector("#cf_note").value.trim(),at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};
-      contribs().push(c);var c2=dv?dvSecond(c,dv):null;privTouch();d._allowClose=true;d.close();render();
+      if(jaOk&&jaOk.indexOf(normName(c.name))>=0) c.repOk=true;contribs().push(c);var c2=dv?dvSecond(c,dv,jaOk):null;privTouch();d._allowClose=true;d.close();render();
       toast(c.type+" de "+money(c.value)+" lançado para "+t.name+(c2?" e "+money(c2.value)+" para "+c2.name:"")+".","success");
       setTimeout(function(){showReceipt(c,function(){if(c2){showReceipt(c2,function(){if(after) after(c);});return;}if(after) after(c);});},200);
     });
@@ -6909,8 +6912,27 @@ function dvBind(root,o){var w=root.querySelector("#dv_who"),v=root.querySelector
     if(normName(p.name)===normName(o.nome())) return {err:"Escolha uma pessoa diferente para dividir."};
     if(!(c.b>0&&c.a>0)) return {err:"O valor da outra pessoa precisa ser maior que zero e menor que o total."};
     return {p:p,v1:c.a/100,v2:c.b/100};}};}
+/* ---------- v26.4 — Edson: ao salvar, avisar se o membro já tem dízimo lançado no mês (com o valor) e confirmar ---------- */
+function dzJa(p,dt){var ym=String(dt).slice(0,7),nm=normName(p.name||""),uid=p.userId||"";if(p.titherId&&!uid){var t=(priv().tithers||[]).filter(function(x){return x.id===p.titherId;})[0];uid=(t&&t.userId)||"";}
+  if(!nm||nm==="anonimo") return [];
+  return contribs().filter(function(c){if(!isDizimo(c)||String(c.date).slice(0,7)!==ym) return false;
+    if(p.titherId&&c.titherId) return c.titherId===p.titherId;
+    if(uid&&c.userId) return c.userId===uid;
+    return normName(c.name||"")===nm;}).sort(function(a,b){return a.date<b.date?-1:1;});}
+/* pessoas: [{p,v}] que vão receber lançamento; sim() continua, nao() limpa. Devolve true se abriu o aviso */
+function dzJaAsk(pessoas,dt,sim,nao){var G=pessoas.map(function(x){return {p:x.p,v:x.v,L:dzJa(x.p,dt)};}).filter(function(g){return g.L.length;});if(!G.length) return false;
+  openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.65rem"><div style="font-weight:900;font-size:1.08rem;padding-right:2.2rem">⚠️ Já tem dízimo lançado em '+esc(ymLabel(String(dt).slice(0,7)))+'</div>'+
+    G.map(function(g){var tot=g.L.reduce(function(a,c){return a+(+c.value||0);},0);return '<div class="card" style="margin:0;padding:.6rem .7rem;border-left:4px solid #d97706"><b>'+esc(g.p.name)+'</b>'+g.L.map(function(c){return '<div style="margin-top:.2rem">'+esc(fmtISO(c.date))+' — <b>'+money(+c.value||0)+'</b>'+(c.num?' <span class="help">nº '+esc(String(c.num))+(c.by?' · por '+esc(c.by):"")+'</span>':"")+'</div>';}).join("")+(g.L.length>1?'<div class="help" style="margin:.2rem 0 0">Total já lançado: '+money(tot)+'</div>':"")+'<div style="margin-top:.35rem">Novo lançamento: <b>'+money(g.v)+'</b></div></div>';}).join("")+
+    '<div style="font-weight:700">Deseja lançar mesmo assim?</div><button type="button" class="btn-main" data-ja-sim>Sim, continuar e salvar</button><button type="button" class="btn-soft" data-ja-nao>Não, lançar outro dizimista</button></div>',function(d){d.setAttribute("data-ja-dlg","1");
+    d.querySelector("[data-ja-sim]").addEventListener("click",function(){d.close();
+      /* já confirmado aqui: a conferência de repetidos não pergunta outra vez */
+      G.forEach(function(g){g.L.forEach(function(c){if(Math.round((+c.value||0)*100)===Math.round(g.v*100)) c.repOk=true;});});
+      sim(G.map(function(g){return normName(g.p.name);}));});
+    d.querySelector("[data-ja-nao]").addEventListener("click",function(){d.close();nao();});});
+  return true;}
 /* cria o lançamento da segunda pessoa, igual ao primeiro, e liga os dois */
-function dvSecond(c,g){var o={id:c.id+"d"+Math.random().toString(36).slice(2,6),date:c.date,value:g.v2,type:c.type,pay:c.pay,note:c.note||"",titherId:g.p.titherId,name:g.p.name,envelope:g.p.envelope};if(g.p.userId) o.userId=g.p.userId;
+function dvSecond(c,g,ja){var o={id:c.id+"d"+Math.random().toString(36).slice(2,6),date:c.date,value:g.v2,type:c.type,pay:c.pay,note:c.note||"",titherId:g.p.titherId,name:g.p.name,envelope:g.p.envelope};if(g.p.userId) o.userId=g.p.userId;
+  if(ja&&ja.indexOf(normName(o.name))>=0) o.repOk=true;
   o.dv={com:c.id,nome:c.name};var c2=newContrib(o);c.dv={com:c2.id,nome:c2.name};privTouch();return c2;}
 /* bloco dentro dos formulários de lançar: só aparece quando o tipo é dízimo */
 function dvBlock(d,before,o){var el=document.createElement("div");el.setAttribute("data-dv-block","1");el.style.cssText="display:none;gap:.5rem";
@@ -6981,6 +7003,9 @@ function openCollectManual(){
     d.querySelector("[data-cm-edit]").addEventListener("click",function(){var sl=d.querySelector("#cm_type");finCatsEditor("in",function(){sl.innerHTML=catOptionsHtml("in",sl.value);});});
     d.querySelector("[data-cm-savetypes]").addEventListener("click",function(){var L=d.querySelector("#cm_types").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!L.length){toast("A lista precisa ter ao menos um tipo.","error");return;}priv().contribTypes=L;privTouch();d.querySelector("#cm_type").innerHTML=L.map(function(x){return "<option>"+esc(x)+"</option>";}).join("");d.querySelector("[data-cm-ed]").style.display="none";toast("Tipos salvos.","success");});
     var dvG=dvBlock(d,d.querySelector("[data-cm-save]"),{ok:function(){return !anon.checked&&!reg.checked&&isDizimo({type:typ.value});},total:function(){return parseMoneyIn(d.querySelector("#cm_val").value);},nome:function(){return sel?(sel.t?sel.t.name:sel.m?sel.m.name:sel.free):"";}});
+    var jaOk=null;
+    function zera(){["#cm_who","#cm_val","#cm_note","#dv_who","#dv_val"].forEach(function(q){var e=d.querySelector(q);if(e){e.value="";}});[anon,reg,d.querySelector("#dv_on")].forEach(function(e){if(e) e.checked=false;});regLock();
+      ["#dv_val","#cm_val"].forEach(function(q){var e=d.querySelector(q);if(e) e.dispatchEvent(new Event("input",{bubbles:true}));});resolve();d.dispatchEvent(new Event("change"));setTimeout(function(){try{who.focus();}catch(e){}},150);}
     d.querySelector("[data-cm-save]").addEventListener("click",function(){
       resolve();
       if(!anon.checked&&!reg.checked&&!sel){toast("Informe o contribuinte, marque anônimo ou Oferta Regular.","error");return;}
@@ -6993,7 +7018,9 @@ function openCollectManual(){
       else if(sel.t) Object.assign(base,{titherId:sel.t.id,name:sel.t.name,envelope:sel.t.envelope||""});
       else if(sel.m) Object.assign(base,{titherId:"",userId:sel.m.id,name:sel.m.name,envelope:""});
       else Object.assign(base,{titherId:"",name:sel.free,envelope:""});
-      var c=newContrib(base),c2=dv?dvSecond(c,dv):null;d._allowClose=true;d.close();render();
+      if(!jaOk&&!reg.checked&&!anon.checked&&isDizimo(base)&&dzJaAsk([{p:{titherId:base.titherId,name:base.name,userId:base.userId},v:base.value}].concat(dv?[{p:dv.p,v:dv.v2}]:[]),dt,function(ok){jaOk=ok;try{d.querySelector("[data-cm-save]").click();}finally{jaOk=null;}},zera)) return;
+      if(jaOk&&jaOk.indexOf(normName(base.name))>=0) base.repOk=true;
+      var c=newContrib(base),c2=dv?dvSecond(c,dv,jaOk):null;d._allowClose=true;d.close();render();
       toast(c.type+" de "+money(c.value)+" lançado"+(c.name?" — "+c.name:"")+(c2?" e "+money(c2.value)+" — "+c2.name:"")+".","success");
       setTimeout(function(){(c2?function(x,f){showReceipt(x,function(){showReceipt(c2,f);});}:showReceipt)(c,function(){
         openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.6rem;text-align:center"><div style="font-size:2rem">✅</div><div style="font-weight:900">Lançamento salvo</div>'+collectTodayHtml()+'<div style="display:grid;gap:.45rem"><button class="btn-main" data-nx="man">✍️ Lançar outra manualmente</button><button class="btn-soft" data-nx="qr">📷 Ler QR de envelope</button><button class="btn-soft" data-close>Sair</button></div></div>',function(d3){
@@ -17059,7 +17086,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="26.3";var APP_BUILD=1798743451798;
+var APP_VERSION="26.4";var APP_BUILD=1798744980146;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
