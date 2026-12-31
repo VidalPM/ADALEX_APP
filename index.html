@@ -17010,7 +17010,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="23.2";var APP_BUILD=1798737550796;
+var APP_VERSION="24.0";var APP_BUILD=1798738716530;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18872,7 +18872,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="23.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="24.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -21738,9 +21738,9 @@ function waArquivarSet(gid,on){var o=waArquivadas();if(on) o[gid]=Date.now();els
       if(ver){var sm=root.querySelector(".wa-head small");if(sm) sm.textContent="Conversas arquivadas";}}}catch(e){}
   return r;};})();
 
-/* ===== v23.2 — 🤖 Robô do Sigloc (Edson, 31/12): botão nos favoritos do navegador que, com o Sigloc aberto e já logado,
-   preenche as telas de Dízimo, Oferta e Despesa com os lançamentos pendentes do ADALEX. Nada de senha guardada:
-   os dados vão pelo copiar/colar; o retorno marca no ADALEX o que foi salvo no Sigloc (x.sg). ===== */
+/* ===== v23.2/24.0 — 🤖 Robô do Sigloc (Edson, 31/12): favorito do navegador que, com o Sigloc aberto e já logado, busca no servidor
+   (siglocPendentes, com a chave do robô) os lançamentos ainda não passados e preenche Dízimo, Oferta ou Despesa; ao Salvar no Sigloc,
+   marca x.sg no servidor (siglocMarcar). Nota Fiscal/Doc só com anexo. Senha do Sigloc nunca passa pelo ADALEX. ===== */
 function ADALEX_SIGLOC_ROBO(){
   var K="adalexRoboSigloc",W=window,D=document;
   function ld(){try{return JSON.parse(localStorage.getItem(K)||"null")||{fila:[],feitos:[],i:0};}catch(e){return {fila:[],feitos:[],i:0};}}
@@ -21776,83 +21776,127 @@ function ADALEX_SIGLOC_ROBO(){
     if(field(/^tipo dizimo/)) return "dizimo";if(field(/^tipo oferta/)) return "oferta";return "";}
   function alvo(x){return x.k==="out"?"saida":(x.diz?"dizimo":"oferta");}
   var NOME={dizimo:"Dízimos → Adicionar",oferta:"Ofertas → Adicionar",saida:"Financeiro → Saída (Adicionar Despesa)"};
+  /* campos de busca do Sigloc (fornecedor, membro, tipo de despesa): digita um termo curto, espera a lista do próprio Sigloc
+     e escolhe dela. O que o usuário escolher fica guardado (adalexRoboMapa) para a próxima vez. */
+  var MK="adalexRoboMapa";function mapa(){try{return JSON.parse(localStorage.getItem(MK)||"{}")||{};}catch(e){return {};}}
+  function lembrar(k,v){if(!k||!v) return;var m=mapa();m[k]=v;try{localStorage.setItem(MK,JSON.stringify(m));}catch(e){}}
+  var PARAS=/^(conta|contas|pagamento|pagto|compra|compras|referente|ref|mes|para|com|dos|das|del|de|da|do|e|a|o|valor|despesa|despesas)$/;
+  function termos(s){s=String(s||"").trim();var t=[],p=s.split(/\s+[-–—]\s+|\s*\/\s*|\s*:\s*/).map(function(x){return x.trim();}).filter(Boolean);
+    if(p.length>1) t.push(p[p.length-1],p[0]);
+    s.split(/[\s\-–—\/,.():]+/).filter(function(w){return w.length>=3&&!PARAS.test(norm(w));}).sort(function(a,b){return b.length-a.length;}).slice(0,3).forEach(function(w){t.push(w);});
+    if(s) t.push(s);var u=[];t.forEach(function(x){if(x&&u.indexOf(x)<0) u.push(x);});return u;}
+  function sugest(el){var out=[];
+    if(el.list&&el.list.options){[].forEach.call(el.list.options,function(o){out.push({t:o.value||o.text,dl:o.value||o.text});});if(out.length) return out;}
+    [].forEach.call(D.querySelectorAll(".ui-autocomplete li,.ui-menu-item,.tt-suggestion,.typeahead li,.autocomplete-suggestion,.select2-results__option,.easy-autocomplete-container li,.awesomplete li,[role=option],.dropdown-menu.show li,.dropdown-menu.show a,.list-group-item-action"),function(e){if(vis(e)&&!e.closest("#adxRobo")&&(e.textContent||"").trim()) out.push({t:e.textContent.trim(),el:e});});
+    return out;}
+  function escore(a,b){a=norm(a);b=norm(b);if(!a||!b) return 0;if(a===b) return 100;var s=0;if(a.indexOf(b)>=0||b.indexOf(a)>=0) s+=50;
+    var A=a.split(" ").filter(function(w){return w.length>=3;}),B=b.split(" ");A.forEach(function(w){if(B.some(function(z){return z.indexOf(w)===0||w.indexOf(z)===0&&z.length>=3;})) s+=10;});return s;}
+  function auto(it,done){var el=field(it.re);if(!el){done("⚠️ "+it.lbl+": campo não achado");return;}
+    var m=mapa(),lem=it.key&&m[it.key],list=(lem?[lem]:[]).concat(it.cands).filter(Boolean),i=0,alvoTxt=lem||it.alvo||list[0]||"";
+    function clica(e){["mouseover","mousedown","mouseup","click"].forEach(function(ev){try{e.dispatchEvent(new MouseEvent(ev,{bubbles:true}));}catch(_){}});}
+    function prox(){if(i>=list.length){setV(el,list.length>1?list[1]:(list[0]||""));done("⚠️ "+it.lbl+": não achei \""+alvoTxt+"\" na lista do Sigloc — escolha à mão");return;}
+      var term=list[i++];setV(el,"");setV(el,term);try{el.dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,key:"a"}));el.dispatchEvent(new KeyboardEvent("keyup",{bubbles:true,key:"a"}));}catch(_){}
+      setTimeout(function(){var S=sugest(el);if(!S.length) return prox();
+        var best=null,bs=-1;S.forEach(function(o){var sc=Math.max(escore(o.t,alvoTxt),escore(o.t,term));if(sc>bs){bs=sc;best=o;}});
+        if(best&&(bs>=50||S.length===1)){if(best.el) clica(best.el);else setV(el,best.dl);done("✓ "+it.lbl+": "+best.t);}
+        else done("⚠️ "+it.lbl+": a lista do Sigloc abriu com "+S.length+" opção(ões) para \""+term+"\" — escolha a certa");},1100);}
+    prox();}
+  function autosDe(x){if(x.k==="out") return [
+      {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:"f:"+norm(x.hist),alvo:x.hist,cands:termos(x.hist)},
+      {lbl:"Tipo Despesa",re:/^tipo despesa|tipo de despesa/,key:"t:"+norm(x.sub||x.cat),alvo:x.sub,cands:termos(x.sub).concat(termos(x.cat))}];
+    if(x.diz) return [{lbl:"Membro",re:/^membro/,key:"m:"+norm(x.hist),alvo:x.hist,cands:[x.hist].concat(termos(x.hist).slice(0,2))}];return [];}
+  function rodarAutos(x,log,fim){var L=autosDe(x),k=0;(function nx(){if(k>=L.length) return fim(log);auto(L[k++],function(msg){log.push(msg);nx();});})();}
+  function aprender(x){autosDe(x).forEach(function(it){var el=field(it.re);if(el&&el.value&&norm(el.value)!==norm(it.alvo)) lembrar(it.key,el.value);else if(el&&el.value) lembrar(it.key,el.value);});}
   function preencher(x){var log=[],t=tela();
     function F(lbl,re,v,isSel){var el=field(re);if(!el){log.push("⚠️ "+lbl+": campo não achado");return;}
       if(isSel||el.tagName==="SELECT"){var r=pick(el,v);log.push(r?("✓ "+lbl+": "+r):("⚠️ "+lbl+": escolha à mão ("+[].concat(v)[0]+")"));}else{setV(el,v);log.push("✓ "+lbl+": "+v);}}
-    var doc="ADALEX "+(x.k==="out"?"S":"E")+(x.num||"");
+    
     if(x.k==="out"){
-      F("Nota Fiscal / Doc",/^nota fiscal/,x.doc||doc);
-      F("Fornecedor",/^fornecedor|empresa/,x.hist||"");
-      F("Descrição",/^descricao/,(x.desc||x.cat||"")+" — "+doc);
+      if(x.nf) F("Nota Fiscal / Doc",/^nota fiscal/,x.nf);
+      F("Descrição",/^descricao/,x.desc||x.cat||"");
       F("Centro de Custo",/^centro de custo/,[x.sub,x.cat,"Despesas diversas"],true);
-      F("Tipo Despesa",/^tipo despesa|tipo de despesa/,x.sub||x.cat||"");
       F("Data Vencimento",/^data vencimento|vencimento/,br(x.date));
       F("Valor",/^valor\s*[*:]?\s*$/,money(x.v));
       F("Forma Pgto",/^forma/,formaOpts(x.pay),true);
       var rc=field(/foi recebido/);if(rc&&rc.type==="checkbox") setV(rc,true);
     }else{
-      if(x.diz){F("Membro",/^membro/,x.hist||"");if(x.culto) F("Dia ou na liderança",/^dia ou na lideranca/,x.culto,true);F("Tipo Dízimo",/^tipo dizimo/,/dinheiro|esp/i.test(x.pay||"")?["Dízimos em espécie","Dízimos"]:(/pix|transf|dep/i.test(x.pay||"")?["Dízimos depositados em conta","Dízimos"]:["Dízimos"]),true);F("Centro de Custo",/^centro de custo/,["Lançamentos Dízimos","Dízimos"],true);}
+      if(x.diz){if(x.culto) F("Dia ou na liderança",/^dia ou na lideranca/,x.culto,true);F("Tipo Dízimo",/^tipo dizimo/,/dinheiro|esp/i.test(x.pay||"")?["Dízimos em espécie","Dízimos"]:(/pix|transf|dep/i.test(x.pay||"")?["Dízimos depositados em conta","Dízimos"]:["Dízimos"]),true);F("Centro de Custo",/^centro de custo/,["Lançamentos Dízimos","Dízimos"],true);}
       else{F("Tipo Oferta",/^tipo oferta/,x.tipoOferta||["Ofertas e contribuições"],true);F("Centro de Custo",/^centro de custo/,["Lançamentos Ofertas","Ofertas Regulares"],true);if(x.culto) F("Dia ou na liderança",/^dia ou na lideranca/,x.culto,true);}
-      F("Obs",/^obs/,[x.hist&&!x.diz?x.hist:"",x.obs||"",doc].filter(Boolean).join(" — "));
+      F("Obs",/^obs/,[x.hist&&!x.diz?x.hist:"",x.obs||""].filter(Boolean).join(" — "));
       F("Valor",/^valor\s*[*:]?\s*$/,money(x.v));
       F("Data Cadastro",/^data cadastro|^data/,br(x.date));
       F("Forma",/^forma/,formaOpts(x.pay),true);
-      F("Nota Fiscal",/^nota fiscal/,doc);
+      if(x.nf) F("Nota Fiscal",/^nota fiscal/,x.nf);
     }
     return {log:log,t:t};}
-  var st=ld(),old=D.getElementById("adxRobo");if(old) old.remove();
+  var CK="adalexRoboCfg",LK="adalexRoboUltimo";
+  function cfg(){try{return JSON.parse(localStorage.getItem(CK)||"null");}catch(e){return null;}}
+  function call(c,fn,args){return fetch(c.u,{method:"POST",body:JSON.stringify({fn:fn,args:args}),redirect:"follow"}).then(function(r){return r.text();}).then(function(t){var j=JSON.parse(t);if(!j.ok) throw new Error(j.msg||"erro");if(j.out&&j.out.ok===false) throw new Error(j.out.msg||"erro");return j.out;});}
+  function beacon(c,fn,args){var b=JSON.stringify({fn:fn,args:args});try{if(navigator.sendBeacon&&navigator.sendBeacon(c.u,new Blob([b],{type:"text/plain"}))) return;}catch(e){}try{fetch(c.u,{method:"POST",body:b,keepalive:true,mode:"no-cors"});}catch(e){}}
+  var old=D.getElementById("adxRobo");if(old) old.remove();
   var P=D.createElement("div");P.id="adxRobo";
-  P.style.cssText="position:fixed;right:12px;bottom:12px;z-index:2147483647;width:340px;max-height:80vh;overflow:auto;background:#fff;border:2px solid #15803d;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);font:14px/1.35 Arial,sans-serif;color:#111;padding:10px";
+  P.style.cssText="position:fixed;right:12px;bottom:12px;z-index:2147483647;width:350px;max-height:80vh;overflow:auto;background:#fff;border:2px solid #15803d;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);font:14px/1.35 Arial,sans-serif;color:#111;padding:10px";
   D.body.appendChild(P);
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
   function btn(t,f,c){var b=D.createElement("button");b.type="button";b.textContent=t;b.style.cssText="margin:3px 4px 3px 0;padding:6px 9px;border-radius:8px;border:1px solid #999;cursor:pointer;font:600 13px Arial;background:"+(c||"#f3f4f6");b.onclick=f;return b;}
-  function draw(msg){P.innerHTML="";var h=D.createElement("div");h.innerHTML="<b style='color:#15803d'>🤖 Robô ADALEX → Sigloc</b>";P.appendChild(h);P.appendChild(btn("✕",function(){P.remove();}));
-    var pend=st.fila.filter(function(x){return st.feitos.indexOf(x.id)<0;});
-    if(!st.fila.length||!pend.length){var tx=D.createElement("textarea");tx.placeholder="No ADALEX, toque em “Copiar pendentes para o robô” e cole aqui (Ctrl+V)";tx.style.cssText="width:100%;height:70px;margin:6px 0";P.appendChild(tx);
-      P.appendChild(btn("Carregar lançamentos",function(){try{var o=JSON.parse(tx.value);if(!o||!Array.isArray(o.fila)) throw 0;st={fila:o.fila,feitos:[],i:0};sv(st);draw("✅ "+o.fila.length+" lançamento(s) carregados.");}catch(e){draw("❌ Não reconheci o texto colado.");}},"#dcfce7"));
-      if(st.feitos.length) P.appendChild(btn("📋 Copiar retorno para o ADALEX ("+st.feitos.length+")",ret));
-      if(msg){var m=D.createElement("div");m.textContent=msg;P.appendChild(m);}return;}
-    var x=pend[0],t=tela(),a=alvo(x);
-    var info=D.createElement("div");info.style.margin="6px 0";
-    info.innerHTML="Faltam <b>"+pend.length+"</b>. Próximo: <b>"+(x.k==="out"?"Saída":(x.diz?"Dízimo":"Oferta"))+"</b> de <b>R$ "+money(x.v).replace(".",",")+"</b> em "+br(x.date)+"<br>"+String(x.hist||"").replace(/</g,"&lt;")+(x.cat?"<br><small>"+String(x.cat).replace(/</g,"&lt;")+"</small>":"");
-    P.appendChild(info);
-    if(t!==a){var w=D.createElement("div");w.style.cssText="background:#fef9c3;padding:6px;border-radius:6px";w.textContent="Abra no Sigloc a tela "+NOME[a]+" e clique no robô de novo.";P.appendChild(w);}
-    else P.appendChild(btn("✍️ Preencher esta tela",function(){var r=preencher(x);draw(r.log.join("\n")+"\n\nConfira, escolha na lista o que estiver marcado ⚠️ e clique em Salvar no Sigloc. Depois toque em ✅ Salvei.");},"#dcfce7"));
-    P.appendChild(btn("✅ Salvei no Sigloc",function(){if(st.feitos.indexOf(x.id)<0) st.feitos.push(x.id);sv(st);draw("Marcado. "+(pend.length-1)+" restante(s).");},"#bbf7d0"));
-    P.appendChild(btn("⏭️ Pular",function(){st.fila=st.fila.filter(function(y){return y.id!==x.id;}).concat([x]);sv(st);draw();}));
-    P.appendChild(btn("📋 Copiar retorno para o ADALEX ("+st.feitos.length+")",ret));
-    P.appendChild(btn("🗑️ Recomeçar",function(){if(confirm("Limpar a fila do robô neste navegador?")){st={fila:[],feitos:[],i:0};sv(st);draw();}}));
-    if(msg){var m=D.createElement("pre");m.style.cssText="white-space:pre-wrap;font:12px Arial;background:#f9fafb;padding:6px;border-radius:6px";m.textContent=msg;P.appendChild(m);}}
-  function ret(){var s=JSON.stringify({adalexSiglocFeitos:st.feitos});
-    function ok(){draw("📋 Retorno copiado. No ADALEX, toque em “Colar retorno do robô”.");}
-    try{navigator.clipboard.writeText(s).then(ok,function(){prompt("Copie este texto (Ctrl+C):",s);});}catch(e){prompt("Copie este texto (Ctrl+C):",s);}}
-  draw();
+  function head(){P.innerHTML="";var h=D.createElement("div");h.innerHTML="<b style='color:#15803d'>🤖 Robô ADALEX → Sigloc</b>";P.appendChild(h);P.appendChild(btn("✕",function(){P.remove();}));}
+  function note(msg,bg){var m=D.createElement("pre");m.style.cssText="white-space:pre-wrap;font:12px Arial;background:"+(bg||"#f9fafb")+";padding:6px;border-radius:6px;margin:6px 0";m.textContent=msg;P.appendChild(m);}
+  function pedirChave(msg){head();if(msg) note(msg,"#fee2e2");var tx=D.createElement("textarea");tx.placeholder="Cole aqui a chave do robô (no ADALEX: Todos os lançamentos → 🤖 Robô do Sigloc → Copiar a chave do robô)";tx.style.cssText="width:100%;height:70px;margin:6px 0";P.appendChild(tx);
+    P.appendChild(btn("Guardar a chave",function(){try{var o=JSON.parse(tx.value);if(!o||!o.u||!o.k) throw 0;localStorage.setItem(CK,JSON.stringify({u:o.u,k:o.k}));inicio();}catch(e){pedirChave("❌ Não reconheci a chave colada.");}},"#dcfce7"));}
+  function nomeTipo(x){return x.k==="out"?"Saída":(x.diz?"Dízimo":"Oferta");}
+  function inicio(){var c=cfg();if(!c) return pedirChave();head();note("Buscando os lançamentos no ADALEX…");
+    call(c,"siglocPendentes",[c.k]).then(function(r){mostrar(c,r.itens||[]);}).catch(function(e){
+      if(/chave|senha|permiss/i.test(String(e&&e.message))){localStorage.removeItem(CK);return pedirChave("❌ A chave do robô não vale mais. Copie de novo no ADALEX.");}
+      head();note("❌ Não consegui falar com o ADALEX: "+((e&&e.message)||e)+"\nConfira a internet. Se continuar, avise o Claude.","#fee2e2");});}
+  function mostrar(c,itens,skip){head();skip=skip||0;
+    var ult=null;try{ult=JSON.parse(localStorage.getItem(LK)||"null");}catch(e){}
+    if(ult&&Date.now()-ult.at<3600000){var u=D.createElement("div");u.style.cssText="background:#ecfdf5;padding:6px;border-radius:6px;margin:6px 0";u.innerHTML="✅ Último salvo: <b>"+esc(ult.txt)+"</b>";P.appendChild(u);
+      P.appendChild(btn("↩️ O Sigloc não salvou esse — desfazer",function(){beacon(c,"siglocMarcar",[c.k,[ult.id],true]);localStorage.removeItem(LK);setTimeout(inicio,1500);}));}
+    var t=tela(),cont={dizimo:0,oferta:0,saida:0};itens.forEach(function(x){cont[alvo(x)]++;});
+    var resumo=D.createElement("div");resumo.style.margin="6px 0";resumo.innerHTML="Pendentes: <b>"+cont.dizimo+"</b> dízimo(s) · <b>"+cont.oferta+"</b> oferta(s) · <b>"+cont.saida+"</b> saída(s)";P.appendChild(resumo);
+    if(!itens.length){note("🎉 Tudo o que foi lançado no ADALEX já está no Sigloc.","#ecfdf5");return;}
+    if(!t){note("Abra no Sigloc uma destas telas e clique no robô de novo:\n"+["dizimo","oferta","saida"].filter(function(k){return cont[k];}).map(function(k){return "• "+NOME[k]+" ("+cont[k]+")";}).join("\n"),"#fef9c3");return;}
+    var meus=itens.filter(function(x){return alvo(x)===t;});
+    if(!meus.length){var outra=["dizimo","oferta","saida"].filter(function(k){return cont[k];})[0];note("Nesta tela não há nada pendente. Abra "+NOME[outra]+" e clique no robô.","#fef9c3");return;}
+    var x=meus[skip%meus.length],r=preencher(x);
+    var info=D.createElement("div");info.style.margin="6px 0";info.innerHTML="Preenchido: <b>"+nomeTipo(x)+"</b> de <b>R$ "+money(x.v).replace(".",",")+"</b> em "+br(x.date)+"<br>"+esc(x.hist)+(x.cat?"<br><small>"+esc(x.cat)+"</small>":"")+(meus.length>1?"<br><small>("+(skip%meus.length+1)+" de "+meus.length+" nesta tela)</small>":"");P.appendChild(info);
+    var esp=D.createElement("div");esp.textContent="🔎 Procurando na lista do Sigloc…";P.appendChild(esp);
+    rodarAutos(x,r.log,function(log){esp.remove();var box=D.createElement("div");P.insertBefore(box,P.querySelector("[data-rb-acoes]"));var tmp=P;P=box;
+      note(log.join("\n"));note("Confira, escolha na lista o que estiver ⚠️ e clique em Salvar no Sigloc. O ADALEX marca sozinho como lançado e o robô aprende o que você escolheu. Depois clique no robô de novo para o próximo.","#ecfdf5");P=tmp;});
+    var acoes=D.createElement("div");acoes.setAttribute("data-rb-acoes","1");P.appendChild(acoes);
+    if(meus.length>1) P.appendChild(btn("⏭️ Preencher outro desta tela",function(){mostrar(c,itens,skip+1);}));
+    P.appendChild(btn("🔑 Trocar a chave",function(){localStorage.removeItem(CK);pedirChave();}));
+    /* ao salvar no Sigloc, marca no ADALEX */
+    var marcado=false;function marca(){if(marcado) return;marcado=true;try{aprender(x);}catch(e){}beacon(c,"siglocMarcar",[c.k,[x.id]]);try{localStorage.setItem(LK,JSON.stringify({id:x.id,at:Date.now(),txt:nomeTipo(x)+" R$ "+money(x.v).replace(".",",")+" — "+(x.hist||"")}));}catch(e){}}
+    var f=(field(/^valor\s*[*:]?\s*$/)||{}).form;if(f) f.addEventListener("submit",marca,true);
+    D.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button,input[type=submit],a.btn");if(!b||b.closest("#adxRobo")) return;if(/^\s*(salvar|adicionar despesa|gravar|cadastrar)\s*$/i.test(b.textContent||b.value||"")) marca();},true);
+  }
+  inicio();
 }
 (function(){try{
-  function sub(c){var p=String(c||"").split(/\s*›\s*/);return p[p.length-1]||"";}
-  function tipoOf(t){t=String(t||"").toLowerCase();if(/miss/.test(t)) return ["Ofertas destinadas para missões"];if(/especia|campanha/.test(t)) return ["Oferta Especial - Não Dedutível"];if(/constru/.test(t)) return ["Ofertas para construção"];if(/cantina/.test(t)) return ["Oferta Cantina"];if(/social|benefic/.test(t)) return ["Ofertas destinadas para ação social"];if(/patrim/.test(t)) return ["Ofertas Patrimônio"];return ["Ofertas e contribuições"];}
-  function cultoOf(d,diz){if(diz) return ["Dizimo"];var dt=new Date(String(d)+"T12:00:00");return dt.getDay()===0?["Domingo Culto Publico","Culto Público"]:["Ofertas Dos Cultos","Culto Público"];}
-  window.__adxRoboItems=function(rows){return rows.filter(function(r){return !r.sg&&!r.auto;}).map(function(r){
-    if(r.k==="out"){var x=expenses().filter(function(e){return e.id===r.id;})[0]||{};return {id:"out:"+r.id,k:"out",num:x.num||"",date:x.date,v:+x.value||0,hist:x.desc||x.cat||"",desc:x.desc||"",cat:x.cat||"",sub:sub(x.cat),pay:x.pay||"",doc:x.doc||""};}
-    var c=contribs().filter(function(e){return e.id===r.id;})[0]||{},diz=isDizimo(c);
-    return {id:"in:"+r.id,k:"in",diz:diz,num:c.num||"",date:c.date,v:+c.value||0,hist:c.name||"",cat:c.type||"",pay:c.pay||"",obs:c.note||"",tipoOferta:diz?null:tipoOf(c.type),culto:cultoOf(c.date,diz)};});};
   window.__adxRoboDlg=function(rows,after){
-    var items=window.__adxRoboItems(rows),href="javascript:("+encodeURIComponent(ADALEX_SIGLOC_ROBO.toString())+")()";
+    var href="javascript:("+encodeURIComponent(ADALEX_SIGLOC_ROBO.toString())+")()",P=priv(),desde=P.sgDesde||"";
+    var pend=desde?rows.filter(function(r){return !r.sg&&r.date>=desde&&!(r.auto&&!(expenses().filter(function(e){return e.id===r.id;})[0]||{}).gcDone);}).length:0;
     openDialog('<div style="padding:1.1rem 1rem 1.2rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem">🤖 Robô do Sigloc</div>'+
-      '<div class="card" style="margin:0"><b>1. Instale o robô (só uma vez, no computador)</b><p class="help" style="margin:.3rem 0">Mostre a barra de favoritos do Chrome (<b>Ctrl+Shift+B</b>) e <b>arraste</b> o botão verde abaixo para ela.</p>'+
+      '<p class="help" style="margin:0">O robô busca no ADALEX, na hora, tudo o que foi lançado e ainda não está no Sigloc, e preenche a tela do Sigloc. Ao clicar em Salvar no Sigloc, o lançamento fica marcado ✅ Sigloc aqui sozinho.</p>'+
+      '<div class="card" style="margin:0"><b>1. A partir de quando?</b><p class="help" style="margin:.3rem 0">Só os lançamentos desta data em diante vão para o Sigloc (os anteriores você já lançou lá).</p><input class="fld" type="date" data-robo-desde value="'+esc(desde||todayISO())+'"><button type="button" class="btn-soft btn-sm" data-robo-desde-ok style="margin-top:.35rem">Salvar a data</button>'+(desde?'<p class="help" style="margin:.3rem 0">Hoje: <b>'+pend+'</b> pendente(s) na lista mostrada.</p>':'')+'</div>'+
+      '<div class="card" style="margin:0"><b>2. Instale o robô (uma vez, no computador)</b><p class="help" style="margin:.3rem 0">Mostre a barra de favoritos do Chrome (<b>Ctrl+Shift+B</b>) e <b>arraste</b> o botão verde para ela.</p>'+
       '<a href="'+href+'" data-robo-link style="display:inline-block;padding:.55rem .9rem;border-radius:10px;background:#15803d;color:#fff;font-weight:800;text-decoration:none">🤖 Robô ADALEX → Sigloc</a></div>'+
-      '<div class="card" style="margin:0"><b>2. Copie os pendentes</b><p class="help" style="margin:.3rem 0">'+items.length+' lançamento(s) da lista atual ainda não foram passados ao Sigloc.</p><button type="button" class="btn-main" data-robo-copy'+(items.length?"":" disabled")+'>📋 Copiar pendentes para o robô ('+items.length+')</button></div>'+
-      '<div class="card" style="margin:0"><b>3. No Sigloc</b><p class="help" style="margin:.3rem 0">Entre no Sigloc, abra a tela que o robô pedir (Dízimos, Ofertas ou Saída → Adicionar) e clique no favorito <b>🤖 Robô ADALEX → Sigloc</b>. Cole o que copiou, toque em <b>Preencher</b>, confira, escolha na lista o que vier marcado ⚠️ (membro, fornecedor, tipo de despesa) e clique em <b>Salvar</b> no Sigloc. Depois toque em <b>✅ Salvei</b> no robô. A cada lançamento salvo a página do Sigloc recarrega: é só clicar no favorito de novo.</p></div>'+
-      '<div class="card" style="margin:0"><b>4. Traga o retorno</b><p class="help" style="margin:.3rem 0">No robô, toque em <b>Copiar retorno para o ADALEX</b> e cole aqui. Os lançamentos salvos ficam marcados ✅ Sigloc.</p><textarea class="fld" data-robo-ret rows="2" placeholder="Cole aqui o retorno do robô"></textarea><button type="button" class="btn-soft" data-robo-mark style="margin-top:.35rem">✅ Marcar como lançados no Sigloc</button></div></div>',function(d){
+      '<div class="card" style="margin:0"><b>3. Copie a chave do robô (uma vez)</b><p class="help" style="margin:.3rem 0">Na primeira vez que clicar no robô dentro do Sigloc, ele pede esta chave. Cole e pronto.</p><button type="button" class="btn-main" data-robo-key>🔑 Copiar a chave do robô</button></div>'+
+      '<div class="card" style="margin:0"><b>4. Usar</b><p class="help" style="margin:.3rem 0">Entre no Sigloc, abra <b>Dízimos → Adicionar</b>, <b>Ofertas → Adicionar</b> ou <b>Financeiro → Saída</b> e clique no favorito. O robô preenche o próximo pendente daquela tela. Escolha na lista o que vier ⚠️ (membro, fornecedor, tipo de despesa), confira e clique em <b>Salvar</b>. Para o próximo, clique no robô de novo.</p><p class="help" style="margin:0">A Nota Fiscal/Doc só é preenchida quando a saída tem nota anexada no ADALEX.</p></div></div>',function(d){
       d.setAttribute("data-sync-ok","1");
       d.querySelector("[data-robo-link]").addEventListener("click",function(e){e.preventDefault();toast("Arraste este botão para a barra de favoritos. Ele funciona dentro do Sigloc.","error");});
-      d.querySelector("[data-robo-copy]").addEventListener("click",function(){var t=JSON.stringify({adalexSiglocV:1,fila:items});
-        function ok(){toast("📋 "+items.length+" lançamento(s) copiados. Agora abra o Sigloc e clique no robô.","success");}
-        try{navigator.clipboard.writeText(t).then(ok,function(){window.prompt("Copie (Ctrl+C):",t);});}catch(e){window.prompt("Copie (Ctrl+C):",t);}});
-      d.querySelector("[data-robo-mark]").addEventListener("click",function(){var o;try{o=JSON.parse(d.querySelector("[data-robo-ret]").value);}catch(e){o=null;}
-        if(!o||!Array.isArray(o.adalexSiglocFeitos)){toast("Não reconheci o retorno colado.","error");return;}
-        var now={at:new Date().toISOString(),by:(findUser(session&&session.userId)||{}).name||"",robo:true},n=0;
-        o.adalexSiglocFeitos.forEach(function(k){var p=String(k).split(":"),kk=p.shift(),id=p.join(":"),y=(kk==="out"?expenses():contribs()).filter(function(e){return e.id===id;})[0];if(y&&!y.sg){y.sg=now;n++;}});
-        if(n) privTouch();d._allowClose=true;d.close();toast("✅ "+n+" lançamento(s) marcados como lançados no Sigloc.","success");if(after) after();});
+      d.querySelector("[data-robo-desde-ok]").addEventListener("click",function(){var v=d.querySelector("[data-robo-desde]").value;if(!v){toast("Escolha a data.","error");return;}priv().sgDesde=v;privTouch();toast("✅ O robô vai levar ao Sigloc os lançamentos a partir de "+fmtISO(v)+".","success");if(after) after();});
+      d.querySelector("[data-robo-key]").addEventListener("click",function(){
+        if(!priv().sgDesde){priv().sgDesde=d.querySelector("[data-robo-desde]").value||todayISO();privTouch();}
+        var k=(typeof syncKey==="function"?syncKey():syncCred());
+        function go(pw){gasRun("siglocChave",[pw],function(r){if(!r||!r.ok){toast((r&&r.msg)||"O servidor ainda está com o Codigo.gs antigo (cole o 24.0).","error");return;}
+          var t=JSON.stringify({adalexRobo:1,u:serverUrl(),k:r.chave});
+          function ok(){toast("🔑 Chave copiada. No Sigloc, clique no robô e cole.","success");}
+          try{navigator.clipboard.writeText(t).then(ok,function(){window.prompt("Copie (Ctrl+C):",t);});}catch(e){window.prompt("Copie (Ctrl+C):",t);}},
+          function(e){toast("Sem conexão com o servidor: "+((e&&e.message)||e),"error");});}
+        if(k) go(k);else askPassword("🔑 Chave do robô","Digite a senha da Tesouraria, sua senha pessoal ou a master.",function(p,dd){dd._allowClose=true;dd.close();go(p);});
+      });
     });};
 }catch(e){try{console.error(e);}catch(_){}}})();
 /* ===== v22.0 — 📋 Todos os lançamentos (como no Sigloc): entradas e saídas numa lista só, com filtros, totais e editar ===== */

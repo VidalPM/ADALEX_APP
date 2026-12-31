@@ -345,6 +345,86 @@ function autorizado_(st, senha) {
   return null;
 }
 
+/* ===================== v24.0 — ROBÔ DO SIGLOC =====================
+   Edson (31/12): o que for lançado no ADALEX vai para o Sigloc. O Sigloc não tem integração; o robô é um favorito
+   no navegador dele que, com o Sigloc aberto, busca aqui os lançamentos pendentes e preenche a tela.
+   A chave do robô (rbt_<chave> nas propriedades) só serve para listar os pendentes e marcar o que foi salvo no Sigloc.
+   Nota Fiscal/Doc só vai quando a saída tem anexo (Edson: nada de códigos genéricos do ADALEX). */
+function rbQuem_(tok) {
+  tok = String(tok || '');
+  if (!/^rb[0-9a-f]{40}$/.test(tok)) return null;
+  const v = props_().getProperty('rbt_' + tok);
+  try { return v ? JSON.parse(v) : null; } catch (err) { return null; }
+}
+function siglocChave(senha) {
+  const st = lerJson_(ARQ_DADOS) || {};
+  let q = autorizado_(st, senha);
+  if (!q) { const a = areaDe_(st, senha); if (a && (a.role === 'tesouraria' || (a.paginas || []).indexOf('tesouraria') >= 0)) q = { name: a.nome }; }
+  if (!q) { Utilities.sleep(1200); return { ok: false, senha: true, msg: '\u274c Sem permiss\u00e3o para a tesouraria.' }; }
+  const tok = 'rb' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+  props_().setProperty('rbt_' + tok, JSON.stringify({ quem: String(q.name || q.nome || '').slice(0, 80), at: Date.now() }));
+  return { ok: true, chave: tok };
+}
+function sgSub_(c) { const p = String(c || '').split(/\s*\u203a\s*/); return p[p.length - 1] || ''; }
+function sgTipoOferta_(t) {
+  t = String(t || '').toLowerCase();
+  if (/miss/.test(t)) return ['Ofertas destinadas para miss\u00f5es'];
+  if (/especia|campanha/.test(t)) return ['Oferta Especial - N\u00e3o Dedut\u00edvel'];
+  if (/constru/.test(t)) return ['Ofertas para constru\u00e7\u00e3o'];
+  if (/cantina/.test(t)) return ['Oferta Cantina'];
+  if (/social|benefic/.test(t)) return ['Ofertas destinadas para a\u00e7\u00e3o social'];
+  if (/patrim/.test(t)) return ['Ofertas Patrim\u00f4nio'];
+  return ['Ofertas e contribui\u00e7\u00f5es'];
+}
+function sgCulto_(d, diz) {
+  if (diz) return ['Dizimo'];
+  const p = String(d || '').split('-'), dt = new Date(+p[0], (+p[1] || 1) - 1, +p[2] || 1, 12);
+  return dt.getDay() === 0 ? ['Domingo Culto Publico', 'Culto P\u00fablico'] : ['Ofertas Dos Cultos', 'Culto P\u00fablico'];
+}
+function siglocItens_(P) {
+  const desde = String(P.sgDesde || ''), out = [];
+  if (!desde) return out;
+  (P.contribs || []).forEach(function (c) {
+    if (!c || c.sg || String(c.date || '') < desde) return;
+    const diz = /d[i\u00ed]zimo/i.test(String(c.type || ''));
+    out.push({ id: 'in:' + c.id, k: 'in', diz: diz, num: c.num || '', date: c.date, v: +c.value || 0, hist: c.name || '', cat: c.type || '', pay: c.pay || '', obs: c.note || '',
+      nf: (c.nota || (c.anexos && c.anexos.length)) ? String(c.doc || '') : '', tipoOferta: diz ? null : sgTipoOferta_(c.type), culto: sgCulto_(c.date, diz) });
+  });
+  (P.expenses || []).forEach(function (x) {
+    if (!x || x.sg || String(x.date || '') < desde || (x.gcAuto && !x.gcDone)) return;
+    out.push({ id: 'out:' + x.id, k: 'out', num: x.num || '', date: x.date, v: +x.value || 0, hist: x.desc || x.cat || '', desc: x.desc || '', cat: x.cat || '', sub: sgSub_(x.cat), pay: x.pay || '',
+      nf: (x.nota || (x.anexos && x.anexos.length)) ? String(x.doc || '') : '' });
+  });
+  out.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+  return out;
+}
+function siglocPendentes(tok) {
+  const q = rbQuem_(tok);
+  if (!q) { Utilities.sleep(1200); return { ok: false, senha: true, msg: '\u274c Chave do rob\u00f4 inv\u00e1lida.' }; }
+  let P = {}; try { P = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { P = {}; }
+  return { ok: true, itens: siglocItens_(P), desde: P.sgDesde || '' };
+}
+function siglocMarcar(tok, ids, desfazer) {
+  const q = rbQuem_(tok);
+  if (!q) return { ok: false, senha: true, msg: '\u274c Chave do rob\u00f4 inv\u00e1lida.' };
+  if (!Array.isArray(ids) || !ids.length) return { ok: true, n: 0 };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    let P = {}; try { P = JSON.parse(lerTxt_(ARQ_PRIVADO) || '{}') || {}; } catch (err) { return { ok: false, msg: 'Arquivo danificado.' }; }
+    let n = 0;
+    ids.slice(0, 200).forEach(function (k) {
+      const m = String(k).match(/^(in|out):(.+)$/); if (!m) return;
+      const L = m[1] === 'in' ? (P.contribs || []) : (P.expenses || []);
+      const r = L.filter(function (y) { return y && String(y.id) === m[2]; })[0]; if (!r) return;
+      if (desfazer) { if (r.sg) { delete r.sg; n++; } }
+      else if (!r.sg) { r.sg = { at: new Date().toISOString(), by: 'Rob\u00f4 (' + (q.quem || '') + ')', robo: true }; n++; }
+    });
+    if (n) { P.updatedAt = Date.now(); gravarTxt_(ARQ_PRIVADO, JSON.stringify(P)); props_().setProperty('PRIV_VER', Date.now().toString(36) + Math.random().toString(36).slice(2, 7)); }
+    return { ok: true, n: n };
+  } finally { lock.releaseLock(); }
+}
+
 /* ===================== FUNCOES CHAMADAS PELO APP ===================== */
 
 /* Versao publicada (para o aviso "Nova atualizacao disponivel"). */
@@ -1042,7 +1122,7 @@ const AREA_ESC_ = {
   tesouraria: { pub: [],
                 priv: ['tithers', 'contribs', 'contribSeq', 'contribTypes', 'expenses', 'expenseCats', 'finCats', 'cashOpening', 'payables', 'payablePays', 'campaigns', 'campSeq', 'receiptW', 'receiptMsg', 'gcPct',
                        /* v23.0: também sincronizam pela senha da Tesouraria (antes ficavam só no aparelho) */
-                       'envDeliv', 'envTpls', 'envReserved', 'envMax', 'expenseSeq', 'reciboSeq', 'gcClosed', 'gcAutoOff', 'arqFin'] },
+                       'envDeliv', 'envTpls', 'envReserved', 'envMax', 'expenseSeq', 'reciboSeq', 'gcClosed', 'gcAutoOff', 'arqFin', 'sgDesde'] },
   ebd:        { pub: ['church.ebdEscala'],
                 priv: ['ebdClasses', 'ebdEnroll', 'ebdCalls', 'ebdCard', 'ebdCert', 'ebdForm', 'ebdJustifs', 'ebdLessonPdfs', 'ebdLessonsQ', 'ebdMagCfg', 'ebdMagazines', 'ebdFolders', 'ebdFolderBase', 'ebdFolderBaseId', 'ebdCx', 'ebdRevConv', 'ebdRevPag'] },
   diretoria:  { pub: [], priv: [], lerTudo: true }
@@ -1184,7 +1264,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '23.0';
+const CODIGO_VERSAO = '24.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1986,7 +2066,7 @@ function planilhaAntigaLer(cred, url) {
   } catch (err) { return { ok: false, msg: String(err && err.message || err) }; }
 }
 
-function apiFns_() { return { planilhaAntigaLer: planilhaAntigaLer, aniversariantesHoje: aniversariantesHoje, dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, privRemovidosLer: privRemovidosLer, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatAnexoEnviar: chatAnexoEnviar, chamadaIniciar: chamadaIniciar, chamadaRecebida: chamadaRecebida, chamadaEstado: chamadaEstado, chamadaAtender: chamadaAtender, chamadaEncerrar: chamadaEncerrar, chatAnexoBaixar: chatAnexoBaixar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
+function apiFns_() { return { planilhaAntigaLer: planilhaAntigaLer, aniversariantesHoje: aniversariantesHoje, dadosCompletos: dadosCompletos, dadosToken: dadosToken, privCopiaAparelho: privCopiaAparelho, privCopiasListar: privCopiasListar, privCopiaLer: privCopiaLer, privRemovidosLer: privRemovidosLer, siglocChave: siglocChave, siglocPendentes: siglocPendentes, siglocMarcar: siglocMarcar, backupStatus: backupStatus, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatGrupoExcluir: chatGrupoExcluir, chatIaStatus: chatIaStatus, chatIaConfigurar: chatIaConfigurar, chatIaRemover: chatIaRemover, chatResumir: chatResumir, chatPushChave: chatPushChave, chatPushInscrever: chatPushInscrever, chatPushRemover: chatPushRemover, chatPushInfo: chatPushInfo, chatDireta: chatDireta, chatEntrar: chatEntrar, chatSair: chatSair, chatGrupos: chatGrupos, chatResumo: chatResumo, chatNovas: chatNovas, chatAntigas: chatAntigas, chatEnviar: chatEnviar, chatAnexoEnviar: chatAnexoEnviar, chamadaIniciar: chamadaIniciar, chamadaRecebida: chamadaRecebida, chamadaEstado: chamadaEstado, chamadaAtender: chamadaAtender, chamadaEncerrar: chamadaEncerrar, chatAnexoBaixar: chatAnexoBaixar, chatApagar: chatApagar, chatGrupoSalvar: chatGrupoSalvar, chatGrupoArquivar: chatGrupoArquivar, legislacaoListar: legislacaoListar, legislacaoSalvar: legislacaoSalvar, legislacaoBaixar: legislacaoBaixar, legislacaoRevogar: legislacaoRevogar, livroCaixaArquivar: livroCaixaArquivar, livroCaixaMes: livroCaixaMes, livroCaixaStatus: livroCaixaStatus, dossieFotoSalvar: dossieFotoSalvar, dossieFotos: dossieFotos, dossieDocSalvar: dossieDocSalvar, dossieListar: dossieListar, dossieBaixar: dossieBaixar, dossieResumo: dossieResumo, avisoSalvar: avisoSalvar, avisoExcluir: avisoExcluir, visitanteSalvar: visitanteSalvar, visitantesListar: visitantesListar, visitanteExcluir: visitanteExcluir, oracaoListar: oracaoListar, recQrCriar: recQrCriar, recQrListar: recQrListar, recQrGeral: recQrGeral, cultoAbrir: cultoAbrir, ebdRqEntrar: ebdRqEntrar, ebdPergMinhas: ebdPergMinhas, ebdPergSalvar: ebdPergSalvar, ebdPergListar: ebdPergListar, apresentadoMarcar: apresentadoMarcar, apresentadosListar: apresentadosListar, ebdRevistas: ebdRevistas, lerArea: lerArea, publicarArea: publicarArea, publicarSecao: publicarSecao, biblioteca: biblioteca, bibliotecaEnviar: bibliotecaEnviar, ebdPastas: ebdPastas, ebdLicaoSalvar: ebdLicaoSalvar, mantStatus: mantStatus, mantAssinar: mantAssinar, mantPago: mantPago, mantDecidir: mantDecidir, mantPendentes: mantPendentes, mantConfirmar: mantConfirmar, revistasListar: revistasListar, revistaBaixar: revistaBaixar, meuBoletim: meuBoletim, minhaCarteira: minhaCarteira, pinStatus: pinStatus, pinCriar: pinCriar, pinConferir: pinConferir, pinTrocar: pinTrocar, pinRedefinir: pinRedefinir, publicar: publicar, registrar: registrar, listarRegistros: listarRegistros, limparRegistros: limparRegistros, salvarPrivado: salvarPrivado, lerPrivado: lerPrivado, getMeta: getMeta, minhasContribuicoes: minhasContribuicoes }; }
 function doPost(e) {
   try { backupCompleto_(false); } catch (err) {}
   try { anivPush_(); } catch (err) {}

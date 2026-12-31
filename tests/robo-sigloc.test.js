@@ -4,38 +4,58 @@ const {openApp,finish,CLOSE}=require('./_lib.js');
 const CC='<label for="cc">Centro de Custo*</label><select id="cc"><option>Adkids</option><option>Lançamentos Dízimos</option><option>Lançamentos Ofertas</option><option>Despesas diversas</option><option>Luz</option></select>';
 const FORMA='<label>Forma</label><select id="forma"><option>Dinheiro</option><option>Cartão de Crédito</option><option>Pix</option><option>Transferência</option></select>';
 const CULTO='<label>Dia ou na liderança do(a):</label><select id="culto"><option>Culto Mensal Do Círculo De Oração</option><option>Dizimo</option><option>Domingo Culto Publico</option><option>Ofertas Dos Cultos</option></select>';
+/* imitação do autocompletar do Sigloc: ao digitar, abre uma lista ul.ui-autocomplete com os cadastros de lá */
+const AC='<script>function ac(id,L){var el=document.getElementById(id);el.addEventListener("keyup",function(){var u=document.getElementById(id+"_ac");if(u)u.remove();var v=el.value.toLowerCase();if(!v)return;var M=L.filter(function(x){return x.toLowerCase().indexOf(v)>=0;});if(!M.length)return;u=document.createElement("ul");u.id=id+"_ac";u.className="ui-autocomplete";M.forEach(function(x){var li=document.createElement("li");li.textContent=x;li.addEventListener("click",function(){el.value=x;el.setAttribute("data-ok",x);u.remove();});u.appendChild(li);});document.body.appendChild(u);});}'+
+  'if(document.getElementById("forn"))ac("forn",["COPEL DISTRIBUIÇÃO S.A.","SANEPAR","MERCADO BOM PREÇO"]);if(document.getElementById("tdesp"))ac("tdesp",["2.2.1. - Energia","2.6.1845.3 - Conta de Luz","2.2.2. - Água/Esgoto"]);if(document.getElementById("membro"))ac("membro",["MARIA DA SILVA","MARIA SOUZA"]);</script>';
 const TELAS={
   dizimo:'<div><label>Nota Fiscal/Doc/recibo</label><input id="nf"></div><div><label>Membro*</label><input id="membro"></div><div>'+CULTO+'</div><div><label>Tipo Dízimo:</label><select id="td"><option>1.1.1. - Dízimos</option><option>1.1.5. - Dízimos em espécie</option><option>1.1.6. - Dízimos depositados em conta</option></select></div><div>'+CC+'</div><div><label>Obs:</label><input id="obs"></div><div><label>Valor*</label><input id="valor"></div><div><label>Data Cadastro</label><input id="data"></div><div>'+FORMA+'</div>',
   oferta:'<div>'+CULTO+'</div><div><label>Tipo Oferta:</label><select id="to"><option>Ofertas e contribuições</option><option>Ofertas destinadas para missões</option></select></div><div>'+CC+'</div><div><label>Obs:</label><input id="obs"></div><div><label>Valor*</label><input id="valor"></div><div>'+FORMA+'</div><div><label>Data Cadastro</label><input id="data"></div><div><label>Nota Fiscal/Doc/recibo</label><input id="nf"></div>',
   saida:'<div><label>Nota Fiscal / Doc</label><input id="nf"></div><div><label>Fornecedor / Empresa*</label><input id="forn"></div><div><label>Descrição</label><input id="desc"></div><div>'+CC+'</div><div><label>Tipo Despesa*</label><input id="tdesp"></div><div><label>Data Vencimento*</label><input id="venc"></div><div><label>Valor*</label><input id="valor"></div><div><label>Valor Total*</label><input id="tot" value="0.00"></div><div><label>Foi Recebido?</label><input type="checkbox" id="rec" checked></div><div><label>Forma Pgto</label><select id="forma"><option>Dinheiro</option><option>Pix</option></select></div>'};
-(async()=>{const T=await openApp();const {E,ok,p,b}=T;
-  await E(CLOSE+'session={role:"admin_geral",realRole:"admin_geral",userId:"u1",identified:true,authBy:"master"};var P=priv();P.contribs=[];P.expenses=[];P.tithers=[{id:"tz1",name:"Maria da Silva",envelope:"12",status:"Ativo"}];'+
-    'newContrib({titherId:"tz1",name:"Maria da Silva",date:"2026-12-27",value:50,type:"Dízimos",pay:"Pix"});newContrib({name:"",date:"2026-12-27",value:80,type:"Ofertas › Oferta missionária",pay:"Dinheiro (envelope)"});'+
-    'expenses().push({id:"ex1",num:7,date:"2026-12-28",value:120.5,cat:"Despesas › Luz",desc:"Copel",pay:"Pix",doc:"NF 99"});privTouch();0');
-  const fila=JSON.parse(await E('JSON.stringify(window.__adxRoboItems(contribs().map(function(c){return {k:"in",id:c.id,sg:c.sg}}).concat(expenses().map(function(x){return {k:"out",id:x.id,sg:x.sg,auto:!!x.gcAuto}}))))'));
-  ok(fila.length===3,'3 lançamentos pendentes vão para o robô');
-  const src=await E('ADALEX_SIGLOC_ROBO.toString()');
+/* servidor de mentira: o Codigo.gs de verdade num vm, com o Drive/propriedades em memória */
+const fs=require('fs'),path=require('path'),vm=require('vm'),crypto=require('crypto');
+const files={},props={};
+const ctx={console,Date,Math,JSON,String,Number,Array,Object,RegExp,Error,
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>{props[k]=v},deleteProperty:k=>{delete props[k]},getProperties:()=>Object.assign({},props)})},
+  LockService:{getScriptLock:()=>({waitLock(){},tryLock(){return true},releaseLock(){}})},CacheService:{getScriptCache:()=>({get:()=>null,put(){},remove(){}})},
+  Utilities:{sleep(){},getUuid:()=>crypto.randomUUID()},Logger:{log(){}},Session:{getScriptTimeZone:()=>'America/Sao_Paulo'}};
+vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(__dirname,'..','Codigo.gs'),'utf8'),ctx);
+vm.runInContext("lerTxt_=function(n){return __f[n]||null};gravarTxt_=function(n,t){__f[n]=t};lerJson_=function(){return {church:{}}};autorizado_=function(st,s){return s==='certa'?{name:'Tesouraria'}:null};areaDe_=function(){return null};",Object.assign(ctx,{__f:files}));
+const api=(fn,args)=>{const f=vm.runInContext('apiFns_()',ctx)[fn];return f?{ok:true,out:f.apply(null,args)}:{ok:false,msg:'Função não permitida.'};};
+const PRIV=()=>JSON.parse(files['adalex_privado.json']);
+(async()=>{const T=await openApp();const {E,ok,b}=T;
+  files['adalex_privado.json']=JSON.stringify({sgDesde:'2026-12-27',contribs:[
+    {id:'c0',date:'2026-12-20',value:9,type:'Dízimos',name:'Antigo'},
+    {id:'c1',num:1,date:'2026-12-27',value:50,type:'Dízimos',name:'Maria da Silva',pay:'Pix'},
+    {id:'c2',num:2,date:'2026-12-27',value:80,type:'Ofertas › Oferta missionária',name:'',pay:'Dinheiro (envelope)'}],
+    expenses:[{id:'e1',num:7,date:'2026-12-28',value:120.5,cat:'Despesas › Luz',desc:'Copel',pay:'Pix',doc:'NF 99',nota:{name:'nf.pdf'}},
+      {id:'e2',num:8,date:'2026-12-29',value:30,cat:'Despesas › Água',desc:'Sanepar',pay:'Pix',doc:'123'},
+      {id:'g1',date:'2026-12-29',value:500,cat:'Repasses › Recolhimento ao Caixa Geral',gcAuto:true,gcYm:'2026-12'}]});
+  const ch=api('siglocChave',['certa']).out;ok(ch.ok&&/^rb[0-9a-f]{40}$/.test(ch.chave),'gestor/tesouraria gera a chave do robô');
+  ok(!api('siglocChave',['errada']).out.ok,'senha errada não gera chave');
+  const pend=api('siglocPendentes',[ch.chave]).out;
+  ok(pend.ok&&pend.itens.length===4&&!pend.itens.some(x=>x.id==='in:c0'||x.id==='out:g1'),'pendentes: só a partir da data escolhida e sem repasse ainda não fechado');
+  ok(pend.itens.find(x=>x.id==='out:e1').nf==='NF 99'&&pend.itens.find(x=>x.id==='out:e2').nf===''&&pend.itens.filter(x=>x.k==='in').every(x=>!x.nf),'Nota Fiscal/Doc só quando há anexo');
+  ok(!api('siglocPendentes',['rb'+'0'.repeat(40)]).out.ok,'chave inventada é recusada');
   const q=await b.newPage();
-  async function tela(t,idx){await q.setContent('<meta charset="utf-8"><h3>'+t+'</h3>'+TELAS[t]+'<button>Salvar</button>');
-    return q.evaluate(([src,item])=>{var s=document.createElement('script');s.textContent='window.__R='+src;document.head.appendChild(s);
-      try{localStorage.setItem('adalexRoboSigloc',JSON.stringify({fila:[item],feitos:[],i:0}));}catch(e){}
-      window.__R();var b=[...document.querySelectorAll('#adxRobo button')].filter(x=>/Preencher/.test(x.textContent))[0];if(!b) return {erro:document.getElementById('adxRobo').innerText};b.click();
-      var o={};document.querySelectorAll('input,select').forEach(e=>{if(e.closest('#adxRobo')||!e.id) return;o[e.id]=e.tagName==='SELECT'?e.options[e.selectedIndex].text:(e.type==='checkbox'?e.checked:e.value);});return o;},[src,fila[idx]]);}
-  /* sem localStorage (página em branco), o robô começa vazio: injeta a fila pelo campo de colar */
-  async function telaCola(t,idx){await q.setContent('<meta charset="utf-8">'+TELAS[t]);
-    return q.evaluate(([src,item])=>{var s=document.createElement('script');s.textContent='window.__R='+src;document.head.appendChild(s);window.__R();
-      var ta=document.querySelector('#adxRobo textarea');if(ta){ta.value=JSON.stringify({fila:[item]});[...document.querySelectorAll('#adxRobo button')].filter(x=>/Carregar/.test(x.textContent))[0].click();}
-      var b=[...document.querySelectorAll('#adxRobo button')].filter(x=>/Preencher/.test(x.textContent))[0];if(!b) return {erro:document.getElementById('adxRobo').innerText};b.click();
-      var o={};document.querySelectorAll('input,select').forEach(e=>{if(e.closest('#adxRobo')||!e.id) return;o[e.id]=e.tagName==='SELECT'?e.options[e.selectedIndex].text:(e.type==='checkbox'?e.checked:e.value);});return o;},[src,fila[idx]]);}
-  const iD=fila.findIndex(x=>x.diz),iO=fila.findIndex(x=>x.k==='in'&&!x.diz),iS=fila.findIndex(x=>x.k==='out');
-  let d=await telaCola('dizimo',iD);
-  ok(d.membro==='Maria da Silva'&&d.valor==='50.00'&&d.data==='27/12/2026'&&d.forma==='Pix'&&d.cc==='Lançamentos Dízimos'&&/depositados/.test(d.td)&&d.culto==='Dizimo','tela de dízimo preenchida: '+JSON.stringify(d));
-  d=await telaCola('oferta',iO);
-  ok(/miss/.test(d.to)&&d.valor==='80.00'&&d.forma==='Dinheiro'&&d.cc==='Lançamentos Ofertas','tela de oferta preenchida: '+JSON.stringify(d));
-  d=await telaCola('saida',iS);
-  ok(d.forn==='Copel'&&d.nf==='NF 99'&&d.cc==='Luz'&&d.tdesp==='Luz'&&d.venc==='28/12/2026'&&d.valor==='120.50'&&d.forma==='Pix'&&d.rec===true,'tela de despesa preenchida: '+JSON.stringify(d));
-  d=await telaCola('oferta',iS);
-  ok(d.erro&&/Abra no Sigloc a tela/.test(d.erro),'na tela errada, o robô pede a tela certa');
-  await E('var r=JSON.stringify({adalexSiglocFeitos:["in:"+contribs()[0].id,"out:ex1"]});window.__adxRoboDlg([],null);var d=[].slice.call(document.querySelectorAll("dialog[open]")).pop();d.querySelector("[data-robo-ret]").value=r;d.querySelector("[data-robo-mark]").click();0');
-  ok(await E('!!contribs()[0].sg&&!contribs()[1].sg&&!!expenses().filter(function(x){return x.id==="ex1"})[0].sg'),'retorno do robô marca ✅ Sigloc só no que foi salvo');
+  await q.route(/script\.google\.com/,async rt=>{const j=JSON.parse(rt.request().postData()||'{}');await rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify(api(j.fn,j.args||[]))});});
+  const src=await E('ADALEX_SIGLOC_ROBO.toString()');
+  const URL='https://script.google.com/macros/s/X/exec';
+  await q.route(/^https:\/\/sigloc\.invalid\//,async rt=>{const t=rt.request().url().split('/').pop();await rt.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><form onsubmit="return false">'+TELAS[t]+'<button>Salvar</button></form>'+AC});});
+  async function tela(t,salvar){await q.goto('https://sigloc.invalid/'+t);
+    return q.evaluate(async([src,URL,k,salvar])=>{var s=document.createElement('script');s.textContent='window.__R='+src;document.head.appendChild(s);
+      window.__R();var ta=document.querySelector('#adxRobo textarea');if(ta){ta.value=JSON.stringify({adalexRobo:1,u:URL,k:k});[...document.querySelectorAll('#adxRobo button')].filter(x=>/Guardar/.test(x.textContent))[0].click();}
+      for(let i=0;i<80&&!/Confira|Nesta tela|Tudo|Abra/.test(document.getElementById('adxRobo').innerText);i++) await new Promise(r=>setTimeout(r,100));
+      var o={painel:document.getElementById('adxRobo').innerText};document.querySelectorAll('input,select').forEach(e=>{if(e.closest('#adxRobo')||!e.id) return;o[e.id]=e.tagName==='SELECT'?e.options[e.selectedIndex].text:(e.type==='checkbox'?e.checked:e.value);});
+      if(salvar){[...document.querySelectorAll('form button')].filter(x=>/Salvar/.test(x.textContent))[0].click();await new Promise(r=>setTimeout(r,600));}
+      return o;},[src,URL,ch.chave,salvar]);}
+  let d=await tela('dizimo',true);
+  ok(d.membro==='MARIA DA SILVA'&&d.valor==='50.00'&&d.data==='27/12/2026'&&d.forma==='Pix'&&d.cc==='Lançamentos Dízimos'&&d.nf===''&&d.obs==='','tela de dízimo preenchida direto do ADALEX, sem códigos genéricos: '+JSON.stringify(d).slice(0,240));
+  await new Promise(r=>setTimeout(r,500));
+  ok(!!PRIV().contribs.find(x=>x.id==='c1').sg,'ao clicar em Salvar no Sigloc, o ADALEX marca ✅ Sigloc sozinho');
+  d=await tela('saida',false);
+  ok(d.forn==='COPEL DISTRIBUIÇÃO S.A.'&&d.nf==='NF 99'&&d.cc==='Luz'&&d.tdesp==='2.6.1845.3 - Conta de Luz'&&d.venc==='28/12/2026'&&d.valor==='120.50'&&d.desc==='Copel','saída: fornecedor e tipo escolhidos da lista do Sigloc e nº da nota (anexo): '+JSON.stringify(d).slice(0,200));
+  d=await tela('dizimo',false);
+  ok(/Nesta tela não há nada pendente/.test(d.painel),'sem dízimos pendentes, o robô indica outra tela');
+  const r2=api('siglocMarcar',[ch.chave,['in:c1'],true]).out;ok(r2.n===1&&!PRIV().contribs.find(x=>x.id==='c1').sg,'desfazer tira a marca (quando o Sigloc não salvou)');
+  ok(/data-robo-key/.test(fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8')),'janela do robô tem o botão Copiar a chave do robô');
   await q.close();await finish(T,'robo-sigloc');})();
