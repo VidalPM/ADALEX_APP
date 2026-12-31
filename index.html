@@ -6746,7 +6746,7 @@ A.tiScan=function(){
     collectNextDlg();
   });},250);});
 };
-A.contribDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir este lançamento?",function(){priv().contribs=contribs().filter(function(c){return c.id!==id;});privTouch();render();});};
+A.contribDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir este lançamento?"+LC_DEL_MSG,function(){priv().contribs=contribs().filter(function(c){return c.id!==id;});privTouch();render();});};
 function contribsHtml(){
   var L=contribs().slice().sort(function(a,b){return a.date<b.date?1:(a.date>b.date?-1:(a.at<b.at?1:-1));});
   var ym=todayISO().slice(0,7),mo=L.filter(function(c){return String(c.date).slice(0,7)===ym;}),byT={},tot=0;
@@ -7081,7 +7081,7 @@ function expensePayee(x){var d=String(x.desc||"").toLowerCase(),best=null;if(!d)
   state.users.forEach(function(u){var n=String(u.name||"").trim().toLowerCase();if(n.split(/\s+/).length>=2&&d.indexOf(n)>=0&&(!best||n.length>String(best.name).length)) best=u;});return best;}
 A.tesExpenseWa=function(el){var x=expenses().filter(function(e){return e.id===el.getAttribute("data-id");})[0];if(!x) return;var u=expensePayee(x);
   waSendTo({uid:u?u.id:"",name:u?u.name:"",text:expenseWaText(x),what:"recibo",pick:true});};
-A.tesExpenseDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta saída?",function(){priv().expenses=expenses().filter(function(e){return e.id!==id;});privTouch();render();});};
+A.tesExpenseDel=function(el){var id=el.getAttribute("data-id");openConfirm("Excluir esta saída?"+LC_DEL_MSG,function(){priv().expenses=expenses().filter(function(e){return e.id!==id;});privTouch();render();});};
 /* ---------- relatórios ---------- */
 function rptDizimistasMes(ym){
   var L=contribs().filter(function(c){return String(c.date).slice(0,7)===ym;}),act=priv().tithers.filter(function(t){return t.status!=="Inativo";});
@@ -17087,7 +17087,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="26.5";var APP_BUILD=1798745438708;
+var APP_VERSION="27.0";var APP_BUILD=1798746107420;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18949,7 +18949,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="26.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="27.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -19992,6 +19992,8 @@ TOOL_CATALOG.push({k:"m_dossie",g:"membros",ic:"📁",t:"Dossiê do membro",s:"P
    + "Livro Caixa - Mês de AAAA.pdf" refeito a cada movimentação. Nada é apagado (servidor move para Substituídos/Cancelados).
    Envio automático só dos lançamentos feitos a partir desta versão neste aparelho; meses antigos: ferramenta 📒 Livro caixa. */
 var LC={q:[],busy:false,off:false,warned:false,credWarned:false,asked:{},mt:{},keys:{}};
+/* v27.0: apagar o lançamento apaga também o comprovante e o recibo no Drive (servidor: lcApagados_) */
+var LC_DEL_MSG=" O comprovante e o recibo dele, se houver, também serão apagados do Drive (ficam 30 dias na lixeira).";
 var LC_DONE_K="adalex_lc_done_v1",LC_START_K="adalex_lc_start_v1";
 function lcDoneMap(){try{return JSON.parse(localStorage.getItem(LC_DONE_K)||"{}")||{};}catch(e){return {};}}
 function lcSetDone(k,h){var m=lcDoneMap();m[k]=h;try{localStorage.setItem(LC_DONE_K,JSON.stringify(m));}catch(e){}}
@@ -20215,8 +20217,10 @@ function lcQueueNota(x,file){if(!lcOn()){toast("A nota ficou só neste aparelho:
     return Promise.resolve({blob:file,mime:file.type||"application/pdf"});},h,true);}
 function lcNoCred(){if(LC.off||LC.credWarned||!canCollect()) return;LC.credWarned=true;toast("📒 Para guardar os comprovantes no livro caixa do Drive, entre com a senha da Tesouraria ou master (Backup & Publicar).","error");}
 function lcPump(){if(LC.busy||!LC.q.length) return;LC.busy=true;var j=LC.q.shift();
+  /* apagado enquanto esperava na fila: não guarda */
+  if(!contribs().concat(expenses()).some(function(r){return r.id===j.r.id;})){delete LC.keys[j.key];LC.busy=false;setTimeout(lcPump,0);return;}
   Promise.resolve().then(function(){return j.blobFn();}).then(function(o){return dzBlobB64(o.blob).then(function(b64){return lcCall("livroCaixaArquivar",[lcCred(),{ym:j.ym,pasta:LC_PASTA[j.kind],chave:j.key,nome:lcName(j.kind,j.r),h:j.h,b64:b64,mime:o.mime}]);});})
-    .then(function(){lcSetDone(j.key,j.h);lcMonthSoon(j.ym);if(!LC.q.length) toast("📒 Comprovante guardado no livro caixa do Drive ("+ymLabel(j.ym)+").","success");},
+    .then(function(r){if(r&&r.apagado){delete LC.keys[j.key];return;}lcSetDone(j.key,j.h);lcMonthSoon(j.ym);if(!LC.q.length) toast("📒 Comprovante guardado no livro caixa do Drive ("+ymLabel(j.ym)+").","success");},
       function(e){delete LC.keys[j.key];if(!LC.off) toast("Não foi possível guardar no livro caixa do Drive: "+e.message,"error");})
     .then(function(){LC.busy=false;setTimeout(lcPump,60);});}
 /* livro caixa do mês (HTML → PDF no servidor) */
@@ -22215,8 +22219,8 @@ function ADALEX_SIGLOC_ROBO(){
       d.addEventListener("close",function(){setTimeout(function(){var y=findX(id);if(!y) return;var now={date:y.date,value:y.value,cat:y.cat,desc:y.desc,pay:y.pay,doc:y.doc,org:y.org};
         if(JSON.stringify(now)!==JSON.stringify(antes)){y.ed=(y.ed||[]).concat([{at:new Date().toISOString(),by:who(),antes:antes}]).slice(-20);privTouch();}refresh();},100);});},200);}
   function delRow(k,id){
-    if(k==="in"){var c=findC(id);if(!c) return;openConfirm("Excluir a entrada de "+money(+c.value||0)+" ("+(c.name||"")+", "+fmtISO(c.date)+")?",function(){priv().contribs=contribs().filter(function(y){return y.id!==id;});privTouch();try{render();}catch(e){}refresh();});}
-    else{var x=findX(id);if(!x) return;openConfirm("Excluir a saída de "+money(+x.value||0)+" ("+(x.desc||x.cat||"")+", "+fmtISO(x.date)+")?",function(){priv().expenses=expenses().filter(function(y){return y.id!==id;});privTouch();try{render();}catch(e){}refresh();});}}
+    if(k==="in"){var c=findC(id);if(!c) return;openConfirm("Excluir a entrada de "+money(+c.value||0)+" ("+(c.name||"")+", "+fmtISO(c.date)+")?"+LC_DEL_MSG,function(){priv().contribs=contribs().filter(function(y){return y.id!==id;});privTouch();try{render();}catch(e){}refresh();});}
+    else{var x=findX(id);if(!x) return;openConfirm("Excluir a saída de "+money(+x.value||0)+" ("+(x.desc||x.cat||"")+", "+fmtISO(x.date)+")?"+LC_DEL_MSG,function(){priv().expenses=expenses().filter(function(y){return y.id!==id;});privTouch();try{render();}catch(e){}refresh();});}}
   A.tesLanc=function(){
     if(!canCollect()){toast("Somente a tesouraria ou o gestor podem ver os lançamentos.","error");return;}
     if(!LN.from){LN.from=todayISO().slice(0,7)+"-01";LN.to=todayISO();}

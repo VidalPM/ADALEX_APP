@@ -583,6 +583,7 @@ function salvarPrivado(senha, txt, verBase) {
     const removidos = privGuardaRemovidos_(velho, novo, quem.name || quem.nome || '');
     gravarTxt_(ARQ_PRIVADO, txt);
     lancBackup_(velho, novo, txt);
+    lcApagados_(velho, novo);
     const ver = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     props_().setProperty('PRIV_VER', ver);
     return { ok: true, ver: ver, removidos: removidos };
@@ -1282,7 +1283,7 @@ function publicarArea(senha, pubTxt, privTxt, publicadoBase) {
         if (!(k in np)) return;
         if (JSON.stringify(np[k]) !== JSON.stringify(p[k])) { p[k] = np[k]; mudouPriv = true; }
       });
-      if (mudouPriv) { p.updatedAt = Date.now(); privGuardaRemovidos_(pVelho, p, area.nome); const pTxt = JSON.stringify(p); gravarTxt_(ARQ_PRIVADO, pTxt); lancBackup_(pVelho, p, pTxt); props_().setProperty('PRIV_VER', Date.now().toString(36) + Math.random().toString(36).slice(2, 7)); }
+      if (mudouPriv) { p.updatedAt = Date.now(); privGuardaRemovidos_(pVelho, p, area.nome); const pTxt = JSON.stringify(p); gravarTxt_(ARQ_PRIVADO, pTxt); lancBackup_(pVelho, p, pTxt); lcApagados_(pVelho, p); props_().setProperty('PRIV_VER', Date.now().toString(36) + Math.random().toString(36).slice(2, 7)); }
     }
     return { ok: true, publishedAt: publishedAt, mudouPub: mudouPub, mudouPriv: mudouPriv, area: area.nome };
   } finally { lock.releaseLock(); }
@@ -1311,7 +1312,7 @@ function apiGet_(op) {
 /* ===================== v10.25 — RECEPÇÃO E APRESENTAÇÃO DE VISITANTES =====================
    A recepção cadastra; quem apresenta no culto só vê a lista. Arquivo próprio: adalex_visitantes.json */
 const ARQ_VISITANTES = 'adalex_visitantes.json';
-const CODIGO_VERSAO = '26.0';
+const CODIGO_VERSAO = '27.0';
 /* v10.62: grupos com acesso às páginas Recepção / Avisos e Visitantes (church.pageGroups) e pessoas desativadas (church.pageMembersOff) */
 function pgGrupoTem_(st, pg, u) {
   const c = (st && st.church) || {}, G = ((c.pageGroups || {})[pg]) || [], off = ((c.pageMembersOff || {})[pg]) || [];
@@ -1969,7 +1970,8 @@ function dossieResumo(cred) {
        Livro Caixa - <Mês de AAAA>.pdf   (todas as entradas e saídas do mês, com saldo e links)
        Entradas (créditos) / Saídas (débitos) / Recibos / Notas fiscais / Substituídos / Cancelados
    Cada lançamento gera o seu comprovante em PDF. Nada é apagado: um comprovante refeito
-   (lançamento editado) vai para "Substituídos"; lançamento excluído no app vai para "Cancelados".
+   (lançamento editado) vai para "Substituídos"; lançamento excluído no app: comprovante e recibo vão para a
+   lixeira do Drive (v27.0, lcApagados_) e a nota fiscal para "Cancelados".
    Índice: adalex_livro_caixa.json (só o servidor lê). Mesma senha que salva os dados da tesouraria. */
 const ARQ_LIVRO_CAIXA = 'adalex_livro_caixa.json';
 const LC_SUBS_ = { 'Entradas (créditos)': 1, 'Saídas (débitos)': 1, 'Recibos': 1, 'Notas fiscais': 1 };
@@ -1985,6 +1987,58 @@ function lcMesPasta_(ym) {
 }
 function lcArq_(id) { if (!id) return null; try { const f = DriveApp.getFileById(id); return f.isTrashed() ? null : f; } catch (err) { return null; } }
 function lcAuth_(cred) { const st = lerJson_(ARQ_DADOS); return autorizado_(st, cred); }
+
+/* ---- v27.0: apagou o lançamento, o comprovante e o recibo dele também saem ----
+   Vão para a LIXEIRA do Drive (30 dias para recuperar). A nota fiscal do fornecedor não é gerada pelo app e não dá
+   para refazer: vai para "Cancelados". Se o lançamento voltar (recuperado), os arquivos voltam da lixeira.
+   Chamada ao salvar, já dentro da trava. Só age em quem saiu de fato da lista; um envio com a lista ausente ou mais de
+   LC_MAX_APAGA lançamentos de uma vez (importação desfeita, aparelho com defeito) não apaga nada. Nunca impede o salvamento. */
+const LC_MAX_APAGA = 30;
+function lcIds_(p) {
+  const o = {};
+  ['contribs', 'expenses'].forEach(function (k) { (Array.isArray(p[k]) ? p[k] : []).forEach(function (r) { if (r && r.id != null) o[String(r.id)] = 1; }); });
+  return o;
+}
+function lcApagados_(velhoTxt, novo) {
+  try {
+    if (!velhoTxt || !novo) return 0;
+    const velho = JSON.parse(velhoTxt) || {};
+    if (['contribs', 'expenses'].some(function (k) { return Array.isArray(velho[k]) && velho[k].length && !Array.isArray(novo[k]); })) return 0;
+    const A = lcIds_(velho), B = lcIds_(novo);
+    const fora = Object.keys(A).filter(function (i) { return !B[i]; }), volta = Object.keys(B).filter(function (i) { return !A[i]; });
+    if (!fora.length && !volta.length) return 0;
+    const idx = lcLer_(), del = idx._apagados || {};
+    const voltou = volta.filter(function (i) { return del[i]; });
+    if (fora.length > LC_MAX_APAGA) fora.length = 0;
+    if (!fora.length && !voltou.length) return 0;
+    let n = 0;
+    voltou.forEach(function (i) {
+      delete del[i];
+      ['in:', 'out:', 'rec:'].forEach(function (t) {
+        const e = idx[t + i]; if (!e || !e.lixo) return;
+        try {
+          const f = DriveApp.getFileById(e.f); f.setTrashed(false); delete e.lixo;
+          if (e.cancel) { f.moveTo(pastaUnica_(lcMesPasta_(e.ym), e.p || 'Entradas (créditos)')); delete e.cancel; }
+        } catch (err) { delete idx[t + i]; }
+      });
+    });
+    fora.forEach(function (i) {
+      del[i] = Date.now();
+      ['in:', 'out:', 'rec:'].forEach(function (t) {
+        const e = idx[t + i]; if (!e) return;
+        (e.ant || []).concat([e.f]).forEach(function (id) { const f = lcArq_(id); if (f) { try { f.setTrashed(true); n++; } catch (err) {} } });
+        e.lixo = true;
+      });
+      const nt = idx['nota:' + i], fn = nt && !nt.cancel ? lcArq_(nt.f) : null;
+      if (fn) { try { fn.moveTo(pastaUnica_(lcMesPasta_(nt.ym), 'Cancelados')); nt.cancel = true; } catch (err) {} }
+    });
+    const lim = Date.now() - 90 * 864e5;
+    Object.keys(del).forEach(function (i) { if (del[i] < lim) delete del[i]; });
+    idx._apagados = del;
+    lcGravar_(idx);
+    return n;
+  } catch (err) { return 0; }
+}
 
 /* guarda o comprovante (PDF/imagem) de um lançamento; chave = "in:<id>", "out:<id>", "rec:<id>" ou "nota:<id>" */
 function livroCaixaArquivar(cred, o) {
@@ -2002,6 +2056,8 @@ function livroCaixaArquivar(cred, o) {
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     const idx = lcLer_(), e = idx[chave], h = String(o.h || '');
+    /* v27.0: o lançamento foi apagado enquanto o arquivo ainda estava na fila de algum aparelho */
+    if (!/^nota:/.test(chave) && (idx._apagados || {})[chave.slice(chave.indexOf(':') + 1)]) return { ok: true, apagado: true };
     const velho = e ? lcArq_(e.f) : null;
     if (velho && e.h === h && e.ym === ym) return { ok: true, id: e.f, mesmo: true };
     const mes = lcMesPasta_(ym);
@@ -2010,6 +2066,7 @@ function livroCaixaArquivar(cred, o) {
       try { velho.setName('Substituído em ' + dzAgora_() + ' - ' + velho.getName()); velho.moveTo(pastaUnica_(lcMesPasta_(e.ym || ym), 'Substituídos')); } catch (err) {}
     }
     idx[chave] = { f: nf.getId(), h: h, ym: ym, p: sub, at: new Date().toISOString() };
+    if (velho) idx[chave].ant = (e.ant || []).concat([e.f]).slice(-20);
     lcGravar_(idx);
     return { ok: true, id: nf.getId(), url: nf.getUrl() };
   } finally { lock.releaseLock(); }
@@ -2029,7 +2086,7 @@ function livroCaixaMes(cred, ym, html, ids, forcar) {
     const idx = lcLer_(), vivos = {};
     (ids || []).forEach(function (k) { vivos[String(k)] = 1; });
     if (!forcar && !Object.keys(vivos).length) {
-      const n = Object.keys(idx).filter(function (k) { const e = idx[k]; return e && e.ym === ym && !e.cancel && /^(in|out):/.test(k); }).length;
+      const n = Object.keys(idx).filter(function (k) { const e = idx[k]; return e && e.ym === ym && !e.cancel && !e.lixo && /^(in|out):/.test(k); }).length;
       if (n) return { ok: false, vazio: true, msg: 'Livro caixa de ' + lcMesNome_(ym) + ' não refeito: o aparelho mandou o mês sem lançamentos e o Drive tem ' + n + ' comprovante(s) dele. Nada foi movido.' };
     }
     const mes = lcMesPasta_(ym);
@@ -2057,7 +2114,7 @@ function livroCaixaStatus(cred, ym) {
   if (!lcAuth_(cred)) return { ok: false, msg: '❌ Senha incorreta ou sem permissão para o livro caixa.' };
   ym = lcYm_(ym);
   const idx = lcLer_(), out = {};
-  Object.keys(idx).forEach(function (k) { const e = idx[k]; if (e && e.ym === ym && !e.cancel && /^(in|out|rec|nota):/.test(k)) out[k] = e.h || ''; });
+  Object.keys(idx).forEach(function (k) { const e = idx[k]; if (e && e.ym === ym && !e.cancel && !e.lixo && /^(in|out|rec|nota):/.test(k)) out[k] = e.h || ''; });
   const lv = lcArq_((idx['livro:' + ym] || {}).f);
   let pasta = '';
   try { pasta = lcMesPasta_(ym).getUrl(); } catch (err) {}
