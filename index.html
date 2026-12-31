@@ -7511,7 +7511,12 @@ var SYNC_K="adalex_sk_v1",BASE_PUB="adalex_base_pub_v1",BASE_PRIV="adalex_base_p
 var AS={timer:null,busy:false,again:false,state:"",err:"",lastOk:0,privBusy:false,applyQuiet:false};
 function obfS(s){try{return btoa(unescape(encodeURIComponent(String(s)))).split("").reverse().join("");}catch(e){return "";}}
 function deobfS(s){try{return decodeURIComponent(escape(atob(String(s).split("").reverse().join(""))));}catch(e){return "";}}
-function setSyncCred(pw){syncPwMem=pw||"";try{if(pw) localStorage.setItem(SYNC_K,obfS(pw));else localStorage.removeItem(SYNC_K);}catch(e){}}
+function setSyncCred(pw){if(!pw&&!syncPwMem&&syncTokOk()){var _sv="";try{_sv=localStorage.getItem(SYNC_K)||"";}catch(e){}if(!_sv) AS.tokBad=true;}if(pw) AS.tokBad=false;syncPwMem=pw||"";try{if(pw) localStorage.setItem(SYNC_K,obfS(pw));else localStorage.removeItem(SYNC_K);}catch(e){}}
+/* v23.0 (Edson): quem já entrou no app e é autorizado sincroniza sem digitar senha: a chave deste aparelho (dataTok, dada no login)
+   vale como credencial só para enviar/receber os dados; o servidor confere no cadastro se a pessoa pode (gestor/diretoria ou a área do cargo). */
+function syncTokOk(){try{return !!(typeof dataTok==="function"&&dataTok()&&!AS.tokBad&&session&&session.identified!==false&&session.userId&&!session.sim);}catch(e){return false;}}
+function syncUsingTok(){return !syncCred()&&syncTokOk();}
+function syncKey(){return syncCred()||(syncTokOk()?dataTok():"");}
 function syncCred(){if(syncPwMem) return syncPwMem;try{var v=localStorage.getItem(SYNC_K);if(v) syncPwMem=deobfS(v);}catch(e){}return syncPwMem||"";}
 /* ---- assinaturas (hashes) para saber o que mudou desde a última sincronização ---- */
 function hstr(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+":"+s.length;}
@@ -7529,6 +7534,13 @@ function getBase(k){try{var t=localStorage.getItem(k);return t?JSON.parse(t):nul
 function setBase(k,o){try{localStorage.setItem(k,JSON.stringify(sigOf(o)));}catch(e){}}
 /* mescla três vias: base (assinatura), local e remoto */
 function merge3Val(bh,l,r){var hl=hval(l),hr=hval(r);if(hl===hr) return {v:l};if(bh&&hl===bh) return {v:r};if(bh&&hr===bh) return {v:l};return null;}
+/* v22.1: quando os dois aparelhos mexeram no mesmo objeto (ex.: entregas de envelopes items{tid:{p,d}}), junta os dois
+   em vez de ficar só com um lado; listas de registros com id também se juntam. No empate de um valor simples, fica o deste aparelho. */
+function deepUnion(l,r){var o={},kk={};Object.keys(l).concat(Object.keys(r)).forEach(function(x){kk[x]=1;});
+  Object.keys(kk).forEach(function(x){var a=l[x],b=r[x];
+    if(isPlainObj(a)&&isPlainObj(b)) o[x]=deepUnion(a,b);
+    else if(isIdArr(a)&&isIdArr(b)){var seen={},res=[];a.forEach(function(y){seen[String(y.id)]=1;res.push(y);});b.forEach(function(y){if(!seen[String(y.id)]) res.push(y);});o[x]=res;}
+    else o[x]=a!==undefined?a:b;});return o;}
 function syncMerge(base,local,remote){
   if(!isPlainObj(local)||!isPlainObj(remote)) return local;
   var bk=(base&&base.k)||{},out={},keys={};Object.keys(local).concat(Object.keys(remote)).forEach(function(k){keys[k]=1;});
@@ -7547,7 +7559,7 @@ function syncMerge(base,local,remote){
       var bp=(b&&b.p)||[],un=[];l.concat(r).forEach(function(x){if(un.indexOf(x)<0) un.push(x);});
       out[k]=un.filter(function(x){return !(bp.indexOf(x)>=0&&(l.indexOf(x)<0||r.indexOf(x)<0));});return;}
     if(isPlainObj(l)&&isPlainObj(r)){var bo=(b&&b.o)||{},o2={},kk={};Object.keys(l).concat(Object.keys(r)).forEach(function(x){kk[x]=1;});
-      Object.keys(kk).forEach(function(x){var mm=merge3Val(bo[x],l[x],r[x]);var v=mm?mm.v:(l[x]!==undefined?l[x]:r[x]);if(v!==undefined) o2[x]=v;});out[k]=o2;return;}
+      Object.keys(kk).forEach(function(x){var mm=merge3Val(bo[x],l[x],r[x]);var v=mm?mm.v:((isPlainObj(l[x])&&isPlainObj(r[x]))?deepUnion(l[x],r[x]):(l[x]!==undefined?l[x]:r[x]));if(v!==undefined) o2[x]=v;});out[k]=o2;return;}
     out[k]=l!==undefined?l:r;
   });
   return out;
@@ -7605,7 +7617,7 @@ remoteSync=function(force){
       if(needPush) scheduleAutoSync(800);
     });
   }).catch(function(e){rsync.busy=false;rsync.lastErr=(e&&e.message)||String(e);rsync.lastCheck=Date.now();});
-  if(syncCred()&&syncCanSee()) privSyncPull();
+  if(syncKey()&&syncCanSee()) privSyncPull();
 };
 /* ---- dados privados (EBD, dizimistas, tesouraria, fichas…) ---- */
 /* v22.0: cada aparelho guarda a versão do arquivo do Drive em que a sua base se apoia (PRIV_VER_K anda sempre junto com BASE_PRIV).
@@ -7618,7 +7630,7 @@ function privBusyEditing(){var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SE
 function privVerGet(){try{return localStorage.getItem(PRIV_VER_K)||"";}catch(e){return "";}}
 function privVerSet(v){try{if(v) localStorage.setItem(PRIV_VER_K,String(v));else localStorage.removeItem(PRIV_VER_K);}catch(e){}}
 function privSyncPull(cb,pwUse){
-  var pw=pwUse||syncCred();if(!pw||!HAS_SERVER()){cb&&cb(false,null,"sem senha");return;}
+  var pw=pwUse||syncKey();if(!pw||!HAS_SERVER()){cb&&cb(false,null,"sem senha");return;}
   if(AS.privBusy){if(cb) setTimeout(function(){privSyncPull(cb,pwUse);},700);return;}
   AS.privBusy=true;AS.privPullAt=Date.now();
   var b0=getBase(BASE_PRIV),kv=b0?privVerGet():"";
@@ -7659,7 +7671,7 @@ function scheduleAutoSync(ms){
   clearTimeout(AS.timer);AS.timer=setTimeout(autoSyncNow,ms==null?1200:ms);
 }
 function autoSyncNow(){
-  var pw=syncCred();if(!pw){AS.state="need";updateSyncFab();return;}
+  var pw=syncKey();if(!pw){AS.state="need";updateSyncFab();return;}
   if(AS.busy){AS.again=true;return;}
   AS.busy=true;AS.state="busy";AS.err="";updateSyncFab();
   function finish(ok,msg){AS.busy=false;AS.state=ok?"ok":"err";AS.err=msg||"";if(ok) AS.lastOk=Date.now();updateSyncFab();
@@ -7693,7 +7705,7 @@ save=function(){
 };
 A.syncAll=function(){
   if(!HAS_SERVER()){syncSetupDialog();return;}
-  if(syncCred()){scheduleAutoSync(0);return;}
+  if(syncKey()){scheduleAutoSync(0);return;}
   askPassword("☁️ Ativar sincronização automática","Digite sua senha uma vez. A partir daí, tudo o que você salvar neste aparelho vai para todos os celulares e computadores sozinho, sem precisar tocar em nada.",function(pw,d,go){
     busy(go,true,"Conferindo...");
     gasRun("lerPrivado",[pw],function(r){busy(go,false,"Confirmar");if(!r||!r.ok){toast((r&&r.msg)||"Senha não aceita.","error");return;}
@@ -7706,7 +7718,7 @@ updateSyncFab=function(){
   if(!b){b=document.createElement("button");b.type="button";b.id="syncFab";b.setAttribute("data-act","syncAll");document.body.appendChild(b);}
   if(isReadOnly()&&!ui.welcomePreview){b.setAttribute("data-act","roSwitch");b.classList.add("show");b.classList.remove("busy");b.style.background="#57534e";b.style.animation="none";b.innerHTML='👁 <span>Diretoria — só visualização · entrar como ADM</span>';b.title="Toque para entrar com a senha de ADM e poder editar";return;}
   b.setAttribute("data-act","syncAll");
-  var can=syncCanSee()&&HAS_SERVER()&&!ui.welcomePreview,st=AS.state,need=can&&!syncCred()&&(pubDirtyFab()||privDirtyFab());
+  var can=syncCanSee()&&HAS_SERVER()&&!ui.welcomePreview,st=AS.state,need=can&&!syncKey()&&(pubDirtyFab()||privDirtyFab());
   var show=can&&(st==="busy"||st==="ok"||st==="err"||need);
   b.classList.toggle("show",show);b.classList.toggle("busy",st==="busy");
   b.style.background=st==="ok"?"#15803d":(st==="err"?"#b45309":"");b.style.animation=st==="busy"||st==="ok"?"none":"";
@@ -7717,13 +7729,13 @@ A.roSwitch=function(){openConfirm("Você está no modo Diretoria (somente visual
 startRemoteSync=function(){
   if(isReadOnly()){try{if(!localStorage.getItem(KEY)) localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
   if(!HAS_SERVER()) return;
-  setTimeout(function(){remoteSync(true);if(syncCanSee()&&syncCred()&&pubDirty()) scheduleAutoSync(1500);},1200);
+  setTimeout(function(){remoteSync(true);if(syncCanSee()&&syncKey()&&(pubDirty()||privDirtyFab())) scheduleAutoSync(1500);},1200);
   setInterval(function(){if(document.visibilityState==="visible"){if(rsync.pending&&!userBusyEditing()) remoteSync(true);else remoteSync(false);}},15000);
-  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible") remoteSync(true);else if(AS.timer&&syncCred()){clearTimeout(AS.timer);autoSyncNow();}});
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible") remoteSync(true);else if(AS.timer&&syncKey()){clearTimeout(AS.timer);autoSyncNow();}});
   window.addEventListener("online",function(){remoteSync(true);scheduleAutoSync(500);});
-  window.addEventListener("focus",function(){remoteSync(true);if(syncCred()&&syncCanSee()&&Date.now()-(AS.privPullAt||0)>2500) privSyncPull();});
+  window.addEventListener("focus",function(){remoteSync(true);if(syncKey()&&syncCanSee()&&Date.now()-(AS.privPullAt||0)>2500) privSyncPull();});
   /* v22.0: os lançamentos de outros aparelhos chegam em poucos segundos (a conferência é leve: só baixa se mudou) */
-  setInterval(function(){if(document.visibilityState==="visible"&&syncCred()&&syncCanSee()&&!areaSession()&&!AS.busy&&!privBusyEditing()&&Date.now()-(AS.privPullAt||0)>6000) privSyncPull();},7000);
+  setInterval(function(){if(document.visibilityState==="visible"&&syncKey()&&syncCanSee()&&!areaSession()&&!AS.busy&&!privBusyEditing()&&Date.now()-(AS.privPullAt||0)>6000) privSyncPull();},7000);
   document.addEventListener("focusout",function(){if(rsync.pending) setTimeout(function(){if(!userBusyEditing()) remoteSync(true);},600);});
   if(!getBase(BASE_PUB)&&!((Number(state.lastEditAt)||0)>(Number(state.publishedAt)||0)+2000)) setBase(BASE_PUB,pubSnap());
 };
@@ -10539,9 +10551,9 @@ function gcCardHtml(ym,inM,outM){var g=gcCalc(inM),pd=gcPaid(outM),paid=pd.reduc
   var st=!g.base?'<span class="help" style="margin:0">Sem dízimos ou ofertas regulares neste mês.</span>':(rest<=0.004?'<b style="color:'+DV.good+'">✔ Recolhido: '+money(paid)+'</b>'+(pd[0]?' <span class="help" style="margin:0">em '+fmtISO(pd[0].date).slice(0,5)+"</span>":""):(paid?'<b style="color:#a16207">Recolhido '+money(paid)+' • falta '+money(rest)+"</b>":'<b style="color:'+DV.bad+'">⏳ A recolher: '+money(g.val)+"</b>"));
   return dashCard("🏦 Repasse ao Caixa Geral ("+g.pct+"%)",'<table class="gc-t"><tr><td>Dízimos do mês</td><td>'+money(g.diz)+'</td></tr><tr><td>Ofertas regulares (cultos)</td><td>'+money(g.ofr)+'</td></tr><tr><td>Base de cálculo</td><td>'+money(g.base)+'</td></tr><tr class="gc-tot"><td>'+g.pct+'% para o Caixa Geral</td><td>'+money(g.val)+'</td></tr></table>'+
     (function(){if(typeof gcIsAutoYm!=="function"||!gcIsAutoYm(ym)||!g.base) return "";var cl=gcClosedInfo(ym);
-      st=cl?'<b style="color:'+DV.good+'">✔ Valor repassado ao Caixa Geral: '+money(paid)+'</b> <span class="help" style="margin:0">caixa do mês fechado em '+fmtISO(String(cl.at).slice(0,10)).slice(0,5)+"</span>"+(rest>0.004?' <b style="color:#a16207">• falta '+money(rest)+"</b>":""):'<b style="color:#a16207">⏳ Valor a repassar ao Caixa Geral: '+money(g.val)+"</b>";return "";})()+
+      st=cl?'<b style="color:'+DV.good+'">✔ Valor repassado ao Caixa Geral: '+money(paid)+'</b> <span class="help" style="margin:0">caixa do mês fechado em '+fmtISO(String(cl.at).slice(0,10)).slice(0,5)+"</span>"+(rest>0.004?' <b style="color:#a16207">• falta '+money(rest)+"</b>":""):'<b style="color:#a16207">⏳ Valor a repassar ao Caixa Geral: '+money(Math.max(0,rest))+"</b>"+(paid>0.004?' <span class="help" style="margin:0">(já recolhido à mão: '+money(paid)+')</span>':"")+' <span class="help" style="margin:0">— só cálculo; sai do saldo ao fechar o caixa do mês</span>';return "";})()+
     '<div style="margin-top:.45rem;display:flex;gap:.45rem;align-items:center;flex-wrap:wrap">'+st+'</div>'+
-    (typeof gcAutoOn==="function"&&gcAutoOn()&&ym>=GC_AUTO_FROM?'<p class="help" style="margin:.35rem 0 0">🤖 Automático: a cada dízimo ou oferta regular, o valor a repassar ao Caixa Geral é lançado e ajustado sozinho. Ao fechar o caixa do mês, ele passa a constar como valor repassado.</p>':"")+
+    (typeof gcAutoOn==="function"&&gcAutoOn()&&ym>=GC_AUTO_FROM?'<p class="help" style="margin:.35rem 0 0">🤖 Automático: a cada dízimo ou oferta regular, o valor a repassar ao Caixa Geral é recalculado e mostrado aqui, sem tirar do saldo. Ao fechar o caixa do mês, o repasse é lançado nas saídas e sai do saldo.</p>':"")+
     (canCollect()&&!isReadOnly()?'<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">'+(typeof gcIsAutoYm==="function"&&gcIsAutoYm(ym)&&g.base?(gcClosedInfo(ym)?'<button type="button" class="btn-soft btn-sm" data-gc-open="'+ym+'" style="width:auto">🔓 Reabrir o caixa do mês</button>':'<button type="button" class="btn-main btn-sm" data-gc-close="'+ym+'" style="width:auto">🔒 Fechar o caixa do mês</button>'):"")+(g.base&&rest>0.004&&!(typeof gcIsAutoYm==="function"&&gcIsAutoYm(ym)&&!gcClosedInfo(ym))?'<button type="button" class="btn-main btn-sm" data-gc-pay="'+ym+'" style="width:auto">🏦 Registrar recolhimento de '+money(rest)+'</button>':"")+'<button type="button" class="btn-soft btn-sm" data-gc-cfg style="width:auto">⚙️ Percentual</button><button type="button" class="btn-soft btn-sm" data-gc-rep="'+ym+'" style="width:auto">📄 Demonstrativo</button></div>':"")+
     '<p class="help" style="margin:.4rem 0 0">Entram os dízimos e as ofertas dos cultos. Ofertas especiais, missionárias, da EBD, campanhas e doações não entram.</p>',true);}
 function gcEnsureCat(){try{var T=finTree("out"),g=T.filter(function(x){return x.name==="Repasses";})[0];if(!g){g={name:"Repasses",subs:[]};T.push(g);}if(g.subs.indexOf("Recolhimento ao Caixa Geral")<0){g.subs.push("Recolhimento ao Caixa Geral");}}catch(e){}}
@@ -10569,41 +10581,29 @@ function gcAutoDesc(ym,pct,done){return (done?"Valor repassado ao Caixa Geral":"
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-gc-close],[data-gc-open]");if(!b) return;
   if(!canCollect()||isReadOnly()){toast("Sem permissão para fechar o caixa.","error");return;}
   var ym=b.getAttribute("data-gc-close")||b.getAttribute("data-gc-open"),P=priv();
-  if(b.hasAttribute("data-gc-open")){openConfirm("Reabrir o caixa de "+ymLbl(ym,true)+"? O valor volta a constar como \"a repassar\" e passa a ser ajustado a cada lançamento.",function(){if(P.gcClosed) delete P.gcClosed[ym];privTouch();render();toast("Caixa do mês reaberto.","success");});return;}
-  gcAutoSync();
-  var E=expenses(),a=E.filter(function(x){return x.gcAuto&&x.gcYm===ym;})[0],g=gcCalc(contribs().filter(function(c){return ymOf(c.date)===ym;}));
-  openConfirm("Fechar o caixa de "+ymLbl(ym,true)+"? "+(a?money(a.value)+" passa a constar como valor repassado ao Caixa Geral.":"Não há valor a repassar neste mês."),function(){
-    var last=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0");
-    if(a){a.desc=gcAutoDesc(ym,g.pct,true);a.date=todayISO()<last?todayISO():last;a.gcDone=new Date().toISOString();a.upd=a.gcDone;}
-    P.gcClosed=P.gcClosed||{};P.gcClosed[ym]={at:new Date().toISOString(),by:(findUser(session.userId)||{}).name||""};
+  if(b.hasAttribute("data-gc-open")){openConfirm("Reabrir o caixa de "+ymLbl(ym,true)+"? O repasse sai das saídas e volta a ser só o valor calculado a repassar, até fechar de novo.",function(){if(P.gcClosed) delete P.gcClosed[ym];privTouch();render();toast("Caixa do mês reaberto.","success");});return;}
+  var F=gcFalta(ym),g=F.g;
+  openConfirm("Fechar o caixa de "+ymLbl(ym,true)+"? "+(F.need>0.004?"O repasse de "+money(F.need)+" ao Caixa Geral ("+g.pct+"% de "+money(g.base)+") será lançado nas saídas e sairá do saldo.":"Não há valor a repassar neste mês."),function(){
+    var last=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0"),E=expenses(),F2=gcFalta(ym),now=new Date().toISOString();
+    E.filter(function(x){return x.gcAuto&&x.gcYm===ym;}).forEach(function(x){E.splice(E.indexOf(x),1);});
+    if(F2.need>0.004){gcEnsureCat();E.push({id:"exgc"+ym.replace("-","")+Date.now(),date:todayISO()<last?todayISO():last,value:F2.need,cat:GC_CAT,desc:gcAutoDesc(ym,F2.g.pct,true),pay:"Transferência",at:now,by:(findUser(session.userId)||{}).name||"Fechamento do caixa",gcYm:ym,gcAuto:true,gcDone:now});}
+    P.gcClosed=P.gcClosed||{};P.gcClosed[ym]={at:now,by:(findUser(session.userId)||{}).name||""};
     privTouch();render();toast("Caixa de "+ymLbl(ym,true)+" fechado.","success");});
 });
 function gcAutoOn(){return !priv().gcAutoOff;}
+/* v22.1 (Edson, 31/12): durante o mês o repasse ao Caixa Geral é só CALCULADO e mostrado (não entra nas saídas nem tira do saldo).
+   Só no 🔒 Fechar o caixa do mês a saída é lançada de verdade (gcFecharMes_). Aqui: meses abertos ficam sem a saída automática. */
 function gcAutoSync(){try{
   if(!gcAutoOn()||typeof session==="undefined"||!session||!canCollect()||(typeof isReadOnly==="function"&&isReadOnly())) return false;
-  var C=contribs(),E=expenses(),M={},ch=false;
-  C.forEach(function(c){var ym=ymOf(c.date);if(ym&&ym>=GC_AUTO_FROM) M[ym]=1;});
-  E.forEach(function(x){if(x.gcAuto&&x.gcYm) M[x.gcYm]=1;});
-  Object.keys(M).forEach(function(ym){
-    if(gcClosedInfo(ym)) return;/* v21.6: caixa do mês fechado — o valor repassado não muda mais sozinho */
-    var inM=C.filter(function(c){return ymOf(c.date)===ym;}),g=gcCalc(inM),
-        auto=E.filter(function(x){return x.gcAuto&&x.gcYm===ym;}),
-        man=gcPaid(E.filter(function(x){return !x.gcAuto&&ymOf(x.date)===ym;})).reduce(function(s,x){return s+(+x.value||0);},0),
-        need=Math.round((g.val-man)*100)/100;
-    /* só uma saída automática por mês: se houver duplicadas (2 aparelhos), fica a primeira */
-    for(var i=auto.length-1;i>0;i--){E.splice(E.indexOf(auto[i]),1);ch=true;}
-    var a=auto[0];
-    if(need<=0.004){if(a){E.splice(E.indexOf(a),1);ch=true;}return;}
-    var last=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0"),
-        dts=inM.filter(function(c){return gcIsDiz(c.type)||gcIsReg(c.type);}).map(function(c){return String(c.date).slice(0,10);}).sort(),
-        dt=dts.length?dts[dts.length-1]:(todayISO()<last?todayISO():last);
-    if(dt>last) dt=last;
-    var desc=gcAutoDesc(ym,g.pct,false);
-    if(!a){gcEnsureCat();E.push({id:"exgc"+ym.replace("-","")+Date.now(),date:dt,value:need,cat:GC_CAT,desc:desc,pay:"Transferência",at:new Date().toISOString(),by:"Automático",gcYm:ym,gcAuto:true});ch=true;return;}
-    if(a.gcDone){delete a.gcDone;ch=true;}
-    if(Math.abs((+a.value||0)-need)>0.004||a.date!==dt||a.desc!==desc){a.value=need;a.date=dt;a.desc=desc;a.upd=new Date().toISOString();ch=true;}
-  });
+  var E=expenses(),ch=false;
+  for(var i=E.length-1;i>=0;i--){var x=E[i];if(x&&x.gcAuto&&x.gcYm&&String(x.gcYm)>=GC_AUTO_FROM&&!gcClosedInfo(x.gcYm)){E.splice(i,1);ch=true;}}
+  /* mês fechado: só uma saída automática (2 aparelhos podem ter fechado juntos) */
+  var seen={};for(var k=0;k<E.length;k++){var y=E[k];if(!y||!y.gcAuto||!y.gcYm) continue;if(seen[y.gcYm]){E.splice(k,1);k--;ch=true;}else seen[y.gcYm]=1;}
   return ch;}catch(e){return false;}}
+/* valor que falta repassar no mês (percentual dos dízimos e ofertas regulares menos o que já foi recolhido à mão) */
+function gcFalta(ym){var C=contribs(),E=expenses(),g=gcCalc(C.filter(function(c){return ymOf(c.date)===ym;})),
+  man=gcPaid(E.filter(function(x){return !x.gcAuto&&ymOf(x.date)===ym;})).reduce(function(s,x){return s+(+x.value||0);},0);
+  return {g:g,man:man,need:Math.round((g.val-man)*100)/100};}
 (function(){var _pt=privTouch;privTouch=function(){gcAutoSync();return _pt.apply(this,arguments);};})();
 /* ===== v4.43 ===== */
 /* ---------- 1. barra verde "SALVANDO DADOS" ---------- */
@@ -12806,7 +12806,7 @@ svPublish=function(after,fail){var run=function(pw,dd,n){publishNow(pw,false,fun
     if(r&&r.conflito&&(n||0)<2){fetchDados().then(function(o){applyRemotePub(o,true);run(pw,dd,(n||0)+1);}).catch(function(e){fail((e&&e.message)||"Sem conexão com o servidor.");});return;}
     if(r&&r.conflito){openConfirm("Não consegui juntar as alterações automaticamente. Salvar mesmo assim, substituindo o que está no servidor?",function(){publishNow(pw,true,function(r2){if(r2&&r2.ok){if(dd){dd._allowClose=true;dd.close();}after();}else fail((r2&&r2.erro)||"Não foi possível salvar.");});});return;}
     fail((r&&r.erro)||"Não foi possível salvar.");});};
-  var pw=syncCred();if(pw) run(pw,null,0);else askPassword("💾 Salvar alterações","Digite a senha para salvar as alterações no Drive da igreja.",function(p,dd){setSyncCred(p);run(p,dd,0);});};
+  var pw=syncKey();if(pw) run(pw,null,0);else askPassword("💾 Salvar alterações","Digite a senha para salvar as alterações no Drive da igreja.",function(p,dd){setSyncCred(p);run(p,dd,0);});};
 /* diagnóstico */
 function sdFmt(t){t=Number(t)||0;return t?new Date(t).toLocaleString("pt-BR"):"—";}
 A.syncDiag=function(){
@@ -12850,7 +12850,7 @@ applyRemotePub=function(o,dirty){var b=secBaseAll(),loc={};Object.keys(SEC_KEYS)
 var _syncCanSee80=syncCanSee;
 syncCanSee=function(){if(_syncCanSee80()) return true;return !!(session&&session.identified&&session.userId&&secEditable().length);};
 function secCred(cb){
-  var pw0=syncCred();if(pw0){cb({senha:pw0});return;}
+  var pw0=syncKey();if(pw0){cb({senha:pw0});return;}
   if(isPinSession()){var u=findUser(session.userId);if(!u){cb(null);return;}
     if(PIN_MEM){cb({uid:u.id,pin:PIN_MEM});return;}
     if(AS.pinAsked){cb(null);return;}AS.pinAsked=true;
@@ -12898,10 +12898,10 @@ scheduleAutoSync=function(ms){
 
 /* ===== v8.1 — senhas de acesso das páginas (Secretaria, Tesouraria, EBD, departamentos): publicam na hora o que a página edita ===== */
 var AREA_BK="adalex_areabase_v81",AR={escrita:[],pub:[],depts:[],ok:false,busy:false};
-function areaSession(){try{if(isMasterSession()||!session||!session.identified||session.simDg) return false;return (session.authBy==="acct"||session.authBy==="dept")&&!!syncCred()&&HAS_SERVER();}catch(e){return false;}}
+function areaSession(){try{if(isMasterSession()||!session||!session.identified||session.simDg) return false;if(syncUsingTok()) return !isManager()&&HAS_SERVER();return (session.authBy==="acct"||session.authBy==="dept")&&!!syncCred()&&HAS_SERVER();}catch(e){return false;}}
 function areaPick(o,keys){var r={};keys.forEach(function(k){if(o&&o[k]!==undefined) r[k]=o[k];});return r;}
 function areaPull(cb){
-  var pw=syncCred();if(!pw||AR.busy){cb&&cb(false);return;}
+  var pw=syncKey();if(!pw||AR.busy){cb&&cb(false);return;}
   AR.busy=true;
   gasRun("lerArea",[pw],function(r){AR.busy=false;
     if(!r||!r.ok){AR.lastErr=(r&&r.msg)||"";cb&&cb(false);return;}
@@ -12917,7 +12917,7 @@ function areaPull(cb){
 function areaPrivDirty(){var b=AR.baseH||{},P=state.priv||{};return AR.escrita.filter(function(k){return P[k]!==undefined&&hval(P[k])!==b[k];});}
 function areaPush(){
   if(AS.busy){AS.again=true;return;}
-  var pw=syncCred();AS.busy=true;AS.state="busy";AS.err="";updateSyncFab();
+  var pw=syncKey();AS.busy=true;AS.state="busy";AS.err="";updateSyncFab();
   function fin(ok,msg,changed){AS.busy=false;AS.state=ok?"ok":"err";AS.err=msg||"";if(ok) AS.lastOk=Date.now();updateSyncFab();
     try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
     if(ok){if(changed) toast("📲 Publicado para todos.","success");setTimeout(function(){if(AS.state==="ok"){AS.state="";updateSyncFab();}},3000);}
@@ -17010,7 +17010,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="22.0";var APP_BUILD=1798729732748;
+var APP_VERSION="23.0";var APP_BUILD=1798733271668;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -18872,7 +18872,7 @@ function tqSendLinks(iso){var R=((state.church.ebdEscala||{}).days||{})[iso]||[]
 
 /* ===================== v10.55 — MENSAGEM DE ATUALIZAÇÃO + PATROCÍNIO (oferta Pix / mantenedor) ===================== */
 /* v10.56: só aparece quando a atualização pede um Codigo.gs novo — mude UPD_GS_VER junto com CODIGO_VERSAO */
-var UPD_GS_VER="22.0",UPD_SEEN_K="adalex_upd_gs_seen";
+var UPD_GS_VER="23.0",UPD_SEEN_K="adalex_upd_gs_seen";
 function updMsgDue(){try{return localStorage.getItem(UPD_SEEN_K)!==UPD_GS_VER;}catch(e){return false;}}
 function updMsgShow(){try{localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);}catch(e){}var m=session&&session.mant,mant=!!(m&&m.status==="ativo"),au=esc((state.church&&state.church.appAuthor)||"Edson Vidal");
   openDialog('<div style="padding:1.3rem 1.1rem;display:grid;gap:.65rem;text-align:center"><div style="font-size:2.3rem">🎉</div><div style="font-weight:900;font-size:1.15rem">O app foi atualizado!</div><div class="help" style="margin:0">Versão '+esc(APP_VERSION)+'</div>'+
@@ -20872,8 +20872,13 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 /* ---- gestor: cópias dos aparelhos + backup diário ---- */
 function dcCred(cb){var pw=syncCred();if(pw) return cb(pw);askPassword("🔒 Cópias e backup","Digite a senha master ou sua senha de gestor.",function(p,d){setSyncCred(p);d._allowClose=true;d.close();cb(p);});}
 var DC_SKIP={updatedAt:1};
-var DC_NAMES={contribs:"Entradas (dízimos e ofertas)",expenses:"Saídas (despesas)",campaigns:"Campanhas",tithers:"Dizimistas",payables:"Contas a pagar",payablePays:"Pagamentos de contas",ebdCalls:"Chamadas da EBD",ebdEnroll:"Matrículas da EBD",ebdClasses:"Classes da EBD",letters:"Cartas",meetings:"Reuniões e atas",contracts:"Contratos"};
-function dcMissing(cur,cp){var out=[];cur=cur||{};
+/* v22.1: entregas de envelopes (objeto, não lista) que estão na cópia de um aparelho e faltam aqui */
+function dcEnvMissing(cur,cp){var I=cp.envDeliv&&cp.envDeliv.items,C=(cur.envDeliv&&cur.envDeliv.items)||{},miss=[];if(!I||typeof I!=="object") return [];
+  Object.keys(I).forEach(function(tid){var a=I[tid]||{},b=C[tid]||{};if((a.d&&!b.d)||(a.p&&!b.p)){var t=(cur.tithers||[]).concat(cp.tithers||[]).filter(function(x){return x&&x.id===tid;})[0]||{};
+    miss.push({id:tid,name:(t.name||tid)+(t.envelope?" (env. "+t.envelope+")":""),date:a.d?("entregue "+fmtISO(a.d)):("pronto "+fmtISO(a.p)),_ed:a});}});
+  return miss.length?[{k:"envDeliv",items:miss}]:[];}
+var DC_NAMES={envDeliv:"Entregas de envelopes",contribs:"Entradas (dízimos e ofertas)",expenses:"Saídas (despesas)",campaigns:"Campanhas",tithers:"Dizimistas",payables:"Contas a pagar",payablePays:"Pagamentos de contas",ebdCalls:"Chamadas da EBD",ebdEnroll:"Matrículas da EBD",ebdClasses:"Classes da EBD",letters:"Cartas",meetings:"Reuniões e atas",contracts:"Contratos"};
+function dcMissing(cur,cp){var out=dcEnvMissing(cur||{},cp||{});cur=cur||{};
   Object.keys(cp||{}).forEach(function(k){if(DC_SKIP[k]) return;var a=cp[k];if(!isIdArr(a)) return;
     var have={};(Array.isArray(cur[k])?cur[k]:[]).forEach(function(x){if(x&&x.id!=null) have[String(x.id)]=1;});
     var miss=a.filter(function(x){return !have[String(x.id)];});if(miss.length) out.push({k:k,items:miss});});
@@ -20920,6 +20925,7 @@ function dcReview(c,cp){
     '</div><button class="btn-main" data-dc-go>Juntar os marcados</button></div>');
   d.querySelector("[data-dc-go]").addEventListener("click",function(){var P=state.priv=state.priv||{},k=0;
     d.querySelectorAll("[data-dc-i]:checked").forEach(function(cb){var p=cb.getAttribute("data-dc-i").split(":"),g=M[+p[0]],x=g.items[+p[1]];
+      if(g.k==="envDeliv"){var I=envDeliv().items,it=I[x.id]||(I[x.id]={});Object.keys(x._ed||{}).forEach(function(z){if(!it[z]) it[z]=x._ed[z];});k++;return;}
       if(!Array.isArray(P[g.k])) P[g.k]=[];if(!P[g.k].some(function(y){return y&&String(y.id)===String(x.id);})){P[g.k].push(clone(x));k++;}});
     if(k){privTouch();try{render();}catch(e){}}
     d._allowClose=true;d.close();toast(k?("✅ "+k+" registro(s) juntados. A sincronização envia para o servidor."):"Nada marcado.",k?"success":"");});}
@@ -21795,7 +21801,7 @@ function waArquivarSet(gid,on){var o=waArquivadas();if(on) o[gid]=Date.now();els
       });
     });}
   function editExpense(id){var x=findX(id);if(!x){toast("Lançamento não encontrado (talvez excluído em outro aparelho).","error");return;}
-    if(x.gcAuto){toast("Este é o repasse automático ao Caixa Geral: ele se ajusta sozinho pelos lançamentos do mês.","error");return;}
+    if(x.gcAuto){toast("Este é o repasse ao Caixa Geral lançado no fechamento do mês. Para mudar, reabra o caixa do mês no cartão do Caixa Geral.","error");return;}
     var antes=JSON.parse(JSON.stringify({date:x.date,value:x.value,cat:x.cat,desc:x.desc,pay:x.pay,doc:x.doc,org:x.org}));
     A.tesExpense({getAttribute:function(){return id;}});
     /* depois que a janela de saída salvar, registra quem editou */
