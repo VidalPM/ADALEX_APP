@@ -151,4 +151,22 @@ const PRIV=()=>JSON.parse(files['adalex_privado.json']);
   const clicaFav=async()=>{await y.goto('https://sigloc.invalid/saida');await y.evaluate(h=>{const s=document.createElement('script');s.textContent=decodeURIComponent(h.slice(11));document.head.appendChild(s);},fav);await y.waitForSelector('#adxRobo .adxH',{timeout:9000});await y.waitForTimeout(300);return y.evaluate(()=>document.querySelectorAll('#adxRobo').length+' '+document.querySelector('.adxH').textContent);};
   let f1=await clicaFav();ok(pediu===1&&/^1 .*Sigloc v[\d.]+[^(]*$/.test(f1),'favorito usa o robô mais novo do site: '+f1);
   site=false;f1=await clicaFav();ok(/^1 .*\(cópia\)/.test(f1),'sem o site, usa a cópia de dentro do favorito: '+f1);
-  await cy.close();await finish(T,'robo-sigloc');})();
+  await cy.close();
+  /* v27.11 — membro: busca pelo primeiro nome + primeiro sobrenome. O Sigloc de mentira mostra só 3 nomes por busca. */
+  const caso=async([nome,lista,certo,aviso])=>{const cm=await b.newContext(),m=await cm.newPage();m.on('pageerror',e=>T.errs.push('robô: '+e.message));
+    await m.route(/script\.google\.com/,rt=>rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,out:{ok:true,itens:[{id:'in:m1',k:'in',diz:true,hist:nome,nome:nome,valor:50,data:'2026-12-27',date:'2026-12-27',pay:'Pix',cat:'Dízimos',cc:'Dízimos'}]}})}));
+    await m.route(/^https:\/\/sigloc\.invalid\//,rt=>rt.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><form onsubmit="return false">'+TELAS.dizimo+'<button>Salvar</button></form>'+AC.replace(/ac\("membro",\[.*?\]\)/,'ac("membro",'+JSON.stringify(lista)+')').replace('if(!M.length)return;','(window.top.__bus=window.top.__bus||[]).push(el.value);M=M.slice(0,3);if(!M.length)return;')}));
+    await m.goto('https://sigloc.invalid/dizimo');const r=await m.evaluate(async([src,U,k])=>{localStorage.setItem('adalexRoboCfg',JSON.stringify({u:U,k}));var s=document.createElement('script');s.textContent='window.__R='+src;document.head.appendChild(s);window.__R();
+      for(let i=0;i<300&&!/Confira/.test(document.getElementById('adxRobo').textContent);i++) await new Promise(r=>setTimeout(r,100));
+      const D=document.getElementById('adxRoboFr').contentDocument;return {m:D.getElementById('membro').value,bus:window.__bus||[],p:document.getElementById('adxRobo').textContent};},[src,URL,ch.chave]);await cm.close();
+    ok(r.m===certo&&(!aviso||aviso.test(r.p))&&r.bus[0]!==nome.split(' ')[0]&&r.bus.indexOf(nome.split(' ')[0])<0,nome+' → '+(r.m||'(pede para escolher)')+' | buscas: '+r.bus.join(', ')+(r.m===certo?'':' | '+r.p.slice(0,500)));};
+  const MM=['1 - MARIA APARECIDA LIMA','2 - MARIA BENEDITA ROCHA','3 - MARIA CLARA NEVES','4 - MARIA DA SILVA','5 - MARIA DA SILVA COSTA','6 - MARIA DA SILVA PEREIRA','7 - MARIA DA SILVA SANTOS','8 - MARIA SOUZA LIMA','9 - ANA SOUZA'];
+  await Promise.all([
+    ['Maria Souza Lima',MM,'8 - MARIA SOUZA LIMA'],['Maria da Silva',MM,'4 - MARIA DA SILVA'],
+    ['Maria da Silva Santos',MM,'7 - MARIA DA SILVA SANTOS'],/* a 1ª busca mostra só 3 e não traz a certa: não pode ficar com a "MARIA DA SILVA" */
+    ['Maria Souza',MM,'8 - MARIA SOUZA LIMA'],['Pr. João Alves',['1 - JOAO BATISTA','2 - JOÃO ALVES DIAS'.normalize('NFD').replace(/[\u0300-\u036f]/g,'')],'2 - JOAO ALVES DIAS'],
+    ['Maria Silva',['1 - MARIA DA SILVA PEREIRA','2 - ANA SILVA'],'1 - MARIA DA SILVA PEREIRA'],
+    ['José Carlos Souza Lima',['1 - JOSE CARLOS SOUZA','2 - JOSE SOUZA LIMA'],'1 - JOSE CARLOS SOUZA'],
+    ['Maria Silva',['1 - MARIA SILVA COSTA','2 - MARIA SILVA ROCHA'],'',/mais de um parecido/],
+    ['Maria Souza Dias',['1 - MARIA SOUZA LIMA','2 - MARIA DIAS'],'',/parecido\(s\): 1 - MARIA SOUZA LIMA/]].map(caso));
+  await finish(T,'robo-sigloc');})();

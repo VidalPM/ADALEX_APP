@@ -34,8 +34,8 @@ async function openApp(opts){
   if(!opts.semCadastros) await E(FIXTURE_USERS);
   /* nos dias 30 e 31 o lembrete do dízimo abriria sozinho no meio de qualquer teste (ele tem teste próprio, com data fixa) */
   await E('localStorage.setItem("adalex_dzlemb_dia",todayISO())');
-  /* janelas que abrem sozinhas depois do login, em hora variável, e cobriam cliques: o usuário de teste já aceitou o termo de uso e já viu os avisos de hoje */
-  await E('termsOk=function(){return true};todayAfterLogin=function(){};0');
+  /* janelas que abrem sozinhas depois do login, em hora variável, e cobriam cliques: o usuário de teste já aceitou o termo de uso e já viu os avisos de hoje a mensagem de atualização e o lembrete da lição do trimestre */
+  await E('localStorage.setItem(UPD_SEEN_K,UPD_GS_VER);localStorage.setItem("adalex_ebdq_"+ebdQKey()+"_"+nfToday(),"1");termsOk=function(){return true};todayAfterLogin=function(){};0');
   let fails=0;const results=[];
   const ok=(c,m)=>{results.push([!!c,m]);if(c) console.log('  ok  '+m);else{fails++;console.log('  FALHA  '+m);}};
   return {b,p,E,ok,errs,loadMs,CLOSE,fails:()=>fails,dir};

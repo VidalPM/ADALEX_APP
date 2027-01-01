@@ -1,5 +1,5 @@
 /* GERADO por tests/gerar-robo.js — não edite aqui, edite ADALEX_SIGLOC_ROBO no index.html */
-if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.10";(function ADALEX_SIGLOC_ROBO(){
+if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.11";(function ADALEX_SIGLOC_ROBO(){
   var K="adalexRoboSigloc",W=window,D=document;
   function ld(){try{return JSON.parse(localStorage.getItem(K)||"null")||{fila:[],feitos:[],i:0};}catch(e){return {fila:[],feitos:[],i:0};}}
   function sv(o){try{localStorage.setItem(K,JSON.stringify(o));}catch(e){}}
@@ -64,22 +64,32 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.10";(functio
   function confere(o,alvo){var a=sig(o),b=sig(alvo);if(!a.length||!b.length) return 0;if(a.join(" ")===b.join(" ")) return 100;
     if(b.every(function(w){return a.indexOf(w)>=0;})) return 90;
     if(a.length>=2&&a.every(function(w){return b.indexOf(w)>=0;})) return 80;return 0;}
+  /* v27.11 — Edson: "use sempre o primeiro nome e o primeiro sobrenome, pois quando há mais de um primeiro nome igual o robô se perde" */
+  var TRAT=/^(pr|pra|pastor|pastora|ir|irmao|irma|dc|pb|ev|miss)$/;
+  function pess(t){var w=sig(t);while(w.length>2&&TRAT.test(w[0])) w.shift();return w;}
+  function confereM(o,alvo){var a=pess(o),b=pess(alvo);if(!a.length||!b.length) return 0;if(a.join(" ")===b.join(" ")) return 100;
+    if(a[0]!==b[0]||a.length<2||b.length<2||a[1]!==b[1]) return 0;return confere(a.join(" "),b.join(" "));}
   function tipoOk(o,alvo){function f(t){return sig(t).map(function(w){return w.replace(/s$/,"");});}var a=f(o),b=f(alvo);if(!a.length||!b.length) return 0;
     if(a.join(" ")===b.join(" ")) return 100;if(b.every(function(w){return a.indexOf(w)>=0;})) return 90;return a.every(function(w){return b.indexOf(w)>=0;})?80:0;}
   function semSoc(t){t=String(t||"").trim();var u;do{u=t;t=t.replace(/[\s\-–—,.]+(mei|me|epp|eireli|ltda|s\s*[.\/]?\s*a)\.?\s*$/i,"").trim();}while(t!==u);return t;}
   function auto(it,done){var el=field(it.re);if(!el){done("⚠️ "+it.lbl+": campo não achado");return;}
     var M=mapa(),lem=(it.key&&M[it.key])||(it.key2&&!it.quer&&M[it.key2])||"",i=0,L=[];
     if(!lem&&!it.cands.length){done("⚠️ "+it.lbl+": não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)");return;}
+    var curto=false,tem80=false,quase=[];
     if(lem) L.push(lem,limpo(lem));L=L.concat(it.cands);
     var nome=lem||it.alvo||L[0]||"",vistos={};L=L.reduce(function(r,t){return r.concat(semAc(t),String(t||"").trim());},[]).filter(function(t){if(!t||vistos[t]) return false;vistos[t]=1;return true;});
     function clica(e){["mouseover","mousedown","mouseup","click"].forEach(function(ev){try{e.dispatchEvent(new W.MouseEvent(ev,{bubbles:true}));}catch(_){}});}
     function nota(t,term){if(lem&&limpo(t)===limpo(lem)) return 200;
-      if(it.forte) return Math.max.apply(null,it.forte.map(function(a){var n=confere(t,a);return it.talvez&&n<100&&!(n===90&&sig(a).length>=3)?0:n;}).concat(0));
+      if(it.forte) return Math.max.apply(null,it.forte.map(function(a){var n=(it.pessoa?confereM:confere)(t,a);
+        /* cadastro do Sigloc com menos nomes que o do ADALEX: só vale se nenhum nome mais completo aparecer nas buscas */
+        if(n===80&&!curto){tem80=true;return 0;}
+        if(!n&&it.pessoa){var q=pess(t),r=pess(a);if(q[0]===r[0]&&(q[1]===r[1]||confere(t,a))&&quase.indexOf(t)<0) quase.push(t);}return it.talvez&&n<100&&!(n===90&&sig(a).length>=3)?0:n;}).concat(0));
       if(it.so){var st=sig(t),sn=sig(it.so.nome),re=st.filter(function(w){return sn.indexOf(w)<0;});if(!sn.every(function(w){return st.indexOf(w)>=0;})) return 0;return re.length===0?(/^2\.6\.1845\./.test(norm(t))?101:100):(re.indexOf(it.so.extra)>=0?110:0);}
       if(it.quer){var cs=norm(t).split(/[^0-9.]+/).map(function(c){return c.replace(/^\.+|\.+$/g,"");}).filter(function(c){return /\d\.\d/.test(c);});return (cs.length?cs.indexOf(it.cod)>=0:limpo(t)===limpo(it.quer))?200:0;}
       /* uma palavra solta não basta ("limpeza" escolhia "Casa Da Limpeza") */var n=tipoOk(t,it.alvo);return n>=50&&/^2\.6\.1845\./.test(norm(t))?n+1:n;/* no empate, a conta cadastrada pela própria igreja */}
     function falta(m){setV(el,"");done("⚠️ "+it.lbl+": "+m);}
-    function prox(){if(i>=L.length) return falta(it.talvez?"não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)":"não achei \""+nome+"\" na lista do Sigloc — "+(it.lbl==="Fornecedor"?"escolha à mão ou cadastre em + Fornecedor":"escolha à mão"));
+    function prox(){if(i>=L.length&&tem80&&!curto){curto=true;i=0;}
+      if(i>=L.length) return falta(quase.length?"não achei \""+nome+"\" igual no Sigloc; parecido(s): "+quase.slice(0,3).join(" · ")+" — escolha o certo (o robô aprende)":it.talvez?"não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)":"não achei \""+nome+"\" na lista do Sigloc — "+(it.lbl==="Fornecedor"?"escolha à mão ou cadastre em + Fornecedor":"escolha à mão"));
       var term=L[i++],voltas=0;setV(el,"");setV(el,term);try{el.dispatchEvent(new W.KeyboardEvent("keydown",{bubbles:true,key:"a"}));el.dispatchEvent(new W.KeyboardEvent("keyup",{bubbles:true,key:"a"}));}catch(_){}
       setTimeout(function ver(){var S=sugest(el),best=null,bs=0,iguais={};
         S.forEach(function(o){var n=nota(o.t,term);if(n>bs){bs=n;best=o;iguais={};}if(n&&n===bs) iguais[norm(o.t)]=1;});
@@ -114,9 +124,15 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.10";(functio
     /* o que o Edson escolher vale primeiro para o mesmo fornecedor, depois para a categoria */
     it.key2=it.key;it.key+="|"+norm(x.forn||x.desc||"");return it;}
   function autosDe(x){if(x.k==="out") return [fornDe(x),tipoDe(x)];
-    if(x.diz) return [{lbl:"Membro",re:/^membro/,key:"m:"+norm(x.hist),alvo:x.hist,forte:[x.hist],cands:nomeTermos(x.hist)}];return [];}
-  function nomeTermos(n){var w=semAc(n).split(" ").filter(Boolean),c=w.filter(function(z){return z.length>=3&&!PARAS.test(norm(z));}),t=[semAc(n)];
-    if(c.length>=2) t.push(c[0]+" "+c[c.length-1]);if(c.length) t.push(c[c.length-1],c[0]);var u=[];t.forEach(function(x){if(x&&u.indexOf(x)<0) u.push(x);});return u;}
+    if(x.diz) return [{lbl:"Membro",re:/^membro/,key:"m:"+norm(x.hist),alvo:x.hist,pessoa:true,forte:[x.hist],cands:nomeTermos(x.hist,true)}];return [];}
+  /* busca: 1º "primeiro nome + primeiro sobrenome" (como está escrito, com o "da/dos"), depois o nome todo, depois o sobrenome.
+     O primeiro nome sozinho nunca é buscado para membro (traz gente demais). */
+  function nomeTermos(n,pessoa){var w=semAc(n).split(" ").filter(Boolean);if(pessoa) while(w.length>2&&TRAT.test(limpo(w[0]))) w.shift();
+    var c=w.filter(function(z){z=limpo(z);return z.length>=2&&!PARAS.test(z)&&!SOC.test(z);}),t=[];
+    if(c.length>=2) t.push(w.slice(w.indexOf(c[0]),w.indexOf(c[1],w.indexOf(c[0])+1)+1).join(" "),c[0]+" "+c[1]);
+    t.push(w.join(" "));
+    if(c.length>=2){if(pessoa) t.push(c[1]);else t.push(c[0]+" "+c[c.length-1],c[c.length-1],c[0]);}else if(c.length) t.push(c[0]);
+    var u=[];t.forEach(function(x){if(x&&u.indexOf(x)<0) u.push(x);});return u;}
   function rodarAutos(x,log,fim){var L=autosDe(x),k=0;(function nx(){if(k>=L.length) return x.k==="out"?centro(x,log,fim):fim(log);var it=L[k++];auto(it,function(msg,ok){log.push(msg);
       if(it.talvez&&ok&&descCat(x)){setV(field(/^descricao/),descCat(x));log.forEach(function(l,n){if(/ Descrição: /.test(l)) log[n]="✓ Descrição: "+descCat(x);});}
       nx();});})();}
