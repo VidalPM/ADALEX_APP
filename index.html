@@ -7189,7 +7189,8 @@ function rptExtrato(from,to){
     "<tr><th colspan=3>TOTAIS</th><th class=n>"+money(TI)+"</th><th class=n>"+money(TO)+"</th><th class=n>"+money(bal)+"</th></tr>"+gcExtratoRows(to,TI,TO,bal)+"</table>"+
     (pnd.length?dzPendRel(pnd)+dzSomaHtml("Entradas do período",ins.filter(function(c){return c.date>=from&&c.date<=to;}).concat(pnd)):"")+gcExtratoResumo(from,to,before,TI,TO,bal)+
     '<div style="margin-top:22px;display:flex;justify-content:space-around;text-align:center"><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Tesoureiro(a)</div><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Pastor / Dirigente</div></div>';
-  openReport("Extrato de entradas e saídas — "+fmtISO(from)+" a "+fmtISO(to),h,"tesouraria");
+  /* v27.10 — Edson: escolher retrato ou paisagem antes de imprimir; a escolha fica lembrada no aparelho */
+  reportPreview("Extrato de entradas e saídas — "+fmtISO(from)+" a "+fmtISO(to),h,"tesouraria",{lembra:"extrato"});
 }
 function indivReportHtml(info,list,year){
   list=list.filter(function(c){return !year||String(c.date).slice(0,4)===String(year);}).sort(function(a,b){return a.date<b.date?-1:1;});
@@ -10667,7 +10668,7 @@ function ntFilesRead(id){var el=document.getElementById(id);if(!el) return [];re
 function ntFilesHtml(files){if(!files||!files.length) return "";return '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">'+files.map(function(f,i){var lab=f.t||("Abrir arquivo"+(files.length>1?" "+(i+1):""));return '<a href="'+esc(ntFileUrl(f.u))+'" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:.35rem;min-height:40px;padding:.35rem .75rem;border-radius:12px;border:1px solid #d6d3d1;background:#fff;color:#1c1917;text-decoration:none;font-weight:700;font-size:.8rem">📎 '+esc(lab)+"</a>";}).join("")+"</div>";}
 /* visualizar relatório antes de imprimir/salvar */
 function reportPreview(title,inner,area,opts){
-  opts=opts||{};var key=rptKey(title),lock=opts.lock||"",o=lock||rptOrient(inner),cfg=rptCfgGet(key)||{},heads=rptHeads(inner);if(lock) cfg.paper="A4";
+  opts=opts||{};var key=rptKey(title),lock=opts.lock||"",lk=opts.lembra?"adalex_rpt_folha_"+opts.lembra:"",o=lock||rptOrient(inner,lk&&localStorage.getItem(lk)),cfg=rptCfgGet(key)||{},heads=rptHeads(inner);if(lock) cfg.paper="A4";
   openDialog('<div style="padding:1rem .9rem 1.1rem;display:grid;gap:.6rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">'+esc(title)+'</div>'+
     (lock?'<div class="help" style="margin:0;text-align:center;font-weight:800">📄 Folha A4 '+(lock==="landscape"?"paisagem":"retrato")+' (formato fixo desta impressão)</div>':'<div role="group" aria-label="Orientação do papel" style="display:grid;grid-template-columns:1fr 1fr;gap:.4rem"><button type="button" data-rp-o="portrait">📄 Retrato</button><button type="button" data-rp-o="landscape">🖼️ Paisagem</button></div>')+
     rptPanelHtml(rptCfgNorm(cfg),heads,!!lock)+
@@ -10678,7 +10679,7 @@ function reportPreview(title,inner,area,opts){
     load();d._rpOrient=function(){return o;};d._rpCfg=function(){return cfg;};
     var tmr=null;function adj(){cfg=rptReadPanel(d,heads);if(lock) cfg.paper="A4";rptCfgSet(key,cfg);clearTimeout(tmr);tmr=setTimeout(load,250);}
     d.addEventListener("input",function(e){if(e.target.closest("[data-rp-adj]")) adj();});d.addEventListener("change",function(e){if(e.target.closest("[data-rp-adj]")) adj();});
-    d.addEventListener("click",function(e){var b=e.target.closest("[data-rp-o]");if(b){o=b.getAttribute("data-rp-o");load();return;}
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-rp-o]");if(b){o=b.getAttribute("data-rp-o");if(lk) try{localStorage.setItem(lk,o);}catch(x){}load();return;}
       if(e.target.closest("[data-rp-reset]")){cfg={};rptCfgSet(key,null);var ad=d.querySelector("[data-rp-adj]");var nw=document.createElement("div");nw.innerHTML=rptPanelHtml(rptCfgNorm({}),heads,!!lock);ad.replaceWith(nw.firstChild);d.querySelector("[data-rp-adj]").open=true;load();}});
     d._dirtyHook=true;d._dirty=false;
     function pr(){try{fr.contentWindow.focus();fr.contentWindow.print();}catch(e){openReport(title,inner,area,o,cfg);}}
@@ -17171,7 +17172,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="27.9";var APP_BUILD=1798761691363;
+var APP_VERSION="27.10";var APP_BUILD=1798762393099;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
