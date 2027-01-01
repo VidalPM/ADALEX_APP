@@ -1,5 +1,5 @@
 /* GERADO por tests/gerar-robo.js — não edite aqui, edite ADALEX_SIGLOC_ROBO no index.html */
-if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(function ADALEX_SIGLOC_ROBO(){
+if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.13";(function ADALEX_SIGLOC_ROBO(){
   var K="adalexRoboSigloc",W=window,D=document;
   function ld(){try{return JSON.parse(localStorage.getItem(K)||"null")||{fila:[],feitos:[],i:0};}catch(e){return {fila:[],feitos:[],i:0};}}
   function sv(o){try{localStorage.setItem(K,JSON.stringify(o));}catch(e){}}
@@ -44,9 +44,10 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
     if(p.length>1) t.push(p[p.length-1],p[0]);
     s.split(/[\s\-–—\/,.():]+/).filter(function(w){return w.length>=3&&!PARAS.test(norm(w));}).sort(function(a,b){return b.length-a.length;}).slice(0,3).forEach(function(w){t.push(w);});
     if(s) t.push(s);var u=[];t.forEach(function(x){if(x&&u.indexOf(x)<0) u.push(x);});return u;}
+  var SUG=".ui-autocomplete li,.ui-menu-item,.tt-suggestion,.typeahead li,.autocomplete-suggestion,.select2-results__option,.easy-autocomplete-container li,.awesomplete li,[role=option],.dropdown-menu.show li,.dropdown-menu.show a,.list-group-item-action";
   function sugest(el){var out=[];
     if(el.list&&el.list.options){[].forEach.call(el.list.options,function(o){out.push({t:o.value||o.text,dl:o.value||o.text});});if(out.length) return out;}
-    [].forEach.call(D.querySelectorAll(".ui-autocomplete li,.ui-menu-item,.tt-suggestion,.typeahead li,.autocomplete-suggestion,.select2-results__option,.easy-autocomplete-container li,.awesomplete li,[role=option],.dropdown-menu.show li,.dropdown-menu.show a,.list-group-item-action"),function(e){if(vis(e)&&!e.closest("#adxRobo")&&(e.textContent||"").trim()) out.push({t:e.textContent.trim(),el:e});});
+    [].forEach.call(D.querySelectorAll(SUG),function(e){if(vis(e)&&!e.closest("#adxRobo")&&(e.textContent||"").trim()) out.push({t:e.textContent.trim(),el:e});});
     return out;}
   /* v24.1 — no Sigloc os nomes vêm em CAIXA ALTA e com a matrícula ao lado: compara só as letras do nome,
      sem acento, sem maiúscula/minúscula, sem números e sem pontuação */
@@ -72,14 +73,25 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
   function tipoOk(o,alvo){function f(t){return sig(t).map(function(w){return w.replace(/s$/,"");});}var a=f(o),b=f(alvo);if(!a.length||!b.length) return 0;
     if(a.join(" ")===b.join(" ")) return 100;if(b.every(function(w){return a.indexOf(w)>=0;})) return 90;return a.every(function(w){return b.indexOf(w)>=0;})?80:0;}
   function semSoc(t){t=String(t||"").trim();var u;do{u=t;t=t.replace(/[\s\-–—,.]+(mei|me|epp|eireli|ltda|s\s*[.\/]?\s*a)\.?\s*$/i,"").trim();}while(t!==u);return t;}
+  /* v27.13 — Edson: "faça com que o robô aprenda com minha escolha e que nos outros lançamentos já acerte".
+     A escolha vale para: o mesmo nome; a mesma descrição sem mês/número; e, no tipo de despesa, a mesma categoria. */
+  var MES=/^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|parcela|parc|n|nr)$/;
+  function semMes(t){return limpo(t).split(" ").filter(function(w){return w&&!MES.test(w)&&!PARAS.test(w);}).join(" ");}
+  function chaves(it){var K=[it.key];(it.mais||[]).forEach(function(k){if(k&&K.indexOf(k)<0) K.push(k);});return K;}
+  function nums(t){return (String(t).match(/\d[\d.]*\d/g)||[]).map(function(n){return n.replace(/\.$/,"");}).filter(function(n){return n.length>=3;});}
+  function notaLem(t,lem,pes){if(norm(t)===norm(lem)) return 210;var a=sig(t),b=sig(lem),na=nums(t),nb=nums(lem);
+    if(limpo(t)===limpo(lem)) return na.some(function(n){return nb.indexOf(n)>=0;})?205:200;
+    if(!pes||b.length<2||a.length<2) return 0;var dentro=b.every(function(w){return a.indexOf(w)>=0;})||a.every(function(w){return b.indexOf(w)>=0;});
+    return !dentro?0:(na.some(function(n){return nb.indexOf(n)>=0;})?205:(b.every(function(w){return a.indexOf(w)>=0;})?150:0));}
   function auto(it,done){var el=field(it.re);if(!el){done("⚠️ "+it.lbl+": campo não achado");return;}
-    var M=mapa(),lem=(it.key&&M[it.key])||(it.key2&&!it.quer&&M[it.key2])||"",i=0,L=[];
+    var M=mapa(),lem=chaves(it).reduce(function(r,k){return r||M[k]||"";},""),i=0,L=[],nL=0;
     if(!lem&&!it.cands.length){done("⚠️ "+it.lbl+": não informado no ADALEX — escolha na lista do Sigloc (o robô aprende)");return;}
     var curto=false,tem80=false,quase=[];
-    if(lem) L.push(lem,limpo(lem));L=L.concat(it.cands);
-    var nome=lem||it.alvo||L[0]||"",vistos={};L=L.reduce(function(r,t){return r.concat(semAc(t),String(t||"").trim());},[]).filter(function(t){if(!t||vistos[t]) return false;vistos[t]=1;return true;});
+    function unicos(A){var v={};return A.reduce(function(r,t){return r.concat(semAc(t),String(t||"").trim());},[]).filter(function(t){if(!t||v[t]) return false;v[t]=1;return true;});}
+    /* v27.13: primeiro procura só o que o Edson escolheu antes; se não aparecer na lista, busca como sempre */
+    var nome=lem||it.alvo||it.cands[0]||"";if(lem){L=unicos([limpo(lem),lem].concat(it.forte?nomeTermos(limpo(lem),true):termos(limpo(lem))));nL=L.length;}L=L.concat(unicos(it.cands));
     function clica(e){["mouseover","mousedown","mouseup","click"].forEach(function(ev){try{e.dispatchEvent(new W.MouseEvent(ev,{bubbles:true}));}catch(_){}});}
-    function nota(t,term){if(lem&&limpo(t)===limpo(lem)) return 200;
+    function nota(t,term){if(lem){var nm=notaLem(t,lem,!!it.forte);if(nm||i<=nL) return nm;}
       if(it.forte) return Math.max.apply(null,it.forte.map(function(a){var n=(it.pessoa?confereM:confere)(t,a);
         /* cadastro do Sigloc com menos nomes que o do ADALEX: só vale se nenhum nome mais completo aparecer nas buscas */
         if(n===80&&!curto){tem80=true;return 0;}
@@ -96,8 +108,8 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
         if(best&&bs>=50){var ig=Object.keys(iguais);
           /* dois cadastros com o mesmo nome: fica o que também tem o "MEI"/"LTDA" escrito no ADALEX */
           if(it.cheio&&ig.length>1){var ex=S.filter(function(o){return iguais[norm(o.t)]&&limpo(o.t)===it.cheio;}),un={};ex.forEach(function(o){un[norm(o.t)]=1;});if(Object.keys(un).length===1){best=ex[0];ig=[1];}}
-          if(bs<200&&ig.length>1) return falta("há mais de um parecido com \""+nome+"\" no Sigloc — escolha o certo (o robô aprende)");
-          if(best.el) clica(best.el);else setV(el,best.dl);if(it.key) ESC[it.key]=best.t;done("✓ "+it.lbl+": "+best.t,true);return;}
+          if(ig.length>1&&(bs<200||(lem&&bs===200&&limpo(best.t)===limpo(lem)))) return falta("há mais de um parecido com \""+nome+"\" no Sigloc — escolha o certo (o robô aprende)");
+          if(best.el) clica(best.el);else setV(el,best.dl);if(it.key) ESC[it.key]=best.t;done("✓ "+it.lbl+": "+best.t+(lem&&notaLem(best.t,lem,!!it.forte)?" 🧠 (sua escolha)":""),true);return;}
         if(voltas++<(S.length?1:2)) return setTimeout(ver,900);
         prox();},1100);}
     prox();}
@@ -109,7 +121,7 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
       if(pr) A.push(semSoc(pr[1]));if(pp.length>1) A.push(semSoc(pp[pp.length-1]));
       if(!A.length&&corpo){A=[corpo];soNome=corpo!==ds;talvez=!soNome;}}
     A=A.filter(function(a){return sig(a).length;});var T=[];A.forEach(function(a){T=T.concat(nomeTermos(a));});
-    return {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:"f:"+norm(f||ds||x.hist),alvo:A[0]||"",forte:A,cheio:limpo(f||ds),cands:T,talvez:talvez,soNome:soNome};}
+    return {lbl:"Fornecedor",re:/^fornecedor|empresa/,key:"f:"+norm(f||ds||x.hist),mais:[semMes(semSoc(f||ds))&&"g:"+semMes(semSoc(f||ds))],alvo:A[0]||"",forte:A,cheio:limpo(f||ds),cands:T,talvez:talvez,soNome:soNome};}
   /* a descrição é o que foi pago, não quem recebeu: "Manutenção do templo › Manutenção e limpeza" → "Manutenção e limpeza do templo" */
   function descCat(x){var p=String(x.cat||"").split(/\s*›\s*/),u=p[p.length-1]||"";return p.length>1&&/ do templo$/i.test(p[p.length-2])&&!/templo/i.test(u)?u+" do templo":u;}
   var CONTAS=[
@@ -122,9 +134,9 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
     /* contas que o Edson informou (31/12): só vale a conta indicada; se ela não aparecer na lista, o robô pede para escolher */
     var n=norm(s);CONTAS.some(function(c){if(!c.re.test(n)||(c.nao&&c.nao.test(n))) return false;if(!c.cod){it.so=c;it.alvo=c.nome;it.cands=[c.nome,"Ajuda"];return true;}it.quer=c.nome;it.cod=c.cod;it.alvo=c.cod+" "+c.nome;it.cands=[c.nome,c.cod].concat(c.busca||[]);return true;});
     /* o que o Edson escolher vale primeiro para o mesmo fornecedor, depois para a categoria */
-    it.key2=it.key;it.key+="|"+norm(x.forn||x.desc||"");return it;}
+    var cat=it.key,qm=semMes(semSoc(x.forn||x.desc||""));it.key+="|"+norm(x.forn||x.desc||"");it.mais=[qm&&cat+"|g:"+qm,it.quer||it.so?"":cat];return it;}
   function autosDe(x){if(x.k==="out") return [fornDe(x),tipoDe(x)];
-    if(x.diz) return [{lbl:"Membro",re:/^membro/,key:"m:"+norm(x.hist),alvo:x.hist,pessoa:true,forte:[x.hist],cands:nomeTermos(x.hist,true)}];return [];}
+    if(x.diz) return [{lbl:"Membro",re:/^membro/,key:"m:"+norm(x.hist),mais:["p:"+pess(x.hist).join(" ")],alvo:x.hist,pessoa:true,forte:[x.hist],cands:nomeTermos(x.hist,true)}];return [];}
   /* busca: 1º "primeiro nome + primeiro sobrenome" (como está escrito, com o "da/dos"), depois o nome todo, depois o sobrenome.
      O primeiro nome sozinho nunca é buscado para membro (traz gente demais). */
   function nomeTermos(n,pessoa){var w=semAc(n).split(" ").filter(Boolean);if(pessoa) while(w.length>2&&TRAT.test(limpo(w[0]))) w.shift();
@@ -145,8 +157,18 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
       log.forEach(function(l,k){if(/ Centro de Custo: /.test(l)) log[k]=ok?"✓ Centro de Custo: "+o.text:"⚠️ Centro de Custo: não achei Administração na lista — escolha à mão";});
       var td=field(/^tipo despesa|tipo de despesa/);if(mexeu&&ok&&td&&!td.value&&ESC[tipoDe(x).key]) return auto(tipoDe(x),function(msg){log.forEach(function(l,k){if(/ Tipo Despesa: /.test(l)) log[k]=msg;});fim(log);});
       fim(log);},500);})();}
-  /* só aprende o que o Edson escolheu ou corrigiu, não o que o próprio robô colocou */
-  function aprender(x){autosDe(x).forEach(function(it){var el=field(it.re),v=el&&limpo(el.value);if(v&&!(ESC[it.key]&&limpo(ESC[it.key])===v)) {lembrar(it.key,el.value);if(it.key2&&!it.quer) lembrar(it.key2,el.value);}});}
+  /* só aprende o que o Edson escolheu ou corrigiu, não o que o próprio robô colocou.
+     v27.13: aprende na hora em que ele escolhe (antes, só se o robô reconhecesse o botão Salvar) */
+  function vigiar(c){c.au=autosDe(c.x).map(function(it){var el=field(it.re);return {it:it,el:el,rob:el?limpo(el.value):"",v:"",sug:""};});}
+  function aprender(c,agora){if(!c||!c.au) return;c.au.forEach(function(a){var el=a.el;if(!naTela(el)) return;
+      var v=limpo(el.value),txt="";if(!agora&&D.activeElement===el&&!a.sug) return;/* ainda está digitando */
+      if(!String(el.value||"").trim()) return;
+      if(a.sug&&(!v||sig(a.sug).some(function(w){return v.split(" ").indexOf(w)>=0;}))) txt=a.sug;else if(v&&v!==a.rob) txt=el.value;
+      if(!txt||txt===a.v) return;a.v=txt;txt=String(txt).replace(/\s+/g," ").trim();
+      chaves(a.it).forEach(function(k){lembrar(k,txt);});APR={at:Date.now(),t:a.it.lbl+" de \""+(a.it.lbl==="Tipo Despesa"?(c.x.sub||c.x.cat):(c.x.forn||c.x.hist))+"\" → "+txt};avisoApr();});}
+  var APR=null;
+  function avisoApr(){var o=P.querySelector("[data-apr]");if(o) o.remove();if(!APR||Date.now()-APR.at>180000) return;o=T.createElement("div");o.setAttribute("data-apr","1");o.style.cssText="background:#eef2ff;padding:6px;border-radius:6px;margin:6px 0;font-size:12px";
+    o.innerHTML="🧠 <b>Aprendi:</b> "+esc(APR.t)+". Nos próximos lançamentos já uso esta escolha.";var h=P.querySelector(".adxH");if(h&&h.nextSibling) P.insertBefore(o,h.nextSibling);else P.appendChild(o);}
   function preencher(x){var log=[],t=tela();
     function F(lbl,re,v,isSel){var el=field(re);if(!el){log.push("⚠️ "+lbl+": campo não achado");return;}
       if(isSel||el.tagName==="SELECT"){var r=pick(el,v);log.push(r?("✓ "+lbl+": "+r):("⚠️ "+lbl+": escolha à mão ("+[].concat(v)[0]+")"));}else{setV(el,v);log.push("✓ "+lbl+": "+v);}}
@@ -234,14 +256,17 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
   function ganchos(){if(D.__adxG) return;D.__adxG=1;
     D.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button,input[type=submit],input[type=button],a");if(!b||b.closest("#adxRobo")) return;
       if(/^\s*(salvar|gravar|cadastrar|adicionar despesa)\s*$/i.test(b.textContent||b.value||"")) salvou();},true);
+    /* escolha com o mouse na lista do Sigloc */
+    D.addEventListener("mousedown",function(e){if(BUSY||!CUR||!CUR.au||!e.target.closest) return;var li=e.target.closest(SUG),a=li&&CUR.au.filter(function(z){return z.el===D.activeElement;})[0];if(a) a.sug=(li.textContent||"").trim();},true);
+    D.addEventListener("input",function(e){if(BUSY||!CUR||!CUR.au||!e.isTrusted) return;CUR.au.forEach(function(z){if(z.el===e.target) z.sug="";});},true);
     D.addEventListener("submit",function(){salvou();},true);}
-  function salvou(){if(!CUR||CUR.marcado) return;CUR.marcado=true;try{aprender(CUR.x);}catch(e){}registrar(CUR.x);}
+  function salvou(){if(!CUR||CUR.marcado) return;CUR.marcado=true;try{aprender(CUR,true);}catch(e){}registrar(CUR.x);}
   function registrar(x){var F=feitos();F[x.id]={at:Date.now()};svFeitos(F);marcar([x.id]);ITENS=(ITENS||[]).filter(function(y){return y.id!==x.id;});SKIP=0;ULTT=Date.now();AUTOADD=false;
     try{localStorage.setItem(LK,JSON.stringify({id:x.id,at:Date.now(),txt:txtDe(x)}));}catch(e){}
     PAINEL="";setTimeout(function(){PAINEL="";tick();},300);setTimeout(function(){buscar();},4000);}
   function vazio(el){return /^[0.,\s]*$/.test(el.value||"");}
   function naTela(el){return !!(el&&el.ownerDocument===D&&D.contains(el));}
-  function topo(){head();var ult=null;try{ult=JSON.parse(localStorage.getItem(LK)||"null");}catch(e){}
+  function topo(){head();avisoApr();var ult=null;try{ult=JSON.parse(localStorage.getItem(LK)||"null");}catch(e){}
     if(ult&&Date.now()-ult.at<3600000){var u=T.createElement("div");u.style.cssText="background:#ecfdf5;padding:6px;border-radius:6px;margin:6px 0";u.innerHTML="✅ Último salvo: <b>"+esc(ult.txt)+"</b>";P.appendChild(u);
       P.appendChild(btn("↩️ O Sigloc não salvou esse — desfazer",function(){var F=feitos();delete F[ult.id];svFeitos(F);localStorage.removeItem(LK);
         /* a ficha ainda está preenchida: volta a esperar o Salvar dela (antes o segundo Salvar não era reconhecido) */
@@ -251,7 +276,7 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
     var resumo=T.createElement("div");resumo.style.margin="6px 0";resumo.innerHTML="Pendentes: <b>"+cont.dizimo+"</b> dízimo(s) · <b>"+cont.oferta+"</b> oferta(s) · <b>"+cont.saida+"</b> saída(s)";P.appendChild(resumo);return cont;}
   function rodape(){P.appendChild(btn("🔑 Trocar a chave",function(){localStorage.removeItem(CK);if(TIMER) clearInterval(TIMER);TIMER=null;pedirChave();}));}
   function botaoAdicionar(){var L=[].slice.call(D.querySelectorAll("button,a,input[type=button]")).filter(function(e){return vis(e)&&/^\s*(\+\s*)?(adicionar|novo|nova)( despesa| dizimo| dízimo| oferta| lançamento)?\s*$/i.test(e.textContent||e.value||"");});return L.length===1?L[0]:null;}
-  function tick(){if(!PRONTO||BUSY||!ITENS) return;var t,vEl;
+  function tick(){if(!PRONTO||BUSY||!ITENS) return;var t,vEl;try{if(CUR&&!CUR.marcado) aprender(CUR);}catch(e){}
     try{t=tela();vEl=t?field(/^valor\s*[*:]?\s*$/):null;}catch(e){return;}
     /* a ficha preenchida sumiu ou foi limpa sem o robô ver o Salvar: pergunta, em vez de preencher o mesmo outra vez */
     if(CUR&&!CUR.marcado){if(!ITENS.some(function(y){return y.id===CUR.x.id;})) CUR=naTela(CUR.el)?CUR:null;
@@ -278,7 +303,7 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
     var info=T.createElement("div");info.style.margin="6px 0";info.innerHTML="Preenchido: <b>"+nomeTipo(x)+"</b>"+(x.num?" nº "+esc(x.num):"")+" de <b>R$ "+money(x.v).replace(".",",")+"</b> em "+br(x.date)+"<br>"+esc(x.hist)+(x.cat?"<br><small>"+esc(x.cat)+"</small>":"")+(meus&&meus.length>1?"<br><small>("+(SKIP%meus.length+1)+" de "+meus.length+" nesta tela)</small>":"");P.appendChild(info);
     var esp=note(msg),acoes=T.createElement("div");P.appendChild(acoes);
     acoes.appendChild(btn("✅ Já salvei este — próximo",function(){if(BUSY||!CUR||CUR.x!==x) return;var el=CUR.el;salvou();CUR=null;if(naTela(el)) el.__adx=false;},"#dcfce7"));
-    if(meus&&meus.length>1) acoes.appendChild(btn("⏭️ Preencher outro desta tela",function(){if(BUSY) return;SKIP++;CUR=null;vEl.__adx=false;PAINEL="";tick();}));
+    if(meus&&meus.length>1) acoes.appendChild(btn("⏭️ Preencher outro desta tela",function(){if(BUSY) return;try{aprender(CUR,true);}catch(e){}SKIP++;CUR=null;vEl.__adx=false;PAINEL="";tick();}));
     rodape();if(x.k==="out"){var bt=btn("📋 Copiar a lista de tipos de despesa",function(){copiarTipos(bt);});P.appendChild(bt);}return {esp:esp,acoes:acoes};}
   /* lista completa de tipos de despesa: abre a lupa do próprio Sigloc, lê e copia (não altera nada lá) */
   function lerTipos(){var o={};function add(t){t=String(t||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();if(/^2(\.\d+)+\.?\s*-?\s*\S*[a-zà-ú]/i.test(t)&&t.length<160) o[t]=1;}
@@ -296,6 +321,6 @@ if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.12";(functio
     rodarAutos(x,r.log,function(log){f.esp.textContent=log.join("\n");
       var m=T.createElement("pre");m.style.cssText="white-space:pre-wrap;font:12px Arial;background:#ecfdf5;padding:6px;border-radius:6px;margin:6px 0";
       m.textContent="Confira, escolha na lista o que estiver ⚠️ (ou corrija à mão) e clique em Salvar no Sigloc. O ADALEX marca sozinho e o robô já traz o próximo — não precisa clicar no robô de novo.";
-      if(f.acoes.parentNode===P) P.insertBefore(m,f.acoes);BUSY=false;});}
+      if(f.acoes.parentNode===P) P.insertBefore(m,f.acoes);if(CUR&&CUR.x===x) vigiar(CUR);BUSY=false;});}
   inicio();
 })();}
