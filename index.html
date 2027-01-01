@@ -17188,7 +17188,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="27.13";var APP_BUILD=1798765123131;
+var APP_VERSION="27.14";var APP_BUILD=1798768187507;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
@@ -19350,7 +19350,7 @@ function pixPayload(f){var key=pixKey(f);if(!key) return "";function T(id,v){v=S
 function envLoadImg(src,cb){if(!src){cb(null);return;}var im=new Image();im.onload=function(){cb(im);};im.onerror=function(){cb(null);};im.src=src;}
 /* desenha o envelope: k = pixels por mm; o.bg = com a arte; o.qr = com o QR; o.print = aplica o ajuste da impressora; o.sel = campo selecionado */
 function envDraw(ctx,k,tpl,t,img,o){
-  o=o||{};var W=tpl.w*k,H=tpl.h*k,ox=o.print?(Number(tpl.offX)||0)*k:0,oy=o.print?(Number(tpl.offY)||0)*k:0,boxes={};
+  o=o||{};var W=tpl.w*k,H=tpl.h*k,pr=o.print&&!o.semOff,ox=pr?(Number(tpl.offX)||0)*k:0,oy=pr?(Number(tpl.offY)||0)*k:0,boxes={};
   ctx.save();ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
   if(o.bg&&img){if(tpl.bgFree){var bx=(Number(tpl.bgX)||0)*k+ox,by=(Number(tpl.bgY)||0)*k+oy,bw=(Number(tpl.bgW)||tpl.w)*k,bh=(Number(tpl.bgH)||tpl.h)*k,rot=(Number(tpl.bgRot)||0)*Math.PI/180;ctx.save();ctx.translate(bx+bw/2,by+bh/2);ctx.rotate(rot);ctx.drawImage(img,-bw/2,-bh/2,bw,bh);if(o.sel==="__bg"){ctx.strokeStyle="#ea580c";ctx.lineWidth=Math.max(1.5,.4*k);ctx.setLineDash([1.5*k,1*k]);ctx.strokeRect(-bw/2,-bh/2,bw,bh);}ctx.restore();}else ctx.drawImage(img,0,0,W,H);}
   (tpl.fields||[]).forEach(function(f){
@@ -19361,6 +19361,7 @@ function envDraw(ctx,k,tpl,t,img,o){
     else if(f.kind==="qr") b={x:f.x,y:f.y,w:Number(f.size)||25,h:Number(f.size)||25};
     else if(f.kind==="pix"){var qs=Number(f.size)||28,lpt=(Number(f.lpt)||10)*ENV_PT,lab=String(f.label==null?"PIX Dízimo":f.label);b={x:f.x,y:f.y,w:qs,h:qs+(lab?lpt*1.35+.8:0)};}
     else{px=(Number(f.pt)||12)*ENV_PT*k;ctx.font=(f.bold?"bold ":"")+(f.italic?"italic ":"")+px+"px "+(ENV_FONTS[f.font]||ENV_FONTS.arial);lines=envFill(f.text,t).split(/\n/);var mw=0;lines.forEach(function(l){mw=Math.max(mw,ctx.measureText(l).width);});
+      if(f.maxw&&mw>f.maxw*k){px=px*f.maxw*k/mw;mw=f.maxw*k;ctx.font=(f.bold?"bold ":"")+(f.italic?"italic ":"")+px+"px "+(ENV_FONTS[f.font]||ENV_FONTS.arial);}/* v27.14: nome comprido diminui para caber */
       var wmm=Math.max(mw/k,3),hmm=lines.length*px*1.18/k,lx=f.align==="center"?f.x-wmm/2:(f.align==="right"?f.x-wmm:f.x);b={x:lx,y:f.y,w:wmm,h:hmm};}
     var rot=(Number(f.rot)||0)*Math.PI/180,cxp=(b.x+b.w/2)*k+ox,cyp=(b.y+b.h/2)*k+oy;
     ctx.save();if(rot){ctx.translate(cxp,cyp);ctx.rotate(rot);ctx.translate(-cxp,-cyp);}
@@ -19405,10 +19406,50 @@ function envTplFor(tpl,t){var ov=t&&t.id&&tpl.perTither&&tpl.perTither[t.id];if(
 function envBuild2(tpl,list,opt,cb){
   envLoadImg(opt.bg?tpl.bg:"",function(img){
     var k=300/25.4,pw=Math.round(tpl.w*k),ph=Math.round(tpl.h*k),pages=[];
-    list.forEach(function(t){var cv=document.createElement("canvas");cv.width=pw;cv.height=ph;envDraw(cv.getContext("2d"),k,envTplFor(tpl,t),t,img,{bg:!!opt.bg,qr:opt.qr!==false,photo:opt.photo!==false,print:true});pages.push({url:cv.toDataURL("image/jpeg",.92),w:pw,h:ph});});
-    cb(envPdf(pages,tpl.w,tpl.h),pages);
+    list.forEach(function(t){var cv=document.createElement("canvas");cv.width=pw;cv.height=ph;envDraw(cv.getContext("2d"),k,opt.semOv?tpl:envTplFor(tpl,t),t,img,{bg:!!opt.bg,qr:opt.qr!==false,photo:opt.photo!==false,print:true,semOff:!!envCal(opt.papel,tpl)});pages.push(envFolha(cv,k,tpl,opt.papel,envCal(opt.papel,tpl)));});
+    var P=envPapel(opt.papel,tpl);cb(envPdf(pages,P.w,P.h),pages,P);
   });
 }
+/* v27.14 — Edson: "a impressão dos envelopes está saindo tudo torto". O envelope (17,2 x 19,2 cm) é menor que a folha da impressora:
+   o app passa a montar a página do papel escolhido na impressora e a corrigir a posição medida numa folha de teste (guardada neste computador). */
+var ENV_PAPEIS=[["env","Papel com a medida do envelope"],["a4e","A4, com o envelope encostado à esquerda da bandeja"],["a4c","A4, com o envelope no centro da bandeja"],["a4d","A4, com o envelope encostado à direita da bandeja"]];
+function envCabeA4(tpl){return tpl.w<=210&&tpl.h<=297&&!(tpl.w===210&&tpl.h===297);}
+function envPapel(m,tpl){if(!m||m==="env"||!envCabeA4(tpl)) return {w:tpl.w,h:tpl.h,x:0};return {w:210,h:297,x:m==="a4d"?210-tpl.w:(m==="a4c"?(210-tpl.w)/2:0)};}
+function envCalK(m,tpl){return (envCabeA4(tpl)&&m||"env")+"|"+tpl.w+"x"+tpl.h;}
+function envCalAll(){try{return JSON.parse(localStorage.getItem("adalex_env_cal")||"{}")||{};}catch(e){return {};}}
+function envCal(m,tpl){return envCalAll()[envCalK(m,tpl)]||null;}
+function envCalSet(m,tpl,v){var A=envCalAll(),k=envCalK(m,tpl);if(v) A[k]=v;else delete A[k];try{localStorage.setItem("adalex_env_cal",JSON.stringify(A));}catch(e){}}
+function envFolha(cv,k,tpl,m,cal){var P=envPapel(m,tpl);if(P.w===tpl.w&&P.h===tpl.h&&!cal) return {url:cv.toDataURL("image/jpeg",.92),w:cv.width,h:cv.height};
+  var c=document.createElement("canvas"),x=c.getContext("2d"),s=cal?cal.s:1;c.width=Math.round(P.w*k);c.height=Math.round(P.h*k);x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+  x.drawImage(cv,(P.x-(cal?cal.x/s:0))*k,(cal?-cal.y/s:0)*k,cv.width/s,cv.height/s);return {url:c.toDataURL("image/jpeg",.92),w:c.width,h:c.height};}
+/* folha de teste: duas marcas em posição conhecida; com três medidas de régua o app calcula o deslocamento e a escala */
+function envTeste(tpl,m){var k=300/25.4,cv=document.createElement("canvas"),x=cv.getContext("2d");cv.width=Math.round(tpl.w*k);cv.height=Math.round(tpl.h*k);x.fillStyle="#fff";x.fillRect(0,0,cv.width,cv.height);x.strokeStyle=x.fillStyle="#000";x.lineWidth=.3*k;
+  [[30,30,"1"],[tpl.w-30,30,"2"]].forEach(function(a){x.beginPath();x.moveTo((a[0]-7)*k,a[1]*k);x.lineTo((a[0]+7)*k,a[1]*k);x.moveTo(a[0]*k,(a[1]-7)*k);x.lineTo(a[0]*k,(a[1]+7)*k);x.stroke();x.font="bold "+(6*k)+"px Arial";x.textBaseline="top";x.fillText(a[2],(a[0]+2)*k,(a[1]+2)*k);});
+  x.font=(3.6*k)+"px Arial";["Meça em milímetros, do centro das cruzes:","A) da cruz 1 até a borda esquerda do envelope","B) da cruz 1 até a borda de cima do envelope","C) da cruz 1 até a cruz 2"].forEach(function(l,i){x.fillText(l,24*k,(48+i*6)*k);});
+  var P=envPapel(m,tpl);return {pg:envFolha(cv,k,tpl,m,null),P:P};}
+function envCalCalc(tpl,a,b,c){var s=c/(tpl.w-60);if(!(a>0&&b>0&&c>0)||s<.7||s>1.4) return null;if(Math.abs(s-1)<.012) s=1;return {x:+(a-30*s).toFixed(2),y:+(b-30*s).toFixed(2),s:+s.toFixed(4)};}
+function envCalDialog(tpl,m,volta){var cal=envCal(m,tpl),nm=ENV_PAPEIS.filter(function(p){return p[0]===(envCabeA4(tpl)&&m||"env");})[0][1];
+  openDialog('<div style="padding:1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:4.6rem">🎯 Acertar a posição na impressora</div><div class="help" style="margin:0">Papel: <b>'+esc(nm)+'</b>. Faça uma vez neste computador.</div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.7rem"><b>1. Imprima a folha de teste num envelope</b><div class="help" style="margin:0">Na janela da impressora, use '+(envPapel(m,tpl).w===210&&tpl.w!==210?"papel <b>A4</b>":"papel <b>"+String(tpl.w).replace(".",",")+" x "+String(tpl.h).replace(".",",")+" mm</b>")+', escala <b>100%</b> e margens <b>Nenhuma</b>. Coloque o envelope do mesmo jeito que vai colocar os outros.</div><button class="btn-main btn-sm" data-ec="test">🖨️ Imprimir o teste</button></div>'+
+    '<div class="card" style="display:grid;gap:.4rem;padding:.7rem"><b>2. Meça com uma régua (em milímetros)</b><label class="lbl" for="ec_a">A) Da cruz 1 até a borda esquerda</label><input class="fld" id="ec_a" inputmode="decimal" placeholder="certo: 30"><label class="lbl" for="ec_b">B) Da cruz 1 até a borda de cima</label><input class="fld" id="ec_b" inputmode="decimal" placeholder="certo: 30"><label class="lbl" for="ec_c">C) Da cruz 1 até a cruz 2</label><input class="fld" id="ec_c" inputmode="decimal" placeholder="certo: '+String(tpl.w-60).replace(".",",")+'"><button class="btn-main btn-sm" data-ec="save">💾 Salvar o acerto</button></div>'+
+    '<div class="help" data-ec-st style="margin:0">'+(cal?"✅ Acerto em uso: "+envCalTxt(cal):"Ainda sem acerto neste papel.")+'</div>'+(cal?'<button class="btn-soft btn-sm" data-ec="del">🗑 Tirar o acerto</button>':"")+'<button class="btn-soft" data-ec="back">↩️ Voltar</button></div>',function(d){
+    function sair(){d._allowClose=true;d.close();if(volta) setTimeout(volta,150);}
+    d.addEventListener("click",function(e){var b=e.target.closest("[data-ec]");if(!b) return;var a=b.getAttribute("data-ec");if(a==="back") return sair();
+      if(a==="test"){var t=envTeste(tpl,m);envPrintPages([t.pg],t.P.w,t.P.h);return;}
+      if(a==="del"){envCalSet(m,tpl,null);toast("Acerto retirado.","success");return sair();}
+      var n=function(i){return parseFloat(String(d.querySelector("#"+i).value||"").replace(",","."));},v=envCalCalc(tpl,n("ec_a"),n("ec_b"),n("ec_c"));
+      if(!v){toast("Confira as três medidas, em milímetros.","error");return;}
+      if(v.x>8||v.x<-8){openConfirm("O teste saiu "+String(Math.abs(v.x).toFixed(1)).replace(".",",")+" mm para a "+(v.x>0?"direita":"esquerda")+". É muito: provavelmente o envelope está em outro lado da bandeja do que o escolhido em “Papel na impressora”. Salvar assim mesmo?",function(){envCalSet(m,tpl,v);toast("Acerto salvo.","success");sair();});return;}
+      envCalSet(m,tpl,v);toast("Acerto salvo: "+envCalTxt(v)+".","success");sair();});});}
+function envCalTxt(c){var f=function(n){return String(Math.abs(n).toFixed(1)).replace(".",",")+" mm";};return "corrige "+f(c.x)+" para a "+(c.x>0?"esquerda":"direita")+" e "+f(c.y)+" para "+(c.y>0?"cima":"baixo")+(c.s!==1?" e a escala ("+Math.round(c.s*100)+"%)":"");}
+/* modelo na medida real do envelope do campo (17,2 x 19,2 cm aberto). Posições medidas sobre a arte; a arte é a do modelo atual. */
+var ENV_CAMPO={w:172,h:192,bgX:3.1,bgY:2.7,bgW:169.3,bgH:186.6,prop:1633/1800,ref:[
+  {t:/\{nome\}/i,x:107.8,y:22.9,pt:13,align:"right",rot:180,maxw:88},{t:/\{envelope\}|c[oó]digo|envelope n/i,x:138.7,y:167.7,pt:14,align:"center",rot:0,maxw:58},{t:/^\s*(20\d\d|\{ano\})\s*$/i,x:35,y:64.4,pt:57,align:"center",rot:180},
+  {k:"qr",x:142.8,y:69,size:19,rot:0},{k:"photo",x:139.7,y:35.6,w:18,h:27,rot:180},{k:"pix",x:14.2,y:36.1,size:24,lpt:10,rot:180}]};
+function envCampoTpl(t){var R=ENV_CAMPO,c=JSON.parse(JSON.stringify(t)),us=[],ox=t.bgFree?Number(t.bgX)||0:0,oy=t.bgFree?Number(t.bgY)||0:0,kx=R.bgW/(t.bgFree&&Number(t.bgW)||t.w),ky=R.bgH/(t.bgFree&&Number(t.bgH)||t.h);
+  c.fields=(c.fields||[]).map(function(f){var i=-1;R.ref.forEach(function(r,j){if(i<0&&us.indexOf(j)<0&&(r.k?f.kind===r.k:(f.kind==="t"&&r.t.test(f.text||"")))) i=j;});
+    if(i<0){f.x=+((f.x-ox)*kx+R.bgX).toFixed(1);f.y=+((f.y-oy)*ky+R.bgY).toFixed(1);return f;}us.push(i);Object.keys(R.ref[i]).forEach(function(k){if(k!=="t"&&k!=="k") f[k]=R.ref[i][k];});return f;});
+  delete c.perTither;c.id="et"+Date.now();c.name="Envelope 17,2 x 19,2 cm";c.w=R.w;c.h=R.h;c.offX=0;c.offY=0;c.bgFree=true;c.bgX=R.bgX;c.bgY=R.bgY;c.bgW=R.bgW;c.bgH=R.bgH;c.bgRot=0;return c;}
 function envDownload(blob,name){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},1500);}
 function envSlug(s){return plain(s).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"envelope";}
 
@@ -19431,7 +19472,7 @@ A.envEditor=function(){if(!canCollect()) return;
         '<div><label class="lbl" for="ev_size">Tamanho da prancheta (papel ou envelope)</label><select class="fld" id="ev_size" data-ev-size></select></div>'+
         '<div><label class="lbl" for="ev_orient">Orientação</label><select class="fld" id="ev_orient" data-ev-orient></select></div>'+
         '<div class="safe-grid-sm"><div><label class="lbl" for="ev_w">Largura (mm)</label><input class="fld" id="ev_w" type="number" min="40" max="500" step="0.5" data-ev-in="w"></div><div><label class="lbl" for="ev_h">Altura (mm)</label><input class="fld" id="ev_h" type="number" min="40" max="500" step="0.5" data-ev-in="h"></div></div>'+
-        '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-ev="bg" style="width:auto">🖼️ Arte de fundo</button><button type="button" class="btn-soft btn-sm" data-ev="bgdel" style="width:auto">Remover arte</button><button type="button" class="btn-soft btn-sm" data-ev="bgsize" style="width:auto" title="Usa a proporção da imagem para a altura">📐 Medida pela arte</button></div>'+
+        '<div style="display:flex;gap:.35rem;flex-wrap:wrap"><button type="button" class="btn-soft btn-sm" data-ev="bg" style="width:auto">🖼️ Arte de fundo</button><button type="button" class="btn-soft btn-sm" data-ev="bgdel" style="width:auto">Remover arte</button><button type="button" class="btn-soft btn-sm" data-ev="campo" style="width:auto" title="Cria um modelo novo com os campos no lugar certo da arte; o modelo atual não muda">✉️ Criar na medida 17,2 x 19,2 cm</button><button type="button" class="btn-soft btn-sm" data-ev="bgsize" style="width:auto" title="Usa a proporção da imagem para a altura">📐 Medida pela arte</button></div>'+
         '<div style="background:#fff7ed;border-radius:12px;padding:.55rem;display:grid;gap:.4rem"><label class="vp-chip" style="justify-content:flex-start;background:#fff"><input type="checkbox" data-ev-bgfree> ✋ Ajustar a arte livremente (sem esticar no papel)</label>'+
           '<div data-ev-bgbox style="display:none;gap:.4rem"><div class="safe-grid-sm"><div><label class="lbl">Largura da arte (mm)</label><input class="fld" type="number" step="0.5" min="5" data-ev-bg="bgW"></div><div><label class="lbl">Altura da arte (mm)</label><input class="fld" type="number" step="0.5" min="5" data-ev-bg="bgH"></div><div><label class="lbl">Posição X (mm)</label><input class="fld" type="number" step="0.5" data-ev-bg="bgX"></div><div><label class="lbl">Posição Y (mm)</label><input class="fld" type="number" step="0.5" data-ev-bg="bgY"></div></div>'+
           '<div style="display:flex;gap:.3rem;align-items:end;flex-wrap:wrap"><div style="flex:1;min-width:110px"><label class="lbl">Girar (graus)</label><input class="fld" type="number" step="1" data-ev-bg="bgRot"></div><button type="button" class="btn-soft btn-sm" data-ev="bgrotl" style="width:auto" title="Girar 90° para a esquerda">⟲ 90°</button><button type="button" class="btn-soft btn-sm" data-ev="bgrotr" style="width:auto" title="Girar 90° para a direita">⟳ 90°</button></div>'+
@@ -19579,6 +19620,8 @@ A.envEditor=function(){if(!canCollect()) return;
       if(a==="del"){var exists=envTpls().some(function(x){return x.id===cur.id;});openConfirm(exists?"Excluir o modelo “"+(cur.name||"")+"”? Os dados dos membros não são afetados.":"Descartar este modelo novo?",function(){var P=priv();P.envTpls=envTpls().filter(function(x){return x.id!==cur.id;});if(exists) privTouch();var nx=P.envTpls[0]||envNewTpl();pickTpl(nx);toast(exists?"Modelo excluído.":"Modelo descartado.","success");});return;}
       if(a==="bg"){pickFile(function(data){cur.bg=data;touch();showBg.checked=true;if(cur.bgFree) envLoadImg(data,function(im){img=im;bgFit();bgSync();draw();});else loadBg();toast("Arte colocada. Confira se as medidas do envelope estão certas.","success");},"envbg");return;}
       if(a==="bgdel"){if(!cur.bg){toast("Este modelo não tem arte de fundo.","info");return;}cur.bg="";img=null;touch();draw();return;}
+      if(a==="campo"){if(!img||!cur.bg){toast("Escolha primeiro o modelo que tem a arte do envelope.","error");return;}if(Math.abs(img.naturalWidth/img.naturalHeight/ENV_CAMPO.prop-1)>.03){toast("A arte deste modelo não é a do envelope de 17,2 x 19,2 cm.","error");return;}
+        var fz=function(){var base=envTpls().filter(function(x){return x.id===cur.id;})[0]||cur;if(ovFor) ovLeave();pickTpl(envCampoTpl(base));saveTpl(true);toast("Modelo “Envelope 17,2 x 19,2 cm” criado. O modelo anterior continua salvo.","success");};if(dirty) openConfirm("Criar o modelo novo sem salvar as mudanças deste?",fz);else fz();return;}
       if(a==="bgsize"){if(!img){toast("Coloque a arte de fundo primeiro.","error");return;}cur.h=+(cur.w*img.naturalHeight/img.naturalWidth).toFixed(1);q("#ev_h").value=cur.h;q("[data-ev-size]").innerHTML=sizeOpts();touch();draw();toast("Altura ajustada para "+String(cur.h).replace(".",",")+" mm pela proporção da arte.","success");return;}
       if(a==="save"){saveTpl();return;}
       if(a==="bgcenter"){cur.bgX=+((cur.w-(Number(cur.bgW)||cur.w))/2).toFixed(1);cur.bgY=+((cur.h-(Number(cur.bgH)||cur.h))/2).toFixed(1);touch();bgSync();draw();return;}
@@ -19622,21 +19665,27 @@ function envFailDialog(tpl,list){
       if(ENV_ED&&ENV_ED._retry){ENV_ED._retry(sel);toast("Corrija o que deu errado e toque em “Reimprimir”.","info");}
       else{A.envEditor();setTimeout(function(){if(ENV_ED&&ENV_ED._retry) ENV_ED._retry(sel);},400);}
     });});}
-function envGenDialog(tpl,list,back,isRetry){var hasPh=(tpl.fields||[]).some(function(f){return f.kind==="photo";});var hasQr=(tpl.fields||[]).some(function(f){return f.kind==="qr";}),one=list.length===1;
+function envGenDialog(tpl,list,back,isRetry){var hasPh=(tpl.fields||[]).some(function(f){return f.kind==="photo";});var hasQr=(tpl.fields||[]).some(function(f){return f.kind==="qr";}),one=list.length===1,nOv=list.filter(function(t){return envTplFor(tpl,t)!==tpl;}).length,pap0="env";try{pap0=localStorage.getItem("adalex_env_papel")||"env";}catch(e){}
   openDialog('<div style="padding:1.2rem 1.1rem;display:grid;gap:.55rem"><div style="font-weight:900;font-size:1.05rem;padding-right:2.2rem;text-align:center">🖨️ Imprimir ou gerar PDF</div><div class="help" style="margin:0;text-align:center">'+(one?esc(list[0].name)+(list[0].envelope?" • Env. "+esc(list[0].envelope):""):list.length+" envelopes")+" • "+String(tpl.w).replace(".",",")+" x "+String(tpl.h).replace(".",",")+' mm</div>'+
     '<label class="vp-chip" style="justify-content:flex-start"><input type="radio" name="eg_bg" value="0" checked> 🖨️ Só os dados (para imprimir sobre o envelope que já tenho)</label>'+
     '<label class="vp-chip" style="justify-content:flex-start'+(tpl.bg?"":";opacity:.5")+'"><input type="radio" name="eg_bg" value="1"'+(tpl.bg?"":" disabled")+'> 🖼️ Com a arte de fundo'+(tpl.bg?"":" (modelo sem arte)")+'</label>'+
     (hasQr?'<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-eg-qr checked> 🔳 Incluir o QR '+(one?"de "+esc(list[0].name):"de cada membro")+'</label>':'<div class="help" style="margin:0">Para incluir o QR do membro, toque em “+ QR do membro” no editor e posicione no envelope.</div>')+
-    (hasPh?'<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-eg-ph checked> 🖼️ Incluir a foto '+(one?"de "+esc(list[0].name):"de cada membro")+'</label>':"")+'<div data-eg-view style="display:grid;justify-items:center"></div>'+
-    '<div class="help" style="margin:0">Na impressão, escolha o tamanho do papel igual ao envelope e <b>“Tamanho real / 100%”</b> (sem “ajustar à página”).</div>'+
+    (hasPh?'<label class="vp-chip" style="justify-content:flex-start"><input type="checkbox" data-eg-ph checked> 🖼️ Incluir a foto '+(one?"de "+esc(list[0].name):"de cada membro")+'</label>':"")+(nOv?'<label class="vp-chip" style="justify-content:flex-start;background:#fff7ed"><input type="checkbox" data-eg-semov> 👤 '+nOv+' com posição própria salva. Marque para usar o modelo de todos</label>':"")+
+    (envCabeA4(tpl)?'<label class="lbl" for="eg_pp">Papel na impressora</label><select class="fld" id="eg_pp">'+ENV_PAPEIS.map(function(p){return '<option value="'+p[0]+'"'+(p[0]===pap0?" selected":"")+">"+p[1]+"</option>";}).join("")+"</select>":"")+'<button class="btn-soft btn-sm" data-eg="cal">🎯 Acertar a posição na impressora <span data-eg-cal></span></button>'+
+    '<div data-eg-view style="display:grid;justify-items:center"></div>'+
+    '<div class="help" data-eg-help style="margin:0"></div>'+
     '<div style="display:grid;gap:.45rem"><button class="btn-soft" data-eg="view">👁 Visualizar</button><button class="btn-soft" data-eg="print">🖨️ Imprimir</button><button class="btn-main" data-eg="pdf">⬇️ Baixar PDF</button><button class="btn-soft" data-eg="fail" style="border-color:#fca5a5;color:#b91c1c">⚠️ Algum envelope saiu com falha?</button><button class="btn-soft" data-eg="back">↩️ Voltar'+(back?" para a seleção dos nomes":" ao editor")+'</button></div></div>',function(d){
     if(isRetry){var ttl=d.querySelector('[style*="text-align:center"]');if(ttl) ttl.textContent="🔁 Reimprimir envelopes com falha";}
-    function opt(){var r=d.querySelector('input[name="eg_bg"]:checked'),qq=d.querySelector("[data-eg-qr]"),pp=d.querySelector("[data-eg-ph]");return {bg:r&&r.value==="1",qr:qq?qq.checked:true,photo:pp?pp.checked:true};}
+    function opt(){var r=d.querySelector('input[name="eg_bg"]:checked'),qq=d.querySelector("[data-eg-qr]"),pp=d.querySelector("[data-eg-ph]");var so=d.querySelector("[data-eg-semov]");return {bg:r&&r.value==="1",qr:qq?qq.checked:true,photo:pp?pp.checked:true,papel:papel(),semOv:!!(so&&so.checked)};}
+    function papel(){var s=d.querySelector("#eg_pp");return s?s.value:"env";}
+    function ajuda(){var P=envPapel(papel(),tpl),a4=P.w!==tpl.w||P.h!==tpl.h;d.querySelector("[data-eg-help]").innerHTML="Na janela da impressora: papel <b>"+(a4||(tpl.w===210&&tpl.h===297)?"A4":String(tpl.w).replace(".",",")+" x "+String(tpl.h).replace(".",",")+" mm")+"</b>, escala <b>100%</b> (sem “ajustar à página”) e margens <b>Nenhuma</b>.";d.querySelector("[data-eg-cal]").textContent=envCal(papel(),tpl)?"(✅ acertado)":"";}
+    ajuda();d.addEventListener("change",function(e){if(e.target.id==="eg_pp"){try{localStorage.setItem("adalex_env_papel",papel());}catch(x){}ajuda();}if(e.target.closest("[data-eg-view]")) return;d._pp=null;d.querySelector("[data-eg-view]").innerHTML="";});
     d.addEventListener("click",function(e){var b=e.target.closest("[data-eg]");if(!b) return;var a=b.getAttribute("data-eg");if(a==="back"){d._allowClose=true;d.close();if(back) setTimeout(back,150);return;}
-      if(a==="printgo"){if(d._pp){envPrintPages(d._pp,tpl.w,tpl.h);envMarkPrinted(list);toast("Abrindo a impressão de "+d._pp.length+" envelope(s)…","info");var fb=d.querySelector('[data-eg="fail"]');if(fb){fb.style.background="#fef2f2";fb.style.fontWeight="800";}}return;}
+      if(a==="printgo"){if(d._pp){envPrintPages(d._pp,d._pz.w,d._pz.h);envMarkPrinted(list);toast("Abrindo a impressão de "+d._pp.length+" envelope(s)…","info");var fb=d.querySelector('[data-eg="fail"]');if(fb){fb.style.background="#fef2f2";fb.style.fontWeight="800";}}return;}
+      if(a==="cal"){var mm=papel();d._allowClose=true;d.close();setTimeout(function(){envCalDialog(tpl,mm,function(){envGenDialog(tpl,list,back,isRetry);});},150);return;}
       if(a==="fail"){d._allowClose=true;d.close();setTimeout(function(){envFailDialog(tpl,list);},150);return;}
       var o=opt();b.disabled=true;
-      if(a==="print"){toast("Preparando a visualização…","info");setTimeout(function(){envBuild(tpl,list,o,function(blob,pages){b.disabled=false;d._pp=pages;var vw=d.querySelector("[data-eg-view]");
+      if(a==="print"){toast("Preparando a visualização…","info");setTimeout(function(){envBuild(tpl,list,o,function(blob,pages,P){b.disabled=false;d._pp=pages;d._pz=P;var vw=d.querySelector("[data-eg-view]");
         vw.innerHTML='<div style="font-weight:800;margin-bottom:.3rem">🖨️ Confira antes de imprimir</div><div style="display:grid;gap:.6rem;justify-items:center;max-height:50vh;overflow:auto;width:100%">'+pages.slice(0,30).map(function(pg,i){return (list.length>1?'<div class="help" style="margin:0">'+(i+1)+" de "+list.length+" — "+esc(list[i].name)+"</div>":"")+'<img src="'+pg.url+'" style="max-width:100%;max-height:46vh;border:1px solid #d6d3d1;box-shadow:0 3px 10px rgba(0,0,0,.15)">';}).join("")+"</div>"+(list.length>30?'<div class="help" style="margin:.2rem 0 0">Mostrando os 30 primeiros; serão impressos todos os '+list.length+".</div>":"")+
           '<button class="btn-main" data-eg="printgo" style="margin-top:.5rem;background:linear-gradient(90deg,#16a34a,#15803d)">✅ Está certo — imprimir '+(list.length>1?list.length+" envelopes":"agora")+'</button>';
         vw.scrollIntoView({behavior:"smooth",block:"start"});});},60);return;}

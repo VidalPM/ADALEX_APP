@@ -1,5 +1,5 @@
 /* GERADO por tests/gerar-robo.js — não edite aqui, edite ADALEX_SIGLOC_ROBO no index.html */
-if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.13";(function ADALEX_SIGLOC_ROBO(){
+if(window.__adxRoboPode&&window.__adxRoboPode()){window.__ADXV="v27.14";(function ADALEX_SIGLOC_ROBO(){
   var K="adalexRoboSigloc",W=window,D=document;
   function ld(){try{return JSON.parse(localStorage.getItem(K)||"null")||{fila:[],feitos:[],i:0};}catch(e){return {fila:[],feitos:[],i:0};}}
   function sv(o){try{localStorage.setItem(K,JSON.stringify(o));}catch(e){}}
