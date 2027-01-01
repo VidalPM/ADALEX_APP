@@ -35,7 +35,7 @@ const {openApp,finish,CLOSE}=require('./_lib.js');
   ok((await auto('2026-11')).length===0,'meses anteriores a dezembro/2026 não são mexidos');
   ok(await E('expenses().some(function(x){return x.id==="exman";})'),'recolhimento manual continua depois de fechar e reabrir');
   /* v27.9 — repasse devido no extrato, só mostrado */
-  const ext=(a,b)=>E('(function(){var o=openReport,h="";openReport=function(t,x){h=x;};try{rptExtrato("'+a+'","'+b+'");}finally{openReport=o;}return h.replace(/<[^>]*>/g,"|").replace(/\\s+/g," ").replace(/[| ]{2,}/g,"|");})()');
+  const ext=(a,b)=>E('(function(){var o=reportPreview,h="";reportPreview=function(t,x){h=x;};try{rptExtrato("'+a+'","'+b+'");}finally{reportPreview=o;}return h.replace(/<[^>]*>/g,"|").replace(/\\s+/g," ").replace(/[| ]{2,}/g,"|");})()');
   await E('priv().cashOpening=0;priv().contribs=[{id:"a",date:"2026-12-06",value:200,type:"Dízimos",name:"Ana"},{id:"b",date:"2026-12-13",value:60,type:'+reg+'},{id:"c",date:"2026-12-13",value:500,type:"Ofertas › Oferta missionária"},{id:"d",date:"2026-12-20",value:80,type:"Dízimos",name:"Bia",pend:true},{id:"n",date:"2026-11-20",value:300,type:"Dízimos",name:"Bia"}];priv().expenses=[{id:"m",date:"2026-12-14",value:20,cat:GC_CAT},{id:"l",date:"2026-12-15",value:40,cat:"Água"}];priv().gcClosed={};0');
   const R=v=>'R\\$.'+v,antes=await E('JSON.stringify(expenses())');
   h=await ext('2026-12-01','2026-12-31');
@@ -52,4 +52,10 @@ const {openApp,finish,CLOSE}=require('./_lib.js');
   h=await ext('2027-01-01','2027-01-31');ok(new RegExp('já repassado '+R('130,00')+'\\|'+R('50,00')+'\\|TOTAIS JÁ').test(h),'janeiro: só os 50 que faltam');
   await E('priv().expenses=expenses().filter(function(x){return x.id!=="g"});priv().gcClosed={};0');h=await ext('2027-01-01','2027-01-31');ok(new RegExp('\\|'+R('160,00')+'\\|TOTAIS JÁ').test(h),'dezembro em aberto continua devido no extrato de janeiro');
   h=await ext('2026-11-01','2026-11-30');ok(!/Repasse devido|para repasse/.test(h)&&/TOTAL BRUTO/.test(h),'meses anteriores a dezembro/2026 ficam como estavam');
+  /* v27.10 — retrato ou paisagem */
+  const fl=async()=>{await T.p.waitForTimeout(700);return E('(function(){var d=document.querySelector("[data-rp-o]").closest("dialog"),f=d.querySelector("[data-rp]");return (f.srcdoc.match(/@page\\s*\\{[^}]*size:[^;}]*/)||[""])[0]+"|"+d.querySelector("[data-rp-o][aria-pressed=true]").getAttribute("data-rp-o")})()');};
+  await E(CLOSE+'localStorage.removeItem("adalex_rpt_folha_extrato");rptExtrato("2026-12-01","2026-12-31");0');const f1=await fl();
+  await E('document.querySelector("[data-rp-o=landscape]").click();0');const f2=await fl();if(process.env.SHOT) await T.p.screenshot({path:'/tmp/pais.png'});
+  ok(/portrait$/.test(f1)&&/landscape$/.test(f2)&&f1.split('|')[0]!==f2.split('|')[0],'extrato: escolhe retrato ou paisagem: '+f1+' → '+f2);
+  await E(CLOSE+'rptExtrato("2026-12-01","2026-12-31");0');ok(await fl()===f2,'a escolha da folha fica lembrada');
   await finish(T,'recolhimento-automatico');})();

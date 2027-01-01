@@ -8,7 +8,7 @@ const {openApp,finish}=require('./_lib.js');
     '{id:"oe2",date:"2025-03-05",type:"Ofertas › Ofertas especiais",value:300,name:"Teste B"},'+
     '{id:"oe3",date:"2025-03-09",type:"Campanhas › Outras campanhas",value:50,name:"Teste C"}]);'+
     'P.expenses=(P.expenses||[]).concat([{id:"ox1",date:"2025-03-10",cat:"Outras despesas",value:200,desc:"x"}]);0');
-  const ext=await E('(function(){var o=openReport,h="";openReport=function(a,b){h=b;};try{rptExtrato("2025-03-01","2025-03-31");}finally{openReport=o;}return h'+strip+';})()');
+  const ext=await E('(function(){var o=reportPreview,h="";reportPreview=function(a,b){h=b;};try{rptExtrato("2025-03-01","2025-03-31");}finally{reportPreview=o;}return h'+strip+';})()');
   ok(/Saldo final COM ofertas especiais\|+R\$\s?1\.250,00/.test(ext),'extrato: saldo com = 1.250,00');
   ok(/Saldo final SEM ofertas especiais\|+R\$\s?900,00/.test(ext),'extrato: saldo sem = 900,00');
   ok(/no período\|+R\$\s?350,00/.test(ext),'extrato: ofertas especiais do período = 350,00');

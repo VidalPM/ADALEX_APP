@@ -1,7 +1,7 @@
 /* v27.2 — dízimo recebido ou pendente: total, sem pendentes e pendente; nomes na lista mesmo pendentes; caixa só com o recebido. */
 const {openApp,finish,CLOSE}=require('./_lib.js');
 (async()=>{const T=await openApp();const {E,ok,p}=T;const w=ms=>p.waitForTimeout(ms);
-  await E(CLOSE+'session={role:"admin_geral",realRole:"admin_geral",userId:"u1",identified:true,authBy:"master"};var P=priv();P.cashOpening=0;P.expenses=[];P.contribs=[];P.tithers=[{id:"t1",name:"Ana Teste da Silva",userId:"u_t2",envelope:"1",status:"Ativo"},{id:"t2",name:"Bruno Teste Souza",userId:"u_t3",envelope:"2",status:"Ativo"}];window.__rp=[];reportPreview=openReport=function(t,h){window.__rp.push([t,h]);};0');
+  await E(CLOSE+'session={role:"admin_geral",realRole:"admin_geral",userId:"u1",identified:true,authBy:"master"};var P=priv();P.cashOpening=0;P.expenses=[];P.contribs=[];P.tithers=[{id:"t1",name:"Ana Teste da Silva",userId:"u_t2",envelope:"1",status:"Ativo"},{id:"t2",name:"Bruno Teste Souza",userId:"u_t3",envelope:"2",status:"Ativo"}];window.__rp=[];reportPreview=openReport=reportPreview=function(t,h){window.__rp.push([t,h]);};0');
   const cat=await E('catFlat(finTree("in")).filter(gcIsDiz)[0]');
   const n$=s=>s.replace(/\u00a0/g,' ');
   /* lançar pela ficha */
