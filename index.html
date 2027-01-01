@@ -7186,8 +7186,8 @@ function rptExtrato(from,to){
   var h='<div class="grid"><div class=box>Saldo anterior<b>'+money(before)+'</b></div><div class=box>Entradas<b style="color:#15803d">'+money(TI)+'</b></div><div class=box>Saídas<b style="color:#b91c1c">'+money(TO)+'</b></div><div class=box>Saldo final<b>'+money(bal)+"</b></div></div>"+oeBox(bal,to,from)+
     '<h2>📊 Resumo por categoria</h2><div class="cols">'+catTable("Entradas",ci,"#15803d")+catTable("Saídas",co,"#b91c1c")+"</div>"+
     "<h2>📒 Movimentação</h2><table><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class=n>Entrada</th><th class=n>Saída</th><th class=n>Saldo</th></tr><tr><td>"+fmtISO(from)+"</td><td colspan=4><i>Saldo anterior</i></td><td class=n>"+money(before)+"</td></tr>"+(rows||'<tr><td colspan=6 class="sub">Sem movimentação no período.</td></tr>')+
-    "<tr><th colspan=3>TOTAIS</th><th class=n>"+money(TI)+"</th><th class=n>"+money(TO)+"</th><th class=n>"+money(bal)+"</th></tr></table>"+
-    (pnd.length?dzPendRel(pnd)+dzSomaHtml("Entradas do período",ins.filter(function(c){return c.date>=from&&c.date<=to;}).concat(pnd)):"")+
+    "<tr><th colspan=3>TOTAIS</th><th class=n>"+money(TI)+"</th><th class=n>"+money(TO)+"</th><th class=n>"+money(bal)+"</th></tr>"+gcExtratoRows(to,TI,TO,bal)+"</table>"+
+    (pnd.length?dzPendRel(pnd)+dzSomaHtml("Entradas do período",ins.filter(function(c){return c.date>=from&&c.date<=to;}).concat(pnd)):"")+gcExtratoResumo(from,to,before,TI,TO,bal)+
     '<div style="margin-top:22px;display:flex;justify-content:space-around;text-align:center"><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Tesoureiro(a)</div><div style="width:40%;border-top:1px solid #57534e;padding-top:3px">Pastor / Dirigente</div></div>';
   openReport("Extrato de entradas e saídas — "+fmtISO(from)+" a "+fmtISO(to),h,"tesouraria");
 }
@@ -10749,6 +10749,22 @@ function gcAutoSync(){try{
 function gcFalta(ym){var C=cxIn(),E=expenses(),g=gcCalc(C.filter(function(c){return ymOf(c.date)===ym;})),
   man=gcPaid(E.filter(function(x){return !x.gcAuto&&ymOf(x.date)===ym;})).reduce(function(s,x){return s+(+x.value||0);},0);
   return {g:g,man:man,need:Math.round((g.val-man)*100)/100};}
+/* v27.9 — Edson: no extrato, depois dos totais, o repasse devido e os totais já descontados. Só mostra: não lança saída nem muda o saldo.
+   Conta do mês GC_AUTO_FROM (início do cálculo automático) até o fim do período: o devido menos tudo o que já foi repassado. */
+function gcDevido(to){var M={},R={val:0,pago:0,need:0,base:0,pct:gcPct(),meses:[]},de=GC_AUTO_FROM+"-01";
+  cxIn().forEach(function(c){var d=String(c.date||"");if(d>=de&&d<=to) (M[d.slice(0,7)]=M[d.slice(0,7)]||[]).push(c);});
+  Object.keys(M).sort().forEach(function(ym){var g=gcCalc(M[ym]);if(!g.base) return;R.val+=g.val;R.base+=g.base;R.meses.push(ym);});
+  R.pago=gcPaid(expenses().filter(function(x){var d=String(x.date||"");return d>=de&&d<=to;})).reduce(function(s,x){return s+(+x.value||0);},0);
+  R.val=Math.round(R.val*100)/100;R.pago=Math.round(R.pago*100)/100;R.need=Math.max(0,Math.round((R.val-R.pago)*100)/100);return R;}
+function gcExtratoRows(to,TI,TO,bal){if(String(to)<GC_AUTO_FROM+"-01") return "";var R=gcDevido(to),n=R.need,ms=R.meses;
+  var per=!ms.length?"":(ms.length===1?ymLbl(ms[0],true):ymLbl(ms[0],true)+" a "+ymLbl(ms[ms.length-1],true));
+  return '<tr data-gc-dev><td colspan=3><b>(−) Repasse devido ao Caixa Geral</b><br><small>'+(R.base?R.pct+"% de "+money(R.base)+" (dízimos e ofertas regulares de "+esc(per)+"; ofertas especiais não geram repasse) = "+money(R.val)+(R.pago?" • já repassado "+money(R.pago):""):"sem dízimos ou ofertas regulares")+'</small></td><td class=n></td><td class=n style="color:#b45309"><b>'+money(n)+'</b></td><td class=n></td></tr>'+
+    "<tr data-gc-liq><th colspan=3>TOTAIS JÁ DESCONTADO O REPASSE</th><th class=n>"+money(TI)+"</th><th class=n>"+money(Math.round((TO+n)*100)/100)+"</th><th class=n>"+money(Math.round((bal-n)*100)/100)+"</th></tr>";}
+/* resumo no fim do extrato (Edson): entrou, saiu, total bruto, repasse e total já deduzido */
+function gcExtratoResumo(from,to,before,TI,TO,bal){var tem=String(to)>=GC_AUTO_FROM+"-01",n=tem?gcDevido(to).need:0,oe=oeSum(to,from),rp=gcPaid(expenses().filter(function(x){return x.date>=from&&x.date<=to;})).reduce(function(s,x){return s+(+x.value||0);},0);
+  function L(t,v,c,f){return "<tr>"+(f?"<th>":"<td>")+t+(f?"</th><th":"</td><td")+' class=n'+(c?' style="color:'+c+'"':"")+">"+money(v)+(f?"</th>":"</td>")+"</tr>";}
+  return '<div data-gc-res style="break-inside:avoid;page-break-inside:avoid"><h2>🧮 Resumo do período</h2><table>'+L("Saldo anterior",before)+L("(+) Entrou no período"+(oe>0.004?"<br><small>inclui "+money(oe)+" de ofertas especiais e campanhas, que não geram repasse</small>":""),TI,"#15803d")+L("(−) Saiu em despesas"+(rp>0.004?"<br><small>inclui "+money(rp)+" de repasse ao Caixa Geral já lançado</small>":""),TO,"#b91c1c")+L("TOTAL BRUTO",bal,"",true)+
+    (tem?L("(−) Valor para repasse ao Caixa Geral",n,"#b45309")+L("TOTAL JÁ DEDUZIDO O REPASSE",Math.round((bal-n)*100)/100,"",true):"")+"</table></div>";}
 (function(){var _pt=privTouch;privTouch=function(){gcAutoSync();return _pt.apply(this,arguments);};})();
 /* ===== v4.43 ===== */
 /* ---------- 1. barra verde "SALVANDO DADOS" ---------- */
@@ -17155,7 +17171,7 @@ function openShareDialog(url,text){
    ====================================================================== */
 /* A versão = "impressão digital" do código do app + data de publicação dos dados.
    Assim qualquer mudança (no código ou nos dados publicados) é reconhecida. */
-var APP_VERSION="27.8";var APP_BUILD=1798759758086;
+var APP_VERSION="27.9";var APP_BUILD=1798761691363;
 var IS_GAS=!!(window.google&&google.script&&google.script.run);
 var GAS=(typeof GAS_CONFIG!=="undefined"&&GAS_CONFIG)||{};
 var MAIN_SCRIPT_TEXT=(document.currentScript&&document.currentScript.textContent)||"";
